@@ -1,0 +1,99 @@
+# Example GitHub Actions macOS validation workflow.
+#
+# This file is a TEMPLATE. Do not place it in .github/workflows yet.
+# M0 agents must first create the Xcode project, choose a scheme, validate
+# xcodebuild behavior and pin all third-party action references to reviewed SHAs.
+#
+# Configure repository Actions variables:
+#   MACOS_XCODE_PROJECT = path to .xcodeproj (or adapt for .xcworkspace)
+#   MACOS_XCODE_SCHEME  = shared Xcode scheme to build/test
+#
+# Once validated, copy this file to .github/workflows/macos-ci.yml,
+# set the workflow name/status check in branch protection and quality docs.
+
+name: macOS CI (template)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-build-and-test:
+    name: macOS build and tests (Apple Silicon)
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    env:
+      XCODE_PROJECT: ${{ vars.MACOS_XCODE_PROJECT }}
+      XCODE_SCHEME: ${{ vars.MACOS_XCODE_SCHEME }}
+
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+
+      - name: Record runner environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -a
+          xcodebuild -version
+          swift --version
+          xcodebuild -showsdks
+
+      - name: Validate project configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${XCODE_PROJECT}" || -z "${XCODE_SCHEME}" ]]; then
+            echo "::error::Set repository variables MACOS_XCODE_PROJECT and MACOS_XCODE_SCHEME after the Xcode project is created."
+            exit 1
+          fi
+          if [[ ! -e "${XCODE_PROJECT}" ]]; then
+            echo "::error::Xcode project/workspace not found: ${XCODE_PROJECT}"
+            exit 1
+          fi
+          xcodebuild -list -project "${XCODE_PROJECT}"
+
+      - name: Resolve packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project "${XCODE_PROJECT}" \
+            -scheme "${XCODE_SCHEME}"
+
+      - name: Build and run macOS tests
+        shell: bash
+        run: |
+          set -o pipefail
+          RESULT_BUNDLE="${RUNNER_TEMP}/VisualDocumentation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.xcresult"
+          xcodebuild test \
+            -project "${XCODE_PROJECT}" \
+            -scheme "${XCODE_SCHEME}" \
+            -destination 'platform=macOS' \
+            -derivedDataPath "${RUNNER_TEMP}/DerivedData" \
+            -resultBundlePath "${RESULT_BUNDLE}" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "${RUNNER_TEMP}/xcodebuild.log"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-test-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/*.xcresult
+            ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: warn
+          retention-days: 14
