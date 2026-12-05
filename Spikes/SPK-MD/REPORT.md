@@ -1,0 +1,46 @@
+# SPK-MD-01 / SPK-MD-02 report (TD-004, ADR-007) — Karthik, 2026-12-06
+
+Status: spike code, disposable, Linux x86_64 only (cloud). Not the reference Mac. No third-party dependency.
+Corpus is a **SEED** (`Fixtures/generate.py`, 35 `.md` files); Iniya's versioned corpus (M0-18) supersedes it.
+
+## What was built
+`Sources/SPKMD/Scanner.swift`: byte-based block scanner (no `String`). Every line (LF, CRLF, lone CR) is assigned to exactly one block, so top-level spans tile `[0,n)` by construction. Kinds: bom, frontMatter, blank, ATX/setext heading, paragraph, footnoteDefinition, fenced/indented code, blockQuote, list (+ listItem children), htmlBlock (types 1-7), thematicBreak, table (opaque). `serialize()` concatenates span slices (it does not return the input array), so INV-1 really exercises the tiling. Edit primitive: `replacing(range, with:)` then full re-parse.
+
+## Invariants (cloud Linux, debug `swift test` unless noted)
+| ID | Result | Count |
+|---|---|---|
+| INV-1 no-op identity | PASS | 35/35 fixtures; 1,000,000 fuzz inputs (release bench, seed 1, 181 MB total, ~3 s) + 20,000 in `swift test` (seed 20261206, 0.7 s): 0 failures |
+| INV-2 tiling (incl. children nest/tile parent) | PASS | same populations: 0 violations |
+| INV-3 locality | NOT YET TESTED (tautological here) | The harness checks prefix/suffix of `replacing()`, which is prefix+new+suffix by construction (221/221, 3,000/3,000 are harness sanity only). A real INV-3 test needs an emitter that regenerates a block: SPK-MD-03 |
+| INV-5 re-parse stability (kind, count, shifted span, byte hash of unedited blocks) | PARTIAL: 220/221 stable, 1 real hit, 1 KNOWN GAP | 221 matrix edits over paragraph 121, list 31, ATX heading 29, block quote 22, setext 9, table 9; 6/6 designed hazards detected; known gap: reference/footnote label table (below) |
+| INV-6 inverse | NOT YET TESTED (tautological here) | inverse is another splice (221/221 is harness sanity only); needs SPK-MD-03 emitter |
+| INV-7 Unicode safety | PARTIAL | only "valid UTF-8 in -> valid UTF-8 out" (221/221). Grapheme-cluster safety is an intent-level property; NOT covered |
+| INV-4 minimal diff (real git), INV-8 robustness at depth, INV-9 incremental | NOT RUN | SPK-MD-03/04 |
+
+Edit matrix: per paragraph, ATX/setext heading, block quote, list and table block, (a) insert one byte mid first-line content at a UTF-8 scalar boundary, (b) delete one scalar, (c) replace first-line content. 221 edits over 35 fixtures (marker characters skipped). Block-structure comparison: same block count, unedited blocks same kind, same shifted span, same FNV-1a hash.
+
+**Real VG-09 finding (not contrived):** in `14-malformed-fences3.md` the paragraph `` ```x``` `` (not a fence, since a backtick info string may not contain a backtick) becomes `` `````` `` when the single character `x` is deleted. That is a fence opener and swallows the rest of the file. A plain character deletion, no markup typed. The INV-5 check catches it; a text-level engine must reject or re-escape. Designed hazards (heading->paragraph merge, typed `---` creating setext, typed `<!--`, typed fence, deleting a blank line, paragraph->list marker) are all detected 6/6. The byte-locality check (INV-3) alone proves nothing about semantics. I make no claim about the power of the INV-5 check beyond these cases: it has no independent oracle yet (the random block-replacement run only shows many arbitrary replacements change structure, and I withdrew the earlier "2,552/3,000 proves power" reading).
+
+**Known gap (reviewer probe, Vignesh M0-08c; test `inv5_referenceLabelGap_knownIssue`, recorded as a known issue):** renaming `[a]: /x` to `[b]: /x` in `[a]: /x\n\nSee [a].\n` reports `stable == true` (kinds, count, spans, hashes all equal) although the other paragraph's meaning changed. The INV-5 gate must also compare the link-reference-definition and footnote-label tables, and in production it must run on the production parser, not on this block scanner. The scanner has no inline or label model, so this spike cannot close it.
+
+## Performance (generated repeat-and-vary docs, release build, 7 runs, **cloud Intel Xeon 2.1 GHz, 4 vCPU, Linux x86_64; NOT a Mac, not comparable to the INV-9 gate**)
+| Size | Top blocks | Parse min/median/max | Serialize median | Peak RSS (VmHWM, whole process) |
+|---|---|---|---|---|
+| 1 MB | 12,829 | 2 / 2 / 3 ms | <1 ms | 21 MB |
+| 5 MB | 63,419 | 13 / 13 / 17 ms | 1 ms | 35 MB |
+This is a block skeleton only, with no inline analysis and no ID assignment. A library parser or inline spans will cost more. These numbers only show that a byte-level block pass is not the bottleneck.
+
+## Scanner limits (honest scope)
+Not CommonMark-conformant: list item children are only items (no recursive content spans); block quotes have no child spans; lazy continuation approximated; tables only recognised at block start; inline constructs not analysed; reference definitions are plain paragraphs. These affect span *granularity*, not INV-1/2, because tiling is by line. 5 `BlockKind`s were produced by every fixture class (coverage test).
+
+## Recommendation on a parser (Technical recommendation; dependency = human decision DR-K8)
+The spike supports the ADR-007 architecture: tiling and identity come from our own byte spans, so a library never needs to be round-trip faithful. A library (swift-markdown over cmark-gfm) would only be needed for inline analysis and CommonMark/GFM conformance of block edge cases (lists, lazy continuation, HTML). I did **not** verify any library fact (UNVERIFIED: whether sourcepos columns are bytes, Linux build, licence, footnote support). SPK-MD-01 as written (200 hand-labelled documents, parser vs. ground truth) is therefore NOT done; I only built the reference scanner it needs as ground truth. Next step needs Arul's/owner's dependency approval to fetch swift-markdown and audit it from its primary source.
+
+## Not yet covered
+Real INV-3 and INV-6 (need an emitter); INV-5 label-table comparison; SPK-MD-01 parser audit proper; SPK-MD-03 (Tier 1 vs Tier 2 edits, real `git diff --numstat`, inline-level patching, escaping serializer); SPK-MD-04 (INV-8 depth/hang caps at 1M mutated inputs with per-input 2 s cap, XL 20 MB, incremental re-analysis, p95 edit latency, peak memory on Mac); INV-7 grapheme property tests; Tamil conjunct boundary tests at intent level; non-UTF-8 open policy (DR-K4); front matter TOML; macOS run.
+
+## Implications
+1. **ADR-007 (Technical recommendation):** the evidence supports the architecture (tiling, no-op identity, the case for a runtime re-parse gate); it does not yet evidence locality or inverse edits. Tiling-by-line gives INV-1/2 for free including invalid UTF-8, NUL, lone CR, BOM, no final newline. Keep "approval" conditional on SPK-MD-03/04.
+2. **INV-5 must be an engine runtime gate, not only a test** (Technical recommendation). The deletion finding shows ordinary typing can break neighbours. Policy for the contract: after every intent, re-parse (spike: whole doc; M1: bounded by stable block boundaries) and reject or re-escape.
+3. **Line-ending handling:** `\r` alone is a line ending in this scanner (CommonMark). Mixed fixtures stay byte-identical; new content must choose an EOL from the neighbouring line, not the dominant one, to keep minimal diffs.
+4. A "block" touched by an intent can legitimately change its neighbours' *structure* only through deletion/merge/kind-change intents. These are the compound effects §3.1 item 9 must list per intent.
