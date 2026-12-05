@@ -115,11 +115,41 @@ The mode matrix (what each mode must run, the environment and the output) is ado
 2. `gate / macos` on the label decided in TD-019: the full `pr` profile.
 3. `gate / decision`: a final job with `needs: [1, 2]` and `if: always()`. It fails unless both jobs succeeded. This is the **only** check name required by branch protection, so a renamed or path-skipped job cannot leave a dangling requirement that silently passes.
 
-**Ruleset on `main`** (requires the GitHub settings change, a **[HUMAN]** action; `gh` is not installed in this session):
-- Required status check `gate / decision`; strict (branch must be up to date).
-- PRs required. Code-owner review required for the protected paths in principle 5.
-- No bypass actors, including admins. No force pushes or deletions.
-- Open issue VG-03: the repository has a single human identity. Independent review of agent-authored PRs is therefore by the human owner acting as code owner. See D-item VG-03 for how approvals work when the owner is also the PR author.
+**Ruleset on `main`.** This is a GitHub settings change, so the human applies it. The review model was decided by the owner on 2026-12-06 (D-09b, REVIEW-001).
+- Pull requests are required. **Required approvals: 0. "Require review from Code Owners": ON.**
+  - A PR that touches any path listed in `.github/CODEOWNERS` cannot merge without the human owner's approval.
+  - Every other PR may be merged by the bot `mahee-agent` once the required check passes. The independent agent review it needs is described below.
+  - This scoped behaviour is based on GitHub's rulesets documentation plus user reports. **Verify it on the first PRs**:
+    - (a) A PR touching only `Packages/**` merges without the owner.
+    - (b) A PR touching `acceptance/**` is blocked until the owner approves.
+- Required status check `gate / decision`, strict (branch up to date). This is added once the workflow exists (M0-10).
+- No bypass actors, including the owner. Force pushes and deletions are blocked.
+- `CODEOWNERS` must exist on `main` before relying on this rule. With no `CODEOWNERS` file, the code-owner rule gates nothing.
+
+**What needs the owner's review.** The proposed `.github/CODEOWNERS`, owner `@rmaheedharan`, maps the human-reserved authority in `team/TEAM_CHARTER.md` §3 to file paths:
+
+| Area (charter §3 reason) | Paths |
+|---|---|
+| Requirements and acceptance criteria; immutability of approved wording | `product/**`, `acceptance/**`, `qa/**`, `spec/requirements*`, `spec/acceptance*`, `spec/approv*` |
+| Quality gate cannot weaken itself; test-count baseline, quarantine, waivers | `scripts/quality-gate*`, `tooling/spec/**`, `.githooks/**`, `spec/gate-profiles*`, `spec/quarantine*`, `spec/waivers*`, `spec/baseline*` |
+| CI, secrets boundary, ruleset inputs | `.github/**` (includes `CODEOWNERS` itself) |
+| Agent permissions and team governance | `.claude/**`, `CLAUDE.md`, `team/**`, `automation/**` |
+| Architecture decisions (ADR acceptance), file-format contract | `architecture/**` |
+| Security and permission defaults | `**/*.entitlements`, `**/Info.plist`, `**/PrivacyInfo.xcprivacy` |
+| Major dependency choices | `**/Package.swift`, `**/Package.resolved`, `**/package.json`, `**/package-lock.json`, vendored JS under `**/Vendor/**` |
+| Licence and security policy | `LICENSE*`, `NOTICE*`, `SECURITY.md` |
+
+**What does not need the owner's review:**
+- Production Swift, tests and fixtures under `Apps/**`, `Packages/**` and `Tests/**`.
+- `ux/**`, `design-system/**`, `implementation/**` and `project/**`.
+
+These merge without the owner after:
+- `gate / decision` passes; and
+- the independent agent review required by charter §4–§7 is recorded on the PR. Vignesh and/or Yazhini are required for P0 data, persistence, AI, terminal and security changes; Iniya is required for acceptance behaviour. The developer who authored the change never counts as its reviewer.
+
+**Escalation rule.** Some changes fall under charter §3 even though they are in an un-owned path. Examples: a security or privacy default set in Swift code, a destructive migration, or a material departure from native Mac conventions. Arul or any reviewer then applies the label `needs-human-review`, and the bot does not merge while that label is present.
+
+Enforcement of this rule is procedural in M0. **Proposed for M0-10:** a small required job that fails while the label is present, so the rule is enforced rather than honour-based.
 
 **Repository visibility:** `rmaheedharan/iyal` is **public** (checked 2026-12-06 with an unauthenticated API call returning HTTP 200). Branch protection and rulesets are available on the free plan. Fork PRs receive no secrets under `pull_request`, which is consistent with the no-secrets policy. The licence and the confidentiality of the handoff are [HUMAN] items.
 
