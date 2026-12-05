@@ -1,0 +1,5 @@
+code = "V-TST-005"
+exit_code = 10
+base = "self"
+args = ["spec"]
+delete = []

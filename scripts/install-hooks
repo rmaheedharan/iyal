@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Installs the repository's git hooks (sets core.hooksPath=.githooks) and verifies the result.
+# Never skips silently: exits non-zero if the hook cannot be installed or verified.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+[ -x "$root/.githooks/pre-commit" ] || { echo "install-hooks: .githooks/pre-commit missing or not executable" >&2; exit 16; }
+git -C "$root" config core.hooksPath .githooks
+actual="$(git -C "$root" config --get core.hooksPath || true)"
+[ "$actual" = ".githooks" ] || { echo "install-hooks: core.hooksPath is '$actual', expected .githooks" >&2; exit 16; }
+echo "install-hooks: core.hooksPath=.githooks (pre-commit runs ./scripts/quality-gate commit)"

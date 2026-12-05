@@ -1,0 +1,9 @@
+[[waiver]]
+waiver_id = "W-1"
+ac_id = "AC-DOC-002"
+reason_not_automatable = "visual judgement"
+automated_part_test_ids = ["T-DOC-2"]
+human_review = { role = "reviewer", checklist_ref = "CL-1", evidence_required = ["screenshot"] }
+release_gate_status = "advisory"
+approved_by = "rmaheedharan"
+approval_ref = "D-98"

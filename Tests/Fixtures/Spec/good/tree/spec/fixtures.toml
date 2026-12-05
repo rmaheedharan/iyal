@@ -1,0 +1,6 @@
+[[fixture]]
+id = "FX-MD-01"
+version = "1"
+path = "Tests/Fixtures/Markdown/basic.md"
+sha256 = "e76c953bda5210883ccbcd509af8d10a9aae62154b9cb6ac54e85d12586aa65a"
+owner = "iniya"

@@ -1,0 +1,22 @@
+[[requirement]]
+id = "FR-DOC-001"
+kind = "functional"
+title = "Documents can be saved and reopened without loss."
+priority = "P0"
+source = { file = "product/PRODUCT_REQUIREMENTS.md", anchor = "prd-fr-doc-001", line = 3, line_end = 3 }
+text_sha256 = "4933e4c133d482adae02710d2c4c044ddc8b90969480a375f83a156c4cd1ebfb"
+status = "active"
+release = "R1"
+td_refs = []
+
+[[requirement]]
+id = "FR-DOC-002"
+kind = "functional"
+title = "Editing is fully keyboard operable."
+priority = "P1"
+source = { file = "product/PRODUCT_REQUIREMENTS.md", anchor = "prd-fr-doc-002", line = 4, line_end = 4 }
+text_sha256 = "6e2019aa229c38dd1e81bafa8b1a4cae558940dff1f5e0c26ca808576ea1e086"
+status = "active"
+release = "R1"
+td_refs = []
+

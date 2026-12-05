@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# IYAL canonical quality gate — the single entry point for hooks, CI and agents.
+# Usage: ./scripts/quality-gate <spec|static|unit|acceptance --ids ...|impacted|commit|pr|release|selftest> [--base REF]
+# Design: implementation/QUALITY_GATE_DESIGN.md. Exit codes: 0 ALLOW, 2 usage, 10 spec, 11 static,
+# 12 unit, 13 acceptance, 14 skip/quarantine, 15 unapproved spec change, 16 env/tool missing, 17 report schema.
+set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ "$#" -eq 0 ]; then
+  echo "usage: quality-gate <mode> [--base REF] [--ids ID,...]" >&2
+  exit 2
+fi
+command -v git >/dev/null 2>&1 || { echo "V-GATE-000: git is not installed" >&2; exit 16; }
+py="$(command -v python3 || true)"
+if [ -z "$py" ]; then
+  echo "V-GATE-000: python3 (>= 3.11) is not installed" >&2
+  exit 16
+fi
+if ! "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+  echo "V-GATE-000: python3 >= 3.11 is required (tomllib)" >&2
+  exit 16
+fi
+exec "$py" -B "$here/../tooling/spec/gate.py" "$@"

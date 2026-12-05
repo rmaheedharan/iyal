@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IYAL quality report",
+  "type": "object",
+  "required": ["schema_version", "mode", "decision", "exit_code", "commit_sha", "worktree_fingerprint", "base_ref",
+               "environment", "started_at", "duration_s", "results", "findings", "counts", "skipped", "quarantined",
+               "deferred", "coverage", "spec_change_check", "git_status_before", "git_status_after",
+               "security_scan", "human_review", "artifacts"],
+  "properties": {
+    "schema_version": {"type": "string"},
+    "mode": {"enum": ["spec", "static", "unit", "acceptance", "impacted", "commit", "pr", "release", "selftest"]},
+    "decision": {"enum": ["ALLOW", "BLOCK"]},
+    "exit_code": {"enum": [0, 10, 11, 12, 13, 14, 15, 16, 17]},
+    "commit_sha": {"type": ["string", "null"]},
+    "worktree_fingerprint": {"type": ["string", "null"]},
+    "base_ref": {"type": "string"},
+    "environment": {
+      "type": "object",
+      "required": ["profile", "os", "arch", "swift", "xcode", "runner_label", "hardware_class"],
+      "properties": {"profile": {"enum": ["linux-portable", "macos-local", "macos-hosted"]}}
+    },
+    "started_at": {"type": "string"},
+    "duration_s": {"type": "number"},
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "status", "test_ids", "evidence"],
+        "properties": {"status": {"enum": ["PASS", "FAIL", "BLOCKED", "NOT_RUN", "DEFERRED_TO_CI", "SKIPPED",
+                                            "QUARANTINED", "WAIVED", "KNOWN_GAP"]}}
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {"type": "object", "required": ["code", "message", "ref", "stage", "status"],
+                "properties": {"status": {"enum": ["FAIL", "KNOWN_GAP"]}}}
+    },
+    "counts": {"type": "object"},
+    "skipped": {"type": "array"},
+    "quarantined": {"type": "array"},
+    "deferred": {"type": "array"},
+    "coverage": {"type": "object", "required": ["ac_total", "ac_with_required_tests", "unmapped"]},
+    "spec_change_check": {"type": "object", "required": ["status"]},
+    "git_status_before": {"type": "array"},
+    "git_status_after": {"type": "array"},
+    "security_scan": {"type": "object", "required": ["status"]},
+    "human_review": {"type": "object", "required": ["status"]},
+    "artifacts": {"type": "array", "items": {"type": "object", "required": ["path", "sha256"]}}
+  }
+}

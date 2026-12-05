@@ -1,0 +1,3 @@
+# Reviewed test -> criteria map (M0-07 §5.3). Owner: Iniya.
+# Bootstrap: no test is mapped yet. Every criterion is `planned`, so V-TST-001 does not apply.
+# Iniya maps the gate self-tests (Tests/Gate) to ENG-BOOT-* when she activates those criteria (M0-09T).

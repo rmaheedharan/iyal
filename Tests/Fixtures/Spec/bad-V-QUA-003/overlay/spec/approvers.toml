@@ -1,0 +1,7 @@
+[[approver]]
+id = "rmaheedharan"
+kind = "human"
+
+[[approver]]
+id = "mahee-agent"
+kind = "agent"

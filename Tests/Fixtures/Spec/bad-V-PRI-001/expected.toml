@@ -1,0 +1,5 @@
+code = "V-PRI-001"
+exit_code = 10
+base = "self"
+args = ["spec"]
+delete = []
