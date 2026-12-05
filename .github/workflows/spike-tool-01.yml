@@ -1,0 +1,95 @@
+# SPK-TOOL-01 spike workflow. Runs ONLY on pushes to the throwaway branch
+# spike/tool-01. It is NOT a required check and must never be merged to main.
+# Hardening per implementation/QUALITY_GATE_DESIGN.md section 5.
+name: spike-tool-01
+
+on:
+  push:
+    branches: [spike/tool-01]
+
+permissions:
+  contents: read
+
+jobs:
+  macos-build-and-test:
+    name: SPK-TOOL-01 macOS build and test (arm64)
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      # Named Xcode, from actions/runner-images macos-26-arm64 readme,
+      # image 20261130.0538.1 (retrieved 2026-12-05). Fails loudly if absent.
+      XCODE_APP: /Applications/Xcode_26.6.app
+      PROJECT: Spikes/SPK-TOOL-01/App/IYAL.xcodeproj
+      SCHEME: IYAL
+    steps:
+      # actions/checkout v6.1.0, commit resolved via git ls-remote 2026-12-05.
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode and record environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode*.app
+          test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; exit 1; }
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          sw_vers
+          uname -m
+          swift --version
+          xcodebuild -showsdks
+          xcodebuild -list -project "$PROJECT"
+          date -u +%FT%TZ > "$RUNNER_TEMP/start.txt"
+
+      - name: Build and test (unsigned)
+        shell: bash
+        run: |
+          set -o pipefail
+          START=$(date +%s)
+          xcodebuild build test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/SPK-TOOL-01-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+          echo "elapsed_seconds=$(( $(date +%s) - START ))" | tee "$RUNNER_TEMP/timing.txt"
+
+      - name: Summarise xcresult
+        if: always()
+        shell: bash
+        run: |
+          for b in "$RUNNER_TEMP"/*.xcresult; do
+            [ -e "$b" ] || { echo "no xcresult produced"; exit 0; }
+            xcrun xcresulttool get test-results summary --path "$b" || true
+            xcrun xcresulttool get test-results tests --path "$b" || true
+          done 2>&1 | tee "$RUNNER_TEMP/xcresult-summary.txt"
+
+      - name: Assert checkout is clean (including ignored files)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(git status --porcelain --ignored)
+          if [ -n "$out" ]; then
+            echo "::error::working tree not clean after build/test"
+            echo "$out"
+            exit 1
+          fi
+
+      # actions/upload-artifact v7.0.2, commit resolved via git ls-remote 2026-12-05.
+      - name: Upload xcresult and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spk-tool-01-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/*.xcresult
+            ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/timing.txt
+            ${{ runner.temp }}/xcresult-summary.txt
+          if-no-files-found: error
+          retention-days: 14

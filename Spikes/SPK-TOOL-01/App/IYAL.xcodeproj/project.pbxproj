@@ -1,0 +1,428 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000111 /* IYALApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000101 /* IYALApp.swift */; };
+		A00000000000000000000112 /* IYALTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000102 /* IYALTests.swift */; };
+		A00000000000000000000113 /* IYALUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000103 /* IYALUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000701 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A0000000000000000000F001;
+			remoteInfo = IYAL;
+		};
+		A00000000000000000000702 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A0000000000000000000F001;
+			remoteInfo = IYAL;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A00000000000000000000101 /* IYALApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IYALApp.swift; sourceTree = "<group>"; };
+		A00000000000000000000102 /* IYALTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IYALTests.swift; sourceTree = "<group>"; };
+		A00000000000000000000103 /* IYALUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IYALUITests.swift; sourceTree = "<group>"; };
+		A00000000000000000000201 /* IYAL.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IYAL.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000202 /* IYALTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000203 /* IYALUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A00000000000000000000402 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000412 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000422 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000301 /* IYAL-root */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000302 /* IYAL */,
+				A00000000000000000000303 /* IYALTests */,
+				A00000000000000000000304 /* IYALUITests */,
+				A00000000000000000000305 /* Products */,
+			);
+						sourceTree = "<group>";
+		};
+		A00000000000000000000302 /* IYAL */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000101 /* IYALApp.swift */,
+			);
+			path = IYAL;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000303 /* IYALTests */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000102 /* IYALTests.swift */,
+			);
+			path = IYALTests;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000304 /* IYALUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000103 /* IYALUITests.swift */,
+			);
+			path = IYALUITests;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000305 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000201 /* IYAL.app */,
+				A00000000000000000000202 /* IYALTests.xctest */,
+				A00000000000000000000203 /* IYALUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A0000000000000000000F001 /* IYAL */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000602 /* Build configuration list for PBXNativeTarget "IYAL" */;
+			buildPhases = (
+				A00000000000000000000401,
+				A00000000000000000000402,
+				A00000000000000000000403,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = IYAL;
+			productName = IYAL;
+			productReference = A00000000000000000000201 /* IYAL.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A0000000000000000000F002 /* IYALTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000603 /* Build configuration list for PBXNativeTarget "IYALTests" */;
+			buildPhases = (
+				A00000000000000000000411,
+				A00000000000000000000412,
+				A00000000000000000000413,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000703 /* PBXTargetDependency */,
+			);
+			name = IYALTests;
+			productName = IYALTests;
+			productReference = A00000000000000000000202 /* IYALTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A0000000000000000000F003 /* IYALUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000604 /* Build configuration list for PBXNativeTarget "IYALUITests" */;
+			buildPhases = (
+				A00000000000000000000421,
+				A00000000000000000000422,
+				A00000000000000000000423,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000704 /* PBXTargetDependency */,
+			);
+			name = IYALUITests;
+			productName = IYALUITests;
+			productReference = A00000000000000000000203 /* IYALUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					A0000000000000000000F002 = {TestTargetID = A0000000000000000000F001;};
+					A0000000000000000000F003 = {TestTargetID = A0000000000000000000F001;};
+				};
+			};
+			buildConfigurationList = A00000000000000000000601 /* Build configuration list for PBXProject "IYAL" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000301;
+			productRefGroup = A00000000000000000000305 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A0000000000000000000F001 /* IYAL */,
+				A0000000000000000000F002 /* IYALTests */,
+				A0000000000000000000F003 /* IYALUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A00000000000000000000403 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000413 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000423 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000401 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000111,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000411 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000112,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000421 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000113,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00000000000000000000703 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A0000000000000000000F001 /* IYAL */;
+			targetProxy = A00000000000000000000701 /* PBXContainerItemProxy */;
+		};
+		A00000000000000000000704 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A0000000000000000000F001 /* IYAL */;
+			targetProxy = A00000000000000000000702 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000501 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.0.1;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = NO;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A00000000000000000000502 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_TREAT_WARNINGS_AS_ERRORS = NO;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.0.1;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = NO;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		A00000000000000000000503 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "IYAL Spike";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rmaheedharan.iyal;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A00000000000000000000504 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "IYAL Spike";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rmaheedharan.iyal;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A00000000000000000000505 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rmaheedharan.iyal.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IYAL.app/Contents/MacOS/IYAL";
+			};
+			name = Debug;
+		};
+		A00000000000000000000506 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rmaheedharan.iyal.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IYAL.app/Contents/MacOS/IYAL";
+			};
+			name = Release;
+		};
+		A00000000000000000000507 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rmaheedharan.iyal.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = IYAL;
+			};
+			name = Debug;
+		};
+		A00000000000000000000508 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.rmaheedharan.iyal.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = IYAL;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000601 /* Build configuration list for PBXProject "IYAL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000501 /* Debug */,
+				A00000000000000000000502 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000602 /* Build configuration list for PBXNativeTarget "IYAL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000503 /* Debug */,
+				A00000000000000000000504 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000603 /* Build configuration list for PBXNativeTarget "IYALTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000505 /* Debug */,
+				A00000000000000000000506 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000604 /* Build configuration list for PBXNativeTarget "IYALUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000507 /* Debug */,
+				A00000000000000000000508 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00000000000000000000001 /* Project object */;
+}
