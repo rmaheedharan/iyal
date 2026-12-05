@@ -84,3 +84,14 @@ The product owner has answered Tier A. The details are in `project/DECISION_LOG.
 - Wave 0 spikes: SPK-MD, SPK-AI-01, SPK-SVG-01 threat model
 - M0-18 fixtures
 - Then SPK-TOOL-01 on the `macos-26` runner, followed by M0-17 to create the Xcode project
+
+## Update — GitHub bot connected (2026-12-06)
+
+- **Bot account:** `mahee-agent` is a Write collaborator on `rmaheedharan/iyal`. The owner sent and accepted the invitation.
+- **Cloud connection:** `/web-setup` completed, connected as `mahee-agent`. Cloud sessions now reach GitHub through the Claude proxy with the bot's token.
+- **Not yet verified:** the pusher and commit author seen on GitHub from a cloud session. **First task of the next cloud session:**
+  1. Push a throwaway branch.
+  2. Confirm that GitHub shows `mahee-agent` as both pusher and author.
+  3. Delete the branch.
+- **Commit author:** the cloud environment's setup script must set `git config --global user.name "mahee-agent"` and `user.email "<id>+mahee-agent@users.noreply.github.com"` (owner to fill in the id).
+- **Known limitation:** `gh pr`/`gh issue` (GraphQL) return 403 in cloud sessions. Cloud sessions push branches, and PRs are opened on GitHub web or through the REST API.
