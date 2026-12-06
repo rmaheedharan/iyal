@@ -28,15 +28,11 @@ No pull request was opened.
 7. **UXC-SHELL-01** (Nila) and the D9(b)/D10 answers (Kaviya). D10: M1 includes basic text editing.
 8. **Cloud environment `iyal`.** Allows `download.swift.org`; setup script sets the bot identity and installs Swift 6.3.1 with signature check (tested here; first fresh-session run still unproven).
 
-## Waiting for the human product owner
+## Owner decisions (answered 2026-12-06)
 
-See `project/DECISION_LOG.md`, entries marked AWAITING:
-- **BASELINE-001** — accept 134 known spec gaps (and the fixes behind them: AC priorities, the 25 requirements without AC).
-- **P-1 / D9(b)** — clean-file auto-reload rule; **UX-P-2** — single root per window.
-- **SEC-R1** — fine-grained bot token; **SEC-R1-PP** — turn on secret scanning + push protection; **SEC-R4** — CODEOWNERS on security modules.
-- **SEC-CTRL-001 B1/B2** — install agent controls at user/managed level (agents must not).
-- **TD-019** — CI Xcode 26.6 vs local 27.2; minimum OS label.
-- Delete branch `m0/identity-check`.
+All recorded in `project/DECISION_LOG.md`: BASELINE-001 accepted (temporary, shrink-only), P-1/D9(b) accepted, UX-P-2 accepted (one folder per window), TD-019 (Xcode 26.6, min macOS 26), SEC-R1 (fine-grained token), SEC-R1-PP (push protection on), SEC-R4 (CODEOWNERS for security modules), SEC-CTRL-002 (owner installs agent controls at user level), SEC-NOTES-001 (private companion repo), D-10 (no licence for now).
+
+**Owner actions still to do:** make the fine-grained bot token and revoke the classic one; turn on secret scanning + push protection; delete branch `m0/identity-check`; create the private security repo and add the bot.
 
 ## Not finished (next session, in order)
 
@@ -44,7 +40,7 @@ See `project/DECISION_LOG.md`, entries marked AWAITING:
 2. **Iniya:** new negative tests listed in M0-09R and M0-06d B3.
 3. **Karthik:** N-1…N-3; SPK-MD-03/04. **Nila + Kaviya:** whether `.saveAsPartOfOperation` is the default (N-1).
 4. **Aravind:** repeat SPK-TOOL-01 run (repeatability); then M0-17 Xcode project + `quality.yml` (adapt `execution/github-actions/MACOS_CI_WORKFLOW_TEMPLATE.yml`); C18 UI countersign; SPK-SHELL-01.
-5. D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
+5. Team: add security paths to CODEOWNERS (SEC-R4); prepare user-level agent-control files and steps (SEC-CTRL-002); push private notes to the companion repo once it exists; Kaviya proposes AC priorities (BASELINE-001). D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
 6. M0-10 (owner sets the ruleset; CODEOWNERS must exist on `main` before the required check).
 
 ## Notes
