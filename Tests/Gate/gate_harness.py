@@ -23,9 +23,18 @@ TIMEOUT = 120
 
 MARK = "# cov" + "ers: "  # assembled so this file never carries a literal marker line
 
-PROTECTED_GLOBS = ["spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
-                   "Tests/Fixtures/**", "implementation/QUALITY_GATE_DESIGN.md", "CLAUDE.md", ".claude/**",
-                   "CODEOWNERS", ".github/CODEOWNERS", ".gitattributes", ".gitmodules", ".gitignore"]
+PROTECTED_GLOBS = [  # the union list of the plan amendments (design s5, M0-09F, SEC-R4)
+    "product/**", "acceptance/**", "qa/**", "team/**", "automation/**", "architecture/**",
+    "**/*.entitlements", "**/Info.plist", "**/PrivacyInfo.xcprivacy", "**/Package.swift",
+    "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
+    "LICENSE*", "NOTICE*", "SECURITY.md",
+    "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
+    "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md",
+    "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".mcp.json",
+    "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig",
+    "Packages/AIOrchestration/**", "Packages/TerminalEngine/**", "Packages/WorkspaceAccess/**",
+    "Packages/DiagramEngine/Sources/SVGSanitizer/**", "*Sanitiz*", "*Keychain*", "*Credential*",
+    "Tests/Security/**"]
 
 
 def scrubbed_env(*drop):
@@ -86,7 +95,7 @@ def sample_test_source():
 
 
 def codeowners_text(skip=()):
-    return "".join(f"{g} @human-owner\n" for g in PROTECTED_GLOBS if g not in skip)
+    return "".join(f"{g} @rmaheedharan\n" for g in PROTECTED_GLOBS if g not in skip)
 
 
 class Sandbox:

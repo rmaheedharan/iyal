@@ -569,7 +569,7 @@ class Run:
             uncovered = static_checks.codeowners_coverage(self.root)
             evidence = [f"protected path changed: {p}" for p in prot]
             if uncovered:
-                msg = (f"CODEOWNERS is missing or does not cover {len(uncovered)} protected glob(s): "
+                msg = (f"CODEOWNERS problem(s) ({len(uncovered)}): missing coverage, catch-all rule or non-human owner: "
                        f"{', '.join(uncovered[:6])}")
                 if self.mode == "pr":
                     # M0-09R G-8: until CODEOWNERS covers every protected glob, pr mode blocks.

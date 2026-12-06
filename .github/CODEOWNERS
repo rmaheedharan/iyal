@@ -1,0 +1,65 @@
+# IYAL code owners. Owner review is required only for these paths (REVIEW-001, SEC-R4).
+# Must match tooling/spec/static_checks.py PROTECTED_GLOBS; the gate checks this (S-PP-002).
+# Never add a catch-all "*" rule. Last matching rule wins: never add a later rule for
+# these paths with no owner or another owner. Owners are humans only, never the bot.
+
+# Requirements and acceptance criteria
+/product/ @rmaheedharan
+/acceptance/ @rmaheedharan
+/qa/ @rmaheedharan
+
+# Spec catalogue, quality gate, hooks and the gate's own tests and fixtures
+/spec/ @rmaheedharan
+/scripts/ @rmaheedharan
+/tooling/ @rmaheedharan
+/.githooks/ @rmaheedharan
+/Tests/Gate/ @rmaheedharan
+/Tests/Fixtures/Spec/ @rmaheedharan
+/Tests/Security/ @rmaheedharan
+/implementation/QUALITY_GATE_DESIGN.md @rmaheedharan
+
+# CI, secrets boundary, ruleset inputs, this file
+/.github/ @rmaheedharan
+/CODEOWNERS @rmaheedharan
+/docs/CODEOWNERS @rmaheedharan
+
+# Agent permissions and team governance
+/.claude/ @rmaheedharan
+**/.claude/ @rmaheedharan
+CLAUDE.md @rmaheedharan
+/.mcp.json @rmaheedharan
+/team/ @rmaheedharan
+/automation/ @rmaheedharan
+/architecture/ @rmaheedharan
+
+# Git plumbing that changes how content is diffed, filtered or ignored
+.gitattributes @rmaheedharan
+.gitignore @rmaheedharan
+/.gitmodules @rmaheedharan
+
+# Security and permission defaults
+*.entitlements @rmaheedharan
+Info.plist @rmaheedharan
+PrivacyInfo.xcprivacy @rmaheedharan
+*.xcconfig @rmaheedharan
+
+# Major dependency choices
+Package.swift @rmaheedharan
+Package.resolved @rmaheedharan
+package.json @rmaheedharan
+package-lock.json @rmaheedharan
+**/Vendor/ @rmaheedharan
+
+# Licence and security policy
+/LICENSE* @rmaheedharan
+/NOTICE* @rmaheedharan
+/SECURITY.md @rmaheedharan
+
+# SEC-R4: security-critical modules (AI orchestration, terminal, workspace/save, SVG sanitizer, credentials)
+/Packages/AIOrchestration/ @rmaheedharan
+/Packages/TerminalEngine/ @rmaheedharan
+/Packages/WorkspaceAccess/ @rmaheedharan
+/Packages/DiagramEngine/Sources/SVGSanitizer/ @rmaheedharan
+*Sanitiz* @rmaheedharan
+*Keychain* @rmaheedharan
+*Credential* @rmaheedharan

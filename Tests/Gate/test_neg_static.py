@@ -325,6 +325,31 @@ class TestProtectedPaths(GateCase):
         self.assertTrue(any(".githooks" in f["message"] or ".githooks" in f["ref"]
                             for f in p.report["findings"] if f["code"] == "S-PP-002"))
 
+    def _pr_with_codeowners(self, text):
+        sb = self.sandbox(codeowners=False, commit=False)
+        sb.write(".github/CODEOWNERS", text)
+        sb.commit_all()
+        return sb.run(["pr", "--base", "HEAD"])
+
+    def test_S_PP_002_catch_all_rule_fails(self):
+        self.assertPrBlocksOn(self._pr_with_codeowners(codeowners_text() + "* @rmaheedharan\n"), "S-PP-002")
+
+    def test_S_PP_002_catch_all_only_fails(self):
+        self.assertPrBlocksOn(self._pr_with_codeowners("* @rmaheedharan\n"), "S-PP-002")
+
+    def test_S_PP_002_bot_owner_fails(self):
+        self.assertPrBlocksOn(self._pr_with_codeowners(codeowners_text() + "/spec/ @mahee-agent\n"), "S-PP-002")
+
+    def test_S_PP_002_non_human_owner_only_fails(self):
+        self.assertPrBlocksOn(self._pr_with_codeowners(codeowners_text().replace("@rmaheedharan", "@mahee-agent")),
+                              "S-PP-002")
+
+    def test_S_PP_002_later_ownerless_line_removes_ownership(self):
+        self.assertPrBlocksOn(self._pr_with_codeowners(codeowners_text() + "/spec/tests.toml\n"), "S-PP-002")
+
+    def test_S_PP_002_human_owner_everywhere_has_no_finding(self):
+        self.assertNoCode(self._pr_with_codeowners(codeowners_text()), "S-PP-002")
+
     def test_S_PP_002_missing_codeowners_is_non_blocking_in_commit_mode(self):
         p = self.sandbox(codeowners=False).run(["commit"])
         self.assertEqual(p.returncode, 0, p.stderr)

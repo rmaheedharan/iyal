@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# `git merge` does not run pre-commit; without this hook a merge commit skips the gate.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec "$root/scripts/quality-gate" commit
