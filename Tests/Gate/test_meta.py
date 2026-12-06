@@ -59,9 +59,9 @@ class TestAssets(unittest.TestCase):
 
     def test_real_catalogue_counts(self):
         d = tomllib.loads((REPO / "spec/acceptance.toml").read_text())["criterion"]
-        self.assertEqual(sum(c["id"].startswith("AC-") for c in d), 92)
+        self.assertEqual(sum(c["id"].startswith("AC-") for c in d), 97)
         self.assertEqual(sum(c["id"].startswith("ENG-") for c in d), 26)
-        self.assertEqual(len({c["id"] for c in d}), 118)
+        self.assertEqual(len({c["id"] for c in d}), 123)
 
 
 if __name__ == "__main__":

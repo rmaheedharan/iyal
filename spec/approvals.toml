@@ -899,3 +899,48 @@ old = ""
 new = "P1"
 approved_by = "rmaheedharan"
 decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-NEW-001-AC-WORK-016"
+target_id = "AC-WORK-016"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-NEW-001"
+
+[[approval]]
+id = "APPR-AC-NEW-001-AC-TERM-016"
+target_id = "AC-TERM-016"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-NEW-001"
+
+[[approval]]
+id = "APPR-AC-NEW-001-AC-TERM-017"
+target_id = "AC-TERM-017"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-NEW-001"
+
+[[approval]]
+id = "APPR-AC-NEW-001-AC-TERM-018"
+target_id = "AC-TERM-018"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-NEW-001"
+
+[[approval]]
+id = "APPR-AC-NEW-001-AC-PORT-001"
+target_id = "AC-PORT-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-NEW-001"

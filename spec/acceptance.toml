@@ -1936,3 +1936,83 @@ decision_deps = []
 gate_profiles = ["release"]
 status = "planned"
 # NOTE: engineering criterion: no product requirement (charter/QE plan is the source); class 'I' used for CI/process checks, enum has no CI value
+
+[[criterion]]
+id = "AC-WORK-016"
+kind = "product"
+title = "Multiple documents open"
+requirement_ids = ["FR-WS-004"]  # AC-NEW-001 / AC-NEW-002
+priority = "P0"  # AC-NEW-001 (owner-approved 2026-12-06)
+domain = "WORK"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-016--multiple-documents-open", line = 312, line_end = 313 }
+text_sha256 = "5bc2dbad1ea543158bc8c8897e46ebda4f68c4a81484d88fe8251e683c64748b"
+automation = { class = "X", status = "planned" }
+environments = ["macos-hosted"]
+fixtures = []
+decision_deps = []
+gate_profiles = ["pr"]
+status = "planned"
+
+[[criterion]]
+id = "AC-TERM-016"
+kind = "product"
+title = "No silent change to shell startup files"
+requirement_ids = ["TSEC-007"]  # AC-NEW-001 / AC-NEW-002
+priority = "P0"  # AC-NEW-001 (owner-approved 2026-12-06)
+domain = "TERM"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-016--no-silent-change-to-shell-startup-files", line = 315, line_end = 316 }
+text_sha256 = "9f1f63eb5acfb6c549620f95476b948602c63f0f5923fb04298fe55c7bfd11ae"
+automation = { class = "X", status = "planned" }
+environments = ["macos-hosted"]
+fixtures = []
+decision_deps = []
+gate_profiles = ["pr"]
+status = "planned"
+
+[[criterion]]
+id = "AC-TERM-017"
+kind = "product"
+title = "Terminal is clearly not the AI assistant"
+requirement_ids = ["FR-TERM-007"]  # AC-NEW-001 / AC-NEW-002
+priority = "P0"  # AC-NEW-001 (owner-approved 2026-12-06)
+domain = "TERM"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-017--terminal-is-clearly-not-the-ai-assistant", line = 318, line_end = 319 }
+text_sha256 = "c27a5b0e1b6288ac73e0aa2d0706ef961503c88b6cd28e05a6c1f27757dec5be"
+automation = { class = "X", status = "planned" }
+environments = ["macos-hosted"]
+fixtures = []
+decision_deps = []
+gate_profiles = ["pr"]
+status = "planned"
+
+[[criterion]]
+id = "AC-TERM-018"
+kind = "product"
+title = "Terminal profiles are treated as executable content"
+requirement_ids = ["TSEC-006"]  # AC-NEW-001 / AC-NEW-002
+priority = "P0"  # AC-NEW-001 (owner-approved 2026-12-06)
+domain = "TERM"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-018--terminal-profiles-are-treated-as-executable-content", line = 321, line_end = 322 }
+text_sha256 = "4a71f6a351d1cb023c10294c0b4c020df3fcf468e3a417332bb52ceb19a2ae31"
+automation = { class = "X", status = "planned" }
+environments = ["macos-hosted"]
+fixtures = []
+decision_deps = []
+gate_profiles = ["pr"]
+status = "planned"
+
+[[criterion]]
+id = "AC-PORT-001"
+kind = "product"
+title = "No app metadata in user Markdown"
+requirement_ids = ["PORT-003"]  # AC-NEW-001 / AC-NEW-002
+priority = "P0"  # AC-NEW-001 (owner-approved 2026-12-06)
+domain = "PORT"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-port-001--no-app-metadata-in-user-markdown", line = 324, line_end = 325 }
+text_sha256 = "f907d347f416e29fac882f512591e9352a5b1c957e2ff908fa5c0a7b1bcc5487"
+automation = { class = "I", status = "planned" }
+environments = ["linux-portable", "macos-hosted"]
+fixtures = []
+decision_deps = []
+gate_profiles = ["pr"]
+status = "planned"

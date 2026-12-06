@@ -6,174 +6,144 @@
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-001"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-002"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-003"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-004"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-005"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-006"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-007"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-002"
 ref = "ENG-TEAM-008"
-reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-ENG: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
-decision_ref = "BASELINE-001"
-
-[[known]]
-code = "V-REQ-001"
-ref = "FR-WS-004"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-A-E: draft AC in implementation/audit/M0-24-DRAFT-ACS.md, awaiting owner wording approval."
+reason = "Engineering/governance criterion has no product requirement; owner to decide mapping or a governance requirement (M0-14, Iniya). REQGAP-004: owner approved GOV-TEAM-001; blocked until the requirement-ID pattern accepts GOV (tooling/spec/catalog.py, Karthik)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-WS-006"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: write the AC before M1 starts."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: write the AC before M1 starts."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-WS-008"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: deferred to M7; write the AC at M7 planning."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: deferred to M7; write the AC at M7 planning."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-WS-009"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: P2 deferred, not on the roadmap; no AC until scheduled."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: P2 deferred, not on the roadmap; no AC until scheduled."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-DOC-006"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: write the AC before M2 starts (after the editor decision TD-003/TD-004)."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: write the AC before M2 starts (after the editor decision TD-003/TD-004)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-DOC-008"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: write the AC before M2 starts (after the editor decision TD-003/TD-004)."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: write the AC before M2 starts (after the editor decision TD-003/TD-004)."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-DOC-009"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: P2 deferred, not on the roadmap; no AC until scheduled."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: P2 deferred, not on the roadmap; no AC until scheduled."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-DIAG-004"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: deferred with the other diagram work (M3 Mermaid diagrams); write the AC at M3 planning."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: deferred with the other diagram work (M3 Mermaid diagrams); M3 confirmed by the owner (REQGAP-005); write the AC at M3 planning."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-DIAG-008"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: P2 deferred, not on the roadmap; no AC until scheduled."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: P2 deferred, not on the roadmap; no AC until scheduled."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-AI-007"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: deferred to M5; write the AC at M5 planning."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: deferred to M5; write the AC at M5 planning."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-AI-008"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: deferred to M5; write the AC at M5 planning."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: deferred to M5; write the AC at M5 planning."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-AI-009"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: deferred to M5; write the AC at M5 planning."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: deferred to M5; write the AC at M5 planning."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-AI-010"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: P2 deferred, not on the roadmap; no AC until scheduled."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: P2 deferred, not on the roadmap; no AC until scheduled."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-EXP-005"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: deferred to M7; write the AC at M7 planning."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: deferred to M7; write the AC at M7 planning."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-EXP-006"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: P2 deferred, not on the roadmap; no AC until scheduled."
-decision_ref = "BASELINE-001"
-
-[[known]]
-code = "V-REQ-001"
-ref = "FR-TERM-007"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-A-E: draft AC in implementation/audit/M0-24-DRAFT-ACS.md, awaiting owner wording approval."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: P2 deferred, not on the roadmap; no AC until scheduled."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "FR-TERM-013"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: P2 deferred, not on the roadmap; no AC until scheduled."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: P2 deferred, not on the roadmap; no AC until scheduled."
 decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
 ref = "PERF-001"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-B-D-G: threshold to be set from M1 evidence (SPK); then write the AC."
-decision_ref = "BASELINE-001"
-
-[[known]]
-code = "V-REQ-001"
-ref = "PORT-003"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-A-E: draft AC in implementation/audit/M0-24-DRAFT-ACS.md, awaiting owner wording approval."
-decision_ref = "BASELINE-001"
-
-[[known]]
-code = "V-REQ-001"
-ref = "TSEC-006"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-A-E: draft AC in implementation/audit/M0-24-DRAFT-ACS.md, awaiting owner wording approval."
-decision_ref = "BASELINE-001"
-
-[[known]]
-code = "V-REQ-001"
-ref = "TSEC-007"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-A-E: draft AC in implementation/audit/M0-24-DRAFT-ACS.md, awaiting owner wording approval."
+reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: threshold to be set from M1 evidence (SPK); then write the AC."
 decision_ref = "BASELINE-001"
 

@@ -305,3 +305,21 @@ Given a repository with no application-specific `.gitignore` entries, when all s
 
 ### AC-WORK-015 — App lifecycle independence
 Given the app is upgraded, reinstalled, or its derived cache is cleared, then workspace documents and assets remain intact and usable as ordinary files without the application.
+
+
+## M. Additional criteria (AC-NEW-001, AC-NEW-002; owner-approved 2026-12-06)
+
+### AC-WORK-016 — Multiple documents open
+Given a workspace with three Markdown files, when the user opens all three, then each is open at the same time in its own tab (or an equivalent native view), the user can switch between them by mouse and by keyboard shortcut, and each keeps its own unsaved edits, selection and undo history. Closing one leaves the other two unchanged; closing a document with unsaved edits asks first.
+
+### AC-TERM-016 — No silent change to shell startup files
+Given a test home folder with `.zshrc`, `.zprofile`, `.bashrc` and `.zshenv`, when the user starts, uses and quits the terminal (including with the default and a custom profile), then the checksums of these files and of other global shell configuration are unchanged. Any needed change is shown to the user and applied only after the user confirms.
+
+### AC-TERM-017 — Terminal is clearly not the AI assistant
+Given the terminal panel and the AI assistant panel are both visible, when the user looks at each, then the terminal shows a terminal label and shell/process identity (shell name, working folder), and the assistant shows an assistant label. The two never share one input field or one transcript. A command typed in the terminal is never sent to the AI provider, and an assistant message is never run in the shell, unless the user takes an explicit, visible action.
+
+### AC-TERM-018 — Terminal profiles are treated as executable content
+Given a workspace that contains a terminal profile or startup script, when the user opens the workspace, then the profile and script do not run. Before the first run the app shows the exact command, the working folder and the environment changes, and asks the user to confirm. If the profile or script changes later, it asks again.
+
+### AC-PORT-001 — No app metadata in user Markdown
+Given a Markdown document created or edited in IYAL, when it is saved, then the file has no app-specific front matter, comment, marker or hidden field that the user did not add. The only differences from the input are the user's own edits. If a feature needs to store metadata in the file, it must be an explicit user action that is shown to the user.

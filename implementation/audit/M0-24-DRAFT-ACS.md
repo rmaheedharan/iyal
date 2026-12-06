@@ -1,8 +1,8 @@
-# M0-24 Draft acceptance criteria (REQGAP-A-E)
+# M0-24 Draft acceptance criteria (REQGAP-001)
 
 **Status: PROPOSED — HUMAN APPROVAL REQUIRED**
 **Authors:** Kaviya (draft), with Iniya's test approach. Date: 2026-12-06.
-The owner accepted REQGAP-A-E: draft P0 criteria now. The wording below is NOT approved. Nothing here is in `spec/acceptance.toml`, and no requirement or existing criterion changes. If the owner approves the wording, the criteria go into `acceptance/ACCEPTANCE_SPECIFICATION.md` first, then into the catalogue (with hashes and approvals).
+The owner accepted REQGAP-001: draft P0 criteria now. The wording below is NOT approved. Nothing here is in `spec/acceptance.toml`, and no requirement or existing criterion changes. If the owner approves the wording, the criteria go into `acceptance/ACCEPTANCE_SPECIFICATION.md` first, then into the catalogue (with hashes and approvals).
 
 Proposed IDs follow the existing pattern. All five are proposed as P0. PORT-003, TSEC-006 and TSEC-007 have no stated priority in the PRD, so P0 for them is my judgement (product invariants and security defaults) and needs the owner's approval too.
 

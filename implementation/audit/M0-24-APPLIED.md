@@ -30,3 +30,7 @@ The 25 V-REQ-001 and 9 V-REQ-002 gaps need separate owner decisions (proposal se
 - REQGAP-B-D-G: kept as known gaps (as the owner said). Reasons in `spec/baseline.toml` now name the decision and the target milestone. `decision_ref` stays BASELINE-001, because a new decision_ref must already be ACCEPTED in `spec/decisions.toml` at the base. The `[[deferral]]` entry in `waivers.toml` would also work, but it removes the gap from the known-gap count.
 - REQGAP-A-E: draft wording only, in `M0-24-DRAFT-ACS.md`. Nothing added to `acceptance.toml`.
 - Baseline: 34 -> 29 (20 V-REQ-001 and 9 V-REQ-002 minus ENG-GHA-008 = 8 left).
+
+## Part 3: new criteria (AC-NEW-001, AC-NEW-002; owner ACCEPTED 2026-12-06)
+The 5 approved drafts are now criteria, P0, status planned, in section M of `acceptance/ACCEPTANCE_SPECIFICATION.md` and in `spec/acceptance.toml` (hashes from `hash_acceptance.py`). IDs fixed by AC-NEW-002 because the draft IDs clashed with existing criteria: AC-WORK-016 (FR-WS-004), AC-TERM-017 (FR-TERM-007), AC-TERM-018 (TSEC-006), AC-TERM-016 (TSEC-007), AC-PORT-001 (PORT-003). Five `priority` approvals cite AC-NEW-001. Baseline 29 -> 24. Baseline reasons now use the renamed decision IDs REQGAP-001, 002, 004, 005. GOV-TEAM-001 still waits for the `GOV` prefix in the ID pattern.
+(The draft doc `M0-24-DRAFT-ACS.md` keeps its original draft IDs in headings; the table above is the final mapping.)
