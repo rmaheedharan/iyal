@@ -6,7 +6,7 @@
 import re
 import unittest
 
-from gate_harness import GateCase, line_hash, q, sha_text
+from gate_harness import ApprovalCase, GateCase, line_hash, q, sha_text
 
 DECISIONS_ACCEPTED = '[[decision]]\nid = "D-97"\nstatus = "ACCEPTED"\ntitle = "baseline"\n'
 DECISIONS_PROPOSED = '[[decision]]\nid = "D-97"\nstatus = "PROPOSED"\ntitle = "baseline"\n'
@@ -203,7 +203,7 @@ class TestG2DecisionRef(GateCase):
         self.assertBlock(self._sb(None).run(["spec"]), 10, "V-GATE-007")
 
 
-class TestG3Approval(GateCase):
+class TestG3Approval(ApprovalCase):
     def _changed(self):
         sb = self.sandbox()
         old, new = change_wording(sb)
@@ -295,7 +295,7 @@ def pri_approval(old, new, target="AC-DOC-002", n=1):
             f'old = {q(old)}\nnew = {q(new)}\napproved_by = "rmaheedharan"\ndecision_log_ref = "D-96"\n\n')
 
 
-class TestPriorityBelowRequirementApproval(GateCase):
+class TestPriorityBelowRequirementApproval(ApprovalCase):
     def _sb(self, approval_text):
         sb = self.sandbox(commit=False)
         set_priority(sb, "AC-DOC-002", "P2")  # linked requirement FR-DOC-002 is P1
@@ -341,7 +341,7 @@ def priority_change_approval(old, new, n=7):
             f'old = {q(old)}\nnew = {q(new)}\napproved_by = "rmaheedharan"\ndecision_log_ref = "D-96"\n\n')
 
 
-class TestPriorityChangeApprovalIsSingleUse(GateCase):
+class TestPriorityChangeApprovalIsSingleUse(ApprovalCase):
     def test_priority_change_with_new_approval_is_allowed(self):
         sb = self.sandbox()
         set_priority(sb, "AC-DOC-002", "P0")
