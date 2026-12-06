@@ -23,3 +23,10 @@ None. All 100 criteria matched the baseline entries one to one.
 
 ## Still open
 The 25 V-REQ-001 and 9 V-REQ-002 gaps need separate owner decisions (proposal sections 4 and 5).
+
+## Part 2: REQGAP decisions (owner ACCEPTED 2026-12-06)
+- REQGAP-F (links only): AC-UX-004 += A11Y-006, A11Y-004; AC-UX-006 += A11Y-004; AC-REL-004 += QM-001, QM-008; AC-REL-001 += QM-001 (the first-use journey in `qa/ACCEPTANCE_TESTS.md` is not a criterion, so the closest criterion is clean install). The gate does not guard `requirement_ids`, so no approval entry was needed. 4 V-REQ-001 baseline entries removed.
+- REQGAP-ENG: ENG-GHA-008 now links REL-GATE-001 (1 V-REQ-002 entry removed). GOV-TEAM-001 and the ENG-TEAM-001..008 links are NOT done: `REQ_ID_RE` in `tooling/spec/catalog.py` does not accept a `GOV` prefix (V-ID-002 would fire). Waiting for Karthik's regex change.
+- REQGAP-B-D-G: kept as known gaps (as the owner said). Reasons in `spec/baseline.toml` now name the decision and the target milestone. `decision_ref` stays BASELINE-001, because a new decision_ref must already be ACCEPTED in `spec/decisions.toml` at the base. The `[[deferral]]` entry in `waivers.toml` would also work, but it removes the gap from the known-gap count.
+- REQGAP-A-E: draft wording only, in `M0-24-DRAFT-ACS.md`. Nothing added to `acceptance.toml`.
+- Baseline: 34 -> 29 (20 V-REQ-001 and 9 V-REQ-002 minus ENG-GHA-008 = 8 left).

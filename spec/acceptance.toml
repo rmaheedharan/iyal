@@ -827,7 +827,7 @@ status = "planned"
 id = "AC-UX-004"
 kind = "product"
 title = "Appearance"
-requirement_ids = ["A11Y-005"]  # Kaviya crosswalk
+requirement_ids = ["A11Y-005", "A11Y-006", "A11Y-004"]  # Kaviya crosswalk
 priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-004--appearance", line = 175, line_end = 176 }
@@ -862,7 +862,7 @@ status = "planned"
 id = "AC-UX-006"
 kind = "product"
 title = "Window resizing"
-requirement_ids = ["UXR-001"]  # Kaviya crosswalk
+requirement_ids = ["UXR-001", "A11Y-004"]  # Kaviya crosswalk
 priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-006--window-resizing", line = 181, line_end = 182 }
@@ -1060,7 +1060,7 @@ status = "planned"
 id = "AC-REL-001"
 kind = "product"
 title = "Clean install"
-requirement_ids = ["REL-GATE-001"]  # Kaviya crosswalk
+requirement_ids = ["REL-GATE-001", "QM-001"]  # Kaviya crosswalk
 priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "REL"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-rel-001--clean-install", line = 223, line_end = 224 }
@@ -1112,7 +1112,7 @@ status = "planned"
 id = "AC-REL-004"
 kind = "product"
 title = "Release evidence"
-requirement_ids = ["REL-GATE-001"]  # Kaviya crosswalk
+requirement_ids = ["REL-GATE-001", "QM-001", "QM-008"]  # Kaviya crosswalk
 priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "REL"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-rel-004--release-evidence", line = 232, line_end = 233 }
@@ -1924,7 +1924,7 @@ status = "planned"
 id = "ENG-GHA-008"
 kind = "engineering"
 title = "Cost is monitored and high-cost suites are scheduled/manual where appropriate"
-requirement_ids = []  # Iniya mapping; none (governance/process criterion)
+requirement_ids = ["REL-GATE-001"]  # Iniya mapping; REQGAP-ENG (owner-approved 2026-12-06)
 priority = "P2"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-008", line = 150, line_end = 150 }
