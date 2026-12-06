@@ -171,6 +171,8 @@ jobs:
             xcrun xcresulttool get test-results summary --path "$b" > "$RUNNER_TEMP/xcresult-summary.json"
             xcrun xcresulttool get test-results tests --path "$b" > "$RUNNER_TEMP/xcresult-tests.json"
             cat "$RUNNER_TEMP/xcresult-summary.json"
+            echo "== xcresult-tests.json"
+            cat "$RUNNER_TEMP/xcresult-tests.json"
             python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); p=s.get("passedTests",0); k=s.get("skippedTests",0); f=s.get("failedTests",0); print("passed=%d skipped=%d failed=%d" % (p,k,f)); sys.exit(0 if (p>0 and k==0 and f==0) else "xcresult counts not acceptable")' "$RUNNER_TEMP/xcresult-summary.json"
           done
           [ "$found" = 1 ] || { echo "::error::no xcresult produced"; exit 1; }
