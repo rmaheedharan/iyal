@@ -142,3 +142,13 @@ Aravind's confirmations adopted: `DiskRelation` split; `.reset` without BlockID 
 - §10: single permitted blocking exception = `StateStore.flush()` on MainActor, bounded (R-3).
 - §11: termination via `.terminateLater` (R-4).
 - §12: termination test added (R-4); version-collision-after-reopen test (R-5); reference-label gate test on the production parser (SPK-MD finding).
+
+## Contract clarification N-2 (from M0-09R re-review): where the blocking flush is allowed
+
+Clarifies R-3 and C8-3. This does not add a new exception.
+
+- `StateStore.flush()` is synchronous and bounded (at most 500 ms, proposed). It may block the MainActor **only on the termination path**: inside the final step of the R-4 drain, after the async drain has finished or timed out, just before `reply(toApplicationShouldTerminate: true)`. At that point no more UI work is needed.
+- Every other flush (workspace close, window close, periodic checkpoints, "save state now") must be asynchronous: `await store.flushAsync()` or a hop to the store's own serial queue. They must never block the MainActor.
+- So the C18 §10 exception reads: "one blocking call, `StateStore.flush()`, allowed only from the termination step of the R-4 drain." Reviewers should flag any other call site of the blocking `flush()` on the MainActor.
+- Test to add (Mac runner): a call-site check that the blocking `flush()` is reachable from the termination handler only, plus a termination test where the flush hits its timeout and the reply is still sent.
+- Status: proposal text for Arul and Aravind to confirm. Not yet an accepted decision.

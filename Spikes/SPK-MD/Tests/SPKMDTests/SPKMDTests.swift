@@ -121,6 +121,28 @@ func kinds(_ d: SourceDocument) -> [BlockKind] { d.blocks.map(\.kind) }
         }
     }
 
+    // N-3: INV-5 must see item structure changes inside an edited list.
+    @Test func inv5_listItemChildrenCompared() {
+        let d = SourceDocument(bytes: b("- a\n- b\n- c\n"))
+        #expect(d.blocks.count == 1 && d.blocks[0].children.count == 3)
+        // Edit inside item 1 only (text): all other items stable.
+        let item1 = d.blocks[0].children[1]
+        let r = (item1.start + 2)..<(item1.start + 3)
+        let ok = d.replacing(r, with: b("B"))
+        #expect(reparseReport(old: d, blockIndex: 0, range: r, new: b("B"), result: ok).stable)
+        // Edit splits item 1 into two items: prefix and suffix items still stable.
+        let split = d.replacing(r, with: b("b\n- x"))
+        let rs = reparseReport(old: d, blockIndex: 0, range: r, new: b("b\n- x"), result: split)
+        #expect(split.blocks[0].children.count == 4)
+        #expect(rs.editedBlockChildrenStable)
+        // Hazard: replacing the item-1 marker region with something that changes item 0 (an
+        // indented continuation swallowed into item 0) must be flagged.
+        let rangeH = item1.start..<(item1.start + 2)
+        let hz = d.replacing(rangeH, with: b("  "))
+        let rh = reparseReport(old: d, blockIndex: 0, range: rangeH, new: b("  "), result: hz)
+        #expect(!rh.editedBlockChildrenStable, "item 0 absorbed the edited line; item structure changed")
+    }
+
     // VG-09: edits whose re-parse changes neighbours MUST be detected by the INV-5 check.
     @Test func vg09_hazardsAreDetected() {
         struct Case { let name: String; let src: String; let block: Int; let repl: String }

@@ -40,7 +40,13 @@ public struct ReparseReport: Sendable {
     public var blockCountExpected: Bool
     public var uneditedBlocksStable: Bool       // same kind + same bytes (hash)
     public var editedKindUnchanged: Bool
-    public var stable: Bool { outsideBytesIdentical && blockCountExpected && uneditedBlocksStable && editedKindUnchanged }
+    /// N-3: inside the edited block, children (list items) that the edit does not touch keep
+    /// kind, size and bytes (prefix items by index, suffix items counted from the end).
+    public var editedBlockChildrenStable: Bool = true
+    public var stable: Bool {
+        outsideBytesIdentical && blockCountExpected && uneditedBlocksStable && editedKindUnchanged
+            && editedBlockChildrenStable
+    }
 }
 
 /// `blockIndex` is the top-level block of `old` that `range` lies inside.
@@ -58,17 +64,45 @@ public func reparseReport(old: SourceDocument, blockIndex: Int, range: Range<Int
     let countOK = !expectSameCount || old.blocks.count == result.blocks.count
     var stable = true
     var kindOK = true
+    var childrenOK = true
     if old.blocks.count == result.blocks.count {
         for (i, ob) in old.blocks.enumerated() {
             let nb = result.blocks[i]
-            if i == blockIndex { kindOK = nb.kind == ob.kind; continue }
+            if i == blockIndex {
+                kindOK = nb.kind == ob.kind
+                if kindOK { childrenOK = childrenStable(old: ob, new: nb, range: range, delta: delta, a: a, c: c) }
+                continue
+            }
             let shift = i > blockIndex ? delta : 0
             if nb.kind != ob.kind || nb.start != ob.start + shift || nb.end != ob.end + shift
                 || fnv1a(a[ob.range]) != fnv1a(c[nb.range]) { stable = false; break }
         }
     } else { stable = false; kindOK = false }
     return ReparseReport(outsideBytesIdentical: outside, blockCountExpected: countOK,
-                         uneditedBlocksStable: stable, editedKindUnchanged: kindOK)
+                         uneditedBlocksStable: stable, editedKindUnchanged: kindOK,
+                         editedBlockChildrenStable: childrenOK)
+}
+
+/// Children of the edited block that the edit does not intersect must survive unchanged.
+func childrenStable(old ob: Span, new nb: Span, range: Range<Int>, delta: Int,
+                    a: [UInt8], c: [UInt8]) -> Bool {
+    if ob.children.isEmpty { return true }
+    let oc = ob.children, nc = nb.children
+    func touched(_ s: Span) -> Bool { s.start < max(range.upperBound, range.lowerBound + 1) && range.lowerBound < s.end }
+    func same(_ o: Span, _ n: Span, shift: Int) -> Bool {
+        o.kind == n.kind && n.start == o.start + shift && n.end == o.end + shift
+            && fnv1a(a[o.range]) == fnv1a(c[n.range]) && o.children.count == n.children.count
+    }
+    guard let first = oc.firstIndex(where: touched) else { return oc.count == nc.count }
+    let last = oc.lastIndex(where: touched) ?? first
+    if nc.count < first { return false }
+    for i in 0..<first where !same(oc[i], nc[i], shift: 0) { return false }
+    let tail = oc.count - 1 - last
+    if nc.count < first + tail { return false }
+    if tail > 0 {
+        for k in 1...tail where !same(oc[oc.count - k], nc[nc.count - k], shift: delta) { return false }
+    }
+    return true
 }
 
 /// Deterministic xorshift64* PRNG (seeded, reproducible).
