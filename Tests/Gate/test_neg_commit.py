@@ -118,6 +118,51 @@ class TestG5Catalogue(GateCase):
         sb.drop_all_test_files()
         self.assertBlock(sb.run(["unit"]), 14, "V-TST-006")
 
+    # ---- DECISION_LOG row rule: a decision counts only if ACCEPTED in decisions.toml at the base AND
+    # present as an ACCEPTED row in project/DECISION_LOG.md. Observed through the zero-tests bootstrap. ----
+    LOG_HEAD = "# Team Decision Log\n\n| ID | Decision | Status | Owner | Evidence / Notes |\n|---|---|---|---|---|\n"
+
+    def _zero_tests_with_log(self, log_text):
+        sb = self.sandbox(tests_toml=BOOTSTRAP + "# no tests\n")
+        sb.write("spec/decisions.toml", DECISIONS_ACCEPTED)
+        if log_text is not None:
+            sb.write("project/DECISION_LOG.md", log_text)
+        sb.drop_all_test_files()
+        return sb
+
+    def test_decision_accepted_in_toml_but_row_missing_from_log_is_not_accepted(self):
+        log = self.LOG_HEAD + "| D-2 | other | ACCEPTED | Human | n/a |\n"
+        self.assertBlock(self._zero_tests_with_log(log).run(["unit"]), 14, "V-TST-006")
+
+    def test_decision_accepted_in_toml_but_log_row_is_PROPOSED_is_not_accepted(self):
+        log = self.LOG_HEAD + "| D-1 | zero tests at bootstrap | PROPOSED | Human | n/a |\n"
+        self.assertBlock(self._zero_tests_with_log(log).run(["unit"]), 14, "V-TST-006")
+
+    def test_decision_accepted_in_toml_and_log_row_AWAITING_HUMAN_APPROVAL_is_not_accepted(self):
+        log = self.LOG_HEAD + "| D-1 | zero tests at bootstrap | AWAITING HUMAN APPROVAL | Human | n/a |\n"
+        self.assertBlock(self._zero_tests_with_log(log).run(["unit"]), 14, "V-TST-006")
+
+    def test_decision_accepted_in_toml_and_accepted_row_in_log_is_accepted(self):
+        log = self.LOG_HEAD + "| D-1 | zero tests at bootstrap | ACCEPTED | Human | n/a |\n"
+        self.assertAllow(self._zero_tests_with_log(log).run(["unit"]), not_codes=("V-TST-006",))
+
+    def test_decision_accepted_in_log_but_PROPOSED_in_toml_is_not_accepted(self):
+        sb = self.sandbox(tests_toml=BOOTSTRAP + "# no tests\n")
+        sb.write("spec/decisions.toml", DECISIONS_PROPOSED)
+        sb.write("project/DECISION_LOG.md", self.LOG_HEAD + "| D-1 | zero tests | ACCEPTED | Human | n/a |\n")
+        sb.drop_all_test_files()
+        self.assertBlock(sb.run(["unit"]), 14, "V-TST-006")
+
+    def test_decision_accepted_in_toml_only_at_head_not_at_base_is_not_accepted_even_with_log_row(self):
+        sb = self.sandbox(tests_toml=BOOTSTRAP + "# no tests\n", commit=False)
+        sb.write("spec/decisions.toml", DECISIONS_PROPOSED)
+        sb.write("project/DECISION_LOG.md", self.LOG_HEAD + "| D-1 | zero tests | ACCEPTED | Human | n/a |\n")
+        sb.drop_all_test_files()
+        base = sb.git("rev-parse", "HEAD").strip()
+        sb.write("spec/decisions.toml", DECISIONS_ACCEPTED)  # a change must not accept its own decision
+        sb.commit_all("self-accept")
+        self.assertBlock(sb.run(["unit", "--base", base]), 14, "V-TST-006")
+
     def test_unmapped_test_file_is_V_TST_007(self):
         sb = self.sandbox()
         sb.write("Tests/Sample/test_extra.py", PY_TEST_OK)
