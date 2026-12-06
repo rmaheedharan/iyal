@@ -441,7 +441,16 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             out.append(("S-WF-000", rel, "workflow content unreadable (fail closed)"))
             continue
         is_action = bool(ACTION_FILE_RE.match(rel))
-        text = decode_for_scan(raw)
+        try:
+            if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+                text = raw.decode("utf-16")
+            elif b"\0" in raw:
+                raise UnicodeDecodeError("utf-8", raw, 0, 1, "NUL byte")
+            else:
+                text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            out.append(("S-WF-000", rel, "workflow is not valid UTF-8; cannot lint"))
+            continue
         lines = [_normalize_keys(l) for l in text.replace("\r\n", "\n").split("\n")]
         text = "\n".join(lines)
         code = _code_lines(lines)
