@@ -32,6 +32,34 @@ private func firstLineContentEnd(_ bytes: [UInt8], _ s: Span) -> Int {
     return i
 }
 
+/// End of editable content on a line: excludes trailing hard-break markup (trailing spaces/tabs, or an
+/// odd run of backslashes before the line end) so a text edit can never drop a hard line break (MD-R1).
+private func trimHardBreak(_ bytes: [UInt8], from start: Int, to le: Int) -> Int {
+    var e = le
+    while e > start, isWS(bytes[e - 1]) { e -= 1 }
+    var k = e
+    while k > start, bytes[k - 1] == 0x5C { k -= 1 }
+    if (e - k) % 2 == 1 { e -= 1 }   // last backslash is a hard break, not an escaped one
+    return e
+}
+
+/// New text that would start a link reference definition or footnote definition: `[label]:` (MD-R2).
+/// The label table does not exist in this spike, so such text is rejected instead of silently
+/// changing the meaning of other paragraphs. Applies to the START of the content only.
+func startsLabelDefinition(_ t: [UInt8]) -> Bool {
+    var i = 0, sp = 0
+    while i < t.count, t[i] == 0x20, sp < 3 { i += 1; sp += 1 }
+    guard i < t.count, t[i] == 0x5B else { return false }
+    i += 1
+    var sawLabel = false
+    while i < t.count, t[i] != 0x5D {
+        if t[i] == 0x5B { return false }
+        if t[i] == 0x5C, i + 1 < t.count { i += 1 }
+        sawLabel = sawLabel || !isWS(t[i]); i += 1
+    }
+    return sawLabel && i + 1 < t.count && t[i] == 0x5D && t[i + 1] == 0x3A
+}
+
 /// Byte range of the editable first-line content of a block, or nil if the shape is unsupported.
 func contentRange(_ bytes: [UInt8], kind: BlockKind, span s: Span) -> Range<Int>? {
     let le = firstLineContentEnd(bytes, s)
@@ -65,10 +93,10 @@ func contentRange(_ bytes: [UInt8], kind: BlockKind, span s: Span) -> Range<Int>
         }
         guard i < le, isWS(bytes[i]) else { return nil }          // empty items unsupported
         while i < le, isWS(bytes[i]) { i += 1 }
-        return i..<le
+        return i..<max(i, trimHardBreak(bytes, from: i, to: le))
     case .paragraph:
         while i < le, isWS(bytes[i]) { i += 1 }
-        return i..<le
+        return i..<max(i, trimHardBreak(bytes, from: i, to: le))
     default: return nil
     }
 }
@@ -99,6 +127,10 @@ extension SourceDocument {
         guard restoring || !text.contains(0x00) else { return .rejected("text contains NUL") }
         guard let r = contentRange(bytes, kind: kind, span: target) else { return .rejected("unsupported block shape") }
         let old = Array(bytes[r])
+        if !restoring, kind != .atxHeading {
+            if startsLabelDefinition(text) { return .rejected("text would start a link reference/footnote definition") }
+            if startsLabelDefinition(old) { return .rejected("block is a link reference/footnote definition (label table not modelled)") }
+        }
         // The emitter regenerates the edited block only: prefix + new content + suffix.
         let newBlock = Array(bytes[target.start..<r.lowerBound]) + text + Array(bytes[r.upperBound..<target.end])
         let doc = replacing(target.start..<target.end, with: newBlock)

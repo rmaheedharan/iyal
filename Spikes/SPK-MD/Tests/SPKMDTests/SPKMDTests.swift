@@ -206,6 +206,9 @@ func kinds(_ d: SourceDocument) -> [BlockKind] { d.blocks.map(\.kind) }
 
 // MARK: - SPK-MD-03 (typed intents, locality, inverse, minimal diff) and SPK-MD-04 (robustness)
 
+/// Real `git diff --no-index --text -U0`, counting + and - lines after the first hunk header.
+/// (`--numstat` prints "- -" for any file with a NUL even with --text, so it cannot be used for the
+/// NUL fixture.) nil = git failed, output unparseable or reported as binary (never a vacuous (0,0)). (0,0) is returned only when git exits 0 AND the bytes are identical.
 func gitNumstat(_ a: [UInt8], _ c: [UInt8]) -> (added: Int, deleted: Int)? {
     let dir = NSTemporaryDirectory() + "spkmd-\(UInt64.random(in: 0...UInt64.max))"
     try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -214,16 +217,28 @@ func gitNumstat(_ a: [UInt8], _ c: [UInt8]) -> (added: Int, deleted: Int)? {
     FileManager.default.createFile(atPath: dir + "/b.md", contents: Data(c))
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    p.arguments = ["git", "diff", "--no-index", "--numstat", "--no-renames", "a.md", "b.md"]
+    p.arguments = ["git", "diff", "--no-index", "--text", "-U0", "--no-renames", "a.md", "b.md"]
     p.currentDirectoryURL = URL(fileURLWithPath: dir)
+    var env = ProcessInfo.processInfo.environment
+    for k in env.keys where k.hasPrefix("GIT_DIR") || k.hasPrefix("GIT_WORK_TREE") || k.hasPrefix("GIT_INDEX") { env[k] = nil }
+    env["GIT_CONFIG_GLOBAL"] = "/dev/null"; env["GIT_CONFIG_NOSYSTEM"] = "1"
+    p.environment = env
     let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
     guard (try? p.run()) != nil else { return nil }
     let data = out.fileHandleForReading.readDataToEndOfFile()
     p.waitUntilExit()
-    let line = String(decoding: data, as: UTF8.self).split(separator: "\n").first ?? ""
-    let f = line.split(whereSeparator: { $0 == "\t" })
-    guard f.count >= 2, let ad = Int(f[0]), let de = Int(f[1]) else { return (0, 0) }
-    return (ad, de)
+    let text = String(decoding: data, as: UTF8.self)
+    if p.terminationStatus == 0 { return a == c && text.isEmpty ? (0, 0) : nil }
+    guard p.terminationStatus == 1 else { return nil }
+    guard !text.contains("Binary files"), text.hasPrefix("diff --git") else { return nil }
+    var added = 0, deleted = 0, inHunk = false
+    for line in data.split(separator: 0x0A, omittingEmptySubsequences: false) {
+        if line.starts(with: Array("@@ ".utf8)) { inHunk = true; continue }
+        guard inHunk, let first = line.first else { continue }
+        if first == 0x2B { added += 1 } else if first == 0x2D { deleted += 1 }
+    }
+    guard inHunk, added + deleted > 0 else { return nil }
+    return (added, deleted)
 }
 
 @Suite struct Intents {
@@ -263,10 +278,11 @@ func gitNumstat(_ a: [UInt8], _ c: [UInt8]) -> (added: Int, deleted: Int)? {
                     case .applied(let back): if back.document.bytes == f.bytes { inverseOK += 1 }
                     case .rejected(let why): unreadableInverse += 1; print("INVERSE REJECTED \(f.name) \(it): \(why) old=\(String(decoding: Array(f.bytes[a.oldRange]), as: UTF8.self).debugDescription)")
                     }
-                    if applied % 8 == 0, let n = gitNumstat(f.bytes, c) {
-                        gitChecked += 1
-                        if n.added <= 1 && n.deleted <= 1 { gitOK += 1 } else { Issue.record("INV-4 \(f.name): +\(n.added) -\(n.deleted)") }
-                    }
+                    gitChecked += 1
+                    if let n = gitNumstat(f.bytes, c) {
+                        if n.added <= 1 && n.deleted <= 1 && (n.added + n.deleted > 0) { gitOK += 1 }
+                        else { Issue.record("INV-4 \(f.name): +\(n.added) -\(n.deleted)") }
+                    } else { Issue.record("INV-4 \(f.name): git numstat unusable (binary/unparseable/failed): fail, not skip") }
                 }
             }
         }
@@ -275,7 +291,52 @@ func gitNumstat(_ a: [UInt8], _ c: [UInt8]) -> (added: Int, deleted: Int)? {
         #expect(outsideOK == applied)
         #expect(inverseOK == applied)
         #expect(unreadableInverse == 0)
-        #expect(gitChecked > 10 && gitOK == gitChecked)
+        #expect(gitChecked == applied && gitOK == gitChecked)
+    }
+
+    // MD-R1: hard line breaks survive text edits.
+    @Test func hardBreaksPreserved() {
+        func para(_ src: String, _ t: String) -> String? {
+            let d = SourceDocument(bytes: b(src))
+            guard let bi = d.blocks.firstIndex(where: { $0.kind == .paragraph }),
+                  case .applied(let a) = d.apply(.setParagraphText(block: bi, text: b(t))) else { return nil }
+            return String(decoding: a.document.bytes, as: UTF8.self)
+        }
+        #expect(para("first  \nsecond\n", "new") == "new  \nsecond\n")
+        #expect(para("first\\\nsecond\n", "new") == "new\\\nsecond\n")
+        #expect(para("a\\\\\nb\n", "new") == "new\nb\n")                 // two backslashes = escaped, no hard break: content, replaced
+        #expect(para("first \t \nsecond\n", "new") == "new \t \nsecond\n")
+        let li = SourceDocument(bytes: b("- first\\\n  second\n"))
+        guard case .applied(let a) = li.apply(.setListItemText(block: 0, item: 0, text: b("new"))) else { Issue.record("rejected"); return }
+        #expect(String(decoding: a.document.bytes, as: UTF8.self) == "- new\\\n  second\n")
+        // New text that ends with break markup cannot be read back: rejected, not silently altered.
+        #expect(para("first\nsecond\n", "new  ") == nil)
+        #expect(para("first\nsecond\n", "new\\") == nil)
+        // inverse restores the break
+        if case .applied(let u) = a.undo() { #expect(u.document.bytes == li.bytes) } else { Issue.record("undo rejected") }
+    }
+
+    // MD-R2: text that would become a link reference / footnote definition is rejected.
+    @Test func labelDefinitionTextRejected() {
+        let d = SourceDocument(bytes: b("para\n\nSee [a].\n\n- item\n\n[a]: /x\n"))
+        func rej(_ i: Intent) -> Bool { if case .rejected = d.apply(i) { return true } else { return false } }
+        #expect(rej(.setParagraphText(block: 0, text: b("[a]: /evil"))))
+        #expect(rej(.setParagraphText(block: 0, text: b("  [^n]: note"))))
+        #expect(rej(.setListItemText(block: 4, item: 0, text: b("[b]: /evil"))))
+        let last = d.blocks.lastIndex { $0.kind == .paragraph }!
+        #expect(rej(.setParagraphText(block: last, text: b("plain"))))        // editing an existing definition
+        #expect(!rej(.setParagraphText(block: 0, text: b("see [a] and [b]: later"))))
+        #expect(!rej(.setParagraphText(block: 0, text: b("[a] text"))))
+        // inverse of an applied edit is never blocked by this rule
+        #expect(startsLabelDefinition(b("[a]: /x")) && !startsLabelDefinition(b("[a] x")) && !startsLabelDefinition(b("[]: x")))
+    }
+
+    // MD-R3: git numstat helper never passes vacuously.
+    @Test func numstatNeverVacuous() {
+        #expect(gitNumstat(b("a\nb\n"), b("a\nB\n")).map { $0.added == 1 && $0.deleted == 1 } == true)
+        #expect(gitNumstat(b("same\n"), b("same\n")).map { $0.added == 0 && $0.deleted == 0 } == true)
+        let nul = gitNumstat([0x61, 0, 0x62, 0x0A], [0x78, 0, 0x79, 0x0A, 0x6D, 0x0A])   // NUL files are diffed as text
+        #expect(nul.map { $0.added == 2 && $0.deleted == 1 } == true)
     }
 
     @Test func unsafeTextIsRejected() {
