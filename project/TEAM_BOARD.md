@@ -5,7 +5,7 @@
 **Baseline:** Product handoff as committed at `6a7e07a`. The baseline version is disputed (v0.5, v0.7, v0.9 and v1.0 are all cited); see D-02.
 **Current milestone:** M0 — Implementation readiness and architecture spikes
 **Last updated:** 2026-12-06
-**Board status:** **The readiness audit is complete. The team is stopped at the M0 approval checkpoint**, awaiting the product owner's answers to Tier A decisions D-01…D-08.
+**Board status:** M0 Wave 0 work is in progress (cloud). Tier A was answered. The latest update is the last section of this file.
 
 ## Team roster (session of 2026-12-06)
 
@@ -104,3 +104,23 @@ The product owner has answered Tier A. The details are in `project/DECISION_LOG.
 - Wave 0 spikes: SPK-MD, SPK-AI-01, SPK-SVG-01 threat model
 - M0-18 fixtures
 - Then SPK-TOOL-01 on the `macos-26` runner, followed by M0-17 to create the Xcode project
+
+## Update — M0 Wave 0 (cloud session, 2026-12-05/06)
+
+All seven named teammates ran as background agents in a cloud session, each in its own Git worktree. They have all finished; none is running now.
+
+| Task ID | Task | Owner | Status | Branch / commit | Evidence |
+|---|---|---|---|---|---|
+| M0-14 | Requirement catalogue `spec/requirements.toml` (115) | Kaviya | DONE (in gate branch) | `m0/quality-gate` 577821d | `spec/README.md`, `spec/crosswalk-ac-to-req.md` |
+| M0-14 | Acceptance catalogue `spec/acceptance.toml` (92 AC + 26 ENG) | Iniya | DONE (in gate branch) | `m0/quality-gate` 577821d | `spec/README-acceptance-hash.md` |
+| M0-09 | Canonical quality gate (bootstrap, D-03) | Arul | **CHANGES REQUIRED** (G-1, B1 fixed; G-2…G-11, B2…B5 open) | `m0/quality-gate` 7069514 | `implementation/audit/M0-09R-…`, `M0-06d-…` |
+| M0-09T | Gate black-box tests (43, linux-portable) | Iniya | DONE for `spec`; new negative tests requested (Vignesh, Yazhini B3) | `m0/quality-gate` | `Tests/Gate/` — 43 OK |
+| M0-23 | D9(b)/D10 product answers | Kaviya | DONE; D9(b) awaits owner | `m0/readiness-audit` | `implementation/audit/M0-23-…` |
+| UXC-SHELL-01 | Workspace shell UX contract | Nila | DONE (proposals P-1, P-2 await owner) | `m0/ux-specs` 0b5ab40 | `ux/contracts/UXC-SHELL-01-…` |
+| M0-11c | SPK-MD-01/02 byte-span spike | Karthik | DONE; ADR-007 stays Proposed (needs SPK-MD-03/04) | `spike/md-01` 5238a4c | `Spikes/SPK-MD/REPORT.md`, `M0-08c-…` |
+| M0-08a | Contract v0 (C0–C3, C7, C8, C11, C12, C18) | Karthik, Aravind | READY FOR v0 (C18 conditions open) | `spike/md-01` | `M0-08b-…`, `M0-08c-…`, `M0-09R-…` |
+| M0-11a | SPK-TOOL-01 Xcode project on `macos-26` | Aravind | PASSED first run; repeat run pending | `spike/tool-01` 38f5c05 | Actions run 47581989365; `M0-11a-…` |
+| M0-06c/d | Agent controls spec; gate security review | Yazhini | DONE (reviews) | — | `M0-06c-…`, `M0-06d-…`; private parts held outside repo |
+| ENV | `iyal` cloud environment with Swift 6.3.1 | Arul | DONE | — | DECISION_LOG ENV-001, ENV-002 |
+
+**Blockers now:** owner approvals listed in `project/DECISION_LOG.md` (BASELINE-001, P-1/D9(b), UX-P-2, SEC-R1, SEC-R1-PP, SEC-R4, B1/B2 user-level controls, TD-019); gate fixes before M0-10. The "no commit until the gate exists" blocker is resolved: every commit this session went through the hook.
