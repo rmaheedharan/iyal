@@ -24,6 +24,9 @@ jobs:
     # Q1 option b (M0-17): the gate runs on macos-26 so Xcode-dependent checks can run.
     runs-on: macos-26
     timeout-minutes: 30
+    # The gate reads the xcresult of macos-build-and-test. It runs even if that job failed and then fails closed.
+    needs: macos-build-and-test
+    if: ${{ !cancelled() }}
     env:
       EVENT_NAME: ${{ github.event_name }}
       BASE_REF: ${{ github.base_ref }}
@@ -37,12 +40,19 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Run gate selftest
+      # actions/download-artifact v8.0.2 (git ls-remote 2026-12-06). Path is outside the checkout.
+      - name: Download xcresult artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: iyal-xcresult-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/xcresult
+
+      - name: List xcresult artifact
         shell: bash
         run: |
-          set -euo pipefail
           python3 --version
-          ./scripts/quality-gate selftest
+          ls -la "$RUNNER_TEMP/xcresult" | head -40
+          cat "$RUNNER_TEMP/xcresult/xcresult-commit.txt"; echo; git rev-parse HEAD
 
       - name: Run gate in pr mode
         shell: bash
@@ -60,7 +70,7 @@ jobs:
             BASE=$(git merge-base origin/main HEAD)
           fi
           echo "base: ${BASE}"
-          ./scripts/quality-gate pr --base "${BASE}"
+          ./scripts/quality-gate pr --base "${BASE}" --xcresult "${RUNNER_TEMP}/xcresult"
 
       - name: Show gate report on failure
         if: failure()
@@ -98,6 +108,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      - name: Write commit stamp for the gate
+        shell: bash
+        run: git rev-parse HEAD > "$RUNNER_TEMP/xcresult-commit.txt"
 
       - name: Select Xcode and record environment
         shell: bash
@@ -187,6 +201,7 @@ jobs:
             ${{ runner.temp }}/entitlements.txt
             ${{ runner.temp }}/xcresult-summary.json
             ${{ runner.temp }}/xcresult-tests.json
+            ${{ runner.temp }}/xcresult-commit.txt
           if-no-files-found: error
           retention-days: 14
 
