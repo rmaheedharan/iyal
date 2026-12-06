@@ -311,6 +311,7 @@ def history_secret_scan(git, base: str, head: str) -> list[tuple[str, str, str]]
     return findings
 
 
+LOCAL_WORKFLOW_RE = re.compile(r"^\.github/workflows/[A-Za-z0-9._-]+\.ya?ml$")
 USES_RE = re.compile(r"""^\s*-?\s*uses:\s*['"]?([^'"\s#]+)""")
 SHA_PIN_RE = re.compile(r"@[0-9a-f]{40}$")
 DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}")
@@ -500,7 +501,10 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             ref = m.group(1)
             if ref.startswith("./"):
                 norm = posixpath.normpath(ref)
-                if not norm.startswith(".github/actions/"):
+                # S-WF-016-RW: a reusable workflow directly in .github/workflows/ is allowed (that folder is
+                # code-owned). Any ".." segment, or a deeper/other path, stays blocked.
+                is_rw = (".." not in ref.split("/") and bool(LOCAL_WORKFLOW_RE.match(norm)))
+                if not norm.startswith(".github/actions/") and not is_rw:
                     out.append(("S-WF-016", f"{rel}:{n}", f"local action outside .github/actions/ (not linted, not code-owned): {ref}"))
                 continue
             if ref.startswith("docker://"):

@@ -111,6 +111,32 @@ def _approved(cat: Catalog, target: str, change_type: str, old, new, approvers: 
 
 
 _USED_APPROVAL_IDS: set = set()
+
+
+def xcode_approved(cat: Catalog | None, base: Catalog | None, code: str, file: str, shas) -> str | None:
+    """GATE-OD-001: id of an owner approval {type=xcode_setting, code, file, sha256} for this finding, or None.
+
+    Same rules as other approvals: single use (an approval already present at the base cannot approve a
+    new change; M0-09F G-3), approved_by a listed human, decision_log_ref present. Needs no old/new values.
+    """
+    if cat is None:
+        return None
+    used = {a.get("id") for a in base.entries("approvals.toml", "approval") if a.get("id")} if base else set()
+    _USED_APPROVAL_IDS.clear()
+    _USED_APPROVAL_IDS.update(used)
+    approvers, agents = _human_approvers(cat), _agents(cat)
+    want = set(shas)
+    for a in cat.entries("approvals.toml", "approval"):
+        if a.get("type") != "xcode_setting" or a.get("code") != code or a.get("file") != file:
+            continue
+        if not a.get("id") or a.get("id") in _USED_APPROVAL_IDS or str(a.get("sha256", "")).lower() not in want:
+            continue
+        by = str(a.get("approved_by", ""))
+        if by in approvers and by.lower() not in agents and a.get("decision_log_ref"):
+            return str(a["id"])
+    return None
+
+
 STATE_APPROVAL_TYPES = {"priority_below_requirement"}
 
 
@@ -394,6 +420,12 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
         if by not in approvers or by.lower() in agents:
             r.add("V-SPC-003", f"approval {a.get('id', '?')} approved_by {by!r} is not a listed human approver",
                   a.get("id", ""))
+        if a.get("type") == "xcode_setting":
+            # GATE-OD-001: names code, file and sha256 of the flagged object instead of old/new values.
+            if not (a.get("code") and a.get("file") and a.get("sha256")):
+                r.add("V-SPC-004", f"approval {a.get('id', '?')} (xcode_setting) needs code, file and sha256; "
+                                   "it approves nothing", a.get("id", ""))
+            continue
         a_old, a_new = _approval_values(a)
         if a_old is None or a_new is None:
             r.add("V-SPC-004", f"approval {a.get('id', '?')} does not name the exact old and new values "

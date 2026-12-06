@@ -34,6 +34,8 @@ sys.path.insert(0, str(HERE))
 import catalog  # noqa: E402
 import static_checks  # noqa: E402
 import validate  # noqa: E402
+import xcresult  # noqa: E402
+import xcode_checks  # noqa: E402
 
 SCHEMA_VERSION = "1.0"
 MODES = ("spec", "static", "unit", "acceptance", "impacted", "commit", "pr", "push", "release", "selftest")
@@ -229,6 +231,10 @@ def detect_environment() -> dict:
     elif system == "Darwin":
         profile = "macos-local"
     else:
+        profile = "linux-portable"
+    if os.environ.get("IYAL_GATE_FORCE_PROFILE") == "linux-portable":
+        # Only the stricter profile can be forced (deferred work is never a pass). Lets the gate
+        # self-tests behave the same on every OS. Any other value is ignored.
         profile = "linux-portable"
 
     def ver(cmd: list[str]) -> str | None:
@@ -530,6 +536,58 @@ class Run:
     # stage: static -----------------------------------------------------------
     SEC_CODES = {"secret-filename": "S-SEC-003", "file-too-large": "S-SEC-004"}
 
+    def xcode_check(self, staged_only: bool) -> bool:
+        """GATE-OD-001: dangerous Xcode settings (S-XC-*). Blocks in every mode. Returns True when it failed."""
+        head = self.git.head()
+        is_push = self.mode == "push"
+        head_ref = (self.args.head or "HEAD") if is_push else None
+        if is_push:
+            paths = self.git.paths("ls-tree", "-r", "--name-only", head_ref)
+        elif staged_only:
+            paths = self.git.paths("ls-files", "--cached")
+        else:
+            paths = self.git.paths("ls-files", "-co", "--exclude-standard")
+        paths = sorted({p for p in paths if xcode_checks.is_xcode_file(p)})
+        files: dict = {}
+        for p in paths:
+            if is_push:
+                files[p] = self.git.show_bytes(head_ref, p)
+            elif staged_only:
+                files[p] = self.git.show_bytes(":0", p)
+            else:
+                fp = self.repo / p
+                if not fp.is_file() and not fp.is_symlink():
+                    continue  # tracked but deleted in the working tree
+                try:
+                    files[p] = fp.read_bytes()
+                except OSError:
+                    files[p] = None
+        base_ref = (self.args.base or "HEAD") if head else None
+        base_files: dict = {}
+        base_cat = None
+        if base_ref and self.git.run("rev-parse", "--verify", "-q", f"{base_ref}^{{commit}}", check=False).returncode == 0:
+            base_files = {p: self.git.show_bytes(base_ref, p) for p in files}
+            base_cat = catalog.load_catalog_at_ref(self.repo, base_ref, self.git)
+        found = xcode_checks.scan(files, base_files)
+        cat = None
+        if found:
+            try:
+                cat = (catalog.load_catalog_at_ref(self.repo, head_ref, self.git) if is_push
+                       else catalog.load_catalog(self.root))
+            except (catalog.MissingInput, catalog.CatalogError):
+                cat = None
+        failed, approved = [], []
+        for f in found:
+            aid = None if f.code == "S-XC-000" else validate.xcode_approved(cat, base_cat, f.code, f.file, f.shas)
+            if aid:
+                approved.append(f"{f.code} {f.file}: approved by owner approval {aid}")
+            else:
+                failed.append(f)
+                self.finding("static", f.code, f.message, f.file)
+        self.result("S-XC", "static", "FAIL" if failed else "PASS",
+                    evidence=[f"checked {len(files)} Xcode file(s) against {base_ref or 'no base'}"] + approved)
+        return bool(failed)
+
     def stage_static(self, staged_only: bool) -> None:
         bad = False
         head = self.git.head()
@@ -548,7 +606,8 @@ class Run:
                                   "scope": f"history {self.args.base}..{self.args.head or 'HEAD'}",
                                   "hits": [{"path": p, "pattern": n, "commit": c} for c, p, n in history]}
             self.result("S-SEC", "static", "FAIL" if history else "PASS")
-            if history:
+            xc_bad = self.xcode_check(False)
+            if history or xc_bad:
                 self.fail_stage(EXIT["static"])
             return
         hits = static_checks.secret_scan(self.repo, self.git, staged_only)
@@ -579,6 +638,7 @@ class Run:
             self.finding("static", code, msg, ref)
         self.result("S-WF", "static", "FAIL" if wf else "PASS")
         bad |= bool(wf)
+        bad |= self.xcode_check(staged_only)
         outs = static_checks.tracked_build_outputs(self.git)
         for p in outs:
             self.finding("static", "S-OUT-001", f"build output is tracked: {p}", p)
@@ -787,6 +847,11 @@ class Run:
                 if pkg not in swift_done:
                     swift_done[pkg] = self._run_swift_package(pkg, timeout)
                 status, log, outcomes = swift_done[pkg]
+            elif fw in ("swift-testing", "xctest") and env_req == "macos-hosted" and \
+                    self.env["profile"] != "linux-portable" and getattr(self.args, "xcresult", None):
+                outcomes = self._xcresult_outcomes()
+                mine = [(n, k) for n, k in outcomes if any(xcresult.matches(c, n) for c in cases)] if cases else []
+                status, log, outcomes = classify_outcomes(mine), f"{len(mine)} matching xcresult test case(s)", mine
             else:
                 self.result(tid, stage, "NOT_RUN", [tid], [f"no runner for framework {fw!r} in {self.env['profile']}"])
                 if required:
@@ -932,16 +997,56 @@ class Run:
         if rstatus != "PASS":
             self.fail_stage(EXIT["unit"] if rstatus == "FAIL" else EXIT["skip"])
 
+    def _xcresult_outcomes(self) -> list[tuple[str, str]]:
+        """Structured results of the macOS build/test job. Missing, unreadable or stale input fails closed."""
+        if getattr(self, "_xc", None) is not None:
+            return self._xc
+        path = getattr(self.args, "xcresult", None)
+        try:
+            if not path:
+                raise xcresult.XcresultError("no --xcresult input: the macOS profile needs the build/test job's results")
+            outcomes, stamp_dir = xcresult.load(Path(path), self.env["os"] == "Darwin")
+            stamp = (stamp_dir / xcresult.COMMIT_NAME) if stamp_dir else None
+            head = self.git.head()
+            if stamp is not None and stamp.is_file():
+                if stamp.read_text(encoding="utf-8").strip() != head:
+                    raise xcresult.XcresultError(f"xcresult is for commit {stamp.read_text().strip()[:12]}, "
+                                                 f"not {str(head)[:12]}")
+            elif self.env["ci"]:
+                raise xcresult.XcresultError(f"{xcresult.COMMIT_NAME} is missing: cannot tie the results to this commit")
+        except xcresult.XcresultError as exc:
+            self.finding("xcode", "V-GATE-009", f"xcresult input unusable: {exc}")
+            self.result("xcodebuild-test", "unit", "BLOCKED", evidence=[str(exc)])
+            raise EnvMissing(f"xcresult input unusable: {exc}") from exc
+        self._xc = outcomes
+        return outcomes
+
     def stage_xcode(self) -> None:
         if self.env["profile"] == "linux-portable":
             for d in ("xcodebuild-test", "xcuitest"):
                 self.result(d, "unit", "DEFERRED_TO_CI")
                 self.deferred.append(d)
             return
-        projects = list(self.root.glob("*.xcodeproj")) + list(self.root.glob("Apps/*/*.xcodeproj"))
-        if not projects:
-            raise EnvMissing("no Xcode project found; the macOS profile cannot run (M0-17 not done)")
-        raise EnvMissing("xcodebuild stage not implemented yet (M0-17/M0-10); failing closed")
+        outcomes = self._xcresult_outcomes()
+        kinds = [k for _, k in outcomes]
+        counts = {k: kinds.count(k) for k in sorted(set(kinds))}
+        self.counts["xcresult_tests"] = len(outcomes)
+        status = classify_outcomes(outcomes)
+        if status == "NOT_RUN":
+            self.finding("xcode", "V-TST-006", "the xcresult holds zero test cases")
+            self.result("xcodebuild-test", "unit", "NOT_RUN", evidence=["zero test cases"])
+            self.fail_stage(EXIT["skip"])
+        elif status == "FAIL":
+            self.finding("xcode", "T-FAIL", f"xcresult has failing test cases: {counts}")
+            self.result("xcodebuild-test", "unit", "FAIL", evidence=[str(counts)])
+            self.fail_stage(EXIT["unit"])
+        elif status in ("KNOWN_ISSUE", "SKIPPED"):
+            self.finding("xcode", "V-SKP-003" if status == "KNOWN_ISSUE" else "V-SKP-002",
+                         f"xcresult has skipped or known-issue test cases: {counts}")
+            self.result("xcodebuild-test", "unit", "SKIPPED", evidence=[str(counts)])
+            self.fail_stage(EXIT["skip"])
+        else:
+            self.result("xcodebuild-test", "unit", "PASS", evidence=[str(counts)])
 
 
 # --------------------------------------------------------------------------- report
@@ -1023,6 +1128,8 @@ def parse(argv: list[str]):
     p.add_argument("mode", choices=MODES)
     p.add_argument("--base")
     p.add_argument("--ids")
+    p.add_argument("--xcresult", help="macOS profile: xcresult-tests.json, a .xcresult bundle, or the downloaded "
+                                      "artifact directory of the macOS build/test job")
     p.add_argument("--head", help="push mode: the commit being pushed (default HEAD)")
     try:
         args = p.parse_args(argv)
