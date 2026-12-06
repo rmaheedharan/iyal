@@ -1,48 +1,50 @@
 # Session Handoff
 
 **Last updated:** 2026-12-06
-**Session:** cloud session (M0 Wave 0). The seven named teammates ran as background agents and have all **finished**. Nothing is running after this session ends.
-**Milestone:** M0. D-01 says stop again at the M0→M1 boundary; M0 is not finished.
+**Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
+**Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
-## Branches on GitHub (all pushed; `main` untouched)
+## Branches on GitHub (`main` untouched; no pull request opened)
 
 | Branch | Head | Content |
 |---|---|---|
-| `m0/quality-gate` | 7069514 | Gate (`scripts/quality-gate`, `tooling/spec/*`, `.githooks/pre-commit`), catalogues, baseline, `Tests/Gate` (43 tests) |
-| `m0/readiness-audit` | see `git log` | Readiness docs + this session's audit reports, board, log, handoff (merges `m0/quality-gate` 577821d) |
-| `m0/ux-specs` | 0b5ab40 | `ux/contracts/UXC-SHELL-01-WORKSPACE-SHELL.md` |
-| `spike/md-01` | 5238a4c | `Spikes/SPK-MD/` + M0-08a revision proposal |
-| `spike/tool-01` | 38f5c05 | `Spikes/SPK-TOOL-01/` + `.github/workflows/spike-tool-01.yml` |
+| `m0/quality-gate` | 028d977 | Gate with all G-2…G-11, B2–B5, R2, R4, R7, NEW-1/2, R2-1…R2-8 fixes and S-WF-016; `.githooks/pre-push`, `pre-merge-commit`; `.github/CODEOWNERS`; `spec/decisions.toml`; 215 gate tests |
+| `m0/readiness-audit` | see `git log` | Docs, board, decision log, this handoff, M0-09F contract, M0-17 plan, M0-24, M0-25 |
+| `spike/md-01` | d5db3ee | SPK-MD N-3 fix, N-2 note, SPK-MD-03/04, MD-R1…R3 fixes, ADR7-C1…C9 condition list |
+| `spike/tool-01` | 38f5c05 | unchanged (repeat run done via rerun) |
+| `m0/ux-specs` | 0b5ab40 | unchanged |
 
-No pull request was opened.
+Local-only branches `m0/gate-static-fixes` and `m0/gate-negative-tests` are fully contained in `m0/quality-gate` and need not be pushed.
 
 ## Completed, with evidence
 
-1. **Quality gate (M0-09).** `./scripts/quality-gate commit` → `ALLOW (exit 0); blocking 0, known gaps 134, deferred to CI 2`. Negative control: an edited approved AC was blocked with exit 15. Every commit this session went through the hook; no `--no-verify` in the repo.
-2. **Gate reviews.** Vignesh (M0-09R): CHANGES REQUIRED, G-1 Critical. Yazhini (M0-06d): CHANGES REQUIRED, B1–B3 High. **Fixed in 7069514:** G-1 (`pr`/`impacted` need `--base`, else exit 2) and B1 (NUL-separated path listings; unreadable staged file is a finding). Proof: a fake token in a Tamil-named file — old code ALLOW 0, new code BLOCK 11. 43 gate tests OK.
-3. **Catalogues.** 115 requirements (Kaviya), 92 AC + 26 ENG (Iniya), canonical hash rule agreed.
-4. **Contracts.** Vignesh: C0, C1, C2, C3, C7, C8, C11, C12, C18 READY FOR v0 for the non-editor shell slice. C18 conditions in DECISION_LOG CONTRACT-V0.
-5. **SPK-MD.** Byte-span tiling and no-op identity proven (1,000,000 fuzz runs, 0 failures). Not yet tested: locality, inverse edits. ADR-007 stays Proposed.
-6. **SPK-TOOL-01.** Passed on GitHub-hosted `macos-26` (Xcode 26.6): build + unit + XCUITest unsigned, 2 passed, 0 skipped, 67 s. Run 47581989365. No personal Mac needed.
-7. **UXC-SHELL-01** (Nila) and the D9(b)/D10 answers (Kaviya). D10: M1 includes basic text editing.
-8. **Cloud environment `iyal`.** Allows `download.swift.org`; setup script sets the bot identity and installs Swift 6.3.1 with signature check (tested here; first fresh-session run still unproven).
+1. **Environment.** Setup script failed (`apt-get install` without `apt-get update`, exit 100). Fixed in the `iyal` environment (ENV-003); unproven until a fresh session.
+2. **Gate fixes (M0-09).** Contract: `implementation/audit/M0-09F-GATE-FIX-PLAN.md` (+ round-1 and round-2 amendments). Evidence on 4bb26d7/028d977: `./scripts/quality-gate commit` → `ALLOW_LOCAL_DEFERRED (exit 0); blocking 0, known gaps 134, deferred 2`; `push` → ALLOW; Linux `pr` → BLOCK exit 16 by design (V-GATE-008). Each commit went through the hook (except merge ab2c71e, see PROC-INC-001).
+3. **Gate tests (M0-09T, Iniya).** 215 tests OK, 0 skipped, ~90 s. 55 fail on 7069514 and the NEW-1/NEW-2 tests fail on 20fe1e4, as expected. Every test entry lists its `cases`; a completeness test keeps them in step.
+4. **Reviews — gate APPROVED WITH NON-BLOCKING NOTES.** Vignesh round 3 at 4bb26d7: G-2…G-11 and R2-1…R2-8 FIXED (R2-6 accepted residual; G-8 server side open). Yazhini final at 4318b57: 103/103 harness cases OK; her one pre-M0-17 note is implemented as S-WF-016 (028d977). Decision GATE-REVIEW-002.
+5. **SPK-TOOL-01 repeat** passed with identical results (TOOL-002).
+6. **SPK-MD-03/04** (Karthik): after Vignesh's MD-R1…R3 fixes, 18 tests passed, 1 known issue (existing); 237 intents applied, inverse 237/237, real git diff 237/237; 1 MB edit p50 5 ms (Linux). Vignesh agrees ADR-007 accepted-with-conditions (ADR-007-REC).
+7. **M0-17 plan + C18 countersign with conditions** (Aravind). **M0-24 AC priorities** (Kaviya). **N-1 UX and product views** (Nila, Kaviya).
 
-## Owner decisions (answered 2026-12-06)
+## Owner decisions (answered at session end, 2026-12-06)
 
-All recorded in `project/DECISION_LOG.md`: BASELINE-001 accepted (temporary, shrink-only), P-1/D9(b) accepted, UX-P-2 accepted (one folder per window), TD-019 (Xcode 26.6, min macOS 26), SEC-R1 (fine-grained token), SEC-R1-PP (push protection on), SEC-R4 (CODEOWNERS for security modules), SEC-CTRL-002 (owner installs agent controls at user level), SEC-NOTES-001 (private companion repo), D-10 (no licence for now).
+All answered with the question-with-choices method (DEC-METHOD-001); all chose the team's recommendation. Recorded in `project/DECISION_LOG.md`: AC-PRI-001 (approve all 100 priorities), N1-SAVE (Cancel is default), CODEOWNERS-001 (approved with fixtures narrowing), GATE-OD-001 (gate check for pbxproj/xcscheme), ADR-007 (accepted with conditions C1…C9), DR-K8 (parser decided after an audit), hardened runtime ON with ad-hoc signing.
 
-**Owner actions:** all done except the token: the owner chose to keep the classic bot token for now (SEC-R1, known risk). Push protection on; `m0/identity-check` deleted; private notes pushed to `rmaheedharan/iyal-security` branch `m0/security-notes` (41c1f1a).
+**Rule for every session:** ask owner-reserved decisions as a question with choices, recommended choice first (DEC-METHOD-001).
 
 ## Not finished (next session, in order)
 
-1. **Gate fixes** on `m0/quality-gate`: G-2 (baseline ratchet, split V-PRI-001, decision_ref must be ACCEPTED), G-3 (approvals bound to exact old/new values), G-4 (commit mode validates the index), G-5 (zero tests → NOT_RUN; corrupt tests.toml fails; selftest in commit/pr), G-6 (structured test results; known issues not PASS; timeouts), G-7 (DEFERRED blocks in `pr`/CI), G-8 + B4 (protected globs; CODEOWNERS check), G-9…G-11, B2 (scan `base..head`; pre-push hook), B5 (wider workflow lint), R2, R7. Then ask Vignesh and Yazhini to re-review.
-2. **Iniya:** new negative tests listed in M0-09R and M0-06d B3.
-3. **Karthik:** N-1…N-3; SPK-MD-03/04. **Nila + Kaviya:** whether `.saveAsPartOfOperation` is the default (N-1).
-4. **Aravind:** repeat SPK-TOOL-01 run (repeatability); then M0-17 Xcode project + `quality.yml` (adapt `execution/github-actions/MACOS_CI_WORKFLOW_TEMPLATE.yml`); C18 UI countersign; SPK-SHELL-01.
-5. Team: add security paths to CODEOWNERS (SEC-R4); prepare user-level agent-control files and steps (SEC-CTRL-002); Kaviya proposes AC priorities (BASELINE-001). D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
-6. M0-10 (owner sets the ruleset; CODEOWNERS must exist on `main` before the required check).
+1. Iniya: add tests for S-WF-016 (local action outside `.github/actions/`; `..` escape; reusable workflow under `.github/workflows/` is currently also flagged — decide whether to allow it). Karthik: add Mac correctness to ADR7-C5.
+2. Kaviya + Iniya: apply AC-PRI-001 to `spec/acceptance.toml` (with approval entries) and shrink `spec/baseline.toml`. Karthik: parser audit (DR-K8); gate check for pbxproj/xcscheme (GATE-OD-001).
+3. **M0-17 (Aravind):** hardened runtime ON, ad-hoc signed; Xcode project + `.github/workflows/quality.yml` from the plan; gate job on `macos-26` (M0-17-Q1); `fetch-depth: 0`; a read-only CI check that "Require review from Code Owners" is ON (G-8 server side).
+4. **M0-10:** owner sets the ruleset; CODEOWNERS on `main` first; required checks `quality-gate`, `macos-build-and-test`.
+5. Karthik: answer Aravind's C18 objections O-1 (timeouts) and O-4 (UI types in the isolation table); INV-5 label table; structural intents.
+6. Iniya: Swift known-issue test (cold `swift test` ~26 s, needs a budget decision); DECISION_LOG row rule test.
+7. SEC-CTRL-002 user-level agent-control files; D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
 
 ## Notes
 
-- Security details that must not be public are in the private repo `rmaheedharan/iyal-security`, branch `m0/security-notes` (DOC-SEC-001).
+- **Private notes:** Yazhini's M0-09 private notes, repro harness, workflow probes, run logs and the CODEOWNERS proposal are pushed to `rmaheedharan/iyal-security`, branch `m0/security-notes`, commit 28af3d6, folder `m0/M0-09/` (DOC-SEC-001). No real secrets are stored there.
+- Reviewer harnesses (scratchpad, may be cleared): `yz-gate-repro/repro.py`, `wfprobe/p.py`, `vg-rereview/run_all.sh`.
 - `project/MAC_RUNNER_QUEUE.md`: no new entries; GitHub-hosted runners covered all Mac work.
+- Incidents: PROC-INC-001 in the decision log.

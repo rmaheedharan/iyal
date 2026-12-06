@@ -5,7 +5,7 @@
 **Baseline:** Product handoff as committed at `6a7e07a`. The baseline version is disputed (v0.5, v0.7, v0.9 and v1.0 are all cited); see D-02.
 **Current milestone:** M0 — Implementation readiness and architecture spikes
 **Last updated:** 2026-12-06
-**Board status:** M0 Wave 0 work is in progress (cloud). Tier A was answered. The latest update is the last section of this file.
+**Board status:** M0 Wave 1 (cloud session 3, 2026-12-06): gate fixes implemented and re-review round 2 in progress. The latest update is the last section of this file.
 
 ## Team roster (session of 2026-12-06)
 
@@ -124,3 +124,21 @@ All seven named teammates ran as background agents in a cloud session, each in i
 | ENV | `iyal` cloud environment with Swift 6.3.1 | Arul | DONE | — | DECISION_LOG ENV-001, ENV-002 |
 
 **Blockers now:** owner approvals listed in `project/DECISION_LOG.md` (BASELINE-001, P-1/D9(b), UX-P-2, SEC-R1, SEC-R1-PP, SEC-R4, B1/B2 user-level controls, TD-019); gate fixes before M0-10. The "no commit until the gate exists" blocker is resolved: every commit this session went through the hook.
+
+## Update — M0 Wave 1 (cloud session 3, 2026-12-06)
+
+The seven named teammates ran as background agents in this cloud session (Arul lead). None runs after the session ends.
+
+| Task ID | Task | Owner | Status | Branch / commit | Evidence |
+|---|---|---|---|---|---|
+| M0-09 | Gate fixes G-2…G-11, B2, B4, B5, R2, R7, NEW-1/2, R2-1…R2-8, S-WF-016 | Arul (gate.py/validate.py/catalog.py/hooks), Karthik (static_checks.py) | APPROVED WITH NOTES (Vignesh round 3 at 4bb26d7; Yazhini final at 4318b57). Not yet the required check: needs M0-17 CI + M0-10 ruleset | `m0/quality-gate` 028d977 | `implementation/audit/M0-09F-GATE-FIX-PLAN.md`; `commit` → ALLOW_LOCAL_DEFERRED exit 0; Linux `pr` → BLOCK exit 16 by design (V-GATE-008) |
+| M0-09T | Gate negative tests (G-1…G-10, B3, R4, R7, push, shallow, nested token, CODEOWNERS, NEW-1/2, R2-*) | Iniya | DONE (S-WF-016 test still to add) | `m0/quality-gate` 4bb26d7 | 215 tests OK, 0 skipped (`python3 -B -m unittest discover -s Tests/Gate`); 55 of them fail on 7069514 as expected |
+| SEC-R4 | `.github/CODEOWNERS` (human owner only, security module paths) | Arul, Yazhini | REVIEW; owner approval needed (CODEOWNERS-001) | `m0/quality-gate` ad2d74c | S-PP-002 coverage check returns no problems |
+| M0-11c | SPK-MD N-3 fix, N-2 note, SPK-MD-03/04, MD-R1…R3 fixes, ADR7-C1…C9 | Karthik | REVIEWED (Vignesh: MD-R1…R3 FIXED; agrees ADR-007 accepted-with-conditions; add Mac correctness to C5) — owner decides ADR-007 | `spike/md-01` d5db3ee (pushed) | 18 tests passed, 1 known issue (existing); 237 intents, inverse 237/237, git 237/237 |
+| M0-11a | SPK-TOOL-01 repeat run | Aravind | DONE | run 47581989365 attempt 2 | identical: 2 passed, 0 skipped |
+| M0-17 | Xcode project + `quality.yml` plan; C18 UI countersign | Aravind | PLAN DONE; implementation next | `implementation/audit/M0-17-…` | Q1 (gate job on macos-26) needs a lead decision |
+| M0-24 | AC priority proposal (BASELINE-001 shrink) + N-1 product view | Kaviya | REVIEW (owner) | `m0/readiness-audit` | AC-PRI-001, N1-SAVE |
+| M0-25 | N-1 UX view | Nila | REVIEW (owner) | `m0/readiness-audit` | N1-SAVE |
+| ENV-003 | Setup script fixed: `apt-get update` before installing Swift build packages | Arul | DONE (saved; unproven until a fresh session) | — | apt failed with "Unable to locate package" |
+
+**Waiting on the owner:** AC-PRI-001, N1-SAVE, CODEOWNERS-001 (incl. fixtures narrowing), GATE-OD-001 (pbxproj), ADR-007 status after Vignesh's review, hardened runtime (D-06/D-07b).
