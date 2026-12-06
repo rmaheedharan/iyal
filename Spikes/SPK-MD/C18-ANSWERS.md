@@ -41,29 +41,55 @@ One serial read queue and one serial write queue cannot isolate a stalled volume
 
 `StateStore.flush(timeout:)` cannot be a `queue.sync`, because `sync` has no timeout. Mechanism: enqueue a barrier block on the store queue that signals a `DispatchSemaphore`; the caller waits with `semaphore.wait(timeout: .now() + 0.250)` and returns `.flushed` or `.timedOut`. Rule: `flush` must never be called from the store's own queue. It starts with `dispatchPrecondition(condition: .notOnQueue(queue))`, so a wrong call fails in tests instead of deadlocking. Tests: slow write returns `.timedOut` in about 250 ms; call from the store's own queue traps in a debug test.
 
-### 1.3 OWNER + NILA DECISION NEEDED: quit while a replace hangs (review 2, note 2)
+### 1.3 DECIDED (C18-QUIT-001, option A2): quit while a network save is stuck
 
-Problem: on SMB, `replaceItemAt` can hang with no timeout. If we also never reply `true` during a replace, the app can never quit. The data effect: the file on the server is either the old version or the new version (atomic replace), and a recovery copy of the new text exists locally. This changes data-loss behaviour, so it is not mine to decide.
+Owner chose Nila's A2 (team had recommended A1). Source: `ux/C18-QUIT-OPTIONS.md` (`m0/ux-specs` d903edb). This replaces my earlier options A/B/C.
 
-| Option | Behaviour | Data risk | UX cost |
-|---|---|---|---|
-| A (recommended) | After a second budget (`replaceHangBudget`, proposed 15 s, counted from the quit request), the sheet offers "Quit now" for the hanging document, shown with a clear warning. "Quit now" replies `true`. The recovery copy is kept and offered on next launch. | The replace may finish late on the server after we are gone, or never. The user is told the file on the server might be the old or the new version. Recovery copy is the safety net. | One more sheet state; Nila writes the warning. |
-| B | Never reply `true` during a replace; show "Force Quit" instructions only. | None from us. The app can stay un-quittable until the OS or the user kills it. Force-quit has the same data effect as option A but with no warning and no recovery message. | Worst for the user; the app looks frozen. |
-| C | Reply `true` automatically after `replaceHangBudget` with no extra sheet, and show the recovery message at next launch. | Same as A but the user has no say at quit time. | Fewer clicks; less control. Not good if the user wants to wait. |
+State machine (per quit request; drain and UI are separate, guarantee 7):
 
-My recommendation: A. It keeps the user in control, it is honest about the risk, and the recovery copy is already on disk. B can trap the user and does not protect data any better than A. Marked: OWNER + NILA DECISION NEEDED. Nila's side: `/home/user/iyal-nila-ux/ux/C18-QUIT-OPTIONS.md` (branch `m0/ux-specs`). That file was not present when I wrote this, so these options were written independently and must be matched to hers.
+| State | What happens | Terminate reply |
+|---|---|---|
+| Q0 Idle | User presses Quit. `applicationShouldTerminate` starts. | none yet |
+| Q1 Recovery | Write and fsync a recovery copy of every dirty buffer, including untitled ones (guarantees 1, 8). Own budget. If any copy fails: go to Q-ERR. | none |
+| Q2 Drain | Save each dirty document on its volume queue. All local saves and all network saves that finish within budget 1 (5 s local, 15 s network) end the drain. | all done: reply `.terminateNow` (no UI) |
+| Q3 Cancelled | Budget 1 reached and a save is still hanging. "Cancel the quit" means: reply `false` once, through `NSApp.reply(toApplicationShouldTerminate: false)` if we had returned `.terminateLater`, or by returning `.terminateCancel` if we decide at the first call. The app stays open and usable. The hanging replace keeps running on its volume queue; we do not cancel it. | `false`, once per quit request |
+| Q4 Banner | A non-modal banner in the front window: "Couldn't finish saving "Notes.md" to "TeamServer". Still trying." Buttons: Show Details. No default button, no focus steal, announced to VoiceOver. | none |
+| Q5 Quit Anyway offered | Budget 2 (proposed 15 s, counted from the cancel) ends and the save is still hanging: the banner adds Quit Anyway. Announce "Quit Anyway is now available". | none |
+| Q6 Terminate | User picks Quit Anyway. Precondition: every recovery copy is durable (guarantee 1). We call `NSApp.terminate(nil)` with a flag `forceQuitAfterRecovery = true` for this process. `applicationShouldTerminate` sees the flag, re-checks that the copies are durable, and returns `.terminateNow` without waiting for the hanging replace. The recovery copy is kept and offered at next launch (guarantee 4). | `.terminateNow` |
 
-### 1.4 OWNER + NILA DECISION NEEDED: logout, restart, shutdown with a pending sheet (review 2, note 3)
+Rules:
+- A hanging replace is never awaited at Q6. This replaces the old rule "never reply true during a replace".
+- If the save finishes during Q4 or Q5, the banner changes to "Saved" and goes away. A later Cmd-Q starts again at Q0.
+- Cmd-Q again before budget 2 repeats Q1 to Q3 (cheap, copies are already durable); it does not show Quit Anyway early.
+- A second quit request while Q2 is running joins the same drain.
+- The file on the server is the old version or the new version (atomic replace), or untouched. The banner details say this. The replace may also finish after we are gone.
+- Q-ERR (recovery copy cannot be written): no Quit Anyway ever; banner says "Your changes could not be kept safely. Please save them to another location." (guarantee 2).
 
-Problem: a sheet that waits for user input during `.terminateLater` can cancel a logout or restart when nobody is at the Mac. (An app that does not answer, or replies `false`, stops the OS from logging out.) We can detect it with `NSWorkspace.willPowerOffNotification`. Whether this also fires for logout and for restart is UNVERIFIED and must be tested on the Mac. The remaining question is what to do.
+Nila's 9 guarantees apply to both 1.3 and 1.4 (A1 wording in her file is now A2 here):
+1. Recovery copy durable (F_FULLFSYNC where available) before drain and before any save; again after each later change. No path replies `true` or offers Quit Anyway unless the copy is durable.
+2. If the copy cannot be written: A2 never offers Quit Anyway; B1 replies `false`. This is the only allowed logout cancel.
+3. Copies live in OS app-owned storage, never in the workspace or on the stalled volume. They are removed only after a confirmed save, never on quit.
+4. Each copy has a base fingerprint. Next launch: file equals base: offer apply; file equals recovery: delete the copy silently; otherwise compare view, never overwrite.
+5. One queue per volume (see 1.1). A stalled replace does not block other work.
+6. Temp files from an interrupted replace are named, found, and offered for clean-up next launch. They never show as user documents, and no permanent app-managed file is added inside the workspace.
+7. The drain never waits for UI. UI runs on the MainActor. B1 creates no UI before the reply.
+8. Untitled and never-saved documents have recovery copies.
+9. macos-26 tests: stalled SMB mount during replace, coordinated write held by another process, logout notification path, recovery copy write failure.
 
-| Option | Behaviour | Data risk | UX cost |
-|---|---|---|---|
-| A (recommended) | When the OS is powering off or logging out, show no sheet. Choose "quit now" automatically for documents that have a recovery copy and reply `true` at the end of the drain budget. A document without a recovery copy gets one more short attempt (`terminationRecoveryBudget`); if that fails, reply `true` anyway and record it as "unsaved, no copy" in the next-launch message. | Same as quit now with recovery copies. A small risk remains for a document whose recovery write failed; the user is told at next launch. | No sheet; next launch shows what was recovered. Nila writes that message. |
-| B | Show the sheet and wait. | None from us, but a logout or restart can be cancelled by an unattended Mac. macOS may also force the app to stop after its own timeout, so the sheet may not protect anything. | A user who left the Mac finds it not shut down. |
-| C | Reply `false` (cancel logout) only if a document has no recovery copy; otherwise as option A. | Never loses a document without a copy. | Rare cancelled logouts, with a notification explaining why. |
+Implementation note: Q6 depends on an `NSApp.terminate` second pass being allowed after `.terminateCancel`. This is normal AppKit behaviour but is UNVERIFIED here; test on macos-26 (guarantee 9).
 
-My recommendation: A, with C as the fallback for the rare no-copy case if the owner prefers zero data loss over unattended shutdown. Marked: OWNER + NILA DECISION NEEDED. Same Nila file as above; same caveat.
+### 1.4 DECIDED (C18-QUIT-002, option B1): logout, restart, shutdown
+
+Owner chose B1: no sheet. Save what can be saved within about 5 s, keep durable recovery copies, allow the logout, and at next launch offer Review Changes.
+
+Flow:
+1. Detect power off or logout. Signal: `NSWorkspace.willPowerOffNotification`. UNVERIFIED: whether it fires for logout, restart and shutdown, and whether it arrives before `applicationShouldTerminate`. Needs a macos-26 test. Fallback signal to test in the same run: the Apple event reason on the quit request (`kAEQuitReason`, values for logout, restart, shutdown). Until verified, B1 must not be claimed to work; the code path stays behind a flag and the default quit path (1.3) is used.
+2. Recovery copies are written and made durable first (guarantee 1). Then a drain with a hard cap of 5 s total, local and network together. No UI is created.
+3. At the cap, or when all saves land, reply `.terminateNow`. Saves that did not finish are not retried and are not awaited.
+4. If any recovery copy could not be written: reply `false` and log why. This is the only allowed logout cancel (guarantee 2). The old "reply true anyway, record unsaved, no copy" idea is dropped.
+5. Next launch: a sheet or banner "IYAL kept your changes from before the restart. 2 documents have changes that were not saved to their files." Buttons: Review Changes (default, Return), Later (Esc). Esc discards nothing. Discard exists only inside review, per document. Compare view follows guarantee 4.
+
+Tests: simulated power-off notification with a stalled network volume (drain ends at 5 s, reply `true`, copies present); recovery write failure replies `false`; next-launch review with file equal to base, equal to recovery, and changed. The real notification path is a macos-26 test (guarantee 9).
 
 Reason for the numbers: they are my starting estimates, not measured. 5 s keeps quit responsive; 15 s for network volumes follows the idea that a user waits longer for a network file. Please do not treat them as product promises. Test needed on the Mac: a coordinated write held by another process, and a stalled network mount (C18 item 12, "verify on macos-26").
 
