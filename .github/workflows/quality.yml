@@ -218,3 +218,69 @@ jobs:
           fi
           echo "::error::G-8 FAIL: no active rule on main requires Code Owner review"
           exit 1
+
+  # O-3: ThreadSanitizer job. NOT a required check. Unit tests first; UI tests are tried in a
+  # separate step that may fail without failing the job, so we learn whether XCUITest works under TSan.
+  macos-tsan:
+    name: macos-tsan
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+      PROJECT: Apps/macOS/IYAL.xcodeproj
+      SCHEME: IYAL
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; exit 1; }
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Unit tests under ThreadSanitizer
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataTsan" \
+            -resultBundlePath "$RUNNER_TEMP/IYAL-tsan-unit.xcresult" \
+            -enableThreadSanitizer YES \
+            -only-testing:IYALTests \
+            2>&1 | tee "$RUNNER_TEMP/tsan-unit.log"
+
+      - name: UI tests under ThreadSanitizer (experiment, may fail)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataTsan" \
+            -resultBundlePath "$RUNNER_TEMP/IYAL-tsan-ui.xcresult" \
+            -enableThreadSanitizer YES \
+            -only-testing:IYALUITests \
+            2>&1 | tee "$RUNNER_TEMP/tsan-ui.log"
+
+      - name: Upload TSan logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iyal-tsan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tsan-unit.log
+            ${{ runner.temp }}/tsan-ui.log
+            ${{ runner.temp }}/*.xcresult
+          if-no-files-found: error
+          retention-days: 14
