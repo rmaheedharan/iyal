@@ -1,0 +1,5 @@
+# Human approvers the gate trusts (APPROVERS-001, owner-approved 2026-12-06). Humans only, never agents.
+
+[[approver]]
+id = "rmaheedharan"
+kind = "human"

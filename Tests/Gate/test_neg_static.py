@@ -643,6 +643,61 @@ def _tok(i):
     return "gh" + "p_" + ("%02d" % i) + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"[:34]
 
 
+class TestWorkflowLocalActionPlacement(GateCase):
+    """S-WF-016: local actions must live under .github/actions/. S-WF-016-RW (owner decision): a reusable
+    workflow directly in .github/workflows/ is allowed; deeper paths, `..` escapes and absolute paths are not."""
+
+    def _lint(self, text):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, text)
+        sb.commit_all()
+        return sb.run(["static"])
+
+    def _step(self, ref, inputs="        with:\n          title: ${{ github.event.pull_request.title }}\n"):
+        return BASE_STEPS + f"      - uses: {ref}\n{inputs}"
+
+    def _job(self, ref):
+        return wf(extra_jobs=f"  call:\n    uses: {ref}\n")
+
+    def test_local_action_outside_actions_dir_with_event_inputs_is_flagged(self):
+        self.assertBlock(self._lint(wf(steps=self._step("./scripts/my-action"))), 11, "S-WF-016")
+
+    def test_local_action_outside_actions_dir_with_block_style_inputs_is_flagged(self):
+        inputs = "        with:\n          a: one\n          b: |\n            ${{ github.event.head_commit.message }}\n"
+        self.assertBlock(self._lint(wf(steps=self._step("./tools/act", inputs))), 11, "S-WF-016")
+
+    def test_local_action_in_repo_root_is_flagged(self):
+        self.assertBlock(self._lint(wf(steps=self._step("./", ""))), 11, "S-WF-016")
+
+    def test_dotdot_escape_from_actions_dir_is_flagged(self):
+        self.assertBlock(self._lint(wf(steps=self._step("./.github/actions/../../x"))), 11, "S-WF-016")
+
+    def test_local_action_inside_actions_dir_has_no_S_WF_016(self):
+        p = self._lint(wf(steps=self._step("./.github/actions/setup", "")))
+        self.assertNoCode(p, "S-WF-016")
+
+    def test_local_action_inside_actions_dir_with_event_inputs_has_no_S_WF_016(self):
+        p = self._lint(wf(steps=self._step("./.github/actions/setup")))
+        self.assertNoCode(p, "S-WF-016")
+
+    # ---- S-WF-016-RW ----
+    def test_reusable_workflow_in_subfolder_is_flagged(self):
+        self.assertBlock(self._lint(self._job("./.github/workflows/sub/x.yml")), 11, "S-WF-016")
+
+    def test_reusable_workflow_with_dotdot_is_flagged(self):
+        self.assertBlock(self._lint(self._job("./.github/workflows/../x.yml")), 11, "S-WF-016")
+
+    def test_reusable_workflow_with_absolute_path_is_flagged(self):
+        # An absolute `uses:` is not a "./" reference, so the gate may report it as S-WF-016 or as an unpinned
+        # action (S-WF-004). Either way it must block; it must never be allowed.
+        p = self._lint(self._job("/.github/workflows/x.yml"))
+        self.assertBlock(p, 11)
+        self.assertTrue({"S-WF-016", "S-WF-004"} & p.codes, p.codes)
+
+    def test_reusable_workflow_outside_workflows_dir_is_flagged(self):
+        self.assertBlock(self._lint(self._job("./other/x.yml")), 11, "S-WF-016")
+
+
 class TestSecretsGluedToWordCharacters(GateCase):
     """NEW-1: a token right after a letter, digit, underscore, %3D or a literal backslash-n is still a secret."""
 

@@ -233,3 +233,32 @@ class GateCase(unittest.TestCase):
     def assertNoCode(self, p, *codes):
         for c in codes:
             self.assertNotIn(c, p.codes, f"{c} present\n{p.stderr}")
+
+
+DECISION_LOG_HEAD = ("# Team Decision Log\n\n| ID | Decision | Status | Owner | Evidence / Notes |\n"
+                     "|---|---|---|---|---|\n")
+
+
+def accept_decisions(sb, *ids, toml_status="ACCEPTED", log_status="ACCEPTED", toml=True, log=True):
+    """Record decisions the way the gate honours them (GATE-APPR-001): ACCEPTED in spec/decisions.toml and an
+    ACCEPTED row in project/DECISION_LOG.md. Appends to existing files. Does not commit."""
+    if toml:
+        old = sb.read("spec/decisions.toml") if (sb.repo / "spec/decisions.toml").exists() else ""
+        sb.write("spec/decisions.toml", old + "".join(
+            f'[[decision]]\nid = {q(i)}\nstatus = {q(toml_status)}\ntitle = "t"\n\n' for i in ids))
+    if log:
+        old = sb.read("project/DECISION_LOG.md") if (sb.repo / "project/DECISION_LOG.md").exists() else DECISION_LOG_HEAD
+        sb.write("project/DECISION_LOG.md", old + "".join(
+            f"| {i} | decision | {log_status} | Human | test |\n" for i in ids))
+
+
+class ApprovalCase(GateCase):
+    """Sandboxes whose base already holds decision D-96 as ACCEPTED (toml + log row) and the human approver
+    `rmaheedharan` (from the fixture tree), so an approval added with a change can reference D-96."""
+
+    def sandbox(self, commit=True, **kw):
+        sb = super().sandbox(commit=False, **kw)
+        accept_decisions(sb, "D-96")
+        if commit:
+            sb.commit_all("base")
+        return sb
