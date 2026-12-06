@@ -44,7 +44,7 @@ All answered with the question-with-choices method (DEC-METHOD-001); all chose t
 
 ## Notes
 
-- **Private notes:** Yazhini's exploit-level round-2 details are in `/tmp/claude-0/s/254805954062/scratchpad/PRIVATE-yazhini-round2.md` (scratchpad; may be cleared). Attaching `rmaheedharan/iyal-security` was not allowed in this session, so they were NOT pushed there. The owner should allow that repo for the session or copy the file.
+- **Private notes:** Yazhini's M0-09 private notes, repro harness, workflow probes, run logs and the CODEOWNERS proposal are pushed to `rmaheedharan/iyal-security`, branch `m0/security-notes`, commit 28af3d6, folder `m0/M0-09/` (DOC-SEC-001). No real secrets are stored there.
 - Reviewer harnesses (scratchpad, may be cleared): `yz-gate-repro/repro.py`, `wfprobe/p.py`, `vg-rereview/run_all.sh`.
 - `project/MAC_RUNNER_QUEUE.md`: no new entries; GitHub-hosted runners covered all Mac work.
 - Incidents: PROC-INC-001 in the decision log.
