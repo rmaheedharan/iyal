@@ -316,6 +316,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				CODE_SIGN_ENTITLEMENTS = IYAL/IYAL.entitlements;
 				ENABLE_APP_SANDBOX = YES;
+				OTHER_CODE_SIGN_FLAGS = "-o runtime";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "IYAL";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -332,6 +333,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				CODE_SIGN_ENTITLEMENTS = IYAL/IYAL.entitlements;
 				ENABLE_APP_SANDBOX = YES;
+				OTHER_CODE_SIGN_FLAGS = "-o runtime";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "IYAL";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
