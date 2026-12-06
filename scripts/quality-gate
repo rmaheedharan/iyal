@@ -16,8 +16,8 @@ if [ -z "$py" ]; then
   echo "V-GATE-000: python3 (>= 3.11) is not installed" >&2
   exit 16
 fi
-if ! "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
-  echo "V-GATE-000: python3 >= 3.11 is required (tomllib)" >&2
+if ! "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11, 4) else 1)' 2>/dev/null; then
+  echo "V-GATE-000: python3 >= 3.11.4 is required (tomllib, tarfile filters)" >&2
   exit 16
 fi
 rc=0

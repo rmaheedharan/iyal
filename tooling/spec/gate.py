@@ -256,23 +256,51 @@ def detect_environment() -> dict:
 
 # --------------------------------------------------------------------------- index snapshot
 def index_snapshot(git: Git, dest: Path) -> None:
-    """Materialise exactly what would be committed (M0-09R G-4, M0-09F round 1).
+    """Materialise exactly what would be committed (M0-09R G-4; round 2 R2-5).
 
     `git write-tree` uses the hook's GIT_INDEX_FILE (commit -a / commit -- path), fails on unmerged
-    entries and leaves out intent-to-add entries; `git archive` applies no smudge filters. Submodule
-    gitlinks are not materialised. Symlinks that leave the snapshot are refused.
+    entries and leaves out intent-to-add entries. Blobs are read raw with `ls-tree` + `cat-file`, so
+    no `.gitattributes` setting (export-ignore, export-subst, filters) can hide or change a file.
+    Submodule gitlinks are not materialised. Symlinks that leave the snapshot are refused.
     """
-    import io
-    import tarfile
     tree = git.out("write-tree").strip()
-    raw = git.run("archive", "--format=tar", tree).stdout
-    with tarfile.open(fileobj=io.BytesIO(raw)) as tf:
-        for m in tf.getmembers():
-            if m.issym() or m.islnk():
-                target = (dest / Path(m.name).parent / m.linkname).resolve()
-                if not str(target).startswith(str(dest.resolve()) + os.sep):
-                    raise EnvMissing(f"staged symlink {m.name} points outside the repository")
-        tf.extractall(dest, filter="data")
+    raw = git.run("ls-tree", "-r", "-z", "--full-tree", tree).stdout
+    entries = []
+    for rec in raw.split(b"\0"):
+        if not rec:
+            continue
+        meta, _, path = rec.partition(b"\t")
+        mode, kind, sha = meta.decode().split()
+        if kind != "blob":
+            continue  # gitlink (submodule): not materialised
+        entries.append((mode, sha, path.decode("utf-8", errors="surrogateescape")))
+    if not entries:
+        return
+    proc = subprocess.run(["git", "-C", str(git.repo), "cat-file", "--batch"], capture_output=True,
+                          input=b"".join(f"{sha}\n".encode() for _, sha, _ in entries))
+    if proc.returncode != 0:
+        raise EnvMissing("git cat-file --batch failed while building the index snapshot")
+    out, pos = proc.stdout, 0
+    root = dest.resolve()
+    for mode, sha, rel in entries:
+        header_end = out.index(b"\n", pos)
+        size = int(out[pos:header_end].split()[2])
+        data = out[header_end + 1: header_end + 1 + size]
+        pos = header_end + 1 + size + 1
+        target = dest / rel
+        if not str(target.resolve(strict=False)).startswith(str(root) + os.sep):
+            raise EnvMissing(f"staged path {rel!r} escapes the snapshot")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "120000":
+            link = data.decode("utf-8", errors="surrogateescape")
+            resolved = (target.parent / link).resolve(strict=False)
+            if os.path.isabs(link) or not str(resolved).startswith(str(root) + os.sep):
+                raise EnvMissing(f"staged symlink {rel} points outside the repository")
+            os.symlink(link, target)
+        else:
+            target.write_bytes(data)
+            if mode == "100755":
+                os.chmod(target, 0o755)
 
 
 # --------------------------------------------------------------------------- report location
@@ -622,8 +650,10 @@ class Run:
         self._quarantined_ids = {q.get("test_id") for q in cat.entries("quarantine.toml", "quarantine")}
         return out
 
-    def _python_env(self) -> dict:
+    def _python_env(self, nested_token: bool = False) -> dict:
         env = scrubbed_env({"IYAL_GATE": str(self.root / "scripts" / "quality-gate")})
+        if not nested_token:
+            return env  # only the gate's own self-tests receive the nested-run token (round 2 R2-7)
         if not getattr(self, "_nonce", None):
             import secrets
             d = Path(tempfile.mkdtemp(prefix="iyal-gate-nonce-"))
@@ -641,10 +671,11 @@ class Run:
             shutil.rmtree(self._nonce[0], ignore_errors=True)
             self._nonce = None
 
-    def _run_python(self, target: Path, timeout: int) -> tuple[str, str, list[tuple[str, str]]]:
+    def _run_python(self, target: Path, timeout: int,
+                    nested_token: bool = False) -> tuple[str, str, list[tuple[str, str]]]:
         """Returns (status, log, outcomes). status: PASS FAIL SKIPPED NOT_RUN KNOWN_ISSUE TIMEOUT."""
         rc, out, err = run_bounded([sys.executable, "-B", "-c", PY_RUNNER, str(target)], self.root,
-                                   self._python_env(), timeout)
+                                   self._python_env(nested_token), timeout)
         text = out + err
         if rc is None:
             return "TIMEOUT", _tail(text, 2000), []
@@ -726,7 +757,15 @@ class Run:
             timeout = int(t.get("timeout_s") or DEFAULT_TEST_TIMEOUT_S)
             cases = [str(c) for c in t.get("cases") or []]
             if fw in ("python", "gate-selftest"):
-                status, log, outcomes = self._run_python(self.root / t["path"], timeout)
+                if not cases:
+                    # Every entry lists its cases, so a deleted or renamed test cannot hide (round 2 R2-2).
+                    self.finding(stage, "V-TST-009", f"{tid}: a test entry must list `cases` so its own "
+                                                     "tests can be found in the results", tid)
+                    self.result(tid, stage, "BLOCKED", [tid])
+                    bad = True
+                    continue
+                status, log, outcomes = self._run_python(self.root / t["path"], timeout,
+                                                         nested_token=(fw == "gate-selftest"))
                 if fw == "gate-selftest":
                     self.selftest_done = True
             elif fw in ("swift-testing", "xctest") and env_req == "linux-portable":
@@ -761,7 +800,7 @@ class Run:
                 continue
             if cases and status not in ("NOT_RUN",):
                 seen = [n for n, _ in outcomes]
-                missing = [c for c in cases if not any(c == n or n.endswith("." + c) or c in n for n in seen)]
+                missing = [c for c in cases if not any(c == n or n.endswith("." + c) for n in seen)]
                 if missing:
                     self.finding(stage, "V-TST-009", f"test {tid}: catalogued case(s) not in the results: "
                                                      f"{', '.join(missing[:5])}", tid)
@@ -876,7 +915,7 @@ class Run:
         tdir = self.root / "Tests" / "Gate"
         if not tdir.is_dir():
             raise EnvMissing("Tests/Gate is missing; gate self-tests cannot run")
-        status, log, outcomes = self._run_python(tdir, DEFAULT_TEST_TIMEOUT_S * 3)
+        status, log, outcomes = self._run_python(tdir, DEFAULT_TEST_TIMEOUT_S * 3, nested_token=True)
         self.selftest_done = True
         self.counts["selftest_tests"] = len(outcomes)
         mapped = {"TIMEOUT": "FAIL", "KNOWN_ISSUE": "SKIPPED"}

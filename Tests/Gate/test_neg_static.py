@@ -205,6 +205,31 @@ class TestSEC003FileNames(GateCase):
         self.assertBlock(sb.run(["commit"]), 11, "S-SEC-003")
 
 
+class TestExportIgnoreCannotHideFiles(GateCase):
+    BAD_PY = "def broken(:\n    pass\n"
+
+    def test_staged_syntax_error_marked_export_ignore_still_blocks(self):
+        sb = self.sandbox()
+        sb.write(".gitattributes", "hidden.py export-ignore\n")
+        sb.write("hidden.py", self.BAD_PY)
+        sb.stage(".gitattributes", "hidden.py")
+        self.assertBlock(sb.run(["commit"]), 11, "S-SYN-001")
+
+    def test_staged_secret_marked_export_ignore_still_blocks(self):
+        sb = self.sandbox()
+        sb.write(".gitattributes", "hidden.txt export-ignore\n")
+        sb.write("hidden.txt", "k " + fake_aws_key() + "\n")
+        sb.stage(".gitattributes", "hidden.txt")
+        self.assertBlock(sb.run(["commit"]), 11, "S-SEC-001")
+
+    def test_control_valid_python_marked_export_ignore_is_fine(self):
+        sb = self.sandbox()
+        sb.write(".gitattributes", "hidden.py export-ignore\n")
+        sb.write("hidden.py", "def fine():\n    return 1\n")
+        sb.stage(".gitattributes", "hidden.py")
+        self.assertAllow(sb.run(["commit"]), not_codes=("S-SYN-001",))
+
+
 class TestSEC004Size(GateCase):
     def test_file_under_limit_is_scanned_and_allowed(self):
         sb = self.sandbox(commit=False)
@@ -498,7 +523,7 @@ class TestRedactionAtCut(GateCase):
     def test_no_token_fragment_survives_the_cut(self):
         path = "Tests/Sample/test_leaky.py"
         sb = self.sandbox(tests_toml=default_tests_toml(
-            test_entry("T-X-1", path, ["AC-DOC-001"], extra='cases = ["test_present"]\n')))
+            test_entry("T-X-1", path, ["AC-DOC-001"])))
         sb.write(path, self.SRC + f"\n{MARK}AC-DOC-001\n")
         p = sb.run(["unit"])
         self.assertEqual(p.returncode, 12, p.stderr)
@@ -674,7 +699,7 @@ class TestSecretsGluedToWordCharacters(GateCase):
     def _run(self, mode_line):
         path = "Tests/Sample/test_leaky.py"
         sb = self.sandbox(tests_toml=default_tests_toml(
-            test_entry("T-X-1", path, ["AC-DOC-001"], extra='cases = ["test_present"]\n')))
+            test_entry("T-X-1", path, ["AC-DOC-001"])))
         sb.write(path, self.SRC.replace("MODE", mode_line) + f"\n{MARK}AC-DOC-001\n")
         p = sb.run(["unit"])
         self.assertEqual(p.returncode, 12, p.stderr)

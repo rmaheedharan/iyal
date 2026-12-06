@@ -77,7 +77,11 @@ PY_TEST_OK = (
     "if __name__ == '__main__':\n    unittest.main()\n")
 
 
-def test_entry(tid, path, covers, name="test_present", framework="python", kind="unit", extra=""):
+def test_entry(tid, path, covers, name="test_present", framework="python", kind="unit", extra="", cases=None):
+    """cases: exact test names the entry must see (round 2 R2-2). Default [name]; pass [] to omit the key."""
+    cases = [name] if cases is None else cases
+    if cases:
+        extra = f"cases = {arr(cases)}\n" + extra
     return (f"[[test]]\ntest_id = {q(tid)}\nname = {q(name)}\npath = {q(path)}\nframework = {q(framework)}\n"
             f"kind = {q(kind)}\nenvironment = \"linux-portable\"\ncovers = {arr(covers)}\nfixtures = []\n"
             f"required = true\nprofiles = [\"commit\"]\nowner = \"iniya\"\nexpected_runtime_s = 1\n"

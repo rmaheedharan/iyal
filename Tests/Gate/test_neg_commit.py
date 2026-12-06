@@ -174,9 +174,8 @@ def sleep_source(seconds):
 
 class TestG6Runner(GateCase):
     def _with(self, name, source, entry_extra="", test_name="test_present"):
-        cases = f'cases = ["{test_name}"]\n'
         path = f"Tests/Sample/{name}"
-        tt = default_tests_toml(test_entry("T-X-1", path, ["AC-DOC-001"], name=test_name, extra=entry_extra + cases))
+        tt = default_tests_toml(test_entry("T-X-1", path, ["AC-DOC-001"], name=test_name, extra=entry_extra))
         sb = self.sandbox(tests_toml=tt)
         sb.write(path, source + f"\n{MARK}AC-DOC-001\n")
         return sb
@@ -219,6 +218,64 @@ class TestG6Runner(GateCase):
         src = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n        self.fail('x')\n"
         sb = self._with("test_fail.py", src)
         self.assertEqual(sb.run(["unit"]).returncode, 12)
+
+
+class TestCasesRequired(GateCase):  # round 2 R2-2: every entry lists exact cases
+    def _sb(self, source, name="test_present", cases=None, framework="python", kind="unit"):
+        path = "Tests/Sample/test_cases.py"
+        sb = self.sandbox(tests_toml=default_tests_toml(
+            test_entry("T-X-1", path, ["AC-DOC-001"], name=name, cases=cases, framework=framework, kind=kind)))
+        sb.write(path, source + f"\n{MARK}AC-DOC-001\n")
+        return sb
+
+    def test_python_entry_without_cases_is_V_TST_009(self):
+        p = self._sb(PY_TEST_OK, cases=[]).run(["unit"])
+        self.assertIn("V-TST-009", p.codes, p.stderr)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(p.report["decision"], "BLOCK")
+
+    def test_python_entry_with_cases_passes(self):
+        self.assertAllow(self._sb(PY_TEST_OK).run(["unit"]), not_codes=("V-TST-009",))
+
+    def test_gate_selftest_entry_without_cases_is_V_TST_009(self):
+        p = self._sb(PY_TEST_OK, cases=[], framework="gate-selftest", kind="selftest").run(["unit"])
+        self.assertIn("V-TST-009", p.codes, p.stderr)
+        self.assertNotEqual(p.returncode, 0)
+
+    SRC_AB = "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ab(self):\n        pass\n"
+    SRC_A = SRC_AB.replace("test_ab", "test_a")
+
+    def test_test_a_is_not_satisfied_by_test_ab(self):
+        p = self._sb(self.SRC_AB, name="test_a").run(["unit"])
+        self.assertBlock(p, 12, "V-TST-009")
+
+    def test_test_a_is_satisfied_by_test_a(self):
+        self.assertAllow(self._sb(self.SRC_A, name="test_a").run(["unit"]), not_codes=("V-TST-009",))
+
+    def test_class_qualified_case_matches(self):
+        sb = self._sb(self.SRC_A, name="T.test_a")
+        self.assertAllow(sb.run(["unit"]), not_codes=("V-TST-009",))
+
+
+class TestNestedTokenReachOnlySelftests(GateCase):
+    ABSENT = ("import os, unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n"
+              "        self.assertNotIn('IYAL_GATE_NESTED_TOKEN', os.environ)\n"
+              "        self.assertFalse([k for k in os.environ if k.startswith('GIT_') or k == 'IYAL_GATE_NESTED'])\n")
+    PRESENT = ("import os, unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n"
+               "        self.assertIn('IYAL_GATE_NESTED_TOKEN', os.environ)\n")
+
+    def _sb(self, source, framework, kind):
+        path = "Tests/Sample/test_env.py"
+        sb = self.sandbox(tests_toml=default_tests_toml(
+            test_entry("T-X-1", path, ["AC-DOC-001"], framework=framework, kind=kind)))
+        sb.write(path, source + f"\n{MARK}AC-DOC-001\n")
+        return sb
+
+    def test_plain_python_test_gets_no_gate_or_git_variables(self):
+        self.assertAllow(self._sb(self.ABSENT, "python", "unit").run(["unit"]))
+
+    def test_gate_selftest_entry_gets_the_nested_token(self):
+        self.assertAllow(self._sb(self.PRESENT, "gate-selftest", "selftest").run(["unit"]))
 
 
 class TestG7Deferred(GateCase):

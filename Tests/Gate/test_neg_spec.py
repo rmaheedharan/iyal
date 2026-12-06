@@ -320,12 +320,45 @@ class TestPriorityBelowRequirementApproval(GateCase):
     def test_approval_for_other_criterion_does_not_approve(self):
         self.assertBlock(self._sb(pri_approval("P1", "P2", target="AC-DOC-001")).run(["spec"]), 10, "V-PRI-002")
 
-    def test_approval_already_at_base_is_single_use(self):
+    def test_state_approval_stays_valid_when_already_at_base(self):
+        """R2-1: priority_below_requirement is a STATE approval, valid while its exact old/new holds."""
         sb = self.sandbox(commit=False)
         set_priority(sb, "AC-DOC-002", "P2")
         sb.write("spec/approvals.toml", pri_approval("P1", "P2"))
         sb.commit_all()
+        self.assertAllow(sb.run(["spec"]), not_codes=("V-PRI-002",))
+
+    def test_state_approval_stops_applying_when_values_change(self):
+        sb = self.sandbox(commit=False)
+        set_priority(sb, "AC-DOC-002", "P2")
+        sb.write("spec/approvals.toml", pri_approval("P0", "P2"))  # names a different old value
+        sb.commit_all()
         self.assertBlock(sb.run(["spec"]), 10, "V-PRI-002")
+
+
+def priority_change_approval(old, new, n=7):
+    return (f'[[approval]]\nid = "AP-{n}"\ntarget_id = "AC-DOC-002"\nchange_type = "priority"\n'
+            f'old = {q(old)}\nnew = {q(new)}\napproved_by = "rmaheedharan"\ndecision_log_ref = "D-96"\n\n')
+
+
+class TestPriorityChangeApprovalIsSingleUse(GateCase):
+    def test_priority_change_with_new_approval_is_allowed(self):
+        sb = self.sandbox()
+        set_priority(sb, "AC-DOC-002", "P0")
+        sb.write("spec/approvals.toml", priority_change_approval("P1", "P0"))
+        self.assertAllow(sb.run(["spec"]), not_codes=("V-SPC-002",))
+
+    def test_priority_change_without_approval_is_V_SPC_002(self):
+        sb = self.sandbox()
+        set_priority(sb, "AC-DOC-002", "P0")
+        self.assertBlock(sb.run(["spec"]), 15, "V-SPC-002")
+
+    def test_priority_change_approval_already_at_base_cannot_approve_again(self):
+        sb = self.sandbox(commit=False)
+        sb.write("spec/approvals.toml", priority_change_approval("P1", "P0"))
+        sb.commit_all("approval recorded in advance")
+        set_priority(sb, "AC-DOC-002", "P0")
+        self.assertBlock(sb.run(["spec"]), 15, "V-SPC-002")
 
 
 class TestG9Fixtures(GateCase):
@@ -347,6 +380,27 @@ class TestG9Fixtures(GateCase):
         sb = self.sandbox()
         sb.write("Tests/Fixtures/Markdown/ஆவணம்.md", "# x\n")
         self.assertBlock(sb.run(["spec"]), 10, "V-FIX-003")
+
+    def test_fixture_entry_pointing_at_a_directory_is_V_FIX_001(self):
+        sb = self.sandbox()
+        sb.write("spec/fixtures.toml", sb.read("spec/fixtures.toml") +
+                 '\n[[fixture]]\nid = "FX-DIR"\nversion = "1"\npath = "Tests/Fixtures/Markdown"\n'
+                 f'sha256 = {q(sha_text("x"))}\nowner = "iniya"\n')
+        self.assertBlock(sb.run(["spec"]), 10, "V-FIX-001")
+
+    def test_unlisted_file_under_fixtures_gate_is_V_FIX_003(self):
+        sb = self.sandbox()
+        sb.write("Tests/Fixtures/Gate/sample.txt", "data\n")
+        self.assertBlock(sb.run(["spec"]), 10, "V-FIX-003")
+
+    def test_listed_file_under_fixtures_gate_is_allowed(self):
+        sb = self.sandbox()
+        body = "data\n"
+        sb.write("Tests/Fixtures/Gate/sample.txt", body)
+        sb.write("spec/fixtures.toml", sb.read("spec/fixtures.toml") +
+                 '\n[[fixture]]\nid = "FX-GATE-01"\nversion = "1"\npath = "Tests/Fixtures/Gate/sample.txt"\n'
+                 f'sha256 = {q(sha_text(body))}\nowner = "iniya"\n')
+        self.assertAllow(sb.run(["spec"]), not_codes=("V-FIX-001", "V-FIX-003"))
 
     def test_listed_extra_fixture_is_allowed(self):
         sb = self.sandbox()

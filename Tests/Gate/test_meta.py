@@ -9,6 +9,34 @@ REPO = Path(__file__).resolve().parents[2]
 FIX = REPO / "Tests" / "Fixtures" / "Spec"
 
 
+def discovered_cases(module_name):
+    import importlib
+    mod = importlib.import_module(module_name)
+    out = []
+
+    def walk(s):
+        for t in s:
+            if isinstance(t, unittest.TestSuite):
+                walk(t)
+            else:
+                out.append(t.id().split(".", 1)[1])
+    walk(unittest.TestLoader().loadTestsFromModule(mod))
+    return sorted(out)
+
+
+class TestCataloguedCasesAreComplete(unittest.TestCase):
+    """Every GATE-* entry in spec/tests.toml lists exactly the tests its file defines (R2-2)."""
+
+    def test_cases_match_discovery(self):
+        entries = [t for t in tomllib.loads((REPO / "spec/tests.toml").read_text())["test"]
+                   if t["path"].startswith("Tests/Gate/")]
+        self.assertEqual(len(entries), 5)
+        for t in entries:
+            with self.subTest(test=t["test_id"]):
+                module = Path(t["path"]).stem
+                self.assertEqual(sorted(t.get("cases", [])), discovered_cases(module))
+
+
 class TestAssets(unittest.TestCase):
     def test_every_bad_fixture_has_expected_toml(self):
         for d in FIX.glob("bad-*"):
