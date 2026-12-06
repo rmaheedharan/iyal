@@ -57,6 +57,8 @@ struct FuzzReport {
     var maxMillis = 0.0, maxInput = 0
     var slowest: [(Double, Int, String)] = []
     var zeroPositionNodes = 0, negativeInlineColumns = 0
+    var mapperRuns = 0, mapperViolations = 0, mappedExact = 0, mappedStartOnly = 0, mappedOpaque = 0
+    var opaqueReasons: [String: Int] = [:]
 }
 
 func runFuzz(seed: UInt64, iterations: Int, maxSeconds: Double, stallDir: String?) -> FuzzReport {
@@ -64,6 +66,7 @@ func runFuzz(seed: UInt64, iterations: Int, maxSeconds: Double, stallDir: String
     let corpus = buildCorpus(seed: seed).map(\.bytes)
     let dog = Watchdog(flagSeconds: 2, hardExitSeconds: 30, dir: stallDir)
     var rep = FuzzReport()
+    var retimed = 0
     let started = nowNanos()
     for i in 0..<iterations {
         if Double(nowNanos() - started) / 1e9 > maxSeconds { break }
@@ -92,7 +95,15 @@ func runFuzz(seed: UInt64, iterations: Int, maxSeconds: Double, stallDir: String
         let ms = millis(nowNanos() - t0)
         dog.end()
         if ms > rep.maxMillis { rep.maxMillis = ms }
-        if ms > 250 { rep.slowest.append((ms, input.count, label)) }
+        if ms > 250 {
+            // Re-time the very same input right away. A real cost repeats; a scheduler stall or a first-touch page-fault
+            // storm does not (this is how the 148 KB outlier of macOS run 47679672501 is told apart).
+            // Inputs under 600 KB are always re-timed (a slow small input is the suspicious case); big ones only the first 3 times.
+            var again = Double.infinity
+            retimed += input.count < 600_000 ? 0 : 1
+            for _ in 0..<((input.count < 600_000 || retimed <= 3) ? 3 : 0) { let t = nowNanos(); _ = try? CmarkGFM.parse(input, includeInlines: inl); again = min(again, millis(nowNanos() - t)) }
+            rep.slowest.append((ms, input.count, "\(label), same input again: \(again.isFinite ? "min of 3 = " + String(format: "%.1f", again) + " ms" : "not re-timed")"))
+        }
         switch result {
         case .success(let res):
             rep.ok += 1
@@ -110,6 +121,27 @@ func runFuzz(seed: UInt64, iterations: Int, maxSeconds: Double, stallDir: String
                     try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
                     FileManager.default.createFile(atPath: "\(d)/bad-\(i).md", contents: Data(input))
                 }
+            }
+            // Position mapper (inputs up to 300 KB, every third iteration: the spike scanner is linear but not free).
+            if input.count <= 300_000 && i % 3 == 0 {   // every third iteration keeps the plain-parse iteration count high
+                rep.mapperRuns += 1
+                if let m = try? CmarkGFM.parseMapped(input, tiles: tiles(for: input), includeInlines: inl) {
+                    if let bad = mappedInvariantViolation(input, m) {
+                        rep.mapperViolations += 1
+                        print("mapperViolation: iteration \(i) bytes \(input.count): \(bad)")
+                        if let d = stallDir {
+                            try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true)
+                            FileManager.default.createFile(atPath: "\(d)/mapper-\(i).md", contents: Data(input))
+                        }
+                    }
+                    for n in m.nodes {
+                        switch n.span {
+                        case .exact: rep.mappedExact += 1
+                        case .startOnly: rep.mappedStartOnly += 1
+                        case .opaque(let r): rep.mappedOpaque += 1; rep.opaqueReasons[r.rawValue, default: 0] += 1
+                        }
+                    }
+                } else { rep.mapperViolations += 1; print("mapperViolation: iteration \(i) parseMapped threw where parse succeeded") }
             }
             if i % 50 == 0, let again = try? CmarkGFM.parse(input, includeInlines: inl), again.nodes != res.nodes { rep.nondeterministic += 1 }
         case .failure(let e as ParseError):

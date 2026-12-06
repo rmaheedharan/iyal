@@ -11,6 +11,11 @@ let package = Package(
         .library(name: "CmarkGFMWrapper", targets: ["CmarkGFMWrapper"]),
         .executable(name: "cmark-harness", targets: ["cmark-harness"]),
     ],
+    dependencies: [
+        // The tiling layer (SPKMD, spike package one level up). The mapper itself does not import it;
+        // only the harness and the tests build `SourceTile`s from it.
+        .package(path: ".."),
+    ],
     targets: [
         .target(
             name: "CCmarkGFM",
@@ -26,7 +31,7 @@ let package = Package(
             ]
         ),
         .target(name: "CmarkGFMWrapper", dependencies: ["CCmarkGFM"]),
-        .executableTarget(name: "cmark-harness", dependencies: ["CmarkGFMWrapper"]),
-        .testTarget(name: "CmarkGFMWrapperTests", dependencies: ["CmarkGFMWrapper"]),
+        .executableTarget(name: "cmark-harness", dependencies: ["CmarkGFMWrapper", .product(name: "SPKMD", package: "SPK-MD")]),
+        .testTarget(name: "CmarkGFMWrapperTests", dependencies: ["CmarkGFMWrapper", .product(name: "SPKMD", package: "SPK-MD")]),
     ]
 )

@@ -55,32 +55,30 @@ public enum CmarkGFM {
     /// Parses UTF-8 bytes and returns node start/end positions in document order.
     /// Throws for input over 2 MiB or nesting deeper than 128 (shim limits).
     public static func parse(_ bytes: [UInt8], includeInlines: Bool = false) throws -> ParseResult {
-        var capacity = max(64, bytes.count / 4)
-        while true {
-            var buffer = [iyal_cmark_node](repeating: iyal_cmark_node(), count: capacity)
-            var count = 0
-            var maxD: Int32 = 0
-            let status: Int32 = bytes.withUnsafeBufferPointer { src in
-                src.baseAddress.map { base in
-                    base.withMemoryRebound(to: CChar.self, capacity: bytes.count) { p in
-                        iyal_cmark_parse(p, bytes.count, includeInlines ? 1 : 0, &buffer, capacity, &count, &maxD)
-                    }
-                } ?? iyal_cmark_parse("", 0, includeInlines ? 1 : 0, &buffer, capacity, &count, &maxD)
-            }
-            switch Int(status) {
-            case Int(IYAL_CMARK_OK): break
-            case Int(IYAL_CMARK_INPUT_TOO_LARGE): throw ParseError.inputTooLarge(bytes.count)
-            case Int(IYAL_CMARK_TOO_DEEP): throw ParseError.tooDeep(Int(maxD))
-            default: throw ParseError.internalFailure
-            }
-            if count > capacity { capacity = count; continue }  // retry with exact size
-            let nodes = buffer.prefix(count).map {
-                ParsedNode(type: String(cString: $0.type), startLine: Int($0.start_line),
-                           startColumn: Int($0.start_column), endLine: Int($0.end_line),
-                           endColumn: Int($0.end_column), depth: Int($0.depth))
-            }
-            return ParseResult(nodes: nodes, totalNodeCount: count, maxDepth: Int(maxD))
+        var out: UnsafeMutablePointer<iyal_cmark_node>?
+        var count = 0
+        var maxD: Int32 = 0
+        let status: Int32 = bytes.withUnsafeBufferPointer { src in
+            src.baseAddress.map { base in
+                base.withMemoryRebound(to: CChar.self, capacity: bytes.count) { p in
+                    iyal_cmark_parse(p, bytes.count, includeInlines ? 1 : 0, &out, &count, &maxD)
+                }
+            } ?? iyal_cmark_parse("", 0, includeInlines ? 1 : 0, &out, &count, &maxD)
         }
+        defer { iyal_cmark_free_nodes(out) }
+        switch Int(status) {
+        case Int(IYAL_CMARK_OK): break
+        case Int(IYAL_CMARK_INPUT_TOO_LARGE): throw ParseError.inputTooLarge(bytes.count)
+        case Int(IYAL_CMARK_TOO_DEEP): throw ParseError.tooDeep(Int(maxD))
+        default: throw ParseError.internalFailure
+        }
+        guard let out else { return ParseResult(nodes: [], totalNodeCount: 0, maxDepth: Int(maxD)) }
+        let nodes = UnsafeBufferPointer(start: out, count: count).map {
+            ParsedNode(type: String(cString: $0.type), startLine: Int($0.start_line),
+                       startColumn: Int($0.start_column), endLine: Int($0.end_line),
+                       endColumn: Int($0.end_column), depth: Int($0.depth))
+        }
+        return ParseResult(nodes: nodes, totalNodeCount: count, maxDepth: Int(maxD))
     }
 
     public static func parse(_ text: String, includeInlines: Bool = false) throws -> ParseResult {

@@ -8,6 +8,8 @@ on:
     branches: [spike/md-01]
     paths:
       - 'Spikes/SPK-MD/cmark/**'
+      - 'Spikes/SPK-MD/Package.swift'
+      - 'Spikes/SPK-MD/Sources/SPKMD/**'
       - '.github/workflows/spike-md-05.yml'
 
 permissions:
@@ -17,7 +19,7 @@ jobs:
   cmark-macos:
     name: SPK-MD-05 cmark-gfm build, tests, corpus, fuzz, bench (macos-26 arm64)
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       XCODE_APP: /Applications/Xcode_26.6.app
       SPIKE_DIR: Spikes/SPK-MD/cmark
@@ -77,6 +79,22 @@ jobs:
         run: |
           set -o pipefail
           .build/release/cmark-harness bench 2>&1 | tee "$RUNNER_TEMP/out/bench.log"
+
+      - name: Parse time curves and gate (DR-K8-PARSER-002 item 1)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          # 40+ input shapes at 16 KiB to 2 MiB; fails if a shape is slower than 4 s at 2 MiB or grows faster than 8x per 4x input
+          .build/release/cmark-harness scale --gate 2>&1 | tee "$RUNNER_TEMP/out/scale.log"
+
+      - name: Repeat the 148 KB outlier input (repeated "[a](")
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          # exact size of the slow input of run 47679672501 and its neighbours, minimum of 20 parses each
+          .build/release/cmark-harness scale --shape '[a](' --sizes 148632,148633,148636,131072,262144 --runs 20 2>&1 | tee "$RUNNER_TEMP/out/outlier.log"
 
       # actions/upload-artifact v7.0.2
       - name: Upload logs

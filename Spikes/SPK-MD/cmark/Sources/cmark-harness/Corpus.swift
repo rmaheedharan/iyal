@@ -12,6 +12,10 @@ struct CorpusDoc {
     var note = ""
     var knownDeviation: String? = nil          // upstream behaviour that the wrapper must work around
     var expectPreflight: Preflight? = nil
+    /// Full-span expectation for the position mapper, one entry per node in document order (see `fmt`).
+    var expectedSpans: [String]? = nil
+    /// Generated documents: exact byte spans of the top-level blocks, (type, start, end), by construction.
+    var expectedTopSpans: [(String, Int, Int)]? = nil
 }
 
 private let words = ["alpha", "beta", "gamma", "delta", "நிலா", "இயல்", "mermaid", "svg", "workspace", "note", "ünï", "日本語", "emoji🙂"]
@@ -62,9 +66,7 @@ private func block(_ kind: Int, _ r: inout SplitMix64) -> (text: String, type: S
 func generatedDoc(index: Int, seed: UInt64) -> CorpusDoc {
     var r = SplitMix64(seed: seed &+ UInt64(index) &* 7919)
     let n = Int.random(in: 1...40, using: &r)
-    var parts: [String] = []
-    var expected: [(String, Int)] = []
-    var line = 1
+    var parts: [(text: String, type: String?)] = []
     var prev = -1
     for _ in 0..<n {
         var kind = Int.random(in: 0...16, using: &r)
@@ -73,15 +75,25 @@ func generatedDoc(index: Int, seed: UInt64) -> CorpusDoc {
             kind = Int.random(in: 0...16, using: &r)
         }
         prev = kind
-        let (text, type) = block(kind, &r)
-        if let type { expected.append((type, line)) }
-        parts.append(text)
-        line += text.split(separator: "\n", omittingEmptySubsequences: false).count + 1  // + blank line
+        parts.append(block(kind, &r))
     }
-    var text = parts.joined(separator: "\n\n") + "\n"
-    var eol = "LF"
-    if index % 10 == 3 { text = text.replacingOccurrences(of: "\n", with: "\r\n"); eol = "CRLF" }
-    return CorpusDoc(name: "gen-\(index)-\(eol)", bytes: Array(text.utf8), expectedTop: expected)
+    let crlf = index % 10 == 3
+    let eol = crlf ? "\r\n" : "\n"
+    var bytes: [UInt8] = []
+    var line = 1
+    var expected: [(String, Int)] = []
+    var spans: [(String, Int, Int)] = []
+    for (i, p) in parts.enumerated() {
+        if i > 0 { bytes += Array((eol + eol).utf8) }   // blank line between blocks
+        let body = Array(p.text.replacingOccurrences(of: "\n", with: eol).utf8)
+        if let t = p.type { expected.append((t, line)); spans.append((t, bytes.count, bytes.count + body.count + eol.utf8.count)) }
+        bytes += body
+        line += p.text.split(separator: "\n", omittingEmptySubsequences: false).count + 1
+    }
+    bytes += Array(eol.utf8)
+    var doc = CorpusDoc(name: "gen-\(index)-\(crlf ? "CRLF" : "LF")", bytes: bytes, expectedTop: expected)
+    doc.expectedTopSpans = spans
+    return doc
 }
 
 private func d(_ name: String, _ s: String, all: [String], inl: Bool = false, note: String = "") -> CorpusDoc {
@@ -96,6 +108,17 @@ private func dBytes(_ name: String, _ b: [UInt8], all: [String], inl: Bool = fal
 /// needs; a failing row is a finding about upstream behaviour, not a harness bug.
 func positionCases() -> [CorpusDoc] {
     var c: [CorpusDoc] = []
+    // Mapper-only rows (no raw cmark expectation): span expectations are in `handSpanExpectations`.
+    func e(_ name: String, _ b: [UInt8], inl: Bool = false, note: String = "") -> CorpusDoc {
+        CorpusDoc(name: name, bytes: b, expectedAll: nil, includeInlines: inl, note: note)
+    }
+    c.append(e("m-two-nuls-before-emph", [0x61, 0, 0x62, 0, 0x20, 0x2A, 0x63, 0x2A, 0x0A], inl: true, note: "two NULs: columns shift by +4"))
+    c.append(e("m-nul-line1-heading-line2", [0x61, 0, 0x0A] + Array("# h\n".utf8)))
+    c.append(e("m-bom-and-front-matter", [0xEF, 0xBB, 0xBF] + Array("---\nt: 1\n---\n# h\n".utf8), note: "BOM tile then front matter tile, cmark sees the body only"))
+    c.append(e("m-indented-atx-heading", Array("   # h\n".utf8), note: "tiling span includes the 3 leading spaces"))
+    c.append(e("m-lazy-line-inline", Array("- a\nb *c*\n".utf8), inl: true, note: "inline after a soft break on a lazy line is not trusted"))
+    c.append(e("m-crlf-nested-list", Array("- a\r\n  - b\r\n".utf8)))
+    c.append(e("m-list-then-text-no-eol", Array("- a\n- b".utf8), note: "no final newline"))
     // Point 1: NUL and invalid UTF-8 (replaced by U+FFFD, 1 byte -> 3 bytes).
     c.append(dBytes("p1-invalid-utf8-before-emph", [0xFF] + Array("*a*\n".utf8),
                     all: ["document@1:1", "paragraph@1:1", "text@1:1", "emph@1:2", "text@1:3"], inl: true,
@@ -145,6 +168,51 @@ func positionCases() -> [CorpusDoc] {
     return c
 }
 
+/// Hand-counted byte-span expectations for the position mapper (DR-K8-PARSER-002 item 2). "x" = exact
+/// [start, end) from the tiling span, "s" = start only, "ls" = start only from the line start (column not
+/// trusted), "o=reason" = opaque. Offsets were counted by hand from the document text, not taken from the mapper.
+let handSpanExpectations: [String: [String]] = [
+    "m-two-nuls-before-emph": ["document:x0-9", "paragraph:x0-9", "text:s0", "emph:s5", "text:s6"],
+    "m-nul-line1-heading-line2": ["document:x0-7", "paragraph:x0-3", "heading:x3-7"],
+    "m-bom-and-front-matter": ["document:x0-20", "heading:x16-20"],
+    "m-indented-atx-heading": ["document:x0-7", "heading:x0-7"],
+    "m-lazy-line-inline": ["document:x0-10", "list:x0-10", "item:x0-10", "paragraph:s2", "text:s2", "softbreak:o=noPosition", "text:o=inlineAfterLineBreak", "emph:o=inlineAfterLineBreak", "text:o=ancestorOpaque"],
+    "m-crlf-nested-list": ["document:x0-12", "list:x0-12", "item:x0-12", "paragraph:s2", "list:s7", "item:s7", "paragraph:s9"],
+    "m-list-then-text-no-eol": ["document:x0-7", "list:x0-7", "item:x0-4", "paragraph:s2", "item:x4-7", "paragraph:s6"],
+    "p1-invalid-utf8-before-emph": ["document:x0-5", "paragraph:x0-5", "text:s0", "emph:s1", "text:s2"],
+    "p1-nul-before-emph": ["document:x0-5", "paragraph:x0-5", "text:s0", "emph:s1", "text:s2"],
+    "p1-invalid-line1-heading-line2": ["document:x0-12", "paragraph:x0-8", "heading:x8-12"],
+    "p2-bom-heading": ["document:x0-7", "heading:x3-7"],
+    "p3-lone-cr": ["document:x0-11", "heading:x0-4", "heading:x4-9", "paragraph:x9-11"],
+    "p3-crlf": ["document:x0-20", "heading:x0-5", "paragraph:x7-13", "list:x15-20", "item:x15-20", "paragraph:s17"],
+    "p3-mixed": ["document:x0-17", "heading:x0-4", "paragraph:x6-11", "paragraph:x12-17"],
+    "p3-cr-at-eof": ["document:x0-5", "paragraph:x0-5"],
+    "p3-lone-cr-in-code-fence": ["document:x0-14", "code_block:x0-10", "heading:x10-14"],
+    "p4-lazy-continuation": ["document:x0-34", "list:x0-34", "item:x0-24", "paragraph:s2", "item:x25-34", "paragraph:s27"],
+    "p4-quote-lazy": ["document:x0-16", "block_quote:x0-9", "paragraph:s2", "paragraph:x10-16"],
+    "p4-nested-list": ["document:x0-24", "list:x0-24", "item:x0-19", "paragraph:s3", "list:s8", "item:s8", "paragraph:s10", "item:s15", "paragraph:s17", "item:x19-24", "paragraph:s22"],
+    "p5-backslash-hardbreak": ["document:x0-9", "paragraph:x0-9", "text:s0", "linebreak:o=noPosition", "text:o=inlineAfterLineBreak", "emph:o=inlineAfterLineBreak", "text:o=ancestorOpaque"],
+    "p5-multiline-strike": ["document:x0-10", "paragraph:x0-10", "strikethrough:s0", "text:s2", "softbreak:o=noPosition", "text:o=inlineAfterLineBreak", "text:o=inlineAfterLineBreak"],
+    "svg-inline-html": ["document:x0-28", "paragraph:x0-22", "paragraph:x23-28"],
+    "table-after-para-no-blank": ["document:x0-35", "paragraph:o=noPosition", "table:o=tileKindMismatch", "table_header:o=ancestorOpaque", "table_cell:o=ancestorOpaque", "table_cell:o=ancestorOpaque", "table_row:o=ancestorOpaque", "table_cell:o=ancestorOpaque", "table_cell:o=ancestorOpaque"],
+    "p6-tab-indented-code": ["document:x0-6", "code_block:x0-6"],
+    "p6-tab-in-list": ["document:x0-18", "list:x0-18", "item:x0-18", "paragraph:s2", "list:s9", "item:s9", "paragraph:s11"],
+    "p6-multibyte-column": ["document:x0-9", "paragraph:x0-9", "text:s0", "strong:s3", "text:s5"],
+    "p6-tamil-column": ["document:x0-8", "paragraph:x0-8", "text:s0", "emph:s4", "text:s5"],
+    "front-matter": ["document:x0-22", "heading:x18-22"],
+    "empty": ["document:x0-0"],
+    "only-blank-lines": ["document:x0-3"],
+    "fence-unterminated": ["document:x0-22", "code_block:x0-22"],
+    "html-block-and-comment": ["document:x0-17", "html_block:x0-11", "paragraph:x12-17"],
+    "footnote": ["document:x0-23", "paragraph:x0-10", "footnote_definition:x11-23", "paragraph:s17"],
+    "link-ref-def-consumed": ["document:x0-13", "heading:x9-13"],
+    "setext": ["document:x0-18", "heading:x0-12", "paragraph:x13-18"],
+    "thematic-vs-list": ["document:x0-9", "thematic_break:x0-4", "list:x5-9", "item:x5-9", "paragraph:s7"],
+    "mermaid-fence": ["document:x0-36", "code_block:x0-30", "paragraph:x31-36"],
+    "indented-fence-in-list": ["document:x0-28", "list:x0-28", "item:x0-24", "paragraph:s2", "code_block:ls5", "item:x24-28", "paragraph:s26"],
+    "heading-in-quote-in-list": ["document:x0-8", "list:x0-8", "item:x0-8", "block_quote:s2", "heading:s4"],
+]
+
 func buildCorpus(seed: UInt64) -> [CorpusDoc] {
     var hand = positionCases()
     let deviations: [String: String] = [
@@ -160,6 +228,7 @@ func buildCorpus(seed: UInt64) -> [CorpusDoc] {
     if let k = hand.firstIndex(where: { $0.name == "p1-invalid-utf8-before-emph" }) { hand[k].expectPreflight = .invalidUTF8 }
     if let k = hand.firstIndex(where: { $0.name == "p2-bom-heading" }) { hand[k].expectPreflight = .hasBOM }
     if let k = hand.firstIndex(where: { $0.name == "p3-lone-cr" }) { hand[k].expectPreflight = .hasLoneCR }
+    for i in hand.indices { hand[i].expectedSpans = handSpanExpectations[hand[i].name] }
     var docs = hand
     var i = 0
     while docs.count < 200 {
@@ -169,7 +238,13 @@ func buildCorpus(seed: UInt64) -> [CorpusDoc] {
     return docs
 }
 
-struct CorpusReport { var passed = 0; var failed: [String] = []; var notes: [String] = []; var deviations: [String] = [] }
+/// Which top-level opaque outcomes the generated corpus accepts. Only the types where cmark's end line is known to be
+/// unreliable (audit rule 4) may fall back; everything else must map exactly.
+func allowedOpaque(type: String, reason: OpaqueReason) -> Bool {
+    (type == "list" || type == "block_quote") && reason == .endDisagrees
+}
+
+struct CorpusReport { var frontMatterDocs = 0; var opaqueTop: [String: Int] = [:]; var exactTop = 0; var passed = 0; var failed: [String] = []; var notes: [String] = []; var deviations: [String] = [] }
 
 func runCorpus(seed: UInt64, verbose: Bool) -> CorpusReport {
     var rep = CorpusReport()
@@ -179,6 +254,7 @@ func runCorpus(seed: UInt64, verbose: Bool) -> CorpusReport {
             let b = try CmarkGFM.parse(doc.bytes, includeInlines: doc.includeInlines)
             guard a.nodes == b.nodes else { rep.failed.append("\(doc.name): non-deterministic parse"); continue }
             var problems: [String] = []
+            var mapProblems: [String] = []   // never waived, not even for rows with a known upstream deviation
             if a.nodes.first?.type != "document" { problems.append("first node is not document") }
             if let exp = doc.expectedTop {
                 let got = a.nodes.filter { $0.depth == 1 }.map { ($0.type, $0.startLine) }
@@ -191,9 +267,36 @@ func runCorpus(seed: UInt64, verbose: Bool) -> CorpusReport {
                 if got != exp { problems.append("expected \(exp) got \(got)") }
             }
             let lines = commonMarkLineCount(doc.bytes)
-            for n in a.nodes where n.startLine < 1 || n.startLine > lines + 1 || n.startColumn < 1 {
+            for n in a.nodes where n.startLine < 0 || n.startLine > lines + 1 || (n.startLine > 0 && n.startColumn < 1) {   // line 0 is the known 0:0 quirk, handled by the mapper
                 problems.append("position out of range: \(n)")
                 break
+            }
+            // Full-span check: the mapper's output (start AND end bytes) against hand-counted or by-construction spans.
+            let mapped = try CmarkGFM.parseMapped(doc.bytes, tiles: tiles(for: doc.bytes), includeInlines: doc.includeInlines)
+            if let bad = mappedInvariantViolation(doc.bytes, mapped) { mapProblems.append("mapper invariant: \(bad)") }
+            let again = try CmarkGFM.parseMapped(doc.bytes, tiles: tiles(for: doc.bytes), includeInlines: doc.includeInlines)
+            if again.nodes != mapped.nodes { mapProblems.append("mapper is not deterministic") }
+            let gotSpans = mapped.nodes.map(fmt)
+            if let exp = doc.expectedSpans, gotSpans != exp { mapProblems.append("span mismatch: expected \(exp) got \(gotSpans)") }
+            if let all = doc.expectedTopSpans {
+                // A document that starts with "---" ... "---" has YAML front matter for the tiling layer; cmark never sees it.
+                let exp = all.filter { $0.1 >= mapped.bodyOffset }
+                if mapped.bodyOffset > 0 { rep.frontMatterDocs += 1 }
+                // Safety: every exact top-level span must be right. Opaque is allowed only for the reasons below.
+                let top = mapped.nodes.filter { $0.depth == 1 }
+                if top.count != exp.count { mapProblems.append("top-level count \(top.count) expected \(exp.count)") }
+                else {
+                    for (n, e) in zip(top, exp) {
+                        switch n.span {
+                        case .exact(let s, let en): if s != e.1 || en != e.2 { mapProblems.append("WRONG exact span \(e.0): got \(s)-\(en) expected \(e.1)-\(e.2)") }
+                        case .opaque(let r):
+                            rep.opaqueTop[e.0 + ":" + r.rawValue, default: 0] += 1
+                            if !allowedOpaque(type: e.0, reason: r) { mapProblems.append("unexpected opaque \(e.0) \(r.rawValue) at \(e.1)") }
+                        case .startOnly: mapProblems.append("top-level node is start-only: \(fmt(n))")
+                        }
+                        if case .exact = n.span { rep.exactTop += 1 }
+                    }
+                }
             }
             if verbose && doc.expectedAll != nil {
                 rep.notes.append("\(doc.name): " + a.nodes.map { "\($0.type)@\($0.startLine):\($0.startColumn)-\($0.endLine):\($0.endColumn)" }.joined(separator: " "))
@@ -202,9 +305,10 @@ func runCorpus(seed: UInt64, verbose: Bool) -> CorpusReport {
             if let dev = doc.knownDeviation {
                 if problems.isEmpty { rep.notes.append("\(doc.name): known deviation did NOT occur (upstream may have changed): \(dev)") }
                 rep.deviations.append("\(doc.name): \(dev)")
-                rep.passed += 1
+                if mapProblems.isEmpty { rep.passed += 1 } else { rep.failed.append("\(doc.name) [mapper, upstream deviation does not excuse this]: \(mapProblems.joined(separator: "; "))") }
                 continue
             }
+            problems += mapProblems
             if problems.isEmpty { rep.passed += 1 }
             else { rep.failed.append("\(doc.name)\(doc.note.isEmpty ? "" : " [\(doc.note)]"): \(problems.joined(separator: "; "))") }
         } catch {

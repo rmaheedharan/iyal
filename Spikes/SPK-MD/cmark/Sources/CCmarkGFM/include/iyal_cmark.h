@@ -33,14 +33,15 @@ enum {
 // Registers the GFM core extensions exactly once, under a mutex. Safe from any thread.
 void iyal_cmark_ensure_registered(void);
 
-// Parses `len` bytes of UTF-8. Writes up to `capacity` block-level nodes (document order,
-// all node types, inline nodes included only when `include_inlines` is nonzero) into `out`.
-// `*count` receives the total number of nodes seen (may exceed capacity; then the extra
-// nodes are not written). `*max_depth` receives the deepest node depth.
-// Returns a status code. On IYAL_CMARK_INPUT_TOO_LARGE nothing is parsed.
+// Parses `len` bytes of UTF-8 once and returns every node in document order (block nodes; inline
+// nodes only when `include_inlines` is nonzero) in a buffer allocated by the shim. The caller must
+// release it with iyal_cmark_free_nodes (also valid for NULL). `*count` is the number of nodes,
+// `*max_depth` the deepest node depth. On any status other than IYAL_CMARK_OK, `*out` is NULL.
+// (Earlier spike versions took a caller buffer and re-parsed when it was too small, which doubled
+// the time of node-dense inputs; measured on Linux, see REPORT in SPK-MD-05.)
 int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
-                     iyal_cmark_node *out, size_t capacity,
-                     size_t *count, int32_t *max_depth);
+                     iyal_cmark_node **out, size_t *count, int32_t *max_depth);
+void iyal_cmark_free_nodes(iyal_cmark_node *nodes);
 
 #ifdef __cplusplus
 }

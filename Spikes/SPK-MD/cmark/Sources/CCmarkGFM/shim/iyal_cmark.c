@@ -1,5 +1,6 @@
 #include "iyal_cmark.h"
 #include <pthread.h>
+#include <stdlib.h>
 #include "cmark-gfm.h"
 #include "cmark-gfm-extension_api.h"
 #include "cmark-gfm-core-extensions.h"
@@ -63,9 +64,11 @@ static int line_markers_exceed_depth(const char *p, size_t len) {
     return 0;
 }
 
+void iyal_cmark_free_nodes(iyal_cmark_node *nodes) { free(nodes); }
+
 int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
-                     iyal_cmark_node *out, size_t capacity,
-                     size_t *count, int32_t *max_depth) {
+                     iyal_cmark_node **out_nodes, size_t *count, int32_t *max_depth) {
+    *out_nodes = NULL;
     *count = 0;
     *max_depth = 0;
     if (len > IYAL_CMARK_MAX_INPUT_BYTES) return IYAL_CMARK_INPUT_TOO_LARGE;
@@ -90,6 +93,9 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
     if (!doc) return IYAL_CMARK_INTERNAL;
 
     int status = IYAL_CMARK_OK;
+    size_t capacity = 64;
+    iyal_cmark_node *out = malloc(capacity * sizeof(iyal_cmark_node));
+    if (!out) { cmark_node_free(doc); return IYAL_CMARK_INTERNAL; }
     cmark_iter *iter = cmark_iter_new(doc);
     int32_t depth = 0;
     cmark_event_type ev;
@@ -104,7 +110,13 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
             continue;
         }
         if (depth > *max_depth) *max_depth = depth;
-        if (*count < capacity) {
+        if (*count == capacity) {
+            size_t ncap = capacity * 2;
+            iyal_cmark_node *grown = ncap > capacity ? realloc(out, ncap * sizeof(iyal_cmark_node)) : NULL;
+            if (!grown) { status = IYAL_CMARK_INTERNAL; break; }
+            out = grown; capacity = ncap;
+        }
+        {
             iyal_cmark_node *o = &out[*count];
             o->type = type_name(n);
             o->start_line = cmark_node_get_start_line(n);
@@ -118,6 +130,8 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
     }
     cmark_iter_free(iter);
     cmark_node_free(doc);
-    if (*max_depth > IYAL_CMARK_MAX_DEPTH) status = IYAL_CMARK_TOO_DEEP;
+    if (status == IYAL_CMARK_OK && *max_depth > IYAL_CMARK_MAX_DEPTH) status = IYAL_CMARK_TOO_DEEP;
+    if (status != IYAL_CMARK_OK) { free(out); *count = 0; return status; }
+    *out_nodes = out;
     return status;
 }
