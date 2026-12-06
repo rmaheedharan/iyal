@@ -67,17 +67,19 @@ def secret_scan(repo: Path, git, staged_only: bool) -> list[tuple[str, str]]:
     """Return [(path, pattern-name)]. Never returns the secret itself."""
     findings = []
     if staged_only:
-        files = git.lines("diff", "--cached", "--name-only", "--diff-filter=ACMR")
+        files = git.paths("diff", "--cached", "--name-only", "--diff-filter=ACMRT")
         for f in files:
             if _match(f, SECRET_ALLOW_GLOBS):
                 continue
             blob = git.show_bytes(":0", f)  # staged content
             if blob is None:
+                # Fail closed: an unreadable staged file is never silently skipped (M0-06d B1).
+                findings.append((f, "unreadable-staged-file"))
                 continue
             for name in scan_text_for_secrets(blob.decode("utf-8", errors="replace")):
                 findings.append((f, name))
     else:
-        for f in git.lines("ls-files", "-co", "--exclude-standard"):
+        for f in git.paths("ls-files", "-co", "--exclude-standard"):
             p = repo / f
             if _match(f, SECRET_ALLOW_GLOBS) or not p.is_file() or p.stat().st_size > 2_000_000:
                 continue
@@ -132,9 +134,9 @@ def workflow_lint(repo: Path) -> list[tuple[str, str, str]]:
 
 
 def changed_paths(git, base: str) -> list[str]:
-    changed = set(git.lines("diff", "--name-only", base))
-    changed |= set(git.lines("diff", "--name-only", "--cached", base))
-    changed |= set(git.lines("ls-files", "--others", "--exclude-standard"))
+    changed = set(git.paths("diff", "--name-only", base))
+    changed |= set(git.paths("diff", "--name-only", "--cached", base))
+    changed |= set(git.paths("ls-files", "--others", "--exclude-standard"))
     return sorted(changed)
 
 
@@ -143,13 +145,13 @@ def protected_changes(paths: list[str]) -> list[str]:
 
 
 def tracked_build_outputs(git) -> list[str]:
-    return [f for f in git.lines("ls-files") if _match(f, BUILD_OUTPUT_GLOBS)]
+    return [f for f in git.paths("ls-files") if _match(f, BUILD_OUTPUT_GLOBS)]
 
 
 def syntax_check(repo: Path, git) -> list[tuple[str, str]]:
     out = []
     with tempfile.TemporaryDirectory() as td:
-        for f in git.lines("ls-files", "-co", "--exclude-standard", "--", "*.py"):
+        for f in git.paths("ls-files", "-co", "--exclude-standard", "--", "*.py"):
             p = repo / f
             if not p.is_file():
                 continue
@@ -157,7 +159,7 @@ def syntax_check(repo: Path, git) -> list[tuple[str, str]]:
                 py_compile.compile(str(p), cfile=str(Path(td) / "x.pyc"), doraise=True)
             except py_compile.PyCompileError as exc:
                 out.append((f, str(exc).splitlines()[-1][:200]))
-    shells = [f for f in git.lines("ls-files", "-co", "--exclude-standard")
+    shells = [f for f in git.paths("ls-files", "-co", "--exclude-standard")
               if f.endswith(".sh") or f in ("scripts/quality-gate", "scripts/install-hooks")
               or f.startswith(".githooks/")]
     for f in shells:

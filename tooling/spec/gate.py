@@ -66,6 +66,12 @@ class Git:
     def lines(self, *args: str) -> list[str]:
         return [l for l in self.out(*args).split("\n") if l]
 
+    def paths(self, *args: str) -> list[str]:
+        """Path listings with -z, so non-ASCII and special names are never quoted (M0-06d B1)."""
+        cmd = [args[0], "-z", *args[1:]]
+        raw = self.run(*cmd).stdout
+        return [p.decode("utf-8", errors="surrogateescape") for p in raw.split(b"\0") if p]
+
     def show_bytes(self, ref: str, path: str) -> bytes | None:
         spec = f"{ref}:{path}" if ref != ":0" else f":0:{path}"
         res = self.run("show", spec, check=False)
@@ -128,7 +134,7 @@ def worktree_fingerprint(git: Git) -> str:
     h = hashlib.sha256()
     h.update(git.run("diff", "HEAD", "--binary", check=False).stdout)
     h.update(git.run("diff", "--cached", "--binary", check=False).stdout)
-    for f in git.lines("ls-files", "--others", "--exclude-standard"):
+    for f in git.paths("ls-files", "--others", "--exclude-standard"):
         h.update(f.encode())
         p = git.repo / f
         if p.is_file():
@@ -564,6 +570,9 @@ def parse(argv: list[str]):
         raise Usage(str(exc)) from exc
     if args.mode == "acceptance" and not args.ids:
         raise Usage("acceptance mode requires --ids")
+    if args.mode in ("pr", "impacted") and not args.base:
+        # M0-09R G-1: comparing HEAD with itself silently disables V-SPC-001/002.
+        raise Usage(f"{args.mode} mode requires --base (the merge-base with the target branch)")
     return args
 
 
