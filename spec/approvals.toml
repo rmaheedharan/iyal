@@ -1,0 +1,901 @@
+# Approvals of exact spec changes. Single-use for change checks. Owner: human product owner (CODEOWNERS).
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-001"
+target_id = "AC-AI-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-002"
+target_id = "AC-AI-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-003"
+target_id = "AC-AI-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-004"
+target_id = "AC-AI-004"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-005"
+target_id = "AC-AI-005"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-006"
+target_id = "AC-AI-006"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-007"
+target_id = "AC-AI-007"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-008"
+target_id = "AC-AI-008"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-009"
+target_id = "AC-AI-009"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-010"
+target_id = "AC-AI-010"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-011"
+target_id = "AC-AI-011"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-012"
+target_id = "AC-AI-012"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-AI-013"
+target_id = "AC-AI-013"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-001"
+target_id = "AC-DIAG-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-002"
+target_id = "AC-DIAG-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-003"
+target_id = "AC-DIAG-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-004"
+target_id = "AC-DIAG-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-005"
+target_id = "AC-DIAG-005"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-006"
+target_id = "AC-DIAG-006"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-007"
+target_id = "AC-DIAG-007"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DIAG-008"
+target_id = "AC-DIAG-008"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-001"
+target_id = "AC-DOC-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-002"
+target_id = "AC-DOC-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-003"
+target_id = "AC-DOC-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-004"
+target_id = "AC-DOC-004"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-005"
+target_id = "AC-DOC-005"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-006"
+target_id = "AC-DOC-006"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-007"
+target_id = "AC-DOC-007"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-008"
+target_id = "AC-DOC-008"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-009"
+target_id = "AC-DOC-009"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-DOC-010"
+target_id = "AC-DOC-010"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-IO-001"
+target_id = "AC-IO-001"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-IO-002"
+target_id = "AC-IO-002"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-IO-003"
+target_id = "AC-IO-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-IO-004"
+target_id = "AC-IO-004"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-IO-005"
+target_id = "AC-IO-005"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-NFR-001"
+target_id = "AC-NFR-001"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-NFR-002"
+target_id = "AC-NFR-002"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-NFR-003"
+target_id = "AC-NFR-003"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-NFR-004"
+target_id = "AC-NFR-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-NFR-005"
+target_id = "AC-NFR-005"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-REL-001"
+target_id = "AC-REL-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-REL-002"
+target_id = "AC-REL-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-REL-003"
+target_id = "AC-REL-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-REL-004"
+target_id = "AC-REL-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SEC-001"
+target_id = "AC-SEC-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SEC-002"
+target_id = "AC-SEC-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SEC-003"
+target_id = "AC-SEC-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SEC-004"
+target_id = "AC-SEC-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SEC-005"
+target_id = "AC-SEC-005"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SVG-001"
+target_id = "AC-SVG-001"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SVG-002"
+target_id = "AC-SVG-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SVG-003"
+target_id = "AC-SVG-003"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SVG-004"
+target_id = "AC-SVG-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-SVG-005"
+target_id = "AC-SVG-005"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-001"
+target_id = "AC-TERM-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-002"
+target_id = "AC-TERM-002"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-003"
+target_id = "AC-TERM-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-004"
+target_id = "AC-TERM-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-005"
+target_id = "AC-TERM-005"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-006"
+target_id = "AC-TERM-006"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-007"
+target_id = "AC-TERM-007"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-008"
+target_id = "AC-TERM-008"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-009"
+target_id = "AC-TERM-009"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-010"
+target_id = "AC-TERM-010"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-011"
+target_id = "AC-TERM-011"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-012"
+target_id = "AC-TERM-012"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-013"
+target_id = "AC-TERM-013"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-014"
+target_id = "AC-TERM-014"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-TERM-015"
+target_id = "AC-TERM-015"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-UX-001"
+target_id = "AC-UX-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-UX-002"
+target_id = "AC-UX-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-UX-003"
+target_id = "AC-UX-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-UX-004"
+target_id = "AC-UX-004"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-UX-005"
+target_id = "AC-UX-005"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-UX-006"
+target_id = "AC-UX-006"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-UX-007"
+target_id = "AC-UX-007"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-WORK-001"
+target_id = "AC-WORK-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-WORK-002"
+target_id = "AC-WORK-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-WORK-003"
+target_id = "AC-WORK-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-WORK-004"
+target_id = "AC-WORK-004"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-WORK-005"
+target_id = "AC-WORK-005"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-WORK-006"
+target_id = "AC-WORK-006"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-AC-WORK-007"
+target_id = "AC-WORK-007"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-001"
+target_id = "ENG-GHA-001"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-002"
+target_id = "ENG-GHA-002"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-003"
+target_id = "ENG-GHA-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-004"
+target_id = "ENG-GHA-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-005"
+target_id = "ENG-GHA-005"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-006"
+target_id = "ENG-GHA-006"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-007"
+target_id = "ENG-GHA-007"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-GHA-008"
+target_id = "ENG-GHA-008"
+change_type = "priority"
+old = ""
+new = "P2"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-001"
+target_id = "ENG-TEAM-001"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-002"
+target_id = "ENG-TEAM-002"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-003"
+target_id = "ENG-TEAM-003"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-004"
+target_id = "ENG-TEAM-004"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-005"
+target_id = "ENG-TEAM-005"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-006"
+target_id = "ENG-TEAM-006"
+change_type = "priority"
+old = ""
+new = "P0"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-007"
+target_id = "ENG-TEAM-007"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"
+
+[[approval]]
+id = "APPR-AC-PRI-001-ENG-TEAM-008"
+target_id = "ENG-TEAM-008"
+change_type = "priority"
+old = ""
+new = "P1"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-PRI-001"

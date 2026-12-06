@@ -9,7 +9,7 @@ id = "AC-WORK-001"
 kind = "product"
 title = "Create workspace"
 requirement_ids = ["FR-WS-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "WORK"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-001--create-workspace", line = 10, line_end = 11 }
 text_sha256 = "fc45755404c5f1d6d1fca742f84a698e02373e3f97f62185038d50557af7aa22"
@@ -25,7 +25,7 @@ id = "AC-WORK-002"
 kind = "product"
 title = "Open existing workspace"
 requirement_ids = ["FR-WS-001", "FR-WS-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "WORK"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-002--open-existing-workspace", line = 13, line_end = 14 }
 text_sha256 = "b2258c38572514686d236ae02183c7763df7df893ec361d9b93e85e3a3b7d8fa"
@@ -41,7 +41,7 @@ id = "AC-WORK-003"
 kind = "product"
 title = "Native folder selection"
 requirement_ids = ["FR-WS-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "WORK"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-003--native-folder-selection", line = 16, line_end = 17 }
 text_sha256 = "c7a6e21668bc70aaaaac8a0a46c1ed0fcdc5eac0cdbd524b6540356364cb40f7"
@@ -58,7 +58,7 @@ id = "AC-WORK-004"
 kind = "product"
 title = "Offline core operation"
 requirement_ids = ["QM-006"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "WORK"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-004--offline-core-operation", line = 19, line_end = 20 }
 text_sha256 = "dd119ae9828720bca704955bedf8d70ef3b4f482555aad6d89918f6aed13c192"
@@ -74,7 +74,7 @@ id = "AC-WORK-005"
 kind = "product"
 title = "Relative asset references"
 requirement_ids = ["PORT-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "WORK"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-005--relative-asset-references", line = 22, line_end = 23 }
 text_sha256 = "b3b1bc7e870028d5eea2a202fa2721bd44c31b6bec487da67a092f4c8a393935"
@@ -90,7 +90,7 @@ id = "AC-WORK-006"
 kind = "product"
 title = "External modification detection"
 requirement_ids = ["REL-003", "TINT-002", "TINT-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "WORK"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-006--external-modification-detection", line = 25, line_end = 26 }
 text_sha256 = "90c85e598d22a187e5ac5ec5006b947ce0192103c2bfc6fba5da574cde529f53"
@@ -106,7 +106,7 @@ id = "AC-WORK-007"
 kind = "product"
 title = "Safe file operations"
 requirement_ids = ["FR-WS-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "WORK"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-007--safe-file-operations", line = 28, line_end = 29 }
 text_sha256 = "0f10b78eb6144d40061517e3bd494bc7e3cbfc5ccff3a3172e4a881fcbc71094"
@@ -122,7 +122,7 @@ id = "AC-DOC-001"
 kind = "product"
 title = "WYSIWYG editing"
 requirement_ids = ["FR-DOC-001", "QM-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-001--wysiwyg-editing", line = 33, line_end = 34 }
 text_sha256 = "89190ee1bc8a575f1c018741b0d0bc7176aae0128b9585f4e0229ef9f8a8dbe1"
@@ -138,7 +138,7 @@ id = "AC-DOC-002"
 kind = "product"
 title = "Core formatting"
 requirement_ids = ["FR-DOC-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-002--core-formatting", line = 36, line_end = 37 }
 text_sha256 = "0efdc755b23bbd667a0e31b220a8dec884a9fdc8d6a3ccd526e55f4bc46c087c"
@@ -154,7 +154,7 @@ id = "AC-DOC-003"
 kind = "product"
 title = "Tables"
 requirement_ids = ["FR-DOC-005", "FR-EXP-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-003--tables", line = 39, line_end = 40 }
 text_sha256 = "22336b7de5c306b187b67e90ab0afc4dc7e975ebad40697bb5df72b4192735d6"
@@ -170,7 +170,7 @@ id = "AC-DOC-004"
 kind = "product"
 title = "Images"
 requirement_ids = ["FR-DOC-005", "FR-DOC-007", "PORT-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-004--images", line = 42, line_end = 43 }
 text_sha256 = "9dc0a217bb552352ce7b52f1d1eaf2a168e7fea06b58b3998be48d6ef35091da"
@@ -186,7 +186,7 @@ id = "AC-DOC-005"
 kind = "product"
 title = "Undo and redo"
 requirement_ids = ["FR-DOC-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-005--undo-and-redo", line = 45, line_end = 46 }
 text_sha256 = "5a087a48e9958e860e08b69367676e1a2fcbdee302b004e2a9b32a502c371dc0"
@@ -202,7 +202,7 @@ id = "AC-DOC-006"
 kind = "product"
 title = "Save and reopen"
 requirement_ids = ["FR-DOC-003", "FR-EXP-001", "QM-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-006--save-and-reopen", line = 48, line_end = 49 }
 text_sha256 = "74da72039856e1ad018d5d5a524d344588a0bee211977c9efc27fa3173aee09a"
@@ -218,7 +218,7 @@ id = "AC-DOC-007"
 kind = "product"
 title = "Unsupported syntax preservation"
 requirement_ids = ["FR-DOC-004", "REL-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-007--unsupported-syntax-preservation", line = 51, line_end = 52 }
 text_sha256 = "968e52352cbcbab62858478280ea79c1fbdbc284ca5a21701d360d6719bc29f1"
@@ -234,7 +234,7 @@ id = "AC-DOC-008"
 kind = "product"
 title = "Localized edits"
 requirement_ids = ["FR-DOC-004", "REL-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-008--localized-edits", line = 54, line_end = 55 }
 text_sha256 = "1ad33b43fb0d51f0dbed568f29000c62fc8773b488c3a8d183498179214a478d"
@@ -250,7 +250,7 @@ id = "AC-DOC-009"
 kind = "product"
 title = "Keyboard editing"
 requirement_ids = ["FR-DOC-002", "A11Y-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-009--keyboard-editing", line = 57, line_end = 58 }
 text_sha256 = "f781956c81ca148b220ec064b26b62f9ae8bf6800edb4799960133e67c083be8"
@@ -266,7 +266,7 @@ id = "AC-DOC-010"
 kind = "product"
 title = "Autosave and recovery"
 requirement_ids = ["FR-WS-005", "REL-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-010--autosave-and-recovery", line = 60, line_end = 61 }
 text_sha256 = "e7d99ee91da3f2cba4fd709043f11fbc296a8af8b375776ffecba9fc063987a0"
@@ -282,7 +282,7 @@ id = "AC-DIAG-001"
 kind = "product"
 title = "Create flowchart visually"
 requirement_ids = ["FR-DIAG-001", "QM-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-001--create-flowchart-visually", line = 65, line_end = 66 }
 text_sha256 = "2b890c2d05c31826f74db2eaa75192de82df0fbcf6a9029d199b23710440f397"
@@ -298,7 +298,7 @@ id = "AC-DIAG-002"
 kind = "product"
 title = "Edit semantic properties"
 requirement_ids = ["FR-DIAG-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-002--edit-semantic-properties", line = 68, line_end = 69 }
 text_sha256 = "516a30a8b7ebfd2a09fe7a0b669e4844e8e72840929c6ce69e36fc5740c35715"
@@ -314,7 +314,7 @@ id = "AC-DIAG-003"
 kind = "product"
 title = "Serialize to standard Mermaid"
 requirement_ids = ["FR-DIAG-002", "PORT-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-003--serialize-to-standard-mermaid", line = 71, line_end = 72 }
 text_sha256 = "8075d82e2b969a83e2a5dbf817041b96f05268fd3bdb02610709b6f254f83c47"
@@ -330,7 +330,7 @@ id = "AC-DIAG-004"
 kind = "product"
 title = "GitHub compatibility"
 requirement_ids = ["FR-DIAG-002", "FR-EXP-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-004--github-compatibility", line = 74, line_end = 75 }
 text_sha256 = "76ad6499aa34ee6b9fca1ddb36031c0e23e7b7d1a91dc06a9bbeb0190e2672af"
@@ -346,7 +346,7 @@ id = "AC-DIAG-005"
 kind = "product"
 title = "Round-trip graph semantics"
 requirement_ids = ["FR-DIAG-001", "QM-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-005--round-trip-graph-semantics", line = 77, line_end = 78 }
 text_sha256 = "bd5a9160f9c4a5032c93ecf48625c3ec7b86fdd348f7032070d8665ce070e2c5"
@@ -362,7 +362,7 @@ id = "AC-DIAG-006"
 kind = "product"
 title = "Unsupported Mermaid preservation"
 requirement_ids = ["FR-DIAG-003", "REL-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-006--unsupported-mermaid-preservation", line = 80, line_end = 81 }
 text_sha256 = "64544c492ec13146fb1a0914c6e7a6d79bcf4f2101374d5236ad5aa10c798974"
@@ -378,7 +378,7 @@ id = "AC-DIAG-007"
 kind = "product"
 title = "Diagram undo/redo"
 requirement_ids = ["FR-DIAG-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-007--diagram-undoredo", line = 83, line_end = 84 }
 text_sha256 = "8692da4f9b33882caac9cdb289b137722d0987e3d37426495e8ddfbf7b8bfebc"
@@ -394,7 +394,7 @@ id = "AC-DIAG-008"
 kind = "product"
 title = "Accessibility alternative"
 requirement_ids = ["A11Y-001", "FR-DIAG-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DIAG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-diag-008--accessibility-alternative", line = 86, line_end = 87 }
 text_sha256 = "8a88388b1e71f44a556c861d62c55d7c737214ac02734db65e68c8722d4ff8e6"
@@ -410,7 +410,7 @@ id = "AC-SVG-001"
 kind = "product"
 title = "Import and preview"
 requirement_ids = ["FR-DIAG-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SVG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-svg-001--import-and-preview", line = 91, line_end = 92 }
 text_sha256 = "e0e1ada8bdb4265d596fdfec71bfb901c5f1452bd00239980827cf42b1965205"
@@ -426,7 +426,7 @@ id = "AC-SVG-002"
 kind = "product"
 title = "Safe rendering"
 requirement_ids = ["SEC-005", "SEC-006"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SVG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-svg-002--safe-rendering", line = 94, line_end = 95 }
 text_sha256 = "a59165cecf7565412da6dc2f4a8966f0bd8b5f59af0f2ab030a272716eb7ab37"
@@ -442,7 +442,7 @@ id = "AC-SVG-003"
 kind = "product"
 title = "Basic visual editing"
 requirement_ids = ["FR-DIAG-006"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SVG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-svg-003--basic-visual-editing", line = 97, line_end = 98 }
 text_sha256 = "7b2e316c972f4bb5c3587c36bd454690d0740637c38dce118fcad3889d60cf2d"
@@ -458,7 +458,7 @@ id = "AC-SVG-004"
 kind = "product"
 title = "Source preservation"
 requirement_ids = ["FR-DIAG-006", "REL-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SVG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-svg-004--source-preservation", line = 100, line_end = 101 }
 text_sha256 = "ed586ed3248acb7c74e631e28eed20141ed7d81dde8fe7cc8582c4dbe7562040"
@@ -474,7 +474,7 @@ id = "AC-SVG-005"
 kind = "product"
 title = "Portable embedding"
 requirement_ids = ["FR-DIAG-007", "PORT-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SVG"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-svg-005--portable-embedding", line = 103, line_end = 104 }
 text_sha256 = "c0b297b3bdfd69736526d543ad636a28d798382eb604ed9b9ab9ebfe2cd61756"
@@ -490,7 +490,7 @@ id = "AC-AI-001"
 kind = "product"
 title = "Provider configuration"
 requirement_ids = ["FR-AI-001", "SEC-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-001--provider-configuration", line = 108, line_end = 109 }
 text_sha256 = "68e16f7981e338302bf1e133b312350dd84da167442cc279011feefc1b624227"
@@ -507,7 +507,7 @@ id = "AC-AI-002"
 kind = "product"
 title = "Secure credentials"
 requirement_ids = ["FR-AI-001", "SEC-001", "SEC-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-002--secure-credentials", line = 111, line_end = 112 }
 text_sha256 = "93b3352cae7b32d9e3db70b7bd54af8bc060a6c499505a163690f8a5b96ca7d9"
@@ -524,7 +524,7 @@ id = "AC-AI-003"
 kind = "product"
 title = "Context visibility"
 requirement_ids = ["FR-AI-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-003--context-visibility", line = 114, line_end = 115 }
 text_sha256 = "c5d0d0f876925f40c1f8f58f35c3ba72c2431ded27211aabefb77d925923636b"
@@ -540,7 +540,7 @@ id = "AC-AI-004"
 kind = "product"
 title = "Local model availability"
 requirement_ids = ["FR-AI-006", "SEC-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-004--local-model-availability", line = 117, line_end = 118 }
 text_sha256 = "a43353475da5596a36e21cdcb605868907e9b82dc6687eb614b3181db96daf4b"
@@ -556,7 +556,7 @@ id = "AC-AI-005"
 kind = "product"
 title = "Local model fallback"
 requirement_ids = ["FR-AI-006", "SEC-003", "SEC-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-005--local-model-fallback", line = 120, line_end = 121 }
 text_sha256 = "bba773a427e4e51d46ece2380e1ca2a8d72a7ba142ef0f55770ea1b58b294b4b"
@@ -572,7 +572,7 @@ id = "AC-AI-006"
 kind = "product"
 title = "Remote disclosure"
 requirement_ids = ["FR-AI-005", "SEC-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-006--remote-disclosure", line = 123, line_end = 124 }
 text_sha256 = "f013a9c0ec14cf8ccec700780564e99744cf3c15ecbbae34fb900f27e70fcf41"
@@ -588,7 +588,7 @@ id = "AC-AI-007"
 kind = "product"
 title = "Reviewable changes"
 requirement_ids = ["FR-AI-004", "QM-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-007--reviewable-changes", line = 126, line_end = 127 }
 text_sha256 = "66552f3a1b5cf1d30df2ba5de908ebd291baea9dd0664110ceeef102872218b5"
@@ -604,7 +604,7 @@ id = "AC-AI-008"
 kind = "product"
 title = "Reject proposal"
 requirement_ids = ["FR-AI-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-008--reject-proposal", line = 129, line_end = 130 }
 text_sha256 = "bb2df7e9661541e50bb4a2b8e74f344150e4140f8e1440dede445b0350d979c8"
@@ -620,7 +620,7 @@ id = "AC-AI-009"
 kind = "product"
 title = "Selective acceptance"
 requirement_ids = ["FR-AI-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-009--selective-acceptance", line = 132, line_end = 133 }
 text_sha256 = "a44472e147976a88436dd89d042aeec3eb118a75ae30943412f7122a5a93327a"
@@ -636,7 +636,7 @@ id = "AC-AI-010"
 kind = "product"
 title = "Undo accepted change"
 requirement_ids = ["FR-AI-004", "QM-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-010--undo-accepted-change", line = 135, line_end = 136 }
 text_sha256 = "af30922f3c79ea7cfc6b177d2cf1a5ec9d692e66729ea0555fb2fc6c6b50ab22"
@@ -652,7 +652,7 @@ id = "AC-AI-011"
 kind = "product"
 title = "Invalid model output"
 requirement_ids = ["FR-AI-003", "SEC-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-011--invalid-model-output", line = 138, line_end = 139 }
 text_sha256 = "ee5aa9eadbc566f1d568f307e534e1e51feecfac229ed99e296ace611126b0a1"
@@ -668,7 +668,7 @@ id = "AC-AI-012"
 kind = "product"
 title = "Tool permissions"
 requirement_ids = ["SEC-007"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-012--tool-permissions", line = 141, line_end = 142 }
 text_sha256 = "a51570ebc50f4369f22aeb66ed5858bee0c49691f54bcb56ca485e5dc30ff530"
@@ -684,7 +684,7 @@ id = "AC-AI-013"
 kind = "product"
 title = "Untrusted content"
 requirement_ids = ["SEC-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "AI"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ai-013--untrusted-content", line = 144, line_end = 145 }
 text_sha256 = "dc45e2c161d64ba5524fc241560f44f48bb679ee3b9dd46faf598f224a1569a1"
@@ -700,7 +700,7 @@ id = "AC-IO-001"
 kind = "product"
 title = "Search"
 requirement_ids = ["FR-WS-007"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "IO"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-io-001--search", line = 149, line_end = 150 }
 text_sha256 = "4be2be7eef5b0afa71778aafc16953af50d0fe0d563007112e925b399554d17a"
@@ -716,7 +716,7 @@ id = "AC-IO-002"
 kind = "product"
 title = "Stable Git diffs"
 requirement_ids = ["QM-007"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "IO"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-io-002--stable-git-diffs", line = 152, line_end = 153 }
 text_sha256 = "e88d0a46844bdd82a74b34086494a86758106ee6e501338f5fbbc479eb807f70"
@@ -732,7 +732,7 @@ id = "AC-IO-003"
 kind = "product"
 title = "No proprietary syntax"
 requirement_ids = ["PORT-001", "PORT-002", "FR-EXP-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "IO"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-io-003--no-proprietary-syntax", line = 155, line_end = 156 }
 text_sha256 = "084386dadd48cbe659c31797be302c690db5b48404f32544c63179b71989989f"
@@ -748,7 +748,7 @@ id = "AC-IO-004"
 kind = "product"
 title = "PDF export"
 requirement_ids = ["FR-EXP-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "IO"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-io-004--pdf-export", line = 158, line_end = 159 }
 text_sha256 = "5dd14c5b8451aa2d2e406720cd92c82ff42236119e8a9421d0fb2450fa0b5278"
@@ -764,7 +764,7 @@ id = "AC-IO-005"
 kind = "product"
 title = "DOCX export"
 requirement_ids = ["FR-EXP-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "IO"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-io-005--docx-export", line = 161, line_end = 162 }
 text_sha256 = "cf46dbcf10a8f1b9dabda727bcef0e9492b3857e18dfd2e6829f3c175d4183b3"
@@ -780,7 +780,7 @@ id = "AC-UX-001"
 kind = "product"
 title = "Keyboard operability"
 requirement_ids = ["A11Y-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-001--keyboard-operability", line = 166, line_end = 167 }
 text_sha256 = "c11fb73bfc0ab02eac76d9f5d1d92acfbea086b639835320dbec4d438da5ed27"
@@ -796,7 +796,7 @@ id = "AC-UX-002"
 kind = "product"
 title = "VoiceOver semantics"
 requirement_ids = ["A11Y-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-002--voiceover-semantics", line = 169, line_end = 170 }
 text_sha256 = "a615048a18bf479cb06cfcea684818d86d18f1a12596926ee35d84c2920a0a05"
@@ -812,7 +812,7 @@ id = "AC-UX-003"
 kind = "product"
 title = "Focus management"
 requirement_ids = ["A11Y-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-003--focus-management", line = 172, line_end = 173 }
 text_sha256 = "19d0d79ed9eb42e702b34c4db261b319a556038b3436976989050584a6e7f209"
@@ -828,7 +828,7 @@ id = "AC-UX-004"
 kind = "product"
 title = "Appearance"
 requirement_ids = ["A11Y-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-004--appearance", line = 175, line_end = 176 }
 text_sha256 = "3a2c48404ea6e96c1c615bd20024d843bedb85352e1bf6f612c45b585fba20bc"
@@ -846,7 +846,7 @@ id = "AC-UX-005"
 kind = "product"
 title = "Reduced motion"
 requirement_ids = ["A11Y-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-005--reduced-motion", line = 178, line_end = 179 }
 text_sha256 = "51d018df1d81b615c3fadc49a28aa570fc9062c5be66ff96e3bb7c202371ad38"
@@ -863,7 +863,7 @@ id = "AC-UX-006"
 kind = "product"
 title = "Window resizing"
 requirement_ids = ["UXR-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-006--window-resizing", line = 181, line_end = 182 }
 text_sha256 = "ab7c03395551ebb39e9f21ab2b94da0aa6c95192a0bc62dbedd23717cf7432b4"
@@ -879,7 +879,7 @@ id = "AC-UX-007"
 kind = "product"
 title = "Visual consistency"
 requirement_ids = ["UXR-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "UX"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-ux-007--visual-consistency", line = 184, line_end = 185 }
 text_sha256 = "c7440023a6be3ad1d635872fe71d510a887bf0c25dca9086c030154b05fb7a42"
@@ -895,7 +895,7 @@ id = "AC-NFR-001"
 kind = "product"
 title = "Main-thread responsiveness"
 requirement_ids = ["PERF-002", "PERF-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "NFR"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-nfr-001--main-thread-responsiveness", line = 189, line_end = 190 }
 text_sha256 = "1c2ee4fd4850849abffc993cef11e6f84c9e93234cdcc637a8883e6217ca9fa7"
@@ -912,7 +912,7 @@ id = "AC-NFR-002"
 kind = "product"
 title = "Large document behavior"
 requirement_ids = ["PERF-002", "PERF-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "NFR"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-nfr-002--large-document-behavior", line = 192, line_end = 193 }
 text_sha256 = "34000ac70cd5966e2b5ebc2c992c39ffdf2313cfb072952d16feadc89f09c0c5"
@@ -929,7 +929,7 @@ id = "AC-NFR-003"
 kind = "product"
 title = "Large diagram behavior"
 requirement_ids = ["PERF-003", "PERF-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "NFR"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-nfr-003--large-diagram-behavior", line = 195, line_end = 196 }
 text_sha256 = "38850e86c74a10f60ab4d647f8c334ab817e928ac9644d3858fa7a2dab8527f8"
@@ -946,7 +946,7 @@ id = "AC-NFR-004"
 kind = "product"
 title = "Crash safety"
 requirement_ids = ["REL-001", "REL-002", "FR-WS-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "NFR"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-nfr-004--crash-safety", line = 198, line_end = 199 }
 text_sha256 = "bd26d12e307e506ded14b33cbd5a9bc8daac9292535a10208491ddc5afbdf5d6"
@@ -962,7 +962,7 @@ id = "AC-NFR-005"
 kind = "product"
 title = "Resource cleanup"
 requirement_ids = ["PERF-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "NFR"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-nfr-005--resource-cleanup", line = 201, line_end = 202 }
 text_sha256 = "9e6d353814e751092689326aa0dac4eef547e050e57a0f7f60f36089e0907f35"
@@ -980,7 +980,7 @@ id = "AC-SEC-001"
 kind = "product"
 title = "SVG sanitization"
 requirement_ids = ["SEC-005", "SEC-006"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SEC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-sec-001--svg-sanitization", line = 206, line_end = 207 }
 text_sha256 = "6d222905b8d3d60870d51b7e68f2e1f7d1f48b99fc1ef6b72389288cdebec1f6"
@@ -996,7 +996,7 @@ id = "AC-SEC-002"
 kind = "product"
 title = "Credential isolation"
 requirement_ids = ["SEC-001", "SEC-002"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SEC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-sec-002--credential-isolation", line = 209, line_end = 210 }
 text_sha256 = "9e8a82fbf6be8202a146e51fbd29f67a02e9d4de2e3d17b11a60e38076a17aba"
@@ -1012,7 +1012,7 @@ id = "AC-SEC-003"
 kind = "product"
 title = "Filesystem scope"
 requirement_ids = ["SEC-007"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SEC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-sec-003--filesystem-scope", line = 212, line_end = 213 }
 text_sha256 = "890a2558682bc6d9189adfd04023de2459579e9ff1105a7bda399b85f210e136"
@@ -1028,7 +1028,7 @@ id = "AC-SEC-004"
 kind = "product"
 title = "Remote transmission policy"
 requirement_ids = ["SEC-004", "FR-AI-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SEC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-sec-004--remote-transmission-policy", line = 215, line_end = 216 }
 text_sha256 = "9367320c71d787f34006edf50c104b651301d02bafac70f26d9e97b39d758965"
@@ -1044,7 +1044,7 @@ id = "AC-SEC-005"
 kind = "product"
 title = "Dependency security"
 requirement_ids = ["REL-GATE-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "SEC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-sec-005--dependency-security", line = 218, line_end = 219 }
 text_sha256 = "f8893a82344eacf14cea997bbeb53e9d3b2cb90c99a39c3c44eaee6aea43ac72"
@@ -1061,7 +1061,7 @@ id = "AC-REL-001"
 kind = "product"
 title = "Clean install"
 requirement_ids = ["REL-GATE-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "REL"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-rel-001--clean-install", line = 223, line_end = 224 }
 text_sha256 = "adc823390a316b88ea523e1ec84c7de1f92c45035355cd55451f358f63918f24"
@@ -1078,7 +1078,7 @@ id = "AC-REL-002"
 kind = "product"
 title = "Upgrade"
 requirement_ids = ["REL-005", "REL-GATE-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "REL"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-rel-002--upgrade", line = 226, line_end = 227 }
 text_sha256 = "559759c5d727c58a55a099da340ed51be60c95edd747e1c0e9e6db7ee5f1cdb1"
@@ -1095,7 +1095,7 @@ id = "AC-REL-003"
 kind = "product"
 title = "Rollback/recovery"
 requirement_ids = ["REL-GATE-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "REL"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-rel-003--rollbackrecovery", line = 229, line_end = 230 }
 text_sha256 = "a9dc627a17e53c10c542a4cce5f823592fd6d134b876d10c41701efbe259666e"
@@ -1113,7 +1113,7 @@ id = "AC-REL-004"
 kind = "product"
 title = "Release evidence"
 requirement_ids = ["REL-GATE-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "REL"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-rel-004--release-evidence", line = 232, line_end = 233 }
 text_sha256 = "126bbf18d032c67aad015b72b6906472750e7bb822171ef6e58de6c841b77719"
@@ -1130,7 +1130,7 @@ id = "AC-TERM-001"
 kind = "product"
 title = "Launch shell in workspace"
 requirement_ids = ["FR-TERM-000", "FR-TERM-001", "FR-TERM-002", "FR-TERM-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-001--launch-shell-in-workspace", line = 237, line_end = 238 }
 text_sha256 = "5448f0ee01251bda2a78fa2095a6c7ebcba6996a565e39925110cc67e8ce7c32"
@@ -1146,7 +1146,7 @@ id = "AC-TERM-002"
 kind = "product"
 title = "Launch in current folder"
 requirement_ids = ["FR-TERM-009"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-002--launch-in-current-folder", line = 240, line_end = 241 }
 text_sha256 = "a3a18afa12bc904cb97329b3fdc897293193fc4ac20c501fdc6c490c8ba4a0dc"
@@ -1162,7 +1162,7 @@ id = "AC-TERM-003"
 kind = "product"
 title = "Interactive TUI support"
 requirement_ids = ["FR-TERM-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-003--interactive-tui-support", line = 243, line_end = 244 }
 text_sha256 = "47ced23e60dde59af418aa35a1584724b4e8c385a6a3f05b135a7c77003d8e98"
@@ -1178,7 +1178,7 @@ id = "AC-TERM-004"
 kind = "product"
 title = "Resize behavior"
 requirement_ids = ["FR-TERM-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-004--resize-behavior", line = 246, line_end = 247 }
 text_sha256 = "78d57ed4cce754bb0c68dda64c74fddf7e3bb74cf079ca9e9d1745fafe823750"
@@ -1194,7 +1194,7 @@ id = "AC-TERM-005"
 kind = "product"
 title = "Multiple sessions"
 requirement_ids = ["FR-TERM-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-005--multiple-sessions", line = 249, line_end = 250 }
 text_sha256 = "c6d4097a6f5edab4a3a8566a89fc55bf19fa2629623a53fe9dfab1c86901b03e"
@@ -1210,7 +1210,7 @@ id = "AC-TERM-006"
 kind = "product"
 title = "Hide and restore"
 requirement_ids = ["FR-TERM-006"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-006--hide-and-restore", line = 252, line_end = 253 }
 text_sha256 = "b7545d100f4e178e0a3cd407c8bd5a6f0adc5d7ec6a2679b3dd191fc51bdbeb7"
@@ -1226,7 +1226,7 @@ id = "AC-TERM-007"
 kind = "product"
 title = "Detach window"
 requirement_ids = ["FR-TERM-012"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-007--detach-window", line = 255, line_end = 256 }
 text_sha256 = "b21dcd6c859b170a258233d143779df187faeb876e42c180af94bea04b432c05"
@@ -1242,7 +1242,7 @@ id = "AC-TERM-008"
 kind = "product"
 title = "Launch profile"
 requirement_ids = ["FR-TERM-008"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-008--launch-profile", line = 258, line_end = 259 }
 text_sha256 = "c4d0035b013adc57797e889d9b73e2e7558695d6eefc772bf03dad14f34d27d4"
@@ -1258,7 +1258,7 @@ id = "AC-TERM-009"
 kind = "product"
 title = "Command privilege disclosure"
 requirement_ids = ["TSEC-001"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-009--command-privilege-disclosure", line = 261, line_end = 262 }
 text_sha256 = "50cba2b1ce09dafe1a51a24b7814e9bb086ae911a7acd6610f9cf2c5700aea5d"
@@ -1274,7 +1274,7 @@ id = "AC-TERM-010"
 kind = "product"
 title = "No implicit AI shell execution"
 requirement_ids = ["TSEC-002", "TSEC-003"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-010--no-implicit-ai-shell-execution", line = 264, line_end = 265 }
 text_sha256 = "759f211963edac7ba114cbb2916a3e967e045156e09f0e8746ec61ea734de630"
@@ -1290,7 +1290,7 @@ id = "AC-TERM-011"
 kind = "product"
 title = "Credential isolation"
 requirement_ids = ["TSEC-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-011--credential-isolation", line = 267, line_end = 268 }
 text_sha256 = "bf117750f124b23718606479a5f562d32a075ced72bd22b9759ebf69359d97a1"
@@ -1306,7 +1306,7 @@ id = "AC-TERM-012"
 kind = "product"
 title = "No default session recording"
 requirement_ids = ["TSEC-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-012--no-default-session-recording", line = 270, line_end = 271 }
 text_sha256 = "ffbe89d56e066b4720e39b58ad5325e8146c4f1876a814de0bb7a4d2a3a9023d"
@@ -1322,7 +1322,7 @@ id = "AC-TERM-013"
 kind = "product"
 title = "External file changes"
 requirement_ids = ["TINT-001", "TINT-002", "TINT-003", "TINT-004"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-013--external-file-changes", line = 273, line_end = 274 }
 text_sha256 = "982dbe8bb5d13873ac16bc3ae6575bb180e3fba7af664a7dd2e4b77f73914ee7"
@@ -1338,7 +1338,7 @@ id = "AC-TERM-014"
 kind = "product"
 title = "Terminal lifecycle"
 requirement_ids = ["FR-TERM-011", "TSEC-008", "FR-TERM-005"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-014--terminal-lifecycle", line = 276, line_end = 277 }
 text_sha256 = "07f02b4f58a03fe717a3d914bfb13873ff64f17d0f718c5283ef80ebd4bc2d5a"
@@ -1354,7 +1354,7 @@ id = "AC-TERM-015"
 kind = "product"
 title = "Standard terminal interactions"
 requirement_ids = ["FR-TERM-010"]  # Kaviya crosswalk
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TERM"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-term-015--standard-terminal-interactions", line = 279, line_end = 280 }
 text_sha256 = "17987baf1d0611d0ed16c61d524e7105c907d648b6c9d6479d87dc31faf16a56"
@@ -1670,7 +1670,7 @@ id = "ENG-TEAM-001"
 kind = "engineering"
 title = "The seven named specialist role definitions are versioned in project `.claude/agents/`"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-001", line = 126, line_end = 126 }
 text_sha256 = "5a80bac6509340d223a46aeff4586bb25d91f8a6eeafbdc904df57d21bbec061"
@@ -1687,7 +1687,7 @@ id = "ENG-TEAM-002"
 kind = "engineering"
 title = "Each new interactive session can reconstruct the team from durable project state"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-002", line = 127, line_end = 127 }
 text_sha256 = "3a1c27363c85c1c62581d32dca8aeddf8afbbddaf781be53d7c3b9b18fb3c150"
@@ -1704,7 +1704,7 @@ id = "ENG-TEAM-003"
 kind = "engineering"
 title = "Developers cannot self-approve; independent reviewers are required by risk tier"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-003", line = 128, line_end = 128 }
 text_sha256 = "8ffc1ce647e27981a1f2f968587146fb3fbe4562e7d742c3111bf0057b604af8"
@@ -1721,7 +1721,7 @@ id = "ENG-TEAM-004"
 kind = "engineering"
 title = "Acceptance verification is independent from feature implementation"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-004", line = 129, line_end = 129 }
 text_sha256 = "f346c8cc0a2e064523ed3c02ebf3e1437b2d198b348caf6130dacd6e1054971f"
@@ -1738,7 +1738,7 @@ id = "ENG-TEAM-005"
 kind = "engineering"
 title = "Requirement/acceptance changes require human approval"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-005", line = 130, line_end = 130 }
 text_sha256 = "5e25075729e5222d05df63d7bd21b05c716377b9330c8aa1684485ca5603fdc1"
@@ -1755,7 +1755,7 @@ id = "ENG-TEAM-006"
 kind = "engineering"
 title = "Task completion requires mapped tests, review results and acceptance evidence"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-006", line = 131, line_end = 131 }
 text_sha256 = "38407ca1200ce5597a0aff893565f9521f3a6ddbf9d1c27fc8b3a64eee21857b"
@@ -1772,7 +1772,7 @@ id = "ENG-TEAM-007"
 kind = "engineering"
 title = "Team ownership prevents concurrent edits to shared contracts/files"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-007", line = 132, line_end = 132 }
 text_sha256 = "131fce705410204aef1cec658a754fcdcf1957c142171db321916a86cc6a8262"
@@ -1789,7 +1789,7 @@ id = "ENG-TEAM-008"
 kind = "engineering"
 title = "Session close persists board, decision log and handoff accurately"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "TEAM"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-TEAM-008", line = 133, line_end = 133 }
 text_sha256 = "3d40f4a4746cd218aaeb159f0c98d97840b491b0a3850414314d4f2d42c75ea6"
@@ -1806,7 +1806,7 @@ id = "ENG-GHA-001"
 kind = "engineering"
 title = "Xcode build/test runs on a GitHub-hosted macOS runner for PRs"
 requirement_ids = ["REL-GATE-001"]  # Iniya mapping
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-001", line = 143, line_end = 143 }
 text_sha256 = "e788c603b817cae6a2cdb92f1342942a5a7798d06d394fef53b65d4f23741c1b"
@@ -1823,7 +1823,7 @@ id = "ENG-GHA-002"
 kind = "engineering"
 title = "Workflow validates and reports its exact commit SHA, runner OS/architecture and Xcode version"
 requirement_ids = ["REL-GATE-001"]  # Iniya mapping
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-002", line = 144, line_end = 144 }
 text_sha256 = "faa0dca0bebab4108ea04fb126438ec6825d1a99fd4499dee3f5fe8c9c445bde"
@@ -1840,7 +1840,7 @@ id = "ENG-GHA-003"
 kind = "engineering"
 title = "Xcode test results and diagnostic logs are retained as workflow artifacts"
 requirement_ids = ["REL-GATE-001"]  # Iniya mapping
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-003", line = 145, line_end = 145 }
 text_sha256 = "954e90951dfc57f2674a659b45387c3aa80811f88bd31ff4267fb396f10b12c5"
@@ -1857,7 +1857,7 @@ id = "ENG-GHA-004"
 kind = "engineering"
 title = "Main branch protection requires the validated macOS CI check"
 requirement_ids = ["REL-GATE-001"]  # Iniya mapping
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-004", line = 146, line_end = 146 }
 text_sha256 = "42af5ee2d9ab8a21b1951eeb845812a19d0bbf5362c7a3d1555716b355211768"
@@ -1874,7 +1874,7 @@ id = "ENG-GHA-005"
 kind = "engineering"
 title = "Routine PR workflow uses least-privilege token permissions and no signing/provider secrets"
 requirement_ids = ["REL-GATE-001"]  # Iniya mapping
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-005", line = 147, line_end = 147 }
 text_sha256 = "4e685d47870e28f4eb4b957b22201f70c4cb4dec738e7d8bc8d70668c61c13db"
@@ -1891,7 +1891,7 @@ id = "ENG-GHA-006"
 kind = "engineering"
 title = "Runner labels and Xcode selection are explicit and revalidated during toolchain upgrades"
 requirement_ids = ["REL-GATE-001"]  # Iniya mapping
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-006", line = 148, line_end = 148 }
 text_sha256 = "e811bc16e3bfdf2edaeda93fda04116c3826147ac7af191ac5d924e6aa3d8505"
@@ -1908,7 +1908,7 @@ id = "ENG-GHA-007"
 kind = "engineering"
 title = "Workflow timeouts, concurrency cancellation and artifact retention are configured"
 requirement_ids = ["REL-GATE-001"]  # Iniya mapping
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P1"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-007", line = 149, line_end = 149 }
 text_sha256 = "cf4ff4dabdaec68854eb23f8a700b7b7f9155865dc0ceeb70e5a5d99391c6f16"
@@ -1925,7 +1925,7 @@ id = "ENG-GHA-008"
 kind = "engineering"
 title = "Cost is monitored and high-cost suites are scheduled/manual where appropriate"
 requirement_ids = []  # Iniya mapping; none (governance/process criterion)
-# priority: not stated in approved prose; deliberately omitted (V-PRI-001 expected)
+priority = "P2"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "GHA"
 source = { file = "implementation/QUALITY_ENGINEERING_PLAN.md", anchor = "ENG-GHA-008", line = 150, line_end = 150 }
 text_sha256 = "22e62bc27c78a1931d83ce7dca9383b3b69a62918942c96a76bda7965db5723b"
