@@ -36,6 +36,12 @@ SECRET_PATTERNS = [
     ("url-credentials", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@'\"<>${}]+:[^\s/@'\"<>${}]{3,}@[A-Za-z0-9._\[-]+")),
     ("generic-assignment", re.compile(
         r"(?i)\b(?:api[_-]?key|secret|token|passw(?:or)?d)\b\s*[:=]\s*[\"']([A-Za-z0-9/+_=-]{24,})[\"']")),
+    # Quoted value, secret-ish word anywhere in the name (SERVICE_TOKEN="..."). Value has a digit.
+    ("quoted-assignment", re.compile(
+        r"(?i)[A-Za-z0-9_.-]*" + _KEYWORDS + r"[A-Za-z0-9_.-]*[\"']?\s*[:=]\s*[\"']"
+        r"(?=[A-Za-z0-9/+_=.~-]*[0-9])[A-Za-z0-9/+_=.~-]{24,}[\"']")),
+    ("authorization-header", re.compile(
+        r"(?i)\bauthorization[\"']?\s*[:=]\s*[\"']?(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{16,}")),
     # Unquoted KEY=value / KEY: value for secret-ish key names. Value must be 20+ chars, contain a
     # digit and a letter, and no "(" or "$" (so code identifiers, calls and variable refs do not match).
     ("unquoted-assignment", re.compile(
@@ -45,7 +51,8 @@ SECRET_PATTERNS = [
 # Patterns that are only applied to file types where unquoted assignments are config, not code.
 PATH_SCOPED_PATTERNS = {
     "unquoted-assignment": ("*.env", ".env*", "*/.env*", "*.yml", "*.yaml", "*.properties", "*.ini",
-                            "*.cfg", "*.conf", "*.toml", "*.envrc", ".envrc"),
+                            "*.cfg", "*.conf", "*.toml", "*.envrc", ".envrc", "*.xcconfig", "*.json",
+                            "*.plist", "*.sh"),
 }
 
 # Secret-type file names (S-SEC-003). Basename match, case-insensitive.
@@ -54,11 +61,23 @@ SECRET_FILENAME_GLOBS = ("*.p12", "*.pfx", "*.p8", "*.mobileprovision", "*.pem",
 # Template names that are meant to be committed (they hold no values).
 SECRET_FILENAME_ALLOW = (".env.example", ".env.sample", ".env.template", ".env.dist", "id_rsa*.pub", "id_ed25519*.pub")
 
-# Protected paths (M0-09F, B4/G-8).
+# Protected paths: union of the 7069514 list, QUALITY_GATE_DESIGN section 5, M0-09F and SEC-R4.
+# Keep in sync with CODEOWNERS (codeowners_coverage checks this).
 PROTECTED_GLOBS = (
-    "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**", "Tests/Fixtures/**",
-    "implementation/QUALITY_GATE_DESIGN.md", "CLAUDE.md", ".claude/**", "CODEOWNERS", ".github/CODEOWNERS",
-    ".gitattributes", ".gitmodules", ".gitignore",
+    # requirements, acceptance, governance (7069514 list, design section 5)
+    "product/**", "acceptance/**", "qa/**", "team/**", "automation/**", "architecture/**",
+    "**/*.entitlements", "**/Info.plist", "**/PrivacyInfo.xcprivacy", "**/Package.swift",
+    "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
+    "LICENSE*", "NOTICE*", "SECURITY.md",
+    # gate, hooks, CI, tests of the gate (M0-09F)
+    "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
+    "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md",
+    "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".mcp.json",
+    "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig",
+    # SEC-R4 security-critical modules
+    "Packages/AIOrchestration/**", "Packages/TerminalEngine/**", "Packages/WorkspaceAccess/**",
+    "Packages/DiagramEngine/Sources/SVGSanitizer/**", "*Sanitiz*", "*Keychain*", "*Credential*",
+    "Tests/Security/**",
 )
 
 BUILD_OUTPUT_GLOBS = ("**/.build/**", "**/DerivedData/**", "**/*.xcresult/**", "**/xcuserdata/**",
@@ -106,10 +125,29 @@ def secret_filenames(paths) -> list[str]:
     return [p for p in paths if secret_filename_hit(p)]
 
 
+def decode_for_scan(blob: bytes) -> str:
+    """Decode bytes for scanning. UTF-16 (BOM, or NUL bytes concentrated on one byte parity) is
+    decoded as UTF-16; everything else as UTF-8 with replacement. A hidden encoding is not a bypass."""
+    if blob[:2] == b"\xff\xfe" or blob[:2] == b"\xfe\xff":
+        return blob.decode("utf-16", errors="replace")
+    n = len(blob)
+    if n >= 4:
+        sample = blob[:65536]
+        even = sample[0::2].count(0)
+        odd = sample[1::2].count(0)
+        total = even + odd
+        if total * 4 >= len(sample):  # at least a quarter NULs
+            if odd >= 0.9 * total:
+                return blob.decode("utf-16-le", errors="replace")
+            if even >= 0.9 * total:
+                return blob.decode("utf-16-be", errors="replace")
+    return blob.decode("utf-8", errors="replace")
+
+
 def _scan_bytes(path: str, blob: bytes) -> list[str]:
     if len(blob) > MAX_SCAN_BYTES:
         return ["file-too-large"]  # S-SEC-004: never a silent skip
-    return scan_text_for_secrets(blob.decode("utf-8", errors="replace"), path)
+    return scan_text_for_secrets(decode_for_scan(blob), path)
 
 
 def secret_scan(repo: Path, git, staged_only: bool) -> list[tuple[str, str]]:
@@ -148,13 +186,20 @@ def secret_scan(repo: Path, git, staged_only: bool) -> list[tuple[str, str]]:
     return findings
 
 
+class HistoryScanError(RuntimeError):
+    """The history scan cannot give a complete answer (fail closed; the gate maps this to BLOCK)."""
+
+
 def history_secret_scan(git, base: str, head: str) -> list[tuple[str, str, str]]:
     """S-SEC-002: scan every commit in base..head. Returns [(commit_sha, path, pattern-name)].
 
+    Scans added lines of every file, the commit message of every commit, and the message of every
+    annotated tag that points into the range (path is "(commit message)" or "(tag message: NAME)").
     Only added lines are scanned (lines not present in the parent blob), so a secret that was
     added and removed again within the range is still found. Paths are read with -z. An
-    unreadable blob is reported as pattern "unreadable-blob", a blob over 2 MB as "file-too-large",
-    a secret-type file name as "secret-filename". A bad base/head raises (fail closed).
+    unreadable blob is reported as "unreadable-blob", a blob over 2 MB as "file-too-large",
+    a secret-type file name as "secret-filename". A bad base/head or a shallow repository raises
+    (fail closed). UTF-16 content is decoded before scanning.
     """
     findings: list[tuple[str, str, str]] = []
     seen: set[tuple[str, str, str]] = set()
@@ -169,9 +214,19 @@ def history_secret_scan(git, base: str, head: str) -> list[tuple[str, str, str]]
         res = git.run("cat-file", "blob", sha, check=False)
         return res.stdout if res.returncode == 0 else None
 
-    raw = git.run("rev-list", "--reverse", f"{base}..{head}").stdout.decode().split()
+    shallow = git.run("rev-parse", "--is-shallow-repository").stdout.decode().strip()
+    if shallow == "true":
+        raise HistoryScanError("shallow repository: base..head history is incomplete (fetch full history)")
+    commits = git.run("rev-list", "--reverse", f"{base}..{head}").stdout.decode().split()
+    in_range = set(commits)
     zeros = "0" * 40
-    for commit in raw:
+    for commit in commits:
+        msg = git.run("cat-file", "commit", commit, check=False)
+        if msg.returncode != 0:
+            add(commit, "(commit message)", "unreadable-blob")
+        else:
+            for name in scan_text_for_secrets(decode_for_scan(msg.stdout), "(commit message)"):
+                add(commit, "(commit message)", name)
         out = git.run("diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-renames", "-m", "--root",
                       "--no-commit-id", "--diff-filter=ACMRT", commit).stdout
         toks = out.split(b"\0")
@@ -198,34 +253,75 @@ def history_secret_scan(git, base: str, head: str) -> list[tuple[str, str, str]]
             if len(new) > MAX_SCAN_BYTES:
                 add(commit, path, "file-too-large")
                 continue
-            new_lines = new.decode("utf-8", errors="replace").split("\n")
+            new_lines = decode_for_scan(new).split("\n")
             if old_sha != zeros:
                 old = blob_bytes(old_sha)
                 if old is None:
                     add(commit, path, "unreadable-blob")
                     old_lines: set[str] = set()
                 else:
-                    old_lines = set(old.decode("utf-8", errors="replace").split("\n"))
+                    old_lines = set(decode_for_scan(old).split("\n"))
                 new_lines = [l for l in new_lines if l not in old_lines]
             for name in scan_text_for_secrets("\n".join(new_lines), path):
                 add(commit, path, name)
+    # Annotated tags whose target commit is in the range.
+    refs = git.run("for-each-ref", "--format=%(refname)%00%(objecttype)%00%(objectname)", "refs/tags").stdout
+    for rec in refs.decode("utf-8", errors="replace").split("\n"):
+        parts = rec.split("\0")
+        if len(parts) != 3 or parts[1] != "tag":
+            continue
+        target = git.run("rev-list", "-n", "1", parts[0], check=False).stdout.decode().strip()
+        if target not in in_range:
+            continue
+        tag = git.run("cat-file", "tag", parts[2], check=False)
+        label = f"(tag message: {parts[0].removeprefix('refs/tags/')})"
+        if tag.returncode != 0:
+            add(target, label, "unreadable-blob")
+            continue
+        for name in scan_text_for_secrets(decode_for_scan(tag.stdout), label):
+            add(target, label, name)
     return findings
 
 
-USES_RE = re.compile(r"^\s*-?\s*uses:\s*['\"]?([^'\"\s#]+)")
+USES_RE = re.compile(r"""^\s*-?\s*uses:\s*['"]?([^'"\s#]+)""")
 SHA_PIN_RE = re.compile(r"@[0-9a-f]{40}$")
+DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}")
+ACTION_FILE_RE = re.compile(r"^\.github/actions/(?:.+/)?action\.ya?ml$")
+WORKFLOW_FILE_RE = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
+
+# S-WF-009: only these triggers are allowed (everything else, including issues, *_comment, workflow_run,
+# pull_request_target, release, discussion ..., is a finding).
+ALLOWED_TRIGGERS = frozenset({"push", "pull_request", "merge_group", "workflow_dispatch", "schedule"})
+# S-WF-011: GitHub-hosted runner labels only.
+HOSTED_RUNNER_RE = re.compile(r"^(?:ubuntu|macos|windows)-[A-Za-z0-9._-]+$")
+# S-WF-010: the only ${{ }} contexts allowed inside run: / script:
+SAFE_CONTEXTS = frozenset({
+    "github.sha", "github.run_id", "github.run_number", "github.run_attempt", "github.workspace",
+    "github.repository", "github.event_name", "github.job", "github.action_path",
+    "runner.temp", "runner.os", "runner.arch", "matrix.os",
+})
+_CONTEXT_REF_RE = re.compile(
+    r"\b(?:github|env|steps|needs|inputs|matrix|runner|secrets|job|jobs|vars|strategy)\b"
+    r"(?:\s*\.\s*[A-Za-z0-9_*-]+|\s*\[[^\]]*\])*")
+_EXPR_RE = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+_QUOTED_KEY_RE = re.compile(r"""^(\s*(?:-\s+)*)(["'])([A-Za-z0-9_.-]+)\2(\s*:)""")
 
 
 def workflow_paths(git, staged: bool = False) -> list[str]:
-    """Workflow files to lint: staged (index) in commit mode, else tracked + untracked."""
+    """Workflow and composite-action files to lint: staged (index) in commit mode, else tracked + untracked."""
     if staged:
         files = git.paths("diff", "--cached", "--name-only", "--diff-filter=ACMRT")
-        # Also lint workflows already in the index when only another file changed.
+        # Also lint files already in the index when only another file changed.
         files += git.paths("ls-files", "--cached")
         files = sorted(set(files))
     else:
         files = git.paths("ls-files", "-co", "--exclude-standard")
-    return [f for f in files if re.match(r"^\.github/workflows/[^/]+\.ya?ml$", f)]
+    return [f for f in files if WORKFLOW_FILE_RE.match(f) or ACTION_FILE_RE.match(f)]
+
+
+def _normalize_keys(line: str) -> str:
+    """Accept quoted YAML keys ("runs-on": x) by stripping the quotes around a leading key."""
+    return _QUOTED_KEY_RE.sub(lambda m: f"{m.group(1)}{m.group(3)}{m.group(4)}", line)
 
 
 def _code_lines(lines: list[str]) -> list[tuple[int, str]]:
@@ -236,36 +332,92 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
-def _run_blocks(lines: list[str]) -> list[tuple[int, str]]:
-    """(line number, text) of every `run:` value, inline or block scalar."""
+def _strip_comment(v: str) -> str:
+    return re.sub(r"\s+#.*$", "", v).strip()
+
+
+def _scalars(v: str) -> list[str]:
+    """Items of a YAML scalar or flow list value."""
+    v = _strip_comment(v).strip()
+    if v.startswith("["):
+        v = v.strip("[]")
+        return [x.strip().strip("'\"") for x in v.split(",") if x.strip()]
+    return [v.strip("'\"")] if v else []
+
+
+def _key_blocks(lines: list[str], keys: tuple[str, ...]) -> list[tuple[int, str, list[tuple[int, str]]]]:
+    """For every `key:` line: (line number, inline value, [(line number, text) of deeper-indented lines])."""
     out = []
-    n = 0
-    while n < len(lines):
-        line = lines[n]
-        m = re.match(r"^(\s*)(-\s+)?run\s*:\s*(.*)$", line)
+    pat = re.compile(r"^(\s*)(?:-\s+)?(" + "|".join(re.escape(k) for k in keys) + r")\s*:\s*(.*)$")
+    for n, line in enumerate(lines):
+        m = pat.match(line)
         if not m or line.lstrip().startswith("#"):
-            n += 1
             continue
-        base = len(m.group(1))  # block lines must be indented deeper than the key (or its dash)
-        out.append((n + 1, m.group(3)))
+        base = len(m.group(1))
         k = n + 1
+        block = []
         while k < len(lines) and (not lines[k].strip() or _indent(lines[k]) > base):
-            if lines[k].strip():
-                out.append((k + 1, lines[k]))
+            if lines[k].strip() and not lines[k].lstrip().startswith("#"):
+                block.append((k + 1, lines[k]))
             k += 1
-        n = k
+        out.append((n + 1, m.group(3), block))
     return out
 
 
-def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str]]:
-    """Stdlib policy lint of workflow files. Returns [(code, file[:line], message)].
+def _run_blocks(lines: list[str]) -> list[tuple[int, str]]:
+    """(line number, text) of every `run:` / github-script `script:` value, inline or block scalar."""
+    out = []
+    for ln, inline, block in _key_blocks(lines, ("run", "script")):
+        out.append((ln, inline))
+        out.extend(block)
+    return out
 
-    `paths` lists repo-relative workflow files (default: .github/workflows/*.y(a)ml on disk).
+
+def _unsafe_context(expr: str) -> str | None:
+    """First context reference in a ${{ }} expression that is not in the safe list, else None."""
+    for m in _CONTEXT_REF_RE.finditer(expr):
+        ref = re.sub(r"\s+", "", m.group(0))
+        if ref not in SAFE_CONTEXTS:
+            return ref
+    return None
+
+
+def _triggers(lines: list[str]) -> list[str] | None:
+    """Event names in the top-level `on:` key, or None if the key cannot be found."""
+    for i, l in enumerate(lines):
+        m = re.match(r"^on\s*:\s*(.*)$", l)
+        if not m:
+            continue
+        inline = _strip_comment(m.group(1))
+        if inline:
+            return _scalars(inline)
+        names, base = [], None
+        for l2 in lines[i + 1:]:
+            if not l2.strip() or l2.lstrip().startswith("#"):
+                continue
+            if _indent(l2) == 0:
+                break
+            ind = _indent(l2)
+            base = ind if base is None else base
+            if ind != base:
+                continue
+            mm = re.match(r"^\s*(?:-\s+)?([A-Za-z0-9_.-]+)\s*:?", l2)
+            if mm:
+                names.append(mm.group(1))
+        return names
+    return None
+
+
+def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str]]:
+    """Stdlib policy lint of workflow files and composite actions. Returns [(code, file[:line], message)].
+
+    `paths` lists repo-relative files (default: .github/workflows/*.y(a)ml and
+    .github/actions/**/action.y(a)ml on disk).
     `read(path) -> bytes | None` returns the content to lint (default: the working file). Commit
     mode passes a reader of the staged blob; None is a finding (S-WF-000, fail closed).
 
     Line-based on purpose (no YAML library): the rules are about tokens that must
-    never appear, so a textual check is conservative.
+    never appear, so a textual check is conservative. Quoted keys are accepted.
     """
     out = []
     if read is None:
@@ -275,29 +427,36 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             except OSError:
                 return None
     if paths is None:
+        found = []
         wf_dir = repo / ".github" / "workflows"
-        if not wf_dir.is_dir():
-            return out
-        paths = [str(w.relative_to(repo)) for w in sorted(list(wf_dir.glob("*.yml")) + list(wf_dir.glob("*.yaml")))]
+        if wf_dir.is_dir():
+            found += list(wf_dir.glob("*.yml")) + list(wf_dir.glob("*.yaml"))
+        act_dir = repo / ".github" / "actions"
+        if act_dir.is_dir():
+            found += list(act_dir.glob("**/action.yml")) + list(act_dir.glob("**/action.yaml"))
+        paths = [str(w.relative_to(repo)) for w in sorted(found)]
     for rel in paths:
         raw = read(rel)
         if raw is None:
             out.append(("S-WF-000", rel, "workflow content unreadable (fail closed)"))
             continue
-        text = raw.decode("utf-8", errors="replace")
-        lines = text.split("\n")
+        is_action = bool(ACTION_FILE_RE.match(rel))
+        text = decode_for_scan(raw)
+        lines = [_normalize_keys(l) for l in text.replace("\r\n", "\n").split("\n")]
+        text = "\n".join(lines)
         code = _code_lines(lines)
-        if re.search(r"^\s*pull_request_target\s*:", text, re.M) or re.search(r"\bpull_request_target\b", text):
+        if re.search(r"\bpull_request_target\b", text):
             out.append(("S-WF-001", rel, "pull_request_target is forbidden"))
-        if not re.search(r"^permissions\s*:", text, re.M):
-            out.append(("S-WF-002", rel, "no top-level permissions block"))
-        elif re.search(r"^permissions\s*:\s*write-all", text, re.M):
-            out.append(("S-WF-002", rel, "top-level permissions: write-all"))
+        if not is_action:
+            if not re.search(r"^permissions\s*:", text, re.M):
+                out.append(("S-WF-002", rel, "no top-level permissions block"))
+            elif re.search(r"^permissions\s*:\s*write-all", text, re.M):
+                out.append(("S-WF-002", rel, "top-level permissions: write-all"))
         if re.search(r"\$\{\{\s*secrets\.", text):
             out.append(("S-WF-003", rel, "workflow references secrets.* (no repository secrets in routine workflows)"))
         for n, line in enumerate(lines, start=1):
             m = USES_RE.match(line)
-            if not m:
+            if not m or line.lstrip().startswith("#"):
                 continue
             ref = m.group(1)
             if ref.startswith("./") or ref.startswith("docker://"):
@@ -312,53 +471,77 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
         if re.search(r"if-no-files-found:\s*(warn|ignore)", text):
             out.append(("S-WF-006", rel, "upload step uses if-no-files-found warn/ignore (use error)"))
 
-        # S-WF-007: any secrets reference, including secrets: inherit
+        # S-WF-007: any use of the secrets context (secrets.X, secrets['X'], toJSON(secrets)), secrets: inherit
         for n, l in code:
-            if re.search(r"\bsecrets\s*(?:\.|\[|\}\})", l) or re.search(r"^\s*secrets\s*:\s*inherit\b", l):
-                out.append(("S-WF-007", f"{rel}:{n}", "secrets reference (including secrets: inherit)"))
+            hit = bool(re.match(r"^\s*(?:-\s+)?secrets\s*:\s*inherit\b", l))
+            exprs = _EXPR_RE.findall(l)
+            im = re.match(r"^\s*(?:-\s+)?if\s*:\s*(.*)$", l)
+            if im:
+                exprs.append(im.group(1))
+            if any(re.search(r"\bsecrets\b", e) for e in exprs):
+                hit = True
+            if hit:
+                out.append(("S-WF-007", f"{rel}:{n}", "secrets context used (including secrets: inherit)"))
         # S-WF-008: write-all, id-token: write, any write permission in a permissions block
-        n = 0
-        while n < len(lines):
-            l = lines[n]
-            m = re.match(r"^(\s*)permissions\s*:\s*(.*)$", l)
-            if m and not l.lstrip().startswith("#"):
-                inline = m.group(2).split("#")[0].strip()
-                base = len(m.group(1))
-                block = [(n + 1, inline)] if inline else []
-                k = n + 1
-                while k < len(lines) and (not lines[k].strip() or _indent(lines[k]) > base):
-                    if lines[k].strip() and not lines[k].lstrip().startswith("#"):
-                        block.append((k + 1, lines[k]))
-                    k += 1
-                for ln, txt in block:
-                    if re.search(r"write-all", txt):
-                        out.append(("S-WF-008", f"{rel}:{ln}", "permissions: write-all"))
-                    elif re.search(r"id-token\s*:\s*['\"]?write", txt):
-                        out.append(("S-WF-008", f"{rel}:{ln}", "id-token: write"))
-                    elif re.search(r":\s*['\"]?write\b", txt):
-                        out.append(("S-WF-008", f"{rel}:{ln}", "write permission in a workflow"))
-                n = k
+        for ln, inline, block in _key_blocks(lines, ("permissions",)):
+            inline = _strip_comment(inline)
+            for lno, txt in ([(ln, inline)] if inline else []) + block:
+                if re.search(r"write-all", txt):
+                    out.append(("S-WF-008", f"{rel}:{lno}", "permissions: write-all"))
+                elif re.search(r"id-token\s*:\s*['\"]?write", txt):
+                    out.append(("S-WF-008", f"{rel}:{lno}", "id-token: write"))
+                elif re.search(r":\s*['\"]?write\b", txt):
+                    out.append(("S-WF-008", f"{rel}:{lno}", "write permission in a workflow"))
+        # S-WF-009: trigger allowlist (workflows only)
+        if not is_action:
+            trig = _triggers(lines)
+            if trig is None:
+                out.append(("S-WF-009", rel, "cannot determine triggers (no top-level on: key)"))
             else:
-                n += 1
-        # S-WF-009: privileged / comment-driven triggers
-        for n, l in code:
-            if re.search(r"\b(workflow_run|issue_comment|pull_request_review_comment|pull_request_review)\b", l):
-                out.append(("S-WF-009", f"{rel}:{n}", "forbidden trigger (workflow_run / issue_comment / pull_request_review*)"))
-        # S-WF-010: untrusted context inside run:
+                for t in trig:
+                    if t not in ALLOWED_TRIGGERS:
+                        out.append(("S-WF-009", rel, f"trigger not on the allowlist: {t}"))
+        # S-WF-010: only safe contexts inside run: and github-script script:
         for n, l in _run_blocks(lines):
             if l.lstrip().startswith("#"):
                 continue
-            if re.search(r"\$\{\{[^}]*\b(?:github\.event\.|github\.head_ref|inputs\.)", l):
-                out.append(("S-WF-010", f"{rel}:{n}", "untrusted ${{ }} context expanded inside run:"))
-        # S-WF-011: self-hosted runners
-        for n, l in code:
-            if re.search(r"\bruns-on\s*:.*\bself-hosted\b", l) or re.match(r"^\s*-\s*['\"]?self-hosted['\"]?\s*$", l):
-                out.append(("S-WF-011", f"{rel}:{n}", "self-hosted runner"))
-        # S-WF-012: docker:// without a sha256 digest
+            for e in _EXPR_RE.findall(l):
+                bad = _unsafe_context(e)
+                if bad:
+                    out.append(("S-WF-010", f"{rel}:{n}", f"unsafe context {bad} expanded inside run:/script: (use env: and \"$VAR\")"))
+        # S-WF-011: GitHub-hosted runner labels only (workflows only)
+        if not is_action:
+            for ln, inline, block in _key_blocks(lines, ("runs-on",)):
+                labels = []
+                bad_why = None
+                inline = _strip_comment(inline)
+                if inline:
+                    labels += _scalars(inline)
+                for lno, txt in block:
+                    t = _strip_comment(txt).strip()
+                    if t.startswith("- "):
+                        labels.append(t[2:].strip().strip("'\""))
+                    elif re.match(r"^group\s*:", t):
+                        bad_why = "runner group"
+                    elif re.match(r"^labels\s*:", t):
+                        labels += _scalars(t.split(":", 1)[1])
+                if bad_why:
+                    out.append(("S-WF-011", f"{rel}:{ln}", f"{bad_why} (self-hosted)"))
+                if not labels and not bad_why:
+                    out.append(("S-WF-011", f"{rel}:{ln}", "cannot determine runner labels"))
+                for lab in labels:
+                    if "${{" in lab or not HOSTED_RUNNER_RE.match(lab):
+                        out.append(("S-WF-011", f"{rel}:{ln}", f"runner label not GitHub-hosted: {lab}"))
+        # S-WF-012: docker:// uses, container: and services: images need an @sha256 digest
         for n, l in code:
             for dm in re.finditer(r"docker://\S+", l):
-                if not re.search(r"@sha256:[0-9a-f]{64}", dm.group(0)):
+                if not DIGEST_RE.search(dm.group(0)):
                     out.append(("S-WF-012", f"{rel}:{n}", "docker:// reference without @sha256 digest"))
+            im = re.match(r"^\s*(?:-\s+)?(?:image|container)\s*:\s*(\S.*)$", l)
+            if im:
+                val = _strip_comment(im.group(1)).strip("'\"")
+                if val and not DIGEST_RE.search(val):
+                    out.append(("S-WF-012", f"{rel}:{n}", f"container image without @sha256 digest: {val}"))
         # S-WF-013: unsecure commands switch
         for n, l in code:
             if "ACTIONS_ALLOW_UNSECURE_COMMANDS" in l:
@@ -403,31 +586,49 @@ def codeowners_path(repo: Path) -> Path | None:
     return None
 
 
-def codeowners_coverage(repo: Path, globs=PROTECTED_GLOBS) -> list[str]:
-    """B4/G-8: protected globs NOT covered by an owned CODEOWNERS rule (last match wins).
+DEFAULT_HUMAN_OWNERS = frozenset({"@rmaheedharan"})
+BOT_OWNERS = frozenset({"@mahee-agent"})
+_CATCH_ALL = {"*", "/*", "**", "/**", "/", "**/*", "/**/*"}
 
-    Missing CODEOWNERS means every glob is uncovered. A rule without owners does not cover.
+
+def codeowners_coverage(repo: Path, globs=PROTECTED_GLOBS, human_owners=None) -> list[str]:
+    """B4/G-8: problems in CODEOWNERS for the protected globs. Empty list = OK.
+
+    Each entry is either a protected glob that is NOT covered, or a prefixed problem:
+      "catch-all rule: <line>"    a `*` / `/*` / `**` rule (review must be scoped, REVIEW-001)
+      "owner not allowed: <line>" a rule with no owner, a non-human owner, or the bot
+    A glob is covered only if, for a concrete sample path of that glob, the LAST matching
+    non-catch-all rule has owners and every owner is in `human_owners` (default {"@rmaheedharan"}).
+    Missing CODEOWNERS (checked: .github/, root, docs/ in GitHub's order) means every glob is uncovered.
     """
+    humans = set(DEFAULT_HUMAN_OWNERS if human_owners is None else human_owners) - BOT_OWNERS
     f = codeowners_path(repo)
     if f is None:
         return list(globs)
-    rules = []
+    problems: list[str] = []
+    rules = []  # (regex, owners-ok)
     for raw in f.read_text(encoding="utf-8", errors="replace").splitlines():
         line = raw.split(" #")[0].strip()
         if not line or line.startswith("#"):
             continue
         parts = line.split()
-        rules.append((_codeowners_regex(parts[0]), len(parts) > 1))
-    uncovered = []
+        if parts[0] in _CATCH_ALL:
+            problems.append(f"catch-all rule: {line}")
+            continue
+        owners = parts[1:]
+        ok = bool(owners) and all(o in humans for o in owners)
+        if not ok:
+            problems.append(f"owner not allowed: {line}")
+        rules.append((_codeowners_regex(parts[0]), ok))
     for g in globs:
-        sample = g.replace("**", "x/x").replace("*", "x")
+        sample = g.replace("**/", "x/x/").replace("**", "x/x").replace("*", "x")
         owned = False
-        for rx, has_owner in rules:  # last match wins
+        for rx, ok in rules:  # last match wins
             if rx.match(sample):
-                owned = has_owner
+                owned = ok
         if not owned:
-            uncovered.append(g)
-    return uncovered
+            problems.append(g)
+    return problems
 
 
 def changed_paths(git, base: str) -> list[str]:
