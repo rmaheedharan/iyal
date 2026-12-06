@@ -26,18 +26,21 @@ Local-only branches `m0/gate-static-fixes` and `m0/gate-negative-tests` are full
 6. **SPK-MD-03/04** (Karthik): after Vignesh's MD-R1…R3 fixes, 18 tests passed, 1 known issue (existing); 237 intents applied, inverse 237/237, real git diff 237/237; 1 MB edit p50 5 ms (Linux). Vignesh agrees ADR-007 accepted-with-conditions (ADR-007-REC).
 7. **M0-17 plan + C18 countersign with conditions** (Aravind). **M0-24 AC priorities** (Kaviya). **N-1 UX and product views** (Nila, Kaviya).
 
-## Owner decisions needed (all in `project/DECISION_LOG.md`)
+## Owner decisions (answered at session end, 2026-12-06)
 
-AC-PRI-001 (100 priorities etc.), N1-SAVE (default button), CODEOWNERS-001 (file + fixtures narrowing), GATE-OD-001 (`*.pbxproj`/`*.xcscheme`), ADR-007-REC (accept with conditions C1…C9; C4 parser dependency DR-K8), hardened runtime (D-06/D-07b), and access to the private notes repo (below).
+All answered with the question-with-choices method (DEC-METHOD-001); all chose the team's recommendation. Recorded in `project/DECISION_LOG.md`: AC-PRI-001 (approve all 100 priorities), N1-SAVE (Cancel is default), CODEOWNERS-001 (approved with fixtures narrowing), GATE-OD-001 (gate check for pbxproj/xcscheme), ADR-007 (accepted with conditions C1…C9), DR-K8 (parser decided after an audit), hardened runtime ON with ad-hoc signing.
+
+**Rule for every session:** ask owner-reserved decisions as a question with choices, recommended choice first (DEC-METHOD-001).
 
 ## Not finished (next session, in order)
 
 1. Iniya: add tests for S-WF-016 (local action outside `.github/actions/`; `..` escape; reusable workflow under `.github/workflows/` is currently also flagged — decide whether to allow it). Karthik: add Mac correctness to ADR7-C5.
-2. **M0-17 (Aravind):** Xcode project + `.github/workflows/quality.yml` from the plan; gate job on `macos-26` (M0-17-Q1); `fetch-depth: 0`; a read-only CI check that "Require review from Code Owners" is ON (G-8 server side).
-3. **M0-10:** owner sets the ruleset; CODEOWNERS on `main` first; required checks `quality-gate`, `macos-build-and-test`.
-4. Karthik: answer Aravind's C18 objections O-1 (timeouts) and O-4 (UI types in the isolation table); INV-5 label table; structural intents.
-5. Iniya: Swift known-issue test (cold `swift test` ~26 s, needs a budget decision); DECISION_LOG row rule test.
-6. SEC-CTRL-002 user-level agent-control files; D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
+2. Kaviya + Iniya: apply AC-PRI-001 to `spec/acceptance.toml` (with approval entries) and shrink `spec/baseline.toml`. Karthik: parser audit (DR-K8); gate check for pbxproj/xcscheme (GATE-OD-001).
+3. **M0-17 (Aravind):** hardened runtime ON, ad-hoc signed; Xcode project + `.github/workflows/quality.yml` from the plan; gate job on `macos-26` (M0-17-Q1); `fetch-depth: 0`; a read-only CI check that "Require review from Code Owners" is ON (G-8 server side).
+4. **M0-10:** owner sets the ruleset; CODEOWNERS on `main` first; required checks `quality-gate`, `macos-build-and-test`.
+5. Karthik: answer Aravind's C18 objections O-1 (timeouts) and O-4 (UI types in the isolation table); INV-5 label table; structural intents.
+6. Iniya: Swift known-issue test (cold `swift test` ~26 s, needs a budget decision); DECISION_LOG row rule test.
+7. SEC-CTRL-002 user-level agent-control files; D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
 
 ## Notes
 
