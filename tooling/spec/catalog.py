@@ -32,7 +32,7 @@ AC_ID_RE = re.compile(r"^(AC|ENG)-[A-Z]+-\d{3}$")
 # Requirement IDs: FR-<AREA>-NNN, or a cross-cutting family PREFIX-NNN / PREFIX-<AREA>-NNN
 # (families from M0-01 Appendix A/B as catalogued by Kaviya in M0-14).
 REQ_ID_RE = re.compile(
-    r"^(?:FR-[A-Z0-9]+|(?:NFR|SEC|TSEC|TINT|REL|PERF|A11Y|PORT|ISO|QM|UXR|COMP|PRIV)(?:-[A-Z0-9]+)?)-\d{3}$"
+    r"^(?:FR-[A-Z0-9]+|(?:NFR|SEC|TSEC|TINT|REL|PERF|A11Y|PORT|ISO|QM|UXR|COMP|PRIV|GOV)(?:-[A-Z0-9]+)?)-\d{3}$"
 )
 REQ_PRIORITIES = PRIORITIES_WITH_UNSPECIFIED = ("P0", "P1", "P2", "unspecified")
 PROSE_AC_HEADING_RE = re.compile(r"^#{2,4}\s+((?:AC|ENG)-[A-Z]+-\d{3})\b")

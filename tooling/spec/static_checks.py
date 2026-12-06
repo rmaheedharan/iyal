@@ -568,6 +568,11 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             if _ANCHOR_RE.search(l) or fm:
                 out.append(("S-WF-015", f"{rel}:{n}", "flow-style mapping or YAML anchor/alias in a workflow; "
                                                        "not allowed (cannot be linted safely)"))
+        # S-WF-017 (GATE-OD-001, Yazhini 5): xcodebuild must not skip Swift package plugin / macro validation
+        for n, l in code:
+            if re.search(r"-skip(?:PackagePlugin|Macro)Validation\b", l):
+                out.append(("S-WF-017", f"{rel}:{n}", "xcodebuild -skipPackagePluginValidation / "
+                                                      "-skipMacroValidation is not allowed (plugins and macros must be validated)"))
         # S-WF-010 (docker): with: values of a docker:// step are command arguments
         for i, l in enumerate(lines):
             if not re.match(r"^\s*(?:-\s+)?uses\s*:\s*['\"]?docker://", l):

@@ -112,6 +112,35 @@ def _tail(text: str, n: int) -> str:
     return _redact(text)[-n:]
 
 
+MAX_NAMED = 40        # most failing test names listed in one evidence line
+MAX_NAMES_CHARS = 1500  # cap for that line, so a huge failure list cannot flood the report
+
+
+def failing_names_evidence(outcomes) -> list[str]:
+    """Evidence line that always names the failing tests (kind "fail"; known issues listed apart), taken
+    from the structured runner, not from the log tail. Redacted. Empty list when nothing failed."""
+    out = []
+    for kinds, label in ((("fail", "error", "unexpected_success"), "failing tests"),
+                         (("known_issue", "expected_failure"), "known-issue tests")):
+        names = sorted({str(n) for n, k in outcomes or [] if k in kinds})
+        if not names:
+            continue
+        shown = names[:MAX_NAMED]
+        line = f"{label} ({len(names)}): " + ", ".join(shown)
+        if len(names) > len(shown):
+            line += f", ... and {len(names) - len(shown)} more"
+        line = _redact(line)
+        if len(line) > MAX_NAMES_CHARS:
+            line = line[:MAX_NAMES_CHARS] + " ...(truncated)"
+        out.append(line)
+    return out
+
+
+def failure_evidence(log: str, outcomes, n: int = 400) -> list[str]:
+    """Names of failing tests first (never cut away by the tail), then the redacted log tail."""
+    return failing_names_evidence(outcomes) + [log[-n:]]
+
+
 NESTED_ENV = "IYAL_GATE_NESTED_TOKEN"
 SCRUB_ENV_PREFIXES = ("GIT_", "IYAL_GATE")  # never leak the hook's git/gate state into sandboxes
 
@@ -141,14 +170,31 @@ def run_bounded(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int
 
 
 def decision_log_accepted(root: Path) -> set[str] | None:
-    """IDs whose row in project/DECISION_LOG.md says ACCEPTED. None if the log is absent."""
+    """IDs whose Status column in project/DECISION_LOG.md says ACCEPTED. None if the log is absent.
+
+    The Status column is found from the header row of each table (a cell named Status); a row counts only
+    when that exact cell is ACCEPTED (word ACCEPTED in another cell, such as the title, never counts).
+    A table without a Status header counts nothing.
+    """
     log = root / "project" / "DECISION_LOG.md"
     if not log.is_file():
         return None
     out = set()
+    status_col = None
     for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-        m = re.match(r"^\|\s*([A-Z][A-Z0-9-]*[0-9])\s*\|", line)
-        if m and re.search(r"\|\s*ACCEPTED\b", line):
+        if not line.lstrip().startswith("|") or re.fullmatch(r"[-:| ]+", line.strip()):
+            continue
+        # a pipe inside a code span (`a|b`) or an escaped pipe (\\|) is not a cell separator
+        flat = re.sub(r"`[^`]*`", lambda m: m.group(0).replace("|", "\x00"), line.strip()).replace("\\|", "\x00")
+        cells = [c.strip() for c in flat.strip("|").split("|")]
+        low = [re.sub(r"[*_` ]", "", c).lower() for c in cells]
+        if low[0] == "id":  # header row of a new table
+            status_col = low.index("status") if "status" in low else None
+            continue
+        m = re.match(r"^[*_` ]*([A-Z][A-Z0-9-]*[0-9])[*_` ]*$", cells[0])
+        if m and status_col is not None and status_col < len(cells) \
+                and re.match(r"(?i)[*_` ]*ACCEPTED\b", cells[status_col]) \
+                and not re.match(r"(?i)[*_` ]*ACCEPTED\s+(?:BY\s+)?NOT\b", cells[status_col]):
             out.add(m.group(1))
     return out
 
@@ -412,7 +458,10 @@ class Run:
             return
         base = catalog.load_catalog_at_ref(self.repo, base_ref, self.git) if base_ref else None
         self.accepted = self._accepted_decisions(cat, base, base_ref)
-        res = validate.validate(self.root, cat, base)
+        res = validate.validate(self.root, cat, base, accepted=self.accepted)
+        if getattr(res, "approvers_introduced", False):
+            self.result("approvers-introduced", "spec", "PASS",
+                        evidence=["spec/approvers.toml is new versus the base: protected path, human review required"])
         self.counts.update(res.counts)
         self.coverage = res.coverage
         failing = self._apply_baseline(cat, res.findings, base_ref)
@@ -542,7 +591,15 @@ class Run:
             paths = self.git.paths("ls-files", "--cached")
         else:
             paths = self.git.paths("ls-files", "-co", "--exclude-standard")
-        paths = sorted({p for p in paths if xcode_checks.is_xcode_file(p)})
+        all_paths = sorted(set(paths))
+        # Git submodules (gitlinks) are not scanned, so they are not allowed (S-XC-000).
+        if is_push:
+            tree = self.git.run("ls-tree", "-r", "-z", head_ref).stdout
+        else:
+            tree = self.git.run("ls-files", "-s", "-z").stdout
+        gitlinks = sorted({e.split(b"\t", 1)[1].decode("utf-8", errors="surrogateescape")
+                           for e in tree.split(b"\0") if e.startswith(b"160000 ") and b"\t" in e})
+        paths = sorted({p for p in all_paths if xcode_checks.is_xcode_file(p)})
         files: dict = {}
         for p in paths:
             if is_push:
@@ -560,10 +617,19 @@ class Run:
         base_ref = (self.args.base or "HEAD") if head else None
         base_files: dict = {}
         base_cat = None
-        if base_ref and self.git.run("rev-parse", "--verify", "-q", f"{base_ref}^{{commit}}", check=False).returncode == 0:
+        base_ok = bool(base_ref) and self.git.run("rev-parse", "--verify", "-q", f"{base_ref}^{{commit}}",
+                                                    check=False).returncode == 0
+        if base_ref and not base_ok:
+            # Not reachable through the CLI today: V-GATE-000 (exit 16) stops an unresolvable base earlier.
+            # Kept as defence in depth for other callers; exit behaviour is unchanged.
+            # An unresolvable base (for example an all-zero SHA) would make every approval look new and
+            # lose single use (Vignesh 14): fail closed.
+            raise EnvMissing(f"Xcode check: base {base_ref!r} cannot be resolved; fetch full history "
+                             "(CI: fetch-depth: 0) or pass a valid --base")
+        if base_ok:
             base_files = {p: self.git.show_bytes(base_ref, p) for p in files}
             base_cat = catalog.load_catalog_at_ref(self.repo, base_ref, self.git)
-        found = xcode_checks.scan(files, base_files)
+        found = xcode_checks.scan(files, base_files, all_paths, gitlinks)
         cat = None
         if found:
             try:
@@ -572,8 +638,11 @@ class Run:
             except (catalog.MissingInput, catalog.CatalogError):
                 cat = None
         failed, approved = [], []
+        accepted = getattr(self, "accepted", None)
+        if accepted is None and found:
+            accepted = self._accepted_decisions(cat, base_cat, None) if cat is not None else set()
         for f in found:
-            aid = None if f.code == "S-XC-000" else validate.xcode_approved(cat, base_cat, f.code, f.file, f.shas)
+            aid = None if f.code == "S-XC-000" else validate.xcode_approved(cat, base_cat, f.code, f.file, f.shas, accepted=accepted, state=f.state)
             if aid:
                 approved.append(f"{f.code} {f.file}: approved by owner approval {aid}")
             else:
@@ -859,18 +928,18 @@ class Run:
                 if missing:
                     self.finding(stage, "V-TST-009", f"test {tid}: catalogued case(s) not in the results: "
                                                      f"{', '.join(missing[:5])}", tid)
-                    self.result(tid, stage, "FAIL", [tid], [log[-400:]])
+                    self.result(tid, stage, "FAIL", [tid], failure_evidence(log, outcomes))
                     bad = True
                     continue
             if status == "KNOWN_ISSUE":
                 # Known issue / expected failure: SKIPPED unless a KNOWN_GAP or quarantine entry exists.
-                self.result(tid, stage, "SKIPPED", [tid], [log[-400:]])
+                self.result(tid, stage, "SKIPPED", [tid], failure_evidence(log, outcomes))
                 self.skipped.append(tid)
                 self.finding(stage, "V-SKP-003", f"test {tid} has a known issue or expected failure and no "
                                                  "quarantine entry", tid)
                 skip_bad = True
                 continue
-            self.result(tid, stage, status, [tid], [log[-400:]] if status != "PASS" else [])
+            self.result(tid, stage, status, [tid], failure_evidence(log, outcomes) if status != "PASS" else [])
             if status == "FAIL":
                 self.finding(stage, "T-FAIL", f"test {tid} failed", tid)
                 bad = True
@@ -975,7 +1044,7 @@ class Run:
         self.counts["selftest_tests"] = len(outcomes)
         mapped = {"TIMEOUT": "FAIL", "KNOWN_ISSUE": "SKIPPED"}
         rstatus = mapped.get(status, status)
-        self.result("selftest", "selftest", rstatus, evidence=[log[-1500:]])
+        self.result("selftest", "selftest", rstatus, evidence=failing_names_evidence(outcomes) + [log[-1500:]])
         if status == "TIMEOUT":
             self.finding("selftest", "V-TST-008", "gate self-tests exceeded their timeout")
         elif status == "KNOWN_ISSUE":

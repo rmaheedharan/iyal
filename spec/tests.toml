@@ -303,10 +303,15 @@ cases = [
   "TestWorkflowLocalActionPlacement.test_local_action_inside_actions_dir_with_event_inputs_has_no_S_WF_016",
   "TestWorkflowLocalActionPlacement.test_local_action_outside_actions_dir_with_block_style_inputs_is_flagged",
   "TestWorkflowLocalActionPlacement.test_local_action_outside_actions_dir_with_event_inputs_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_other_reusable_workflow_spellings_are_blocked",
   "TestWorkflowLocalActionPlacement.test_reusable_workflow_in_subfolder_is_flagged",
   "TestWorkflowLocalActionPlacement.test_reusable_workflow_outside_workflows_dir_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_a_non_workflow_extension_in_the_workflows_dir_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_a_ref_suffix_is_flagged",
   "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_absolute_path_is_flagged",
   "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_dotdot_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_yaml_directly_in_workflows_dir_is_allowed",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_yml_directly_in_workflows_dir_is_allowed",
   "TestWorkflowRules.test_baseline_workflow_has_no_workflow_findings",
   "TestWorkflowRules.test_commit_mode_ignores_bad_unstaged_workflow",
   "TestWorkflowRules.test_commit_mode_lints_staged_workflow_not_working_copy",
@@ -314,6 +319,11 @@ cases = [
   "TestWorkflowRules.test_workflow_with_tamil_file_name_is_linted",
   "TestWorkflowUnreadable.test_dangling_symlink_workflow_is_S_WF_000",
   "TestWorkflowUnreadable.test_readable_workflow_has_no_S_WF_000",
+  "TestWorkflowXcodebuildSkipFlags.test_flag_inside_a_block_scalar_run_step_is_flagged",
+  "TestWorkflowXcodebuildSkipFlags.test_flag_only_in_a_comment_line_is_clean",
+  "TestWorkflowXcodebuildSkipFlags.test_skip_macro_validation_in_a_run_step_is_flagged",
+  "TestWorkflowXcodebuildSkipFlags.test_skip_package_plugin_validation_in_a_run_step_is_flagged",
+  "TestWorkflowXcodebuildSkipFlags.test_xcodebuild_without_the_flags_is_clean",
 ]
 fixtures = []
 required = true
@@ -343,5 +353,321 @@ required = true
 profiles = ["commit"]
 owner = "iniya"
 expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-001"
+name = "test_neg_xcode.py"
+path = "Tests/Gate/test_neg_xcode.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestCleanBaseline.test_clean_project_has_no_S_XC_findings",
+  "TestCleanBaseline.test_clean_project_without_base_has_no_S_XC_findings",
+  "TestOwnerException.test_approval_already_present_at_base_is_single_use",
+  "TestOwnerException.test_approval_by_an_agent_does_not_clear_it",
+  "TestOwnerException.test_approval_by_an_unlisted_approver_does_not_clear_it",
+  "TestOwnerException.test_approval_cannot_clear_a_fail_closed_parse_error",
+  "TestOwnerException.test_approval_for_a_scheme_action_clears_it",
+  "TestOwnerException.test_approval_for_an_entitlement_clears_it",
+  "TestOwnerException.test_approval_for_another_code_still_fails",
+  "TestOwnerException.test_approval_for_another_file_still_fails",
+  "TestOwnerException.test_approval_for_only_one_of_two_configurations_leaves_the_other_blocked",
+  "TestOwnerException.test_approval_for_script_A_does_not_clear_script_B",
+  "TestOwnerException.test_approval_for_the_hardened_runtime_setting_line_clears_it",
+  "TestOwnerException.test_approval_with_an_unaccepted_decision_ref_does_not_clear_it",
+  "TestOwnerException.test_cleared_finding_is_recorded_as_evidence_not_hidden",
+  "TestOwnerException.test_matching_approval_added_with_the_change_clears_the_finding",
+  "TestOwnerException.test_wrong_sha_still_fails",
+  "TestOwnerException.test_xcode_approval_without_code_file_or_sha_is_V_SPC_004",
+  "TestSXC000FailClosed.test_empty_pbxproj_fails_closed",
+  "TestSXC000FailClosed.test_garbage_pbxproj_fails_closed",
+  "TestSXC000FailClosed.test_truncated_pbxproj_fails_closed",
+  "TestSXC000FailClosed.test_unparseable_pbxproj_already_at_base_still_fails",
+  "TestSXC001ShellScriptPhase.test_changed_script_phase_fails",
+  "TestSXC001ShellScriptPhase.test_new_script_phase_fails",
+  "TestSXC001ShellScriptPhase.test_no_base_for_the_file_counts_as_new",
+  "TestSXC001ShellScriptPhase.test_script_phase_is_flagged_in_commit_mode_on_the_staged_change",
+  "TestSXC001ShellScriptPhase.test_script_phase_is_flagged_in_pr_mode",
+  "TestSXC001ShellScriptPhase.test_script_phase_is_flagged_in_push_mode",
+  "TestSXC001ShellScriptPhase.test_second_new_script_phase_next_to_an_unchanged_one_fails",
+  "TestSXC001ShellScriptPhase.test_unchanged_existing_script_phase_is_not_flagged",
+  "TestSXC001ShellScriptPhase.test_unchanged_existing_script_phase_without_any_change_is_not_flagged",
+  "TestSXC002SchemeActions.test_changed_action_fails",
+  "TestSXC002SchemeActions.test_new_post_action_fails",
+  "TestSXC002SchemeActions.test_new_pre_action_fails",
+  "TestSXC002SchemeActions.test_new_scheme_file_with_action_and_no_base_is_new",
+  "TestSXC002SchemeActions.test_scheme_without_actions_is_clean",
+  "TestSXC002SchemeActions.test_unchanged_existing_action_is_not_flagged",
+  "TestSXC003HardenedRuntime.test_app_target_with_YES_and_test_target_without_the_setting_is_clean",
+  "TestSXC003HardenedRuntime.test_app_target_without_the_setting_fails",
+  "TestSXC003HardenedRuntime.test_hardened_runtime_NO_already_at_base_still_fails",
+  "TestSXC003HardenedRuntime.test_hardened_runtime_NO_in_a_project_level_config_fails",
+  "TestSXC003HardenedRuntime.test_hardened_runtime_NO_in_a_test_target_fails",
+  "TestSXC003HardenedRuntime.test_hardened_runtime_NO_in_the_app_target_fails",
+  "TestSXC003HardenedRuntime.test_only_one_of_two_app_configs_missing_the_setting_fails",
+  "TestSXC004Entitlements.test_changed_code_sign_entitlements_path_fails",
+  "TestSXC004Entitlements.test_dangerous_entitlement_already_at_base_still_fails",
+  "TestSXC004Entitlements.test_dangerous_entitlement_set_false_is_not_flagged",
+  "TestSXC004Entitlements.test_each_dangerous_entitlement_set_true_fails",
+  "TestSXC004Entitlements.test_sandbox_false_fails",
+  "TestSXC004Entitlements.test_sandbox_true_with_user_selected_files_is_clean",
+  "TestSXC004Entitlements.test_unchanged_code_sign_entitlements_path_is_not_flagged",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-APPR-001"
+name = "test_neg_approvers.py"
+path = "Tests/Gate/test_neg_approvers.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-003", "ENG-BOOT-010"]
+cases = [
+  "TestApproverRules.test_approver_added_at_head_cannot_approve_a_quarantine",
+  "TestApproverRules.test_approver_added_at_head_cannot_approve_a_waiver",
+  "TestApproverRules.test_approver_added_only_at_head_is_ignored_when_base_has_approvers",
+  "TestApproverRules.test_approver_removed_at_head_still_counts_from_base",
+  "TestApproverRules.test_approver_with_kind_agent_is_not_human",
+  "TestApproverRules.test_approver_without_kind_is_not_human",
+  "TestApproverRules.test_bootstrap_mixing_owner_and_non_owner_flags_the_non_owner",
+  "TestApproverRules.test_bootstrap_with_a_codeowners_human_is_an_approver_with_evidence",
+  "TestApproverRules.test_bootstrap_with_a_non_owner_id_is_not_an_approver",
+  "TestApproverRules.test_control_listed_human_with_accepted_ref_approves",
+  "TestApproverRules.test_distinct_approval_ids_are_not_V_SPC_004",
+  "TestApproverRules.test_duplicate_approval_ids_are_V_SPC_004",
+  "TestApproverRules.test_forged_approved_by_with_a_ref_that_is_not_accepted_is_blocked",
+  "TestApproverRules.test_no_approvers_introduced_evidence_when_base_has_approvers",
+  "TestApproverRules.test_quarantine_approved_by_a_base_approver_is_clean",
+  "TestApproverRules.test_ref_accepted_in_the_log_but_proposed_in_toml_is_not_accepted",
+  "TestApproverRules.test_ref_accepted_in_toml_but_not_in_the_log_is_not_accepted",
+  "TestApproverRules.test_ref_accepted_only_at_head_is_not_accepted",
+  "TestApproverRules.test_unknown_decision_ref_is_V_SPC_003",
+  "TestApproverRules.test_waiver_approved_by_a_base_approver_is_clean",
+  "TestDecisionLogStatusColumn.test_accepted_only_in_the_owner_or_notes_cell_does_not_count",
+  "TestDecisionLogStatusColumn.test_accepted_with_a_note_or_in_bold_counts",
+  "TestDecisionLogStatusColumn.test_blank_line_between_rows_does_not_break_the_table",
+  "TestDecisionLogStatusColumn.test_negated_forms_do_not_count",
+  "TestDecisionLogStatusColumn.test_pipe_inside_a_code_span_does_not_shift_the_status_column",
+  "TestDecisionLogStatusColumn.test_row_accepted_in_the_log_but_not_in_decisions_toml_does_not_count",
+  "TestDecisionLogStatusColumn.test_spec_approval_is_judged_by_the_status_column_too",
+  "TestDecisionLogStatusColumn.test_status_column_is_found_per_table",
+  "TestDecisionLogStatusColumn.test_table_without_a_status_column_counts_nothing",
+  "TestDecisionLogStatusColumn.test_the_word_accepted_in_the_decision_text_does_not_count",
+  "TestRequirementLinkChanges.test_GOV_TEAM_001_is_a_valid_requirement_id",
+  "TestRequirementLinkChanges.test_approval_for_another_criterion_does_not_approve",
+  "TestRequirementLinkChanges.test_approval_with_unaccepted_decision_ref_does_not_approve",
+  "TestRequirementLinkChanges.test_approval_with_unsorted_new_value_does_not_approve",
+  "TestRequirementLinkChanges.test_approval_with_wrong_old_value_does_not_approve",
+  "TestRequirementLinkChanges.test_changed_requirement_ids_with_exact_sorted_approval_is_allowed",
+  "TestRequirementLinkChanges.test_changed_requirement_ids_without_approval_is_blocked",
+  "TestRequirementLinkChanges.test_removing_a_link_needs_an_approval_too",
+  "TestRequirementLinkChanges.test_reordering_the_same_links_is_not_a_change",
+  "TestRequirementLinkChanges.test_unchanged_requirement_ids_need_no_approval",
+  "TestRequirementLinkChanges.test_unknown_family_prefix_is_still_an_invalid_requirement_id",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-002"
+name = "test_neg_xcode_approvals.py"
+path = "Tests/Gate/test_neg_xcode_approvals.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestChangeApprovalStaysSingleUse.test_change_approval_clears_once_and_the_unchanged_script_stays_clean",
+  "TestChangeApprovalStaysSingleUse.test_second_script_cannot_reuse_the_approval_id_of_the_first",
+  "TestChangeApprovalStaysSingleUse.test_second_script_with_a_new_approval_id_is_cleared",
+  "TestStateApprovalInvalidAfterChange.test_a_new_approval_for_the_changed_line_clears_it_again",
+  "TestStateApprovalInvalidAfterChange.test_a_second_weakening_entitlement_in_the_same_file_needs_its_own_approval",
+  "TestStateApprovalInvalidAfterChange.test_changed_hardened_runtime_line_needs_a_new_approval",
+  "TestStateApprovalInvalidAfterChange.test_entitlement_approval_is_per_file",
+  "TestStateApprovalNeedsAcceptedDecision.test_invalid_state_approval_blocks_on_the_change_and_on_the_next_commit",
+  "TestStateApprovalNeedsAcceptedDecision.test_state_approval_for_another_code_or_file_does_not_survive_either",
+  "TestStateApprovalScope.test_debug_approval_does_not_clear_the_release_configuration",
+  "TestStateApprovalScope.test_old_text_only_hash_no_longer_clears_a_hardened_runtime_finding",
+  "TestStateApprovalScope.test_project_level_approval_does_not_clear_the_same_line_in_a_target",
+  "TestStateApprovalScope.test_same_line_in_the_test_target_is_a_different_scope",
+  "TestStateApprovalScope.test_target_approval_clears_only_that_target_configuration",
+  "TestStateApprovalsSurviveLaterCommits.test_entitlement_approval_stays_valid_on_the_next_commits",
+  "TestStateApprovalsSurviveLaterCommits.test_hardened_runtime_approval_stays_valid_on_the_next_commits",
+  "TestStateApprovalsSurviveLaterCommits.test_hardened_runtime_approval_stays_valid_when_an_unrelated_setting_changes",
+  "TestStateApprovalsSurviveLaterCommits.test_removing_the_approval_entry_blocks_again",
+  "TestStateApprovalsSurviveLaterCommits.test_state_approval_stays_valid_in_pr_mode_on_a_later_commit",
+  "TestStateApprovalsSurviveLaterCommits.test_state_approval_stays_valid_in_push_mode_over_the_whole_range",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-003"
+name = "test_neg_xcode_inputs.py"
+path = "Tests/Gate/test_neg_xcode_inputs.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestBuildTimeObjectChanges.test_build_rule_with_a_script_is_new_build_time_code",
+  "TestBuildTimeObjectChanges.test_changing_only_a_script_flag_or_shell_is_a_change",
+  "TestBuildTimeObjectChanges.test_copy_of_an_existing_script_under_a_new_id_is_new",
+  "TestBuildTimeObjectChanges.test_legacy_target_is_new_build_time_code",
+  "TestBuildTimeObjectChanges.test_same_script_owned_by_a_second_target_is_a_change",
+  "TestBuildTimeObjectChanges.test_script_that_reads_its_input_files_is_changed_when_the_input_list_changes",
+  "TestEntitlementFiles.test_ambiguous_or_unreadable_entitlement_files_are_refused",
+  "TestEntitlementFiles.test_binary_plist_with_a_weakening_entitlement_is_raised",
+  "TestEntitlementFiles.test_entity_declaration_is_refused",
+  "TestEntitlementFiles.test_more_weakening_entitlements_are_raised",
+  "TestEntitlementFiles.test_removing_the_sandbox_entitlement_is_a_change",
+  "TestEntitlementFiles.test_sandbox_entitlement_absent_before_and_after_is_clean",
+  "TestEntitlementFiles.test_sandbox_entitlement_false_is_raised",
+  "TestEntitlementFiles.test_utf16_entitlement_file_is_refused",
+  "TestEntitlementFiles.test_weakening_entitlement_set_to_false_is_clean",
+  "TestFileNamesAndSubmodules.test_project_file_with_the_wrong_case_is_refused_and_still_scanned",
+  "TestFileNamesAndSubmodules.test_submodule_is_refused_in_commit_mode",
+  "TestFileNamesAndSubmodules.test_submodule_is_refused_in_pr_and_push_modes",
+  "TestFileNamesAndSubmodules.test_two_paths_that_differ_only_by_case_are_refused",
+  "TestFileNamesAndSubmodules.test_xcode_files_are_found_whatever_their_case",
+  "TestHardenedRuntimeValues.test_conditional_NO_is_refused_and_conditional_YES_is_clean",
+  "TestHardenedRuntimeValues.test_executable_product_types_need_hardened_runtime",
+  "TestHardenedRuntimeValues.test_inherited_at_the_target_with_YES_at_the_project_is_clean",
+  "TestHardenedRuntimeValues.test_inherited_with_no_project_value_is_reported_as_missing",
+  "TestHardenedRuntimeValues.test_known_non_executable_product_types_are_exempt",
+  "TestHardenedRuntimeValues.test_only_the_exact_value_YES_counts",
+  "TestHardenedRuntimeValues.test_unknown_product_type_is_refused",
+  "TestPackagesAndTestPlans.test_lock_file_and_test_plan_new_or_changed_are_S_XC_001",
+  "TestPackagesAndTestPlans.test_package_references_new_are_S_XC_001_and_quiet_when_unchanged",
+  "TestProjectParser.test_comment_opener_inside_a_quoted_value_is_data",
+  "TestProjectParser.test_comment_opener_inside_an_unquoted_value_is_refused",
+  "TestProjectParser.test_duplicate_key_after_decoding_is_refused",
+  "TestProjectParser.test_duplicate_key_in_one_dictionary_is_refused",
+  "TestProjectParser.test_duplicate_top_level_key_after_decoding_is_refused",
+  "TestProjectParser.test_escapes_xcode_does_not_write_are_refused",
+  "TestProjectParser.test_escapes_xcode_writes_still_parse",
+  "TestProjectParser.test_four_digit_unicode_escape_in_a_key_is_decoded",
+  "TestProjectParser.test_four_digit_unicode_escape_in_a_value_still_parses",
+  "TestProjectParser.test_quoted_name_with_a_plus_is_accepted",
+  "TestProjectParser.test_short_unicode_escape_in_a_key_is_refused",
+  "TestProjectParser.test_short_unicode_escape_in_a_value_is_refused",
+  "TestProjectParser.test_unquoted_character_outside_the_accepted_set_is_refused",
+  "TestSchemeXml.test_dyld_variable_and_path_runnable_are_raised_and_an_ordinary_variable_is_clean",
+  "TestSchemeXml.test_plain_doctype_still_parses",
+  "TestSchemeXml.test_same_action_in_the_same_place_is_clean",
+  "TestSchemeXml.test_same_action_moved_to_another_phase_is_a_change",
+  "TestSchemeXml.test_scheme_with_a_default_namespace_is_still_scanned",
+  "TestSchemeXml.test_unreadable_scheme_encodings_and_entities_are_refused",
+  "TestSigningAndEntitlementSettings.test_app_sandbox_setting_NO_is_raised_and_YES_is_clean",
+  "TestSigningAndEntitlementSettings.test_changed_settings_of_one_configuration_and_code_are_one_finding_with_one_hash",
+  "TestSigningAndEntitlementSettings.test_entitlement_exception_setting_NO_is_clean",
+  "TestSigningAndEntitlementSettings.test_entitlement_exception_setting_YES_is_raised_on_every_run",
+  "TestSigningAndEntitlementSettings.test_entitlement_producing_settings_new_are_S_XC_004",
+  "TestSigningAndEntitlementSettings.test_entitlements_file_name_must_end_in_dot_entitlements",
+  "TestSigningAndEntitlementSettings.test_entitlements_file_name_problem_cannot_be_approved",
+  "TestSigningAndEntitlementSettings.test_moving_the_entitlements_file_setting_between_configurations_is_a_change",
+  "TestSigningAndEntitlementSettings.test_ordinary_compiler_flags_are_clean",
+  "TestSigningAndEntitlementSettings.test_other_code_sign_flags_changed_value_needs_a_new_approval",
+  "TestSigningAndEntitlementSettings.test_other_code_sign_flags_new_is_a_change_finding_that_can_be_approved_once",
+  "TestSigningAndEntitlementSettings.test_other_code_sign_flags_removed_is_a_change",
+  "TestSigningAndEntitlementSettings.test_removing_the_entitlements_file_setting_is_a_change",
+  "TestSigningAndEntitlementSettings.test_settings_that_change_which_tool_runs_are_S_XC_001",
+  "TestSigningAndEntitlementSettings.test_signing_identity_and_style_new_or_changed",
+  "TestUnresolvableBase.test_pr_and_push_with_an_unknown_base_and_a_project_never_pass",
+  "TestXcconfigFiles.test_base_configuration_reference_new_or_changed_is_a_change",
+  "TestXcconfigFiles.test_include_of_a_sibling_file_is_clean",
+  "TestXcconfigFiles.test_includes_that_leave_the_repository_or_use_variables_are_refused",
+  "TestXcconfigFiles.test_watched_settings_in_an_xcconfig_are_raised_without_any_project_change",
+  "TestXcconfigFiles.test_xcconfig_approval_stays_valid_on_the_next_commit",
+  "TestXcconfigFiles.test_xcconfig_name_is_matched_whatever_the_case",
+  "TestXcconfigFiles.test_xcconfig_with_ordinary_settings_and_comments_is_clean",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-004"
+name = "test_neg_xcode_packages.py"
+path = "Tests/Gate/test_neg_xcode_packages.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestManifestApproval.test_approval_does_not_match_after_another_edit",
+  "TestManifestApproval.test_approval_with_the_path_and_file_hash_clears_it",
+  "TestManifestRule.test_changing_a_risky_entry_that_is_in_the_base_is_S_XC_001",
+  "TestManifestRule.test_identical_file_is_not_a_finding_even_when_risky",
+  "TestManifestRule.test_message_names_the_reason",
+  "TestManifestRule.test_new_manifest_with_a_dependency_is_S_XC_001",
+  "TestManifestRule.test_new_manifest_with_only_plain_targets_passes",
+  "TestManifestRule.test_non_utf8_manifest_fails_closed",
+  "TestManifestRule.test_plain_manifest_edits_pass",
+  "TestManifestRule.test_risky_entry_already_in_the_base_does_not_need_approval_again",
+  "TestManifestRule.test_risky_manifest_edits_are_S_XC_001",
+  "TestManifestRule.test_versioned_and_differently_cased_manifest_names_follow_the_same_rule",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 40
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-EVID-001"
+name = "test_neg_evidence.py"
+path = "Tests/Gate/test_neg_evidence.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestFailingNamesEndToEnd.test_a_catalogued_case_missing_from_the_results_still_names_the_failing_test",
+  "TestFailingNamesEndToEnd.test_a_test_that_raises_is_named_in_the_evidence",
+  "TestFailingNamesEndToEnd.test_name_survives_a_log_tail_that_no_longer_contains_it",
+  "TestFailingNamesEndToEnd.test_selftest_failure_evidence_starts_with_the_names_line",
+  "TestFailingNamesEndToEnd.test_timeout_has_only_the_log_tail_and_does_not_crash",
+  "TestFailingNamesFormat.test_a_secret_in_a_test_name_is_redacted",
+  "TestFailingNamesFormat.test_failing_tests_are_listed_sorted_before_the_log_tail",
+  "TestFailingNamesFormat.test_hundred_failing_names_are_capped_at_forty_with_a_count",
+  "TestFailingNamesFormat.test_known_issue_tests_get_their_own_line",
+  "TestFailingNamesFormat.test_no_failing_tests_gives_no_names_line",
+  "TestFailingNamesFormat.test_python_expected_failure_is_named_as_a_known_issue",
+  "TestFailingNamesFormat.test_tests_that_raised_an_error_are_named_like_failed_ones",
+  "TestFailingNamesFormat.test_very_long_names_are_truncated",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 600

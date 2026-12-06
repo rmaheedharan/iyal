@@ -33,6 +33,6 @@ Consequences: any wording change to a requirement line changes its hash (V-SPC-0
 
 ## Scope notes
 
-- IDs follow M0-01 Appendix A (`FR-WS`, `FR-DOC`, `FR-DIAG`, `FR-AI`, `FR-EXP`, `FR-TERM`) and Appendix B families (`REL`, `PERF`, `SEC`, `A11Y`, `PORT`, `TSEC`, `TINT`, `ISO`, `QM`). The `UXR-` prefix is used for interaction requirements sourced outside the PRD. IDs are stable and never reused.
+- IDs follow M0-01 Appendix A (`FR-WS`, `FR-DOC`, `FR-DIAG`, `FR-AI`, `FR-EXP`, `FR-TERM`) and Appendix B families (`REL`, `PERF`, `SEC`, `A11Y`, `PORT`, `TSEC`, `TINT`, `ISO`, `QM`) and the `GOV` family for team and governance requirements (REQGAP-ENG). The `UXR-` prefix is used for interaction requirements sourced outside the PRD. IDs are stable and never reused.
 - `ISO-*` carry `priority = "P0"` because PRD line 217 states "This is a P0 product requirement" for the whole section; the bullets have no individual tag.
 - Entries added beyond Appendix A/B: `FR-TERM-000` (PRD 181), `REL-GATE-001` (PRD 177), `UXR-001` (UX spec 151-156), `UXR-002` (design system 11).
