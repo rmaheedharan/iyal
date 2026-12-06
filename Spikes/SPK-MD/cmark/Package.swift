@@ -6,6 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "SPK-MD-cmark",
+    platforms: [.macOS(.v15)],  // spike only; the product minimum OS is TD-019 and not decided here
     products: [
         .library(name: "CmarkGFMWrapper", targets: ["CmarkGFMWrapper"]),
         .executable(name: "cmark-harness", targets: ["cmark-harness"]),
