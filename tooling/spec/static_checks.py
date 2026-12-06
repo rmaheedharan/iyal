@@ -13,6 +13,7 @@ scanner (gitleaks) is a human dependency decision and is not used yet.
 from __future__ import annotations
 
 import fnmatch
+import posixpath
 import py_compile
 import re
 import subprocess
@@ -497,7 +498,12 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             if not m or line.lstrip().startswith("#"):
                 continue
             ref = m.group(1)
-            if ref.startswith("./") or ref.startswith("docker://"):
+            if ref.startswith("./"):
+                norm = posixpath.normpath(ref)
+                if not norm.startswith(".github/actions/"):
+                    out.append(("S-WF-016", f"{rel}:{n}", f"local action outside .github/actions/ (not linted, not code-owned): {ref}"))
+                continue
+            if ref.startswith("docker://"):
                 continue
             if not SHA_PIN_RE.search(ref):
                 out.append(("S-WF-004", f"{rel}:{n}", f"action not pinned to a full commit SHA: {ref}"))
