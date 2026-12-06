@@ -562,5 +562,135 @@ class TestNestedToken(GateCase):
         self.assertNotIn("WAIVED", self._selftest(p))
 
 
+BASE_STEPS = wf().split("steps:\n")[1]
+MSG = "${{ github.event.head_commit.message }}"
+
+
+class TestWorkflowFlowStyleAndAnchors(GateCase):
+    """NEW-2: flow-style mappings, YAML anchors/aliases and docker `with: args` must not hide a violation."""
+
+    def _lint(self, text):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, text)
+        sb.commit_all()
+        return sb.run(["static"])
+
+    def test_a_flow_mapping_step_with_expression_in_run(self):
+        p = self._lint(wf(steps=BASE_STEPS + '      - {name: x, run: "echo ' + MSG + '"}\n'))
+        self.assertEqual(p.returncode, 11, p.stderr)
+        self.assertTrue({"S-WF-015", "S-WF-010"} & p.codes, p.codes)
+
+    def test_a_control_block_step_with_env_is_clean(self):
+        p = self._lint(wf(steps=BASE_STEPS + '      - name: x\n        run: echo "$M"\n        env:\n          M: ' + MSG + '\n'))
+        self.assertAllow(p, not_codes=("S-WF-010", "S-WF-015"))
+
+    def test_b_anchor_alias_into_run(self):
+        p = self._lint(wf(top="env:\n  M: &msg echo " + MSG + "\n", steps=BASE_STEPS + "      - run: *msg\n"))
+        self.assertEqual(p.returncode, 11, p.stderr)
+        self.assertTrue({"S-WF-015", "S-WF-010"} & p.codes, p.codes)
+
+    def test_b_control_plain_env_without_alias_is_clean(self):
+        p = self._lint(wf(top="env:\n  LEVEL: info\n", steps=BASE_STEPS + '      - run: echo "$LEVEL"\n'))
+        self.assertAllow(p, not_codes=("S-WF-010", "S-WF-015"))
+
+    def test_c_flow_style_job_with_self_hosted_runner(self):
+        p = self._lint(wf(extra_jobs="  c: {runs-on: self-hosted, steps: [{run: echo}]}\n"))
+        self.assertEqual(p.returncode, 11, p.stderr)
+        self.assertTrue({"S-WF-015", "S-WF-011"} & p.codes, p.codes)
+
+    def test_c_control_block_job_on_hosted_runner_is_clean(self):
+        extra = "  c:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - run: echo ok\n"
+        self.assertAllow(self._lint(wf(extra_jobs=extra)), not_codes=("S-WF-011", "S-WF-015"))
+
+    def test_d_pinned_docker_action_args_with_expression_is_S_WF_010(self):
+        step = (f"      - uses: docker://alpine@sha256:{DIGEST}\n        with:\n"
+                f'          args: sh -c "echo {MSG}"\n')
+        p = self._lint(wf(steps=BASE_STEPS + step))
+        self.assertBlock(p, 11, "S-WF-010")
+
+    def test_d_control_pinned_docker_action_with_plain_args_is_clean(self):
+        step = (f"      - uses: docker://alpine@sha256:{DIGEST}\n        with:\n"
+                '          args: sh -c "echo hello"\n')
+        self.assertAllow(self._lint(wf(steps=BASE_STEPS + step)), not_codes=("S-WF-010", "S-WF-012"))
+
+
+def _tok(i):
+    return "gh" + "p_" + ("%02d" % i) + "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"[:34]
+
+
+class TestSecretsGluedToWordCharacters(GateCase):
+    """NEW-1: a token right after a letter, digit, underscore, %3D or a literal backslash-n is still a secret."""
+
+    FORMS = {
+        "underscore-prefix": lambda t: "X_" + t + "\n",
+        "url-encoded-equals": lambda t: "x%3D" + t + "\n",
+        "json-escaped-newline": lambda t: '{"k": "line\\n' + t + '"}\n',
+        "digit-prefix": lambda t: "7" + t + "\n",
+        "letter-prefix": lambda t: "abc" + t + "\n",
+    }
+
+    def test_clean_control_text_is_not_a_secret(self):
+        sb = self.sandbox(commit=False)
+        sb.write("notes.txt", "X_ghp_short x%3Dghp_ \\nghp_\n")
+        sb.commit_all()
+        self.assertAllow(sb.run(["static"]), not_codes=("S-SEC-001",))
+
+    def test_each_glued_form_is_found_in_static(self):
+        for i, (name, make) in enumerate(self.FORMS.items()):
+            with self.subTest(form=name):
+                sb = self.sandbox(commit=False)
+                sb.write("notes.txt", make(_tok(i)))
+                sb.commit_all()
+                p = sb.run(["static"])
+                self.assertBlock(p, 11, "S-SEC-001")
+                self.assertNotIn(_tok(i)[4:], p.all_text + json.dumps(p.report))
+
+    def test_each_glued_form_is_found_when_staged(self):
+        for i, (name, make) in enumerate(self.FORMS.items()):
+            with self.subTest(form=name):
+                sb = self.sandbox()
+                sb.write("notes.txt", make(_tok(i)))
+                sb.stage("notes.txt")
+                self.assertBlock(sb.run(["commit"]), 11, "S-SEC-001")
+
+    def test_glued_form_in_history_is_found(self):
+        sb = self.sandbox()
+        base = sb.git("rev-parse", "HEAD").strip()
+        sb.write("leak.txt", "X_" + _tok(3) + "\n")
+        sb.commit_all("add")
+        (sb.repo / "leak.txt").unlink()
+        sb.commit_all("remove")
+        self.assertBlock(sb.run(["static", "--base", base]), 11, "S-SEC-002")
+
+    SRC = (
+        "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n"
+        "        body = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'[:34]\n"
+        "        t = lambda i: 'gh' + 'p_' + ('%02d' % i) + body\n"
+        "        forms = []\n"
+        "        for i in range(20):\n"
+        "            forms += ['X_' + t(i), 'x%3D' + t(i), 'line\\\\n' + t(i), 'a\\n' + t(i)]\n"
+        "        MODE\n")
+
+    def _run(self, mode_line):
+        path = "Tests/Sample/test_leaky.py"
+        sb = self.sandbox(tests_toml=default_tests_toml(
+            test_entry("T-X-1", path, ["AC-DOC-001"], extra='cases = ["test_present"]\n')))
+        sb.write(path, self.SRC.replace("MODE", mode_line) + f"\n{MARK}AC-DOC-001\n")
+        p = sb.run(["unit"])
+        self.assertEqual(p.returncode, 12, p.stderr)
+        text = p.all_text + json.dumps(p.report) + "".join(
+            f.read_text(encoding="utf-8") for f in (sb.tmp / "reports1").rglob("*.md"))
+        body = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"[:34]
+        for k in range(0, len(body) - 12):
+            self.assertNotIn(body[k:k + 12], text, "token fragment leaked at offset %d" % k)
+        self.assertIn("REDACTED", text)
+
+    def test_glued_tokens_in_a_failure_message_are_redacted(self):
+        self._run("self.fail(' '.join(forms))")
+
+    def test_glued_tokens_in_a_repr_with_escaped_newlines_are_redacted(self):
+        self._run("self.fail(repr('\\n'.join(forms)))")
+
+
 if __name__ == "__main__":
     unittest.main()
