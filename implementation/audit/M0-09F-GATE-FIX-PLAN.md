@@ -84,3 +84,21 @@ Both reviewers returned CHANGES REQUIRED on the plan. These lines are now part o
 | Redaction (R7) | Redact the whole text, then cut. `static_checks.redact` is imported directly (missing → crash → exit 16). Finding messages, evidence and the Markdown report are redacted. `Authorization: Bearer/Basic` values are a pattern. |
 | G-10 | Any unexpected Python exit code from `scripts/quality-gate` maps to 16 (V-GATE-009). An unwritable report directory or corrupt schema → exit 16 with a stderr message. |
 | Owner decisions raised | (a) Should `*.pbxproj`/`*.xcscheme` need owner review, or a gate check instead (Yazhini suggests a gate check)? (b) Confirm narrowing `Tests/Fixtures/**` to `Tests/Fixtures/Spec/**`. |
+
+## Amendments after code review round 2 (2026-12-06)
+
+Yazhini (at 20fe1e4): all B*/R* items FIXED except NEW-1 and NEW-2 (Medium), fixed in 4516c3b with tests in 4318b57. Vignesh (at ad2d74c/4318b57): G-2, G-4, G-5, G-7, G-10, G-11 FIXED; G-8 FIXED in the repo (server side open); changes below.
+
+| Item | Contract |
+|---|---|
+| NEW-1 | Distinctive-prefix token patterns have no left word boundary; the scanner and `redact` also check a copy with `\n \t \r` escapes and `%XX` decoded; if a secret is still detectable after redaction, the whole line is replaced. |
+| NEW-2 / S-WF-015 | YAML anchors/aliases and flow-style step/job mappings in workflows and actions are not allowed (cannot be linted safely). S-WF-010 also applies to `with:` values of `docker://` steps. |
+| R2-1 | `priority_below_requirement` is a **state** approval: valid while its exact old/new state holds, even when present at the base. Single-use applies only to change checks (V-SPC-*). |
+| R2-2 | Every test entry lists `cases`; matching is exact (`n == c` or `n.endswith("." + c)`). Missing `cases` → V-TST-009. |
+| R2-3 | A fixture entry whose path is a directory → V-FIX-001 (list each file with its hash). |
+| R2-4 | `Tests/Fixtures/Gate/**` is no longer exempt from V-FIX-003. |
+| R2-5 | The commit snapshot reads raw blobs (`ls-tree -r -z` + `cat-file --batch`); `.gitattributes` export-ignore/export-subst cannot hide or change a file. |
+| R2-6 | `git cherry-pick`, `revert` and `rebase` create commits without running pre-commit or pre-merge-commit. The pre-push hook scans only for secrets. **CI `pr` mode is the only full check for such commits**; this is accepted as the local residual. |
+| R2-7 | Only `gate-selftest` entries and the selftest stage receive the nested-run token. |
+| R2-8 | `scripts/quality-gate` requires Python ≥ 3.11.4. |
+| Residual (Yazhini, Low) | A new annotated tag on a commit already on the remote is not scanned; push protection is the backstop. `uses: ./local` with `with:` expressions is not flagged (the local action is linted itself). |
