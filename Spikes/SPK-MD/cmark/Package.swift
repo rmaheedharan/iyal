@@ -1,0 +1,31 @@
+// swift-tools-version: 6.0
+// SPK-MD-05 parser packaging spike. DISPOSABLE. Never merged into product modules.
+// Vendors upstream github/cmark-gfm 0.29.0.gfm.14 (see VENDOR.md). No external dependencies,
+// no plugins, no unsafeFlags, no binary targets.
+import PackageDescription
+
+let package = Package(
+    name: "SPK-MD-cmark",
+    products: [
+        .library(name: "CmarkGFMWrapper", targets: ["CmarkGFMWrapper"]),
+        .executable(name: "cmark-harness", targets: ["cmark-harness"]),
+    ],
+    targets: [
+        .target(
+            name: "CCmarkGFM",
+            exclude: [
+                "upstream/src/case_fold_switch.inc",
+                "upstream/src/entities.inc",
+            ],
+            publicHeadersPath: "include",
+            cSettings: [
+                .headerSearchPath("upstream/src"),
+                .headerSearchPath("upstream/extensions"),
+                .headerSearchPath("gen"),
+            ]
+        ),
+        .target(name: "CmarkGFMWrapper", dependencies: ["CCmarkGFM"]),
+        .executableTarget(name: "cmark-harness", dependencies: ["CmarkGFMWrapper"]),
+        .testTarget(name: "CmarkGFMWrapperTests", dependencies: ["CmarkGFMWrapper"]),
+    ]
+)

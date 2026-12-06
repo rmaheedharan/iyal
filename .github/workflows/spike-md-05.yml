@@ -1,0 +1,89 @@
+# SPK-MD-05 parser packaging spike workflow. Runs ONLY on pushes to the throwaway branch
+# spike/md-01 that touch the cmark spike. NOT a required check; must never be merged to main.
+# No secrets, read-only token, pinned actions (same pins as spike-tool-01).
+name: spike-md-05
+
+on:
+  push:
+    branches: [spike/md-01]
+    paths:
+      - 'Spikes/SPK-MD/cmark/**'
+      - '.github/workflows/spike-md-05.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cmark-macos:
+    name: SPK-MD-05 cmark-gfm build, tests, corpus, fuzz, bench (macos-26 arm64)
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+      SPIKE_DIR: Spikes/SPK-MD/cmark
+    steps:
+      # actions/checkout v6.1.0
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode and record environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; exit 1; }
+          sudo xcode-select -s "$XCODE_APP"
+          sw_vers
+          uname -m
+          swift --version
+          mkdir -p "$RUNNER_TEMP/out"
+
+      - name: Verify vendored tree hash
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -euo pipefail
+          # macOS has shasum, not sha256sum; the script needs GNU tools, so recompute here.
+          h=$( { shasum -a 256 COPYING; find Sources/CCmarkGFM/upstream -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256; } | LC_ALL=C sort -k2 | shasum -a 256 | cut -d' ' -f1)
+          echo "tree hash: $h"
+          grep -q "$h" VENDOR.md || { echo "::error::vendored tree hash does not match VENDOR.md"; exit 1; }
+
+      - name: Build and test
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | tee "$RUNNER_TEMP/out/build.log"
+          swift test 2>&1 | tee "$RUNNER_TEMP/out/test.log"
+
+      - name: Corpus (200 documents)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          .build/release/cmark-harness corpus -v 2>&1 | tee "$RUNNER_TEMP/out/corpus.log"
+
+      - name: Fuzz (2 MB cap, depth 128, 2 s stall flag)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          .build/release/cmark-harness fuzz --iterations 1000000 --max-seconds 600 --stall-dir "$RUNNER_TEMP/out/stalls" 2>&1 | tee "$RUNNER_TEMP/out/fuzz.log"
+
+      - name: Parse time for 1 MB
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          .build/release/cmark-harness bench 2>&1 | tee "$RUNNER_TEMP/out/bench.log"
+
+      # actions/upload-artifact v7.0.2
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spk-md-05-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          retention-days: 14
