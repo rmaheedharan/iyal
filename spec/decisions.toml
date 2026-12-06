@@ -17,3 +17,91 @@ approved_by = "human product owner"
 date = "2026-12-06"
 summary = "Environment-aware gate profiles; DEFERRED_TO_CI is never a pass; non-deferrable security checks; scoped bootstrap exception."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AC-PRI-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Priorities for the 100 V-PRI-001 criteria approved as proposed (P0 70, P1 29, P2 1)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "APPROVERS-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "spec/approvers.toml lists exactly one human approver: rmaheedharan."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AC-NEW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Five new P0 acceptance criteria approved as drafted (M0-24-DRAFT-ACS.md)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AC-NEW-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "IDs for the AC-NEW-001 criteria: AC-WORK-016, AC-TERM-017, AC-TERM-018, AC-TERM-016, AC-PORT-001."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Draft P0 ACs for FR-WS-004, FR-TERM-007, PORT-003, TSEC-006, TSEC-007."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Deferrals with target milestones for later requirements; PERF-001 threshold from M1 evidence."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Crosswalk links: A11Y-006, A11Y-004, QM-001, QM-008 to existing criteria."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-004"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Add requirement GOV-TEAM-001 and link ENG-TEAM-001..008; link ENG-GHA-008 to REL-GATE-001."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-005"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "QM-001 also links AC-REL-001; FR-DIAG-004 deferred to M3."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "SWF-RW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Reusable workflows ./.github/workflows/<name>.yml|yaml allowed by S-WF-016."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "GATE-OD-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "pbxproj/xcscheme controlled by a gate check for dangerous settings, not CODEOWNERS."
+source = "project/DECISION_LOG.md"
