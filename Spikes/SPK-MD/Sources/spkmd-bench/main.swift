@@ -45,3 +45,23 @@ if mode == "perf" {
     }
     print("fuzz seed=\(seed) iterations=\(n) bytes=\(bytesTotal) failures=\(failures) elapsed=\(Int((now()-t0)*100)/100)s")
 }
+
+if mode == "edit" {
+    // p50/p95 latency of one typed intent (emit + read-back + full re-parse + INV-5 gate), whole-document re-parse.
+    for (label, size) in [("1 MB", 1_000_000), ("5 MB", 5_000_000)] {
+        var d = SourceDocument(bytes: Gen.large(target: size, seed: 42))
+        let paras = d.blocks.indices.filter { d.blocks[$0].kind == .paragraph }
+        var rng = SeededRNG(seed: 99)
+        var lat = [Double](), rejected = 0
+        for _ in 0..<100 {
+            let bi = paras[Int(rng.next() % UInt64(paras.count))]
+            let t0 = now()
+            switch d.apply(.setParagraphText(block: bi, text: Array("edited text \(rng.next() % 1000)".utf8))) {
+            case .applied(let a): lat.append(now() - t0); d = a.document
+            case .rejected: rejected += 1
+            }
+        }
+        lat.sort()
+        print("\(label): edits=\(lat.count) rejected=\(rejected) p50=\(Int(lat[lat.count/2]*1000*10)/10) ms p95=\(Int(lat[lat.count*95/100]*1000*10)/10) ms max=\(Int(lat.last!*1000*10)/10) ms (full re-parse, Linux Xeon, NOT a Mac)")
+    }
+}

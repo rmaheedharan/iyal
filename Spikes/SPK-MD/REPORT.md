@@ -1,4 +1,4 @@
-# SPK-MD-01 / SPK-MD-02 report (TD-004, ADR-007) — Karthik, 2026-12-06
+# SPK-MD-01 / 02 / 03 / 04 report (TD-004, ADR-007) — Karthik, 2026-12-06
 
 Status: spike code, disposable, Linux x86_64 only (cloud). Not the reference Mac. No third-party dependency.
 Corpus is a **SEED** (`Fixtures/generate.py`, 35 `.md` files); Iniya's versioned corpus (M0-18) supersedes it.
@@ -23,6 +23,28 @@ Edit matrix: per paragraph, ATX/setext heading, block quote, list and table bloc
 
 **Known gap (reviewer probe, Vignesh M0-08c; test `inv5_referenceLabelGap_knownIssue`, recorded as a known issue):** renaming `[a]: /x` to `[b]: /x` in `[a]: /x\n\nSee [a].\n` reports `stable == true` (kinds, count, spans, hashes all equal) although the other paragraph's meaning changed. The INV-5 gate must also compare the link-reference-definition and footnote-label tables, and in production it must run on the production parser, not on this block scanner. The scanner has no inline or label model, so this spike cannot close it.
 
+## SPK-MD-03 (typed intents, locality, inverse, minimal diff), run 2026-12-06 (Linux x86_64, debug `swift test`)
+`Sources/SPKMD/Intents.swift`: `Intent` = `setAtxHeadingText`, `setListItemText`, `setParagraphText`. `SourceDocument.apply(_:)` regenerates only the edited block (prefix + new first-line content + suffix) and rejects, never writes, when: the text has a line break or NUL; the block shape is unsupported; the new document does not read back to the same text; the block or item count changes; or the INV-5 gate (`reparseReport`, now including list-item children) reports any structure change. The inverse is a typed intent holding the old content (`undo()`; NUL already in the file may be restored).
+Real output:
+```
+INTENTS applied=243 rejected=[(key: "unsupported block shape", value: 3)] INV-3 outside-bytes=243 INV-6 inverse-exact=243 inverse-rejected=0 INV-4 git-numstat checked=30 ok=30
+```
+Unsafe text is rejected in `unsafeTextIsRejected` (heading text `x #`, paragraph text `---`, `- x`, a fence, empty text, line break, wrong block kind, missing item). `eolAndBomPreserved` keeps CRLF and a BOM.
+Finding during the run: the first version rejected the inverse for a paragraph that contained NUL (3 of 243). The NUL rule must apply to new text only; the inverse restores bytes that were already in the user's file. Fixed with `restoring: true`.
+Honest limits: three intents, first-line content only; the emitter is local by construction, so INV-3 here shows the emitter + gate do not leak, not that every future intent will; only 30 edits went through real git; the corpus is the 35-file seed; no inline-level patching, no escaping serializer, no Tier 1 vs Tier 2 comparison.
+
+## SPK-MD-04 (robustness and latency), same environment
+`robustness_pathologicalAndMutated` (cap 2 s per input, INV-1 and INV-2 checked on every input):
+```
+ROBUSTNESS quote-depth-100k=0ms quote-lines-100k=53ms list-indent-5k=26ms open-brackets-1M=49ms backticks-1M=59ms single-line-10MB=329ms lone-CR-1M=150ms blank-lines-2M=261ms table-rows-100k=67ms XL-20MB=602ms mutated=100000 worst=16ms
+```
+No crash, no hang, no INV-1/2 failure. These are debug-build times. Mutated inputs here are 100,000 in `swift test`; the earlier release bench ran 1,000,000 for INV-1/2 (no 2 s timing per input). Edit latency (release, `spkmd-bench edit`: emit + read-back + whole-document re-parse + gate), real output:
+```
+1 MB: edits=100 rejected=0 p50=5 ms p95=7 ms max=11 ms
+5 MB: edits=100 rejected=0 p50=31 ms p95=45 ms max=48 ms
+```
+Not run: incremental re-analysis (every edit re-parses the whole file; fine at 1 MB, 45 ms at 5 MB, so a bounded re-parse is a M1 item), peak memory on a Mac, any Mac timing, deep recursion in a real CommonMark parser (this scanner is line-based and not recursive, so depth tests say little about a library).
+
 ## Performance (generated repeat-and-vary docs, release build, 7 runs, **cloud Intel Xeon 2.1 GHz, 4 vCPU, Linux x86_64; NOT a Mac, not comparable to the INV-9 gate**)
 | Size | Top blocks | Parse min/median/max | Serialize median | Peak RSS (VmHWM, whole process) |
 |---|---|---|---|---|
@@ -37,10 +59,10 @@ Not CommonMark-conformant: list item children are only items (no recursive conte
 The spike supports the ADR-007 architecture: tiling and identity come from our own byte spans, so a library never needs to be round-trip faithful. A library (swift-markdown over cmark-gfm) would only be needed for inline analysis and CommonMark/GFM conformance of block edge cases (lists, lazy continuation, HTML). I did **not** verify any library fact (UNVERIFIED: whether sourcepos columns are bytes, Linux build, licence, footnote support). SPK-MD-01 as written (200 hand-labelled documents, parser vs. ground truth) is therefore NOT done; I only built the reference scanner it needs as ground truth. Next step needs Arul's/owner's dependency approval to fetch swift-markdown and audit it from its primary source.
 
 ## Not yet covered
-Real INV-3 and INV-6 (need an emitter); INV-5 label-table comparison; SPK-MD-01 parser audit proper; SPK-MD-03 (Tier 1 vs Tier 2 edits, real `git diff --numstat`, inline-level patching, escaping serializer); SPK-MD-04 (INV-8 depth/hang caps at 1M mutated inputs with per-input 2 s cap, XL 20 MB, incremental re-analysis, p95 edit latency, peak memory on Mac); INV-7 grapheme property tests; Tamil conjunct boundary tests at intent level; non-UTF-8 open policy (DR-K4); front matter TOML; macOS run.
+INV-5 label-table comparison; SPK-MD-01 parser audit proper; SPK-MD-03 remainder (Tier 1 vs Tier 2 edits, inline-level patching, escaping serializer, more intents such as insert/delete/move block); SPK-MD-04 remainder (incremental re-analysis, 1M mutated inputs with per-input timing, peak memory on Mac); INV-7 grapheme property tests; Tamil conjunct boundary tests at intent level; non-UTF-8 open policy (DR-K4); front matter TOML; macOS run.
 
 ## Implications
-1. **ADR-007 (Technical recommendation):** the evidence supports the architecture (tiling, no-op identity, the case for a runtime re-parse gate); it does not yet evidence locality or inverse edits. Tiling-by-line gives INV-1/2 for free including invalid UTF-8, NUL, lone CR, BOM, no final newline. Keep "approval" conditional on SPK-MD-03/04.
+1. **ADR-007 (Technical recommendation):** the evidence supports the architecture (tiling, no-op identity, the case for a runtime re-parse gate); it now also evidences locality, inverse edits and minimal diffs for three typed first-line intents (SPK-MD-03), and no hang or crash on pathological inputs (SPK-MD-04). It does not evidence structural intents, label-table stability, a real parser, or Mac behaviour. Tiling-by-line gives INV-1/2 for free including invalid UTF-8, NUL, lone CR, BOM, no final newline. Recommendation (Karthik, Vignesh reviews): ADR-007 can move from PROPOSED to ACCEPTED-WITH-CONDITIONS on the byte-span architecture; the conditions are the open items listed above (label table in INV-5, structural intents, parser audit, Mac run). The decision belongs to the human owner (TD-004).
 2. **INV-5 must be an engine runtime gate, not only a test** (Technical recommendation). The deletion finding shows ordinary typing can break neighbours. Policy for the contract: after every intent, re-parse (spike: whole doc; M1: bounded by stable block boundaries) and reject or re-escape.
 3. **Line-ending handling:** `\r` alone is a line ending in this scanner (CommonMark). Mixed fixtures stay byte-identical; new content must choose an EOL from the neighbouring line, not the dominant one, to keep minimal diffs.
 4. A "block" touched by an intent can legitimately change its neighbours' *structure* only through deletion/merge/kind-change intents. These are the compound effects §3.1 item 9 must list per intent.

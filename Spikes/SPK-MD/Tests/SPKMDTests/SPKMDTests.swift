@@ -203,3 +203,139 @@ func kinds(_ d: SourceDocument) -> [BlockKind] { d.blocks.map(\.kind) }
         print("RANDOM BLOCK REPLACEMENTS: checked=\(checked) INV-3 all pass; re-parse-unstable (VG-09 class, detected)=\(unstable)")
     }
 }
+
+// MARK: - SPK-MD-03 (typed intents, locality, inverse, minimal diff) and SPK-MD-04 (robustness)
+
+func gitNumstat(_ a: [UInt8], _ c: [UInt8]) -> (added: Int, deleted: Int)? {
+    let dir = NSTemporaryDirectory() + "spkmd-\(UInt64.random(in: 0...UInt64.max))"
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(atPath: dir) }
+    FileManager.default.createFile(atPath: dir + "/a.md", contents: Data(a))
+    FileManager.default.createFile(atPath: dir + "/b.md", contents: Data(c))
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    p.arguments = ["git", "diff", "--no-index", "--numstat", "--no-renames", "a.md", "b.md"]
+    p.currentDirectoryURL = URL(fileURLWithPath: dir)
+    let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
+    guard (try? p.run()) != nil else { return nil }
+    let data = out.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    let line = String(decoding: data, as: UTF8.self).split(separator: "\n").first ?? ""
+    let f = line.split(whereSeparator: { $0 == "\t" })
+    guard f.count >= 2, let ad = Int(f[0]), let de = Int(f[1]) else { return (0, 0) }
+    return (ad, de)
+}
+
+@Suite struct Intents {
+    static let texts: [[UInt8]] = [Array("Z".utf8), Array("இயல் é 👨‍👩‍👧".utf8), Array("longer replacement text, with punctuation!".utf8)]
+
+    static func intents(_ d: SourceDocument) -> [Intent] {
+        var out = [Intent]()
+        for (bi, blk) in d.blocks.enumerated() {
+            for t in texts {
+                switch blk.kind {
+                case .atxHeading: out.append(.setAtxHeadingText(block: bi, text: t))
+                case .paragraph: out.append(.setParagraphText(block: bi, text: t))
+                case .list: for ii in 0..<min(3, blk.children.count) { out.append(.setListItemText(block: bi, item: ii, text: t)) }
+                default: break
+                }
+            }
+        }
+        return out
+    }
+
+    // INV-3 (typed emitter), INV-6 (model-level inverse), INV-4 (real git numstat).
+    @Test func locality_inverse_minimalDiff() {
+        var applied = 0, rejected = [String: Int](), inverseOK = 0, outsideOK = 0, gitChecked = 0, gitOK = 0
+        var unreadableInverse = 0
+        for f in loadFixtures() {
+            let d = SourceDocument(bytes: f.bytes)
+            for it in Self.intents(d) {
+                switch d.apply(it) {
+                case .rejected(let why): rejected[why, default: 0] += 1
+                case .applied(let a):
+                    applied += 1
+                    let c = a.document.bytes, delta = a.replacement.count - a.oldRange.count
+                    if c.count == f.bytes.count + delta,
+                       c[0..<a.oldRange.lowerBound].elementsEqual(f.bytes[0..<a.oldRange.lowerBound]),
+                       c[(a.oldRange.upperBound + delta)...].elementsEqual(f.bytes[a.oldRange.upperBound...]) { outsideOK += 1 }
+                    switch a.undo() {
+                    case .applied(let back): if back.document.bytes == f.bytes { inverseOK += 1 }
+                    case .rejected(let why): unreadableInverse += 1; print("INVERSE REJECTED \(f.name) \(it): \(why) old=\(String(decoding: Array(f.bytes[a.oldRange]), as: UTF8.self).debugDescription)")
+                    }
+                    if applied % 8 == 0, let n = gitNumstat(f.bytes, c) {
+                        gitChecked += 1
+                        if n.added <= 1 && n.deleted <= 1 { gitOK += 1 } else { Issue.record("INV-4 \(f.name): +\(n.added) -\(n.deleted)") }
+                    }
+                }
+            }
+        }
+        print("INTENTS applied=\(applied) rejected=\(rejected.sorted { $0.key < $1.key }) INV-3 outside-bytes=\(outsideOK) INV-6 inverse-exact=\(inverseOK) inverse-rejected=\(unreadableInverse) INV-4 git-numstat checked=\(gitChecked) ok=\(gitOK)")
+        #expect(applied > 100)
+        #expect(outsideOK == applied)
+        #expect(inverseOK == applied)
+        #expect(unreadableInverse == 0)
+        #expect(gitChecked > 10 && gitOK == gitChecked)
+    }
+
+    @Test func unsafeTextIsRejected() {
+        let d = SourceDocument(bytes: b("# H\n\npara\n\n- one\n- two\n"))
+        func rej(_ i: Intent) -> Bool { if case .rejected = d.apply(i) { return true } else { return false } }
+        #expect(rej(.setAtxHeadingText(block: 0, text: b("a\nb"))))          // line break
+        #expect(rej(.setAtxHeadingText(block: 0, text: b("x #"))))            // would turn into a closing sequence
+        #expect(rej(.setParagraphText(block: 2, text: b("---"))))             // would become a thematic break
+        #expect(rej(.setParagraphText(block: 2, text: b("- x"))))             // would become a list
+        #expect(rej(.setParagraphText(block: 2, text: b("```"))))             // would open a fence
+        #expect(rej(.setParagraphText(block: 2, text: b(""))))                // would become blank
+        #expect(rej(.setAtxHeadingText(block: 2, text: b("x"))))              // wrong block kind
+        #expect(rej(.setListItemText(block: 4, item: 9, text: b("x"))))       // no such item
+        #expect(!rej(.setListItemText(block: 4, item: 1, text: b("changed"))))
+    }
+
+    // CRLF and lone-CR files keep their line endings and the BOM through typed edits.
+    @Test func eolAndBomPreserved() {
+        let src = [0xEF, 0xBB, 0xBF] + b("# T\r\n\r\npara\r\n- a\r\n- b\r\n")
+        let d = SourceDocument(bytes: src)
+        guard case .applied(let a) = d.apply(.setParagraphText(block: d.blocks.firstIndex { $0.kind == .paragraph }!, text: b("new"))) else {
+            Issue.record("rejected"); return
+        }
+        #expect(a.document.bytes == [0xEF, 0xBB, 0xBF] + b("# T\r\n\r\nnew\r\n- a\r\n- b\r\n"))
+    }
+
+    // SPK-MD-04: INV-8 robustness. Every input must parse inside the time cap, keep INV-1/INV-2.
+    @Test func robustness_pathologicalAndMutated() {
+        let clock = ContinuousClock()
+        func timed(_ name: String, _ input: [UInt8]) -> Double {
+            var d: SourceDocument?
+            let t = clock.measure { d = SourceDocument(bytes: input) }
+            #expect(d!.serialize() == input, "INV-1 \(name)")
+            #expect(tilingViolation(d!) == nil, "INV-2 \(name): \(tilingViolation(d!) ?? "")")
+            let secs = Double(t.components.seconds) + Double(t.components.attoseconds) / 1e18
+            #expect(secs < 2.0, "\(name) took \(secs) s (cap 2 s)")
+            return secs
+        }
+        var report = [String]()
+        func r(_ n: String, _ x: [UInt8]) { report.append("\(n)=\(Int(timed(n, x) * 1000))ms") }
+        r("quote-depth-100k", Array(repeating: UInt8(0x3E), count: 100_000) + b(" x\n"))
+        r("quote-lines-100k", Array(String(repeating: "> ", count: 1).utf8) + Array(String(repeating: "> > > > q\n", count: 100_000).utf8))
+        var nested = [UInt8](); for i in 0..<5000 { nested += Array(repeating: 0x20, count: min(i, 200)) + b("- item\n") }
+        r("list-indent-5k", nested)
+        r("open-brackets-1M", Array(repeating: UInt8(0x5B), count: 1_000_000))
+        r("backticks-1M", Array(repeating: UInt8(0x60), count: 1_000_000))
+        r("single-line-10MB", Array(repeating: UInt8(0x61), count: 10_000_000))
+        r("lone-CR-1M", Array(repeating: UInt8(0x0D), count: 1_000_000))
+        r("blank-lines-2M", Array(repeating: UInt8(0x0A), count: 2_000_000))
+        r("table-rows-100k", b("| a | b |\n|---|---|\n") + Array(String(repeating: "| 1 | 2 |\n", count: 100_000).utf8))
+        r("XL-20MB", Gen.large(target: 20_000_000, seed: 7))
+        var rng = SeededRNG(seed: 20261207)
+        let corpus = loadFixtures().map(\.bytes)
+        var worst = 0.0
+        for i in 0..<100_000 {
+            let input = Gen.mutate(corpus[Int(rng.next() % UInt64(corpus.count))], rng: &rng)
+            let t = clock.measure { let d = SourceDocument(bytes: input); if d.serialize() != input || tilingViolation(d) != nil { Issue.record("mutated \(i) broke INV-1/2") } }
+            worst = max(worst, Double(t.components.seconds) + Double(t.components.attoseconds) / 1e18)
+        }
+        #expect(worst < 2.0)
+        print("ROBUSTNESS \(report.joined(separator: " ")) mutated=100000 worst=\(Int(worst * 1000))ms")
+    }
+}
