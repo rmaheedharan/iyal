@@ -3,8 +3,10 @@
 # Never skips silently: exits non-zero if the hook cannot be installed or verified.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
-[ -x "$root/.githooks/pre-commit" ] || { echo "install-hooks: .githooks/pre-commit missing or not executable" >&2; exit 16; }
+for h in pre-commit pre-push; do
+  [ -x "$root/.githooks/$h" ] || { echo "install-hooks: .githooks/$h missing or not executable" >&2; exit 16; }
+done
 git -C "$root" config core.hooksPath .githooks
 actual="$(git -C "$root" config --get core.hooksPath || true)"
 [ "$actual" = ".githooks" ] || { echo "install-hooks: core.hooksPath is '$actual', expected .githooks" >&2; exit 16; }
-echo "install-hooks: core.hooksPath=.githooks (pre-commit runs ./scripts/quality-gate commit)"
+echo "install-hooks: core.hooksPath=.githooks (pre-commit runs ./scripts/quality-gate commit; pre-push runs quality-gate push)"

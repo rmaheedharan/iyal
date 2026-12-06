@@ -1,0 +1,19 @@
+# Decisions the gate may honour (M0-09R G-2). Owner: human product owner (CODEOWNERS path).
+# Each entry mirrors a row of project/DECISION_LOG.md. Only status = "ACCEPTED" entries count.
+# A baseline entry or a bootstrap exemption whose decision_ref is not ACCEPTED here fails V-GATE-007.
+
+[[decision]]
+id = "BASELINE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Record the 134 pre-existing specification gaps as KNOWN_GAP in spec/baseline.toml; temporary; may only shrink."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "D-03"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Environment-aware gate profiles; DEFERRED_TO_CI is never a pass; non-deferrable security checks; scoped bootstrap exception."
+source = "project/DECISION_LOG.md"

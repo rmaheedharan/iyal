@@ -25,6 +25,7 @@ OPTIONAL_FILES = (
     "approvers.toml",
     "fixtures.toml",
     "gate-profiles.toml",
+    "decisions.toml",
 )
 
 AC_ID_RE = re.compile(r"^(AC|ENG)-[A-Z]+-\d{3}$")

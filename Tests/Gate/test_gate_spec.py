@@ -60,11 +60,11 @@ class Sandbox:
         self._build()
 
     def git(self, *a):
-        return sh(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+        return sh(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
                    "-c", "core.hooksPath=/dev/null", *a], self.repo, env=self.env_git())
 
     def env_git(self):
-        e = dict(os.environ)
+        e = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "IYAL_GATE"))}  # hooks export GIT_DIR etc.
         e.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", HOME=str(self.home))
         return e
 
@@ -93,7 +93,8 @@ class Sandbox:
             readme.unlink()
 
     def env(self, extra=None):
-        e = {k: v for k, v in os.environ.items() if k not in ("CI", "RUNNER_OS", "GITHUB_ACTIONS")}
+        e = {k: v for k, v in os.environ.items()
+             if k not in ("CI", "RUNNER_OS", "GITHUB_ACTIONS") and not k.startswith(("GIT_", "IYAL_GATE"))}
         e.update(HOME=str(self.home), XDG_CACHE_HOME=str(self.cache), GIT_CONFIG_GLOBAL="/dev/null",
                  GIT_CONFIG_SYSTEM="/dev/null", TMPDIR=str(self.tmp))
         e.update(extra or {})
@@ -425,3 +426,9 @@ class TestNegativeFixtures(GateCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# covers: ENG-BOOT-002
+# covers: ENG-BOOT-003
+# covers: ENG-BOOT-007
+# covers: ENG-BOOT-008
+# covers: ENG-BOOT-010

@@ -25,7 +25,7 @@ from catalog import (
 )
 
 # Exit-code family for each code prefix (QUALITY_GATE_DESIGN.md §3).
-SPEC_CHANGE_CODES = {"V-SPC-001", "V-SPC-002", "V-SPC-003"}
+SPEC_CHANGE_CODES = {"V-SPC-001", "V-SPC-002", "V-SPC-003", "V-SPC-004"}
 QUARANTINE_CODES_PREFIX = "V-QUA-"
 QUARANTINE_MAX_DAYS = 14  # PROPOSED policy maximum (M0-07 V-QUA-005)
 
@@ -71,18 +71,43 @@ def _src(entry: dict) -> dict:
     return s if isinstance(s, dict) else {}
 
 
-def _approved(cat: Catalog, target: str, change_type: str, old: str | None, new: str | None,
-              approvers: set[str]) -> bool:
+def _approval_values(a: dict) -> tuple[str | None, str | None]:
+    """The exact old/new values an approval names (M0-09R G-3). Hashes win over plain values."""
+    old = a.get("old_sha256", a.get("old"))
+    new = a.get("new_sha256", a.get("new"))
+    return (None if old is None else str(old)), (None if new is None else str(new))
+
+
+def value_digest(value) -> str:
+    """Stable digest of a structured value (e.g. thresholds) for exact approval matching."""
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _approved(cat: Catalog, target: str, change_type: str, old, new, approvers: set[str]) -> bool:
+    """True only for an approval of exactly this old -> new change (M0-09R G-3).
+
+    An approval without both values never matches; it is reported as V-SPC-004.
+    """
+    old_s = "" if old is None else str(old)
+    new_s = "" if new is None else str(new)
     for a in cat.entries("approvals.toml", "approval"):
         if a.get("target_id") != target or a.get("change_type") != change_type:
             continue
-        if old is not None and a.get("old_sha256", a.get("old")) not in (old, None):
+        if a.get("id") in _USED_APPROVAL_IDS:
+            continue  # single use: an approval already present at the base cannot approve again
+        a_old, a_new = _approval_values(a)
+        if a_old is None or a_new is None:
             continue
-        if new is not None and a.get("new_sha256", a.get("new")) not in (new, None):
+        if a_old != old_s or a_new != new_s:
             continue
         if a.get("approved_by") in approvers and a.get("decision_log_ref"):
             return True
     return False
+
+
+_USED_APPROVAL_IDS: set = set()
 
 
 def _human_approvers(cat: Catalog) -> set[str]:
@@ -110,6 +135,13 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
     reqs, crits, tests = cat.requirements, cat.criteria, cat.tests
     approvers = _human_approvers(cat)
     agents = _agents(cat)
+    # Approvals are single-use (M0-09F round 1, G-3): only approvals added since the base can approve.
+    _USED_APPROVAL_IDS.clear()
+    if base is not None:
+        _USED_APPROVAL_IDS.update(a.get("id") for a in base.entries("approvals.toml", "approval") if a.get("id"))
+    for a in cat.entries("approvals.toml", "approval"):
+        if not a.get("id"):
+            r.add("V-SPC-004", "approval entry without an id cannot be tracked as single-use", "")
 
     # ---------- V-ID ----------
     seen: dict[str, str] = {}
@@ -200,7 +232,8 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
         for rid in rids:
             q = req_by_id.get(rid)
             if q is None or q.get("status") in ("retired", "superseded"):
-                r.add("V-REQ-002", f"{c.get('id')} links to missing or retired requirement {rid}", c.get("id", ""))
+                # Distinct, never-baselineable code (M0-09F round 1, G-2).
+                r.add("V-REQ-004", f"{c.get('id')} links to missing or retired requirement {rid}", c.get("id", ""))
             else:
                 linked[rid] = linked.get(rid, 0) + 1
     deferrals = {d.get("requirement_id") for d in cat.entries("waivers.toml", "deferral")}
@@ -233,8 +266,10 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
         linked_p = [req_by_id[x].get("priority") for x in c.get("requirement_ids") or [] if x in req_by_id]
         linked_p = [x for x in linked_p if x in rank]
         if linked_p and rank[p] > min(rank[x] for x in linked_p) and not _approved(
-                cat, c.get("id"), "priority", None, None, approvers):
-            r.add("V-PRI-001", f"{c.get('id')} priority {p} is lower than linked requirement priority "
+                cat, c.get("id"), "priority_below_requirement", PRIORITIES[min(rank[x] for x in linked_p)], p,
+                approvers):
+            # Never baselineable: a distinct code from "no valid priority" (M0-09R G-2).
+            r.add("V-PRI-002", f"{c.get('id')} priority {p} is lower than linked requirement priority "
                                f"{PRIORITIES[min(rank[x] for x in linked_p)]} without approval", c.get("id", ""))
 
     # ---------- V-SPC-002 (priority / status / threshold changed vs base) ----------
@@ -244,14 +279,18 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
             b = base_c.get(c.get("id"))
             if not b:
                 continue
-            if b.get("priority") != c.get("priority") and not _approved(cat, c.get("id"), "priority", None, None, approvers):
+            if b.get("priority") != c.get("priority") and not _approved(
+                    cat, c.get("id"), "priority", b.get("priority"), c.get("priority"), approvers):
                 r.add("V-SPC-002", f"{c.get('id')} priority changed {b.get('priority')}→{c.get('priority')} without approval",
                       c.get("id", ""))
             if b.get("status") == "active" and c.get("status") in ("planned", "retired") and not _approved(
-                    cat, c.get("id"), "retire" if c.get("status") == "retired" else "status", None, None, approvers):
+                    cat, c.get("id"), "retire" if c.get("status") == "retired" else "status", b.get("status"),
+                    c.get("status"), approvers):
                 r.add("V-SPC-002", f"{c.get('id')} status lowered active→{c.get('status')} without approval",
                       c.get("id", ""))
-            if b.get("thresholds") != c.get("thresholds") and not _approved(cat, c.get("id"), "threshold", None, None, approvers):
+            if b.get("thresholds") != c.get("thresholds") and not _approved(
+                    cat, c.get("id"), "threshold", value_digest(b.get("thresholds")),
+                    value_digest(c.get("thresholds")), approvers):
                 r.add("V-SPC-002", f"{c.get('id')} thresholds changed without approval", c.get("id", ""))
             if b.get("text_sha256") != c.get("text_sha256") and not _approved(
                     cat, c.get("id"), "wording", b.get("text_sha256"), c.get("text_sha256"), approvers):
@@ -351,6 +390,10 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
         if by not in approvers or by.lower() in agents:
             r.add("V-SPC-003", f"approval {a.get('id', '?')} approved_by {by!r} is not a listed human approver",
                   a.get("id", ""))
+        a_old, a_new = _approval_values(a)
+        if a_old is None or a_new is None:
+            r.add("V-SPC-004", f"approval {a.get('id', '?')} does not name the exact old and new values "
+                               "(old/new or old_sha256/new_sha256); it approves nothing", a.get("id", ""))
 
     # ---------- V-FIX ----------
     fixtures = {f.get("id"): f for f in cat.entries("fixtures.toml", "fixture")}
@@ -360,10 +403,26 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
             r.add("V-FIX-001", f"fixture {fid} path {p!r} missing", fid or "")
             continue
         want = f.get("sha256")
-        if want and (repo / p).is_file():
+        if not want:
+            r.add("V-FIX-002", f"fixture {fid} has no sha256", fid or "")
+        elif (repo / p).is_file():
             from catalog import file_sha256
             if file_sha256(repo / p) != want:
                 r.add("V-FIX-001", f"fixture {fid} hash mismatch", fid or "")
+    # Reverse check (M0-09R G-9): every file under Tests/Fixtures must be catalogued, except the
+    # gate's own self-test fixtures (Tests/Fixtures/Spec, Tests/Fixtures/Gate), which are generated by
+    # Tests/Gate and protected by CODEOWNERS.
+    listed = {str(f.get("path")) for f in fixtures.values()}
+    fx_root = repo / "Tests" / "Fixtures"
+    if fx_root.is_dir():
+        for fp in sorted(fx_root.rglob("*")):
+            if not fp.is_file():
+                continue
+            rel = fp.relative_to(repo).as_posix()
+            if rel.startswith(("Tests/Fixtures/Spec/", "Tests/Fixtures/Gate/")):
+                continue
+            if rel not in listed and not any(rel.startswith(x.rstrip("/") + "/") for x in listed):
+                r.add("V-FIX-003", f"{rel} is under Tests/Fixtures but not listed in spec/fixtures.toml", rel)
     # Fixture references must resolve for tests and for `active` criteria. A `planned`
     # criterion's fixture list is itself a plan (M0-18 builds the corpus); it becomes
     # binding when the criterion is activated (lead clarification, see QUALITY_GATE_NOTES).

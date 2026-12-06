@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # IYAL canonical quality gate — the single entry point for hooks, CI and agents.
-# Usage: ./scripts/quality-gate <spec|static|unit|acceptance --ids ...|impacted|commit|pr|release|selftest> [--base REF]
+# Usage: ./scripts/quality-gate <spec|static|unit|acceptance --ids ...|impacted|commit|pr --base REF|push --base REF [--head SHA]|release|selftest>
 # Design: implementation/QUALITY_GATE_DESIGN.md. Exit codes: 0 ALLOW, 2 usage, 10 spec, 11 static,
 # 12 unit, 13 acceptance, 14 skip/quarantine, 15 unapproved spec change, 16 env/tool missing, 17 report schema.
 set -euo pipefail
@@ -20,4 +20,9 @@ if ! "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>
   echo "V-GATE-000: python3 >= 3.11 is required (tomllib)" >&2
   exit 16
 fi
-exec "$py" -B "$here/../tooling/spec/gate.py" "$@"
+rc=0
+"$py" -B "$here/../tooling/spec/gate.py" "$@" || rc=$?
+case "$rc" in
+  0|2|10|11|12|13|14|15|16|17) exit "$rc" ;;
+  *) echo "V-GATE-009: the gate exited unexpectedly ($rc); failing closed" >&2; exit 16 ;;
+esac

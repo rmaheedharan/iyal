@@ -2,14 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "IYAL quality report",
   "type": "object",
-  "required": ["schema_version", "mode", "decision", "exit_code", "commit_sha", "worktree_fingerprint", "base_ref",
+  "required": ["schema_version", "mode", "decision", "complete", "exit_code", "commit_sha", "worktree_fingerprint", "base_ref",
                "environment", "started_at", "duration_s", "results", "findings", "counts", "skipped", "quarantined",
                "deferred", "coverage", "spec_change_check", "git_status_before", "git_status_after",
                "security_scan", "human_review", "artifacts"],
   "properties": {
     "schema_version": {"type": "string"},
-    "mode": {"enum": ["spec", "static", "unit", "acceptance", "impacted", "commit", "pr", "release", "selftest"]},
-    "decision": {"enum": ["ALLOW", "BLOCK"]},
+    "mode": {"enum": ["spec", "static", "unit", "acceptance", "impacted", "commit", "pr", "push", "release", "selftest"]},
+    "decision": {"enum": ["ALLOW", "ALLOW_LOCAL_DEFERRED", "BLOCK"]},
+    "complete": {"type": "boolean"},
     "exit_code": {"enum": [0, 10, 11, 12, 13, 14, 15, 16, 17]},
     "commit_sha": {"type": ["string", "null"]},
     "worktree_fingerprint": {"type": ["string", "null"]},
@@ -33,7 +34,7 @@
     "findings": {
       "type": "array",
       "items": {"type": "object", "required": ["code", "message", "ref", "stage", "status"],
-                "properties": {"status": {"enum": ["FAIL", "KNOWN_GAP"]}}}
+                "properties": {"status": {"enum": ["FAIL", "KNOWN_GAP", "WARN"]}}}
     },
     "counts": {"type": "object"},
     "skipped": {"type": "array"},

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Scans every commit being pushed for secrets (M0-06d B2), before it leaves this machine.
+# A local hook is a convenience: `git push --no-verify` skips it. GitHub push protection and the
+# CI `pr`-mode history scan are the authority.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+remote="${1:-origin}"
+zero="0000000000000000000000000000000000000000"
+empty_tree="$(git hash-object -t tree /dev/null)"
+# Read the whole ref list first, so no child process can consume stdin (M0-09F round 1, PP-6).
+mapfile -t refs
+for line in "${refs[@]}"; do
+  read -r local_ref local_sha remote_ref remote_sha <<<"$line"
+  [ -n "${local_sha:-}" ] || continue
+  [ "$local_sha" = "$zero" ] && continue                    # deleting a remote ref: nothing to scan
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    base="$remote_sha"                                       # update or force-push: scan what is new
+  else
+    # New ref: scan commits not already on any ref of this remote.
+    base="$(git rev-list "$local_sha" --not --remotes="$remote" | tail -n 1)"
+    if [ -z "$base" ]; then
+      continue                                               # every commit is already on the remote
+    fi
+    base="$(git rev-parse -q --verify "$base^" || true)"
+    if [ -z "$base" ]; then
+      # The remote has none of this history (a root commit is being pushed): scan from the root.
+      base="$(git commit-tree "$empty_tree" -m "iyal-gate scan base" </dev/null)"
+    fi
+  fi
+  status=0
+  "$root/scripts/quality-gate" push --base "$base" --head "$local_sha" </dev/null || status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "pre-push: quality gate blocked $local_ref (exit $status)" >&2
+    exit "$status"
+  fi
+done
+exit 0

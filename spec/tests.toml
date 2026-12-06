@@ -1,3 +1,83 @@
 # Reviewed test -> criteria map (M0-07 §5.3). Owner: Iniya.
-# Bootstrap: no test is mapped yet. Every criterion is `planned`, so V-TST-001 does not apply.
+# Gate self-tests are mapped below (M0-09T). Every criterion is still `planned`, so V-TST-001 does not apply.
 # Iniya maps the gate self-tests (Tests/Gate) to ENG-BOOT-* when she activates those criteria (M0-09T).
+
+[[test]]
+test_id = "GATE-SPEC-001"
+name = "test_gate_spec.py"
+path = "Tests/Gate/test_gate_spec.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-002", "ENG-BOOT-003", "ENG-BOOT-007", "ENG-BOOT-008", "ENG-BOOT-010"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-META-001"
+name = "test_meta.py"
+path = "Tests/Gate/test_meta.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-003"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-SPEC-001"
+name = "test_neg_spec.py"
+path = "Tests/Gate/test_neg_spec.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-003", "ENG-BOOT-010"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-COMMIT-001"
+name = "test_neg_commit.py"
+path = "Tests/Gate/test_neg_commit.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-006", "ENG-BOOT-007"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-STATIC-001"
+name = "test_neg_static.py"
+path = "Tests/Gate/test_neg_static.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007", "ENG-BOOT-008"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600

@@ -1,0 +1,541 @@
+"""Black-box negative tests for the never-deferrable static checks (B3, R2, R4, B5, G-8, G-11).
+
+One positive and one negative case per rule: S-SEC-001..004, S-WF-001..014, S-PP-001/002,
+S-HOOK-001, S-OUT-001. Fake secrets are built at runtime (R4). Contract: M0-09F-GATE-FIX-PLAN.md.
+
+# covers: ENG-BOOT-004
+# covers: ENG-BOOT-007
+# covers: ENG-BOOT-008
+"""
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from gate_harness import (GateCase, scrubbed_env, MARK, default_tests_toml, test_entry, codeowners_text, fake_aws_key, fake_github_token)
+
+TAMIL = "ஆவணம்"  # "document"
+TAMIL_KEY = "திறவுகோல்"  # "key"
+PIN = "a" * 40
+DIGEST = "b" * 64
+
+
+def refs(p, code):
+    return [f["ref"] for f in (p.report or {}).get("findings", []) if f["code"] == code]
+
+
+def wf(on="pull_request:\n", perms="permissions:\n  contents: read\n",
+       conc="concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n",
+       top="", job_head="    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n",
+       steps=None, extra_jobs=""):
+    if steps is None:
+        steps = (f"      - uses: actions/checkout@{PIN}\n        with:\n          persist-credentials: false\n"
+                 "      - run: echo hello\n")
+    return (f"name: ci\non:\n  {on.replace(chr(10), chr(10) + '  ').rstrip()}\n{perms}{top}{conc}jobs:\n  build:\n"
+            f"{job_head}    steps:\n{steps}{extra_jobs}")
+
+
+WF_BASE = wf()
+WF_PATH = ".github/workflows/ci.yml"
+
+# (code, bad workflow, good variant or None)
+WF_CASES = [
+    ("S-WF-001", wf(on="pull_request_target:\n"), None),
+    ("S-WF-002", wf(perms=""), None),
+    ("S-WF-002", wf(perms="permissions: write-all\n"), None),
+    ("S-WF-003", wf(steps=wf().split("steps:\n")[1] + "      - run: echo hi\n        env:\n          T: ${{ secrets.FOO }}\n"), None),
+    ("S-WF-004", wf(steps="      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n"), None),
+    ("S-WF-005", wf(steps=f"      - uses: actions/checkout@{PIN}\n"), None),
+    ("S-WF-006", wf(steps=wf().split("steps:\n")[1] +
+                    f"      - uses: actions/upload-artifact@{PIN}\n        with:\n          name: a\n          path: b\n"
+                    "          if-no-files-found: warn\n"),
+     wf(steps=wf().split("steps:\n")[1] +
+        f"      - uses: actions/upload-artifact@{PIN}\n        with:\n          name: a\n          path: b\n"
+        "          if-no-files-found: error\n")),
+    ("S-WF-007", wf(extra_jobs="  call:\n    uses: ./.github/workflows/other.yml\n    secrets: inherit\n"), None),
+    ("S-WF-008", wf(job_head="    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n"), None),
+    ("S-WF-008", wf(job_head="    runs-on: ubuntu-latest\n    permissions:\n      id-token: write\n"), None),
+    ("S-WF-009", wf(on="workflow_run:\n  workflows: [x]\n"), None),
+    ("S-WF-009", wf(on="issue_comment:\n"), None),
+    ("S-WF-009", wf(on="pull_request_review:\n"), None),
+    ("S-WF-010", wf(steps=wf().split("steps:\n")[1] + "      - run: echo ${{ github.event.pull_request.title }}\n"),
+     wf(steps=wf().split("steps:\n")[1] + "      - run: echo \"$TITLE\"\n        env:\n          TITLE: x\n")),
+    ("S-WF-010", wf(steps=wf().split("steps:\n")[1] + "      - run: echo ${{ github.head_ref }}\n"), None),
+    ("S-WF-010", wf(steps=wf().split("steps:\n")[1] + "      - run: echo ${{ inputs.name }}\n"), None),
+    ("S-WF-011", wf(job_head="    runs-on: self-hosted\n    permissions:\n      contents: read\n"), None),
+    ("S-WF-012", wf(steps=wf().split("steps:\n")[1] + "      - uses: docker://alpine:3.19\n"),
+     wf(steps=wf().split("steps:\n")[1] + f"      - uses: docker://alpine@sha256:{DIGEST}\n")),
+    ("S-WF-013", wf(top="env:\n  ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n"), None),
+    ("S-WF-014", wf(conc="concurrency:\n  group: ci\n  cancel-in-progress: true\n"), None),
+]
+
+
+def write_wf(sb, text, name="ci.yml"):
+    sb.write(f".github/workflows/{name}", text)
+
+
+class TestSEC001Content(GateCase):
+    def test_clean_repo_static_allows(self):
+        p = self.sandbox().run(["static"])
+        self.assertAllow(p, not_codes=("S-SEC-001", "S-SEC-002", "S-SEC-003", "S-SEC-004"))
+
+    def test_secret_in_tracked_file_blocks_static(self):
+        sb = self.sandbox(commit=False)
+        sb.write("notes.txt", "token " + fake_github_token() + "\n")
+        sb.commit_all()
+        p = sb.run(["static"])
+        self.assertBlock(p, 11, "S-SEC-001")
+        self.assertNotIn(fake_github_token(), p.all_text)  # the finding never prints the secret
+        self.assertNotIn(fake_github_token(), str(p.report))
+
+    def test_staged_secret_blocks_commit_mode(self):
+        sb = self.sandbox()
+        sb.write("notes.txt", "k=" + fake_aws_key() + "\n")
+        sb.stage("notes.txt")
+        self.assertBlock(sb.run(["commit"]), 11, "S-SEC-001")
+
+    def test_unstaged_secret_is_not_in_commit_scope(self):
+        sb = self.sandbox()
+        sb.write("notes.txt", "clean\n")
+        sb.stage("notes.txt")
+        sb.write("notes.txt", "k=" + fake_aws_key() + "\n")  # working copy only
+        self.assertAllow(sb.run(["commit"]), not_codes=("S-SEC-001",))
+
+    def test_tamil_named_file_clean_is_allowed(self):
+        sb = self.sandbox(commit=False)
+        sb.write(f"docs/{TAMIL}.md", "# ஆவணம்\n")
+        sb.commit_all()
+        self.assertAllow(sb.run(["static"]))
+
+    def test_tamil_named_file_with_secret_is_found_with_real_path(self):
+        sb = self.sandbox(commit=False)
+        sb.write(f"docs/{TAMIL}.md", "x " + fake_github_token() + "\n")
+        sb.commit_all()
+        p = sb.run(["static"])
+        self.assertBlock(p, 11, "S-SEC-001")
+        self.assertIn(f"docs/{TAMIL}.md", refs(p, "S-SEC-001"))
+
+    def test_tamil_named_staged_file_with_secret_blocks_commit(self):
+        sb = self.sandbox()
+        sb.write(f"docs/{TAMIL}.md", "x " + fake_github_token() + "\n")
+        sb.stage("docs")
+        p = sb.run(["commit"])
+        self.assertBlock(p, 11, "S-SEC-001")
+        self.assertIn(f"docs/{TAMIL}.md", refs(p, "S-SEC-001"))
+
+
+class TestSEC002History(GateCase):
+    def _history(self, with_secret):
+        sb = self.sandbox()
+        base = sb.git("rev-parse", "HEAD").strip()
+        sb.write("leak.txt", ("token " + fake_github_token() + "\n") if with_secret else "harmless\n")
+        sb.commit_all("add")
+        (sb.repo / "leak.txt").unlink()
+        sb.commit_all("remove")
+        return sb, base
+
+    def test_history_without_secret_is_allowed(self):
+        sb, base = self._history(False)
+        self.assertAllow(sb.run(["static", "--base", base]), not_codes=("S-SEC-002",))
+
+    def test_secret_added_then_removed_is_found_by_static_base(self):
+        sb, base = self._history(True)
+        p = sb.run(["static", "--base", base])
+        self.assertBlock(p, 11, "S-SEC-002")
+        self.assertNoCode(p, "S-SEC-001")  # the working tree itself is clean
+        self.assertNotIn(fake_github_token(), p.all_text)
+
+    def test_secret_added_then_removed_is_found_by_pr_mode(self):
+        sb, base = self._history(True)
+        p = sb.run(["pr", "--base", base])
+        self.assertIn("S-SEC-002", p.codes, p.stderr)
+        self.assertNotEqual(p.returncode, 0)
+
+    def test_secret_before_base_is_out_of_range(self):
+        sb = self.sandbox(commit=False)
+        sb.write("leak.txt", fake_github_token() + "\n")
+        sb.commit_all("leak")
+        (sb.repo / "leak.txt").unlink()
+        base = sb.commit_all("removed")
+        sb.write("ok.txt", "fine\n")
+        sb.commit_all("later")
+        self.assertAllow(sb.run(["static", "--base", base]), not_codes=("S-SEC-002",))
+
+    def test_tamil_path_secret_in_history(self):
+        sb = self.sandbox()
+        base = sb.git("rev-parse", "HEAD").strip()
+        sb.write(f"{TAMIL}.txt", fake_aws_key() + "\n")
+        sb.commit_all("add")
+        (sb.repo / f"{TAMIL}.txt").unlink()
+        sb.commit_all("remove")
+        self.assertBlock(sb.run(["static", "--base", base]), 11, "S-SEC-002")
+
+
+class TestSEC003FileNames(GateCase):
+    BAD = ["cert.p12", "cert.pfx", "AuthKey_X.p8", "app.mobileprovision", "server.pem", "server.key", "id_rsa",
+           "id_ed25519", ".env", ".env.local", ".netrc", ".git-credentials",
+           f"{TAMIL_KEY}.pem", f"{TAMIL}/server.key"]
+    GOOD = ["keyboard.txt", "environment.md", "monkey.md", "pem.txt", "notes.env.md", "idea.md",
+            "id_rsa.pub", "id_ed25519.pub"]  # public keys are not secrets (owner ruling)
+
+    def test_neutral_file_names_are_allowed(self):
+        sb = self.sandbox(commit=False)
+        for n in self.GOOD:
+            sb.write(n, "plain text\n")
+        sb.commit_all()
+        self.assertAllow(sb.run(["static"]), not_codes=("S-SEC-003",))
+
+    def test_secret_type_file_names_block(self):
+        sb = self.sandbox(commit=False)
+        for n in self.BAD:
+            sb.write(n, "placeholder, not a secret\n")
+        sb.commit_all()
+        p = sb.run(["static"])
+        self.assertBlock(p, 11, "S-SEC-003")
+        got = refs(p, "S-SEC-003")
+        for n in self.BAD:
+            self.assertTrue(any(n in r for r in got), f"{n} not reported; refs={got}")
+
+    def test_staged_key_file_blocks_commit(self):
+        sb = self.sandbox()
+        sb.write("server.key", "placeholder\n")
+        sb.stage("server.key")
+        self.assertBlock(sb.run(["commit"]), 11, "S-SEC-003")
+
+
+class TestSEC004Size(GateCase):
+    def test_file_under_limit_is_scanned_and_allowed(self):
+        sb = self.sandbox(commit=False)
+        sb.write("big.txt", "line of text\n" * 100_000)  # about 1.3 MB
+        sb.commit_all()
+        self.assertAllow(sb.run(["static"]), not_codes=("S-SEC-004",))
+
+    def test_file_over_2mb_is_a_failure_not_a_skip(self):
+        sb = self.sandbox(commit=False)
+        sb.write("big.txt", "line of text\n" * 170_000)  # about 2.2 MB
+        sb.commit_all()
+        self.assertBlock(sb.run(["static"]), 11, "S-SEC-004")
+
+    def test_staged_file_over_2mb_blocks_commit(self):
+        sb = self.sandbox()
+        sb.write("big.txt", "line of text\n" * 170_000)
+        sb.stage("big.txt")
+        self.assertBlock(sb.run(["commit"]), 11, "S-SEC-004")
+
+
+class TestWorkflowRules(GateCase):
+    def test_baseline_workflow_has_no_workflow_findings(self):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, WF_BASE)
+        sb.commit_all()
+        p = sb.run(["static"])
+        self.assertAllow(p)
+        self.assertEqual([c for c in p.codes if c.startswith("S-WF")], [])
+
+    def test_each_bad_workflow_is_flagged_and_good_variant_is_not(self):
+        for i, (code, bad, good) in enumerate(WF_CASES):
+            with self.subTest(code=code, case=i):
+                sb = self.sandbox(commit=False)
+                write_wf(sb, bad)
+                sb.commit_all()
+                p = sb.run(["static"])
+                self.assertBlock(p, 11, code)
+                if good:
+                    sb2 = self.sandbox(commit=False)
+                    write_wf(sb2, good)
+                    sb2.commit_all()
+                    p2 = sb2.run(["static"])
+                    self.assertNoCode(p2, code)
+                    self.assertEqual(p2.returncode, 0, p2.stderr)
+
+    def test_commit_mode_lints_staged_workflow_not_working_copy(self):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, WF_BASE)
+        sb.commit_all()
+        write_wf(sb, wf(job_head="    runs-on: self-hosted\n    permissions:\n      contents: read\n"))
+        sb.stage(".github")
+        write_wf(sb, WF_BASE)  # working copy fixed, index still bad
+        self.assertBlock(sb.run(["commit"]), 11, "S-WF-011")
+
+    def test_commit_mode_ignores_bad_unstaged_workflow(self):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, WF_BASE)
+        sb.commit_all()
+        write_wf(sb, wf(job_head="    runs-on: self-hosted\n    permissions:\n      contents: read\n"))
+        self.assertAllow(sb.run(["commit"]), not_codes=("S-WF-011",))
+
+    def test_workflow_with_tamil_file_name_is_linted(self):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, wf(on="pull_request_target:\n"), name=f"{TAMIL}.yml")
+        sb.commit_all()
+        self.assertBlock(sb.run(["static"]), 11, "S-WF-001")
+
+
+class TestProtectedPaths(GateCase):
+    def assertPrBlocksOn(self, p, code):
+        """Contract table says exit 11. On linux pr mode also has V-GATE-008 (exit 16); the precedence between
+        the two is not stated (see report). Accept 11 or 16, but the code and a BLOCK are mandatory."""
+        self.assertIn(p.returncode, (11, 16), p.stderr)
+        self.assertIn(code, p.codes, p.stderr)
+        self.assertEqual(p.report["decision"], "BLOCK")
+        self.assertTrue(any(f["code"] == code and f["status"] == "FAIL" for f in p.report["findings"]))
+
+    def test_S_PP_001_reports_protected_change(self):
+        sb = self.sandbox(commit=False)
+        sb.write("CLAUDE.md", "rules\n")
+        sb.write("Tests/Gate/test_other_note.txt", "n\n")
+        sb.write("README.md", "hello\n")
+        sb.commit_all()
+        sb.write("CLAUDE.md", "rules changed\n")
+        sb.write("Tests/Gate/test_other_note.txt", "n2\n")
+        sb.write(".gitignore", "x\n")
+        p = sb.run(["static", "--base", "HEAD"])
+        pp = [r for r in p.report["results"] if r["id"].startswith("S-PP")]
+        self.assertTrue(pp, "no S-PP result in the report")
+        text = str(pp) + str(p.report["human_review"]) + str(p.report["findings"])
+        for path in ("CLAUDE.md", "Tests/Gate/test_other_note.txt", ".gitignore"):
+            self.assertIn(path, text)
+
+    def test_S_PP_001_unprotected_change_is_not_reported(self):
+        sb = self.sandbox(commit=False)
+        sb.write("README.md", "hello\n")
+        sb.commit_all()
+        sb.write("README.md", "hello again\n")
+        p = sb.run(["static", "--base", "HEAD"])
+        text = str([r for r in p.report["results"] if r["id"].startswith("S-PP")]) + str(p.report["human_review"])
+        self.assertNotIn("README.md", text)
+
+    def test_S_PP_002_codeowners_covering_all_globs_is_allowed_in_pr_scope(self):
+        p = self.sandbox().run(["pr", "--base", "HEAD"])
+        self.assertNoCode(p, "S-PP-002")
+
+    def test_S_PP_002_missing_codeowners_blocks_pr(self):
+        sb = self.sandbox(codeowners=False)
+        p = sb.run(["pr", "--base", "HEAD"])
+        self.assertPrBlocksOn(p, "S-PP-002")
+
+    def test_S_PP_002_codeowners_missing_a_glob_blocks_pr(self):
+        sb = self.sandbox(codeowners=False, commit=False)
+        sb.write(".github/CODEOWNERS", codeowners_text(skip=(".githooks/**",)))
+        sb.commit_all()
+        p = sb.run(["pr", "--base", "HEAD"])
+        self.assertPrBlocksOn(p, "S-PP-002")
+        self.assertTrue(any(".githooks" in f["message"] or ".githooks" in f["ref"]
+                            for f in p.report["findings"] if f["code"] == "S-PP-002"))
+
+    def test_S_PP_002_missing_codeowners_is_non_blocking_in_commit_mode(self):
+        p = self.sandbox(codeowners=False).run(["commit"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        hits = [f for f in p.report["findings"] if f["code"] == "S-PP-002"]
+        self.assertTrue(hits, "commit mode must still report S-PP-002 as a finding")
+        self.assertTrue(all(f["status"] == "WARN" for f in hits), hits)
+
+
+class TestHook(GateCase):
+    def test_S_HOOK_001_hook_installed_is_allowed(self):
+        self.assertAllow(self.sandbox(hooks=True).run(["commit"]), not_codes=("S-HOOK-001",))
+
+    def test_S_HOOK_001_hook_missing_blocks_commit_mode(self):
+        p = self.sandbox(hooks=False).run(["commit"])
+        self.assertBlock(p, 11, "S-HOOK-001")
+
+    def test_S_HOOK_001_wrong_hooks_path_blocks(self):
+        sb = self.sandbox(hooks=False)
+        sb.git_raw("config", "core.hooksPath", "/dev/null")
+        self.assertBlock(sb.run(["commit"]), 11, "S-HOOK-001")
+
+    def test_S_HOOK_001_not_required_in_static_mode(self):
+        self.assertAllow(self.sandbox(hooks=False).run(["static"]), not_codes=("S-HOOK-001",))
+
+
+class TestBuildOutputs(GateCase):
+    def test_S_OUT_001_clean_repo_allowed(self):
+        self.assertAllow(self.sandbox().run(["static"]), not_codes=("S-OUT-001",))
+
+    def test_S_OUT_001_tracked_build_outputs_block(self):
+        sb = self.sandbox(commit=False)
+        names = [".build/debug/x.o", "DerivedData/a/b.bin", "pkg/__pycache__/m.cpython-313.pyc", ".DS_Store",
+                 f"{TAMIL}/.DS_Store", "App.xcodeproj/xcuserdata/u.xcuserdatad/x"]
+        for n in names:
+            sb.write(n, "x\n")
+        sb.commit_all()
+        p = sb.run(["static"])
+        self.assertBlock(p, 11, "S-OUT-001")
+        got = refs(p, "S-OUT-001")
+        for n in names:
+            self.assertTrue(any(n in r for r in got), f"{n} not reported; refs={got}")
+
+    def test_S_OUT_001_gate_run_itself_creates_no_build_output(self):
+        sb = self.sandbox()
+        before = sb.porcelain()
+        sb.run(["static"])
+        self.assertEqual(before, sb.porcelain())
+        self.assertEqual(before, "")
+
+
+class TestPushMode(GateCase):
+    def _hist(self, secret):
+        sb = self.sandbox()
+        base = sb.git("rev-parse", "HEAD").strip()
+        sb.write("leak.txt", (fake_github_token() if secret else "fine") + "\n")
+        sb.commit_all("add")
+        (sb.repo / "leak.txt").unlink()
+        sb.commit_all("remove")
+        return sb, base
+
+    def test_push_clean_history_allows(self):
+        sb, base = self._hist(False)
+        self.assertAllow(sb.run(["push", "--base", base, "--head", "HEAD"]), not_codes=("S-SEC-002",))
+
+    def test_push_blocks_secret_added_then_removed(self):
+        sb, base = self._hist(True)
+        p = sb.run(["push", "--base", base, "--head", "HEAD"])
+        self.assertBlock(p, 11, "S-SEC-002")
+        self.assertNotIn(fake_github_token(), p.all_text)
+
+    def test_push_requires_base(self):
+        self.assertEqual(self.sandbox().run(["push"]).returncode, 2)
+
+    def test_push_ignores_untracked_working_files(self):
+        sb, base = self._hist(False)
+        sb.write("untracked-note.txt", fake_github_token() + "\n")  # never committed
+        self.assertAllow(sb.run(["push", "--base", base, "--head", "HEAD"]), not_codes=("S-SEC-001", "S-SEC-002"))
+
+    def test_push_scans_only_the_given_head(self):
+        sb, base = self._hist(True)
+        first_bad = sb.git("rev-list", "--reverse", f"{base}..HEAD").split()[0]
+        p = sb.run(["push", "--base", base, "--head", base])  # empty range: nothing is being pushed
+        self.assertAllow(p, not_codes=("S-SEC-002",))
+        self.assertBlock(sb.run(["push", "--base", base, "--head", first_bad]), 11, "S-SEC-002")
+
+
+class TestShallowClone(GateCase):
+    def _clone(self, sb, depth):
+        dest = sb.tmp / ("clone%s" % depth)
+        args = ["git", "clone", "-q"] + (["--depth", str(depth)] if depth else []) + ["file://" + str(sb.repo), str(dest)]
+        env = scrubbed_env()
+        env.update(HOME=str(sb.home), GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+        subprocess.run(args, env=env, check=True, capture_output=True, timeout=60)
+        sb.repo = dest
+        return sb
+
+    def _sb(self):
+        sb = self.sandbox()
+        sb.write("a.txt", "one\n")
+        sb.commit_all("two")
+        sb.write("a.txt", "two\n")
+        sb.commit_all("three")
+        return sb
+
+    def test_full_clone_history_scan_works(self):
+        sb = self._clone(self._sb(), 0)
+        self.assertAllow(sb.run(["static", "--base", "HEAD~2"]))
+
+    def test_shallow_clone_history_scan_fails_closed_with_16(self):
+        sb = self._clone(self._sb(), 1)
+        p = sb.run(["static", "--base", "HEAD"])
+        self.assertEqual(p.returncode, 16, p.stderr)
+        self.assertIn("V-GATE-000", p.stderr)
+
+    def test_shallow_clone_pr_and_push_also_fail_with_16(self):
+        sb = self._clone(self._sb(), 1)
+        for args in (["pr", "--base", "HEAD"], ["push", "--base", "HEAD"]):
+            with self.subTest(args=args):
+                self.assertEqual(sb.run(args).returncode, 16)
+
+
+class TestWorkflowUnreadable(GateCase):
+    def test_readable_workflow_has_no_S_WF_000(self):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, WF_BASE)
+        sb.commit_all()
+        self.assertNoCode(sb.run(["static"]), "S-WF-000")
+
+    def test_dangling_symlink_workflow_is_S_WF_000(self):
+        sb = self.sandbox(commit=False)
+        (sb.repo / ".github/workflows").mkdir(parents=True, exist_ok=True)
+        os.symlink("does-not-exist.yml", sb.repo / ".github/workflows/ci.yml")
+        sb.commit_all()
+        self.assertBlock(sb.run(["static"]), 11, "S-WF-000")
+
+
+class TestRedactionAtCut(GateCase):
+    """R7: the log tail is redacted as a whole BEFORE it is cut to 2000 chars, so no token fragment leaks."""
+
+    SRC = (
+        "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n"
+        "        body = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'[:34]\n"
+        "        toks = ['gh' + 'p_' + ('%02d' % i) + body for i in range(80)]\n"
+        "        self.fail('-'.join(toks))\n")
+
+    def test_no_token_fragment_survives_the_cut(self):
+        path = "Tests/Sample/test_leaky.py"
+        sb = self.sandbox(tests_toml=default_tests_toml(
+            test_entry("T-X-1", path, ["AC-DOC-001"], extra='cases = ["test_present"]\n')))
+        sb.write(path, self.SRC + f"\n{MARK}AC-DOC-001\n")
+        p = sb.run(["unit"])
+        self.assertEqual(p.returncode, 12, p.stderr)
+        text = p.all_text + json.dumps(p.report) + "".join(
+            f.read_text(encoding="utf-8") for f in (sb.tmp / "reports1").rglob("*.md"))
+        body = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"[:34]
+        for i in range(0, len(body) - 12):
+            self.assertNotIn(body[i:i + 12], text, "token fragment leaked at offset %d" % i)
+        self.assertIn("REDACTED", text)
+
+
+class TestNestedToken(GateCase):
+    def _token_env(self, sb, mode=0o600):
+        d = Path(tempfile.mkdtemp(prefix="nest-", dir=sb.tmp))
+        f = d / "token"
+        tok = "a1" * 24
+        f.write_text(tok, encoding="utf-8")
+        os.chmod(f, mode)
+        return {"IYAL_GATE_NESTED_TOKEN": f"{f}:{tok}"}
+
+    @staticmethod
+    def _selftest(p):
+        return [r["status"] for r in p.report["results"] if r["id"] == "selftest"]
+
+    def test_no_token_runs_the_selftest(self):
+        p = self.sandbox().run(["commit"])
+        self.assertAllow(p)
+        self.assertEqual(self._selftest(p), ["PASS"])
+
+    def test_valid_token_waives_selftest_never_pass(self):
+        sb = self.sandbox()
+        p = sb.run(["commit"], env=self._token_env(sb))
+        self.assertAllow(p)
+        self.assertEqual(self._selftest(p), ["WAIVED"])
+
+    def test_bare_flag_is_not_a_token(self):
+        sb = self.sandbox()
+        for env in ({"IYAL_GATE_NESTED": "1"}, {"IYAL_GATE_NESTED_TOKEN": "1"},
+                    {"IYAL_GATE_NESTED_TOKEN": "/nonexistent:" + "b2" * 24}):
+            with self.subTest(env=env):
+                p = sb.run(["commit"], env=env)
+                self.assertEqual(self._selftest(p), ["PASS"])
+
+    def test_token_file_readable_by_others_is_rejected(self):
+        sb = self.sandbox()
+        p = sb.run(["commit"], env=self._token_env(sb, mode=0o644))
+        self.assertEqual(self._selftest(p), ["PASS"])
+
+    def test_wrong_token_value_is_rejected(self):
+        sb = self.sandbox()
+        env = self._token_env(sb)
+        path = env["IYAL_GATE_NESTED_TOKEN"].rsplit(":", 1)[0]
+        p = sb.run(["commit"], env={"IYAL_GATE_NESTED_TOKEN": path + ":" + "c3" * 24})
+        self.assertEqual(self._selftest(p), ["PASS"])
+
+    def test_token_is_ignored_on_github_actions(self):
+        sb = self.sandbox()
+        env = self._token_env(sb)
+        env["GITHUB_ACTIONS"] = "true"
+        p = sb.run(["commit"], env=env)
+        self.assertNotIn("WAIVED", self._selftest(p))
+
+
+if __name__ == "__main__":
+    unittest.main()

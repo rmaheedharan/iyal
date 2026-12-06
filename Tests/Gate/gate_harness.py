@@ -1,0 +1,222 @@
+"""Shared black-box harness for the gate negative tests (M0-09T, Iniya). Python stdlib only.
+
+Builds a throwaway Git repository holding a copy of the gate under test plus a small valid
+catalogue, then runs `scripts/quality-gate <mode>` in it. Fake secrets are always built at
+runtime by string concatenation (R4); no secret-shaped literal appears in this file.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+GATE = Path(os.environ.get("IYAL_GATE") or REPO / "scripts" / "quality-gate").resolve()
+GATE_ROOT = GATE.parent.parent
+GOOD_TREE = REPO / "Tests" / "Fixtures" / "Spec" / "good" / "tree"
+COPY = ["scripts", "tooling", "spec/schema", ".githooks"]
+TIMEOUT = 120
+
+MARK = "# cov" + "ers: "  # assembled so this file never carries a literal marker line
+
+PROTECTED_GLOBS = ["spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
+                   "Tests/Fixtures/**", "implementation/QUALITY_GATE_DESIGN.md", "CLAUDE.md", ".claude/**",
+                   "CODEOWNERS", ".github/CODEOWNERS", ".gitattributes", ".gitmodules", ".gitignore"]
+
+
+def scrubbed_env(*drop):
+    """Environment without any GIT_* variable. A git hook exports GIT_DIR / GIT_INDEX_FILE; if they leaked into
+    a sandbox, the sandbox's git commands would rewrite the REAL repository. Never inherit them."""
+    return {k: v for k, v in os.environ.items()
+            if not k.startswith(("GIT_", "IYAL_GATE")) and k not in drop}
+
+
+# ---- fake secrets, always built at runtime (R4) ----
+def fake_github_token():
+    return "gh" + "p_" + "A" * 36
+
+
+def fake_aws_key():
+    return "AK" + "IA" + "B" * 16
+
+
+def sha_text(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def line_hash(path, line, line_end=None):
+    """Hash rule A1: lines line..line_end, trailing whitespace stripped, LF-joined, no trailing LF."""
+    lines = Path(path).read_text(encoding="utf-8").split("\n")
+    end = line_end or line
+    return sha_text("\n".join(x.rstrip(" \t\r") for x in lines[line - 1:end]))
+
+
+def q(s):
+    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def arr(xs):
+    return "[" + ", ".join(q(x) for x in xs) + "]"
+
+
+PY_TEST_OK = (
+    "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n        self.assertTrue(True)\n\n\n"
+    "if __name__ == '__main__':\n    unittest.main()\n")
+
+
+def test_entry(tid, path, covers, name="test_present", framework="python", kind="unit", extra=""):
+    return (f"[[test]]\ntest_id = {q(tid)}\nname = {q(name)}\npath = {q(path)}\nframework = {q(framework)}\n"
+            f"kind = {q(kind)}\nenvironment = \"linux-portable\"\ncovers = {arr(covers)}\nfixtures = []\n"
+            f"required = true\nprofiles = [\"commit\"]\nowner = \"iniya\"\nexpected_runtime_s = 1\n"
+            f"evidence = \"junit\"\n{extra}\n")
+
+
+def default_tests_toml(extra_entries=""):
+    return (test_entry("T-DOC-1", "Tests/Sample/test_sample.py", ["AC-DOC-001"]) +
+            test_entry("T-DOC-2", "Tests/Sample/test_sample.py", ["AC-DOC-002"]) +
+            test_entry("T-GATE-1", "Tests/Gate/test_trivial.py", ["AC-DOC-001"]) + extra_entries)
+
+
+def sample_test_source():
+    return PY_TEST_OK + f"\n{MARK}AC-DOC-001\n{MARK}AC-DOC-002\n"
+
+
+def codeowners_text(skip=()):
+    return "".join(f"{g} @human-owner\n" for g in PROTECTED_GLOBS if g not in skip)
+
+
+class Sandbox:
+    def __init__(self, tests_toml=None, codeowners=True, hooks=True, commit=True):
+        self.tmp = Path(tempfile.mkdtemp(prefix="iyal-gneg-"))
+        self.repo = self.tmp / "repo"
+        self.home = self.tmp / "home"
+        self.cache = self.tmp / "cache"
+        self.nrun = 0
+        for d in (self.repo, self.home, self.cache):
+            d.mkdir()
+        for d in COPY:
+            src = GATE_ROOT / d
+            if src.exists():
+                shutil.copytree(src, self.repo / d, dirs_exist_ok=True, symlinks=True,
+                                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(GOOD_TREE, self.repo, dirs_exist_ok=True)
+        # test fixtures: the good tree maps Swift tests; replace with a runnable Python test
+        (self.repo / "Tests" / "Fixture").mkdir(parents=True, exist_ok=True)
+        (self.repo / "Tests/Fixture/SampleTests.swift").unlink(missing_ok=True)
+        self.write("Tests/Sample/test_sample.py", sample_test_source())
+        self.write("spec/tests.toml", tests_toml if tests_toml is not None else default_tests_toml())
+        self.write("Tests/Gate/test_trivial.py", PY_TEST_OK + f"\n{MARK}AC-DOC-001\n")  # the sandbox's own selftest
+        if codeowners:
+            self.write(".github/CODEOWNERS", codeowners_text())
+        self.git_raw("init", "-q", "-b", "main")
+        assert self.repo.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve()), "sandbox must live in the temp dir"
+        top = self.git("rev-parse", "--show-toplevel").strip()
+        assert Path(top).resolve() == self.repo.resolve(), f"sandbox git escaped its directory: {top}"
+        if hooks:
+            self.git_raw("config", "core.hooksPath", ".githooks")
+        if commit:
+            self.commit_all("base")
+
+    # ---- git ----
+    def genv(self):
+        e = scrubbed_env()
+        e.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", HOME=str(self.home))
+        return e
+
+    def git_raw(self, *a, check=True, binary=False):
+        r = subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                            "-c", "commit.gpgsign=false", *a], cwd=self.repo, env=self.genv(),
+                           capture_output=True, text=not binary, timeout=TIMEOUT)
+        if check and r.returncode != 0:
+            raise RuntimeError(f"git {a} failed: {r.stderr}")
+        return r
+
+    def git(self, *a):
+        return self.git_raw(*a).stdout
+
+    def commit_all(self, msg="c"):
+        self.git_raw("add", "-A")
+        self.git_raw("-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", msg)
+        return self.git("rev-parse", "HEAD").strip()
+
+    def stage(self, *paths):
+        self.git_raw("add", "-A", *paths)
+
+    def porcelain(self):
+        return self.git("status", "--porcelain", "--ignored")
+
+    # ---- files ----
+    def write(self, rel, text, binary=False):
+        p = self.repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if binary:
+            p.write_bytes(text)
+        else:
+            p.write_text(text, encoding="utf-8")
+        return p
+
+    def read(self, rel):
+        return (self.repo / rel).read_text(encoding="utf-8")
+
+    def replace(self, rel, old, new):
+        t = self.read(rel)
+        assert old in t, (rel, old)
+        self.write(rel, t.replace(old, new, 1))
+
+    # ---- running ----
+    def run(self, args, env=None):
+        self.nrun += 1
+        rdir = self.tmp / f"reports{self.nrun}"
+        e = scrubbed_env("CI", "RUNNER_OS", "GITHUB_ACTIONS", "RUNNER_TEMP", "IYAL_GATE_NESTED")
+        e.update(HOME=str(self.home), XDG_CACHE_HOME=str(self.cache), GIT_CONFIG_GLOBAL="/dev/null",
+                 GIT_CONFIG_SYSTEM="/dev/null", TMPDIR=str(self.tmp), IYAL_GATE_REPORT_DIR=str(rdir),
+                 PYTHONDONTWRITEBYTECODE="1")
+        e.update(env or {})
+        p = subprocess.run([str(self.repo / "scripts" / "quality-gate"), *args], cwd=self.repo, env=e,
+                           capture_output=True, text=True, timeout=TIMEOUT)
+        p.report = None
+        found = sorted(rdir.rglob("quality-report.json")) if rdir.exists() else []
+        if found:
+            p.report = json.loads(found[-1].read_text(encoding="utf-8"))
+        p.codes = {f.get("code") for f in (p.report or {}).get("findings", [])}
+        p.all_text = p.stdout + "\n" + p.stderr
+        return p
+
+    def drop_all_test_files(self):
+        """Remove every sandbox test file (used with an empty tests.toml) and commit."""
+        shutil.rmtree(self.repo / "Tests" / "Sample")
+        (self.repo / "Tests/Gate/test_trivial.py").unlink()
+        self.commit_all("drop tests")
+
+    def close(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+
+class GateCase(unittest.TestCase):
+    maxDiff = None
+
+    def sandbox(self, **kw):
+        sb = Sandbox(**kw)
+        self.addCleanup(sb.close)
+        return sb
+
+    def assertBlock(self, p, exit_code, code=None):
+        msg = f"exit={p.returncode}\n{p.stdout}\n{p.stderr}\ncodes={sorted(p.codes)}"
+        self.assertEqual(p.returncode, exit_code, msg)
+        if code:
+            self.assertIn(code, p.codes, msg)
+            self.assertIn(code, p.stderr, msg)
+
+    def assertAllow(self, p, not_codes=()):
+        msg = f"exit={p.returncode}\n{p.stdout}\n{p.stderr}\ncodes={sorted(p.codes)}"
+        self.assertEqual(p.returncode, 0, msg)
+        for c in not_codes:
+            self.assertNotIn(c, p.codes, msg)
+
+    def assertNoCode(self, p, *codes):
+        for c in codes:
+            self.assertNotIn(c, p.codes, f"{c} present\n{p.stderr}")

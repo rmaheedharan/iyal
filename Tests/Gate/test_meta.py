@@ -38,3 +38,5 @@ class TestAssets(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# covers: ENG-BOOT-003

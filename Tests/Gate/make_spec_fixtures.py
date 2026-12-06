@@ -227,6 +227,7 @@ def main():
     write(d, "expected.toml", 'code = "V-PRI-001"\nexit_code = 0\nbase = "self"\nargs = ["spec"]\ndelete = []\nstatus = "KNOWN_GAP"\n')
     write(d / "overlay", "spec/acceptance.toml", ac_toml(good, pri_missing=("AC-DOC-002",)))
     write(d / "overlay", "spec/baseline.toml", baseline("V-PRI-001", "AC-DOC-002"))
+    write(d / "overlay", "spec/decisions.toml", '[[decision]]\nid = "D-97"\nstatus = "ACCEPTED"\n')
     o = ov("V-GATE-002", "spec/baseline.toml", baseline("V-ID-001", "AC-DOC-001"))
     o = ov("V-GATE-003", "spec/baseline.toml", baseline("V-PRI-001", "AC-DOC-002"))  # nothing matches: good has the priority
     print("fixtures written to", OUT)
