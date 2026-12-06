@@ -17,6 +17,7 @@ import py_compile
 import re
 import subprocess
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 MAX_SCAN_BYTES = 2_000_000
@@ -24,13 +25,13 @@ MAX_SCAN_BYTES = 2_000_000
 # Patterns are built from fragments so that this file never matches itself.
 _KEYWORDS = r"(?:API[_-]?KEY|SECRET|TOKEN|PASSW(?:OR)?D|PRIVATE[_-]?KEY|ACCESS[_-]?KEY|CLIENT[_-]?SECRET|AUTH[_-]?KEY)"
 SECRET_PATTERNS = [
-    ("github-token", re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b")),
-    ("aws-access-key", re.compile(r"\b(AKIA|ASIA)[A-Z0-9]{16}\b")),
-    ("anthropic-key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
-    ("openai-project-key", re.compile(r"\bsk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}")),
+    ("github-token", re.compile(r"(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})")),
+    ("aws-access-key", re.compile(r"(AKIA|ASIA)[A-Z0-9]{16}")),
+    ("anthropic-key", re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}")),
+    ("openai-project-key", re.compile(r"sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}")),
     ("openai-style-key", re.compile(r"\bsk-[A-Za-z0-9]{32,}\b")),
-    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
-    ("slack-token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
+    ("google-api-key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
+    ("slack-token", re.compile(r"xox[abposr]-[A-Za-z0-9-]{10,}")),
     ("private-key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED )?PRIVATE KEY( BLOCK)?-----")),
     # user:password@host inside a URL. Placeholders (<x>, ${x}, $X, {{x}}) are not matched.
     ("url-credentials", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/:@'\"<>${}]+:[^\s/@'\"<>${}]{3,}@[A-Za-z0-9._\[-]+")),
@@ -101,16 +102,42 @@ def _pattern_applies(name: str, path: str | None) -> bool:
     return any(fnmatch.fnmatch(base, g) or fnmatch.fnmatch(path, g) for g in scope)
 
 
+def _text_variants(text: str) -> list[str]:
+    """The text, plus a copy with \\n \\t \\r escapes and %XX sequences decoded (JSON/repr/URL-encoded logs)."""
+    out = [text]
+    if "\\" in text or "%" in text:
+        alt = text.replace("\\r", "\r").replace("\\n", "\n").replace("\\t", "\t")
+        alt = urllib.parse.unquote(alt, errors="replace")
+        if alt != text:
+            out.append(alt)
+    return out
+
+
 def scan_text_for_secrets(text: str, path: str | None = None) -> list[str]:
     """Pattern names that match. `path` (optional) enables file-type scoped patterns."""
-    return [name for name, pat in SECRET_PATTERNS if _pattern_applies(name, path) and pat.search(text)]
+    hits: list[str] = []
+    for variant in _text_variants(text):
+        for name, pat in SECRET_PATTERNS:
+            if name not in hits and _pattern_applies(name, path) and pat.search(variant):
+                hits.append(name)
+    return hits
 
 
 def redact(text: str) -> str:
-    """Replace every secret match with [REDACTED:<pattern-name>] (R7). All patterns, no path scoping."""
+    """Replace every secret match with [REDACTED:<pattern-name>] (R7). All patterns, no path scoping.
+
+    Patterns with a distinctive prefix have no left word boundary, so they also match inside
+    `x_<token>` or `\\n<token>`. If a secret is still detectable after that (it only matches in the
+    escape/percent-decoded copy), the whole line is replaced.
+    """
     for name, pat in SECRET_PATTERNS:
         text = pat.sub(f"[REDACTED:{name}]", text)
-    return text
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        left = scan_text_for_secrets(line)
+        if left:
+            lines[i] = "[REDACTED:" + ",".join(left) + "]"
+    return "\n".join(lines)
 
 
 def secret_filename_hit(path: str) -> bool:
@@ -304,6 +331,8 @@ _CONTEXT_REF_RE = re.compile(
     r"\b(?:github|env|steps|needs|inputs|matrix|runner|secrets|job|jobs|vars|strategy)\b"
     r"(?:\s*\.\s*[A-Za-z0-9_*-]+|\s*\[[^\]]*\])*")
 _EXPR_RE = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+_ANCHOR_RE = re.compile(r"(?:(?::|-)\s+|[\[,]\s*)[&*][A-Za-z_][\w-]*")
+_FLOW_MAP_RE = re.compile(r"(?:^\s*-\s*|:\s+|[\[,]\s*)\{(?!\{|\s*\})")
 _QUOTED_KEY_RE = re.compile(r"""^(\s*(?:-\s+)*)(["'])([A-Za-z0-9_.-]+)\2(\s*:)""")
 
 
@@ -518,6 +547,38 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
                 bad = _unsafe_context(e)
                 if bad:
                     out.append(("S-WF-010", f"{rel}:{n}", f"unsafe context {bad} expanded inside run:/script: (use env: and \"$VAR\")"))
+        # S-WF-015: YAML anchors/aliases and flow-style mappings cannot be linted line by line
+        block_lines = {ln for kn, inl, blk in _key_blocks(lines, ("run", "script")) for ln, _ in blk}
+        for n, l in code:
+            if n in block_lines:
+                continue
+            fm = _FLOW_MAP_RE.search(l)
+            if fm and re.match(r"^\s*(?:-\s+)?(?:permissions|env)\s*:", l):
+                fm = None  # permissions are linted by S-WF-008; env values are not executed
+            if _ANCHOR_RE.search(l) or fm:
+                out.append(("S-WF-015", f"{rel}:{n}", "flow-style mapping or YAML anchor/alias in a workflow; "
+                                                       "not allowed (cannot be linted safely)"))
+        # S-WF-010 (docker): with: values of a docker:// step are command arguments
+        for i, l in enumerate(lines):
+            if not re.match(r"^\s*(?:-\s+)?uses\s*:\s*['\"]?docker://", l):
+                continue
+            j = i
+            while j >= 0 and not re.match(r"^\s*-\s", lines[j]):
+                j -= 1
+            if j < 0:
+                continue
+            dash = _indent(lines[j])
+            k = i + 1
+            while k < len(lines) and (not lines[k].strip() or _indent(lines[k]) > dash):
+                k += 1
+            step = lines[j:k]
+            for _, inline, blk in _key_blocks(step, ("with",)):
+                for off, txt in [(0, inline)] + [(ln - 1, t) for ln, t in blk]:
+                    for e in _EXPR_RE.findall(txt):
+                        bad = _unsafe_context(e)
+                        if bad:
+                            out.append(("S-WF-010", f"{rel}:{j + 1 + off}",
+                                        f"unsafe context {bad} in with: of a docker:// step"))
         # S-WF-011: GitHub-hosted runner labels only (workflows only)
         if not is_action:
             for ln, inline, block in _key_blocks(lines, ("runs-on",)):
