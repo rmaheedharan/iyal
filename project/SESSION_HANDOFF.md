@@ -8,9 +8,9 @@
 
 | Branch | Head | Content |
 |---|---|---|
-| `m0/quality-gate` | 4318b57 | Gate with all G-2…G-11, B2, B4, B5, R2, R4, R7 fixes, round-1 amendments, Yazhini NEW-1/NEW-2; `.githooks/pre-push`, `pre-merge-commit`; `.github/CODEOWNERS`; `spec/decisions.toml`; 196 gate tests |
+| `m0/quality-gate` | 028d977 | Gate with all G-2…G-11, B2–B5, R2, R4, R7, NEW-1/2, R2-1…R2-8 fixes and S-WF-016; `.githooks/pre-push`, `pre-merge-commit`; `.github/CODEOWNERS`; `spec/decisions.toml`; 215 gate tests |
 | `m0/readiness-audit` | see `git log` | Docs, board, decision log, this handoff, M0-09F contract, M0-17 plan, M0-24, M0-25 |
-| `spike/md-01` | 9552483 | SPK-MD N-3 fix, N-2 note, SPK-MD-03 (typed intents) and SPK-MD-04 (robustness) |
+| `spike/md-01` | d5db3ee | SPK-MD N-3 fix, N-2 note, SPK-MD-03/04, MD-R1…R3 fixes, ADR7-C1…C9 condition list |
 | `spike/tool-01` | 38f5c05 | unchanged (repeat run done via rerun) |
 | `m0/ux-specs` | 0b5ab40 | unchanged |
 
@@ -19,20 +19,20 @@ Local-only branches `m0/gate-static-fixes` and `m0/gate-negative-tests` are full
 ## Completed, with evidence
 
 1. **Environment.** Setup script failed (`apt-get install` without `apt-get update`, exit 100). Fixed in the `iyal` environment (ENV-003); unproven until a fresh session.
-2. **Gate fixes (M0-09).** Contract: `implementation/audit/M0-09F-GATE-FIX-PLAN.md` (+ round-1 amendments). Evidence on 4318b57: `./scripts/quality-gate commit` → `ALLOW_LOCAL_DEFERRED (exit 0); blocking 0, known gaps 134, deferred 2`; `push` → ALLOW; Linux `pr` → BLOCK exit 16 by design (V-GATE-008). Each commit went through the hook (except merge ab2c71e, see PROC-INC-001).
-3. **Gate tests (M0-09T, Iniya).** 196 tests OK, 0 skipped, ~105 s. 55 fail on 7069514, 17 NEW-1/NEW-2 assertions fail on 20fe1e4, as expected.
-4. **Reviews.** Round 1 (plan): Vignesh and Yazhini CHANGES REQUIRED → amendments. Round 2: Yazhini at 20fe1e4 — everything FIXED except NEW-1/NEW-2 (Medium), since fixed in 4516c3b. Final verdicts: see the update at the end of this file.
+2. **Gate fixes (M0-09).** Contract: `implementation/audit/M0-09F-GATE-FIX-PLAN.md` (+ round-1 and round-2 amendments). Evidence on 4bb26d7/028d977: `./scripts/quality-gate commit` → `ALLOW_LOCAL_DEFERRED (exit 0); blocking 0, known gaps 134, deferred 2`; `push` → ALLOW; Linux `pr` → BLOCK exit 16 by design (V-GATE-008). Each commit went through the hook (except merge ab2c71e, see PROC-INC-001).
+3. **Gate tests (M0-09T, Iniya).** 215 tests OK, 0 skipped, ~90 s. 55 fail on 7069514 and the NEW-1/NEW-2 tests fail on 20fe1e4, as expected. Every test entry lists its `cases`; a completeness test keeps them in step.
+4. **Reviews — gate APPROVED WITH NON-BLOCKING NOTES.** Vignesh round 3 at 4bb26d7: G-2…G-11 and R2-1…R2-8 FIXED (R2-6 accepted residual; G-8 server side open). Yazhini final at 4318b57: 103/103 harness cases OK; her one pre-M0-17 note is implemented as S-WF-016 (028d977). Decision GATE-REVIEW-002.
 5. **SPK-TOOL-01 repeat** passed with identical results (TOOL-002).
-6. **SPK-MD-03/04** (Karthik): 15 tests passed, 1 known issue (existing); 243 intents, exact inverse 243; 1 MB edit p50 5 ms, 5 MB p50 31 ms (Linux).
+6. **SPK-MD-03/04** (Karthik): after Vignesh's MD-R1…R3 fixes, 18 tests passed, 1 known issue (existing); 237 intents applied, inverse 237/237, real git diff 237/237; 1 MB edit p50 5 ms (Linux). Vignesh agrees ADR-007 accepted-with-conditions (ADR-007-REC).
 7. **M0-17 plan + C18 countersign with conditions** (Aravind). **M0-24 AC priorities** (Kaviya). **N-1 UX and product views** (Nila, Kaviya).
 
 ## Owner decisions needed (all in `project/DECISION_LOG.md`)
 
-AC-PRI-001 (100 priorities etc.), N1-SAVE (default button), CODEOWNERS-001 (file + fixtures narrowing), GATE-OD-001 (`*.pbxproj`/`*.xcscheme`), ADR-007 status (after Vignesh), hardened runtime (D-06/D-07b), and access to the private notes repo (below).
+AC-PRI-001 (100 priorities etc.), N1-SAVE (default button), CODEOWNERS-001 (file + fixtures narrowing), GATE-OD-001 (`*.pbxproj`/`*.xcscheme`), ADR-007-REC (accept with conditions C1…C9; C4 parser dependency DR-K8), hardened runtime (D-06/D-07b), and access to the private notes repo (below).
 
 ## Not finished (next session, in order)
 
-1. Close the gate review: record Vignesh's and Yazhini's final round-2 verdicts; fix anything still open; then the gate is ready for M0-10.
+1. Iniya: add tests for S-WF-016 (local action outside `.github/actions/`; `..` escape; reusable workflow under `.github/workflows/` is currently also flagged — decide whether to allow it). Karthik: add Mac correctness to ADR7-C5.
 2. **M0-17 (Aravind):** Xcode project + `.github/workflows/quality.yml` from the plan; gate job on `macos-26` (M0-17-Q1); `fetch-depth: 0`; a read-only CI check that "Require review from Code Owners" is ON (G-8 server side).
 3. **M0-10:** owner sets the ruleset; CODEOWNERS on `main` first; required checks `quality-gate`, `macos-build-and-test`.
 4. Karthik: answer Aravind's C18 objections O-1 (timeouts) and O-4 (UI types in the isolation table); INV-5 label table; structural intents.
