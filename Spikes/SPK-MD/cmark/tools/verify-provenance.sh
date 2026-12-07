@@ -8,8 +8,8 @@
 #  3. every upstream file that is not vendored is on the documented exclusion list;
 #  4. no non-regular file (symlink, device, fifo) and no executable file anywhere under Sources/CCmarkGFM;
 #  5. no file outside the allowlist: upstream/{src,extensions}/*, the 4 gen headers, shim/iyal_cmark.c, include/iyal_cmark.h;
-#  4b. no path component under Sources/CCmarkGFM or COPYING starts with "." (dot-files are not compiled by SwiftPM but
-#     an Xcode folder reference could pick them up);
+#  4b. no path component under Sources/CCmarkGFM starts with "." (dot-files are not compiled by SwiftPM but an Xcode
+#     folder reference could pick them up). COPYING is a single fixed file name checked by blob ID in step 2, not scanned;
 #  6. the IYAL-authored C files hash to the value recorded in VENDOR.md.
 set -euo pipefail
 PIN_COMMIT=7fe8904ee31fa24b772ae565c4908b1394850de6
@@ -64,8 +64,7 @@ while IFS= read -r f; do
   check_blob "$f" "$rel"
 done < <(find "$ROOT/upstream" -type f | LC_ALL=C sort)
 echo "provenance: $n vendored files compared against upstream $PIN_COMMIT"
-expected=$(( $(find "$ROOT/upstream" -type f | wc -l) + 1 ))
-[ "$n" -eq "$expected" ] || err "compared $n files but found $expected on disk"
+# The fixed count is the independent check: a file added to or removed from upstream/ changes n and must be a reviewed edit here.
 [ "$n" -eq 64 ] || err "expected 64 vendored files (63 + COPYING), found $n"
 
 # 3. upstream files not vendored must all be on the documented exclusion list

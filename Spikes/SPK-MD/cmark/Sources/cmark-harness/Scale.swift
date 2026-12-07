@@ -115,6 +115,10 @@ func runScale(filter: String?, minKB: Int, maxBytes: Int, runs: Int = 3, sizes e
     }
     print("shape".padding(toLength: 24, withPad: " ", startingAt: 0) + sizes.map { String(format: "%9dK", $0 / 1024) }.joined())
     var violations = 0
+    if let f = filter, !scaleShapes.contains(where: { $0.name.contains(f) }) {
+        print("error: no scale shape matches '\(f)'")
+        return 1
+    }
     var rssShapes: [String] = []
     for shape in scaleShapes where filter == nil || shape.name.contains(filter!) {
         var cells: [String] = []

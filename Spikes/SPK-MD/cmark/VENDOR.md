@@ -9,7 +9,7 @@
 | Tree of that commit | `51ed4fdea1b06cc1d4e2a381a218c6342154642b` |
 | Fetched | 2026-12-06 with `git clone --branch 0.29.0.gfm.14 --depth 1` over the network |
 | Licence | `COPYING` (BSD-2-Clause for cmark; MIT parts for `houdini*` and `scanners`, text is in COPYING) |
-| Decision | DR-K8-PARSER-001, PROVISIONAL until corpus, fuzz and 1 MB checks pass on the macOS runner |
+| Decision | DR-K8-PARSER-001, then DR-K8-PARSER-003 (owner, 2026-12-07): ACCEPTED, with the M1 conditions 1 to 5 listed in `../PARSER-AUDIT.md` |
 
 Note: earlier text in PARSER-AUDIT.md and the handoff said "commit cdd54ab". `cdd54ab` is the annotated TAG object, not a commit. The commit is `7fe8904ee31fa24b772ae565c4908b1394850de6` (corrected in PARSER-AUDIT.md, DR-K8-PARSER-002). Both are recorded here; `git ls-remote` shows `refs/tags/0.29.0.gfm.14` = cdd54ab and `refs/tags/0.29.0.gfm.14^{}` = 7fe8904.
 

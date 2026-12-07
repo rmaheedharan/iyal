@@ -123,6 +123,8 @@ func positionCases() -> [CorpusDoc] {
     c.append(e("r-refdef-before-inline", Array("[a]: /u\nfoo *b*\n".utf8), inl: true, note: "cmark counts inline columns after the definition was removed"))
     c.append(e("r-refdef-in-quote", Array("> [a]: /u\n> foo *b*\n".utf8), inl: true))
     c.append(e("r-refdef-in-list", Array("- [a]: /u\n  foo *b*\n".utf8), inl: true))
+    c.append(e("r-unknown-entity-emph", Array("x &Aacute; y *b* z\n".utf8), inl: true, note: "unknown named entity: the literal check fails alone (no other opaque rule applies), so the emph after it is opaque"))
+    c.append(e("r-unknown-entity-table-cell", Array("| a | b |\n|---|---|\n| x &Aacute; y *b* z | c |\n".utf8), inl: true, note: "same as r-unknown-entity-emph inside a table cell"))
     c.append(e("r-refdef-after-paragraph", Array("[a]\n\n[a]: /u\nfoo *b*\n".utf8), inl: true, note: "a plain [a] paragraph stays mapped; the definition paragraph is opaque"))
     c.append(e("r-escaped-pipe-emph", Array("| h | h |\n|---|---|\n| \\| \\| x *y* z | k |\n".utf8), inl: true, note: "each escaped pipe shifts later cell columns by -1"))
     c.append(e("r-escaped-pipe-code", Array("| h |\n|---|\n| \\| x `c` y |\n".utf8), inl: true))
@@ -189,6 +191,8 @@ func positionCases() -> [CorpusDoc] {
 /// [start, end) from the tiling span, "s" = start only, "ls" = start only from the line start (column not
 /// trusted), "o=reason" = opaque. Offsets were counted by hand from the document text, not taken from the mapper.
 let handSpanExpectations: [String: [String]] = [
+    "r-unknown-entity-emph": ["document:x0-19", "paragraph:x0-19", "text:o=literalMismatch", "emph:o=literalMismatch", "text:o=ancestorOpaque", "text:o=literalMismatch"],
+    "r-unknown-entity-table-cell": ["document:x0-47", "table:x0-47", "table_header:s0", "table_cell:s1", "text:s2", "table_cell:s5", "text:s6", "table_row:s20", "table_cell:s21", "text:o=literalMismatch", "emph:o=literalMismatch", "text:o=ancestorOpaque", "text:o=literalMismatch", "table_cell:s42", "text:s43"],
     "r-refdef-before-inline": ["document:x0-16", "paragraph:x0-16", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
     "r-refdef-in-quote": ["document:x0-20", "block_quote:x0-20", "paragraph:s2", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
     "r-refdef-in-list": ["document:x0-20", "list:x0-20", "item:x0-20", "paragraph:s2", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],

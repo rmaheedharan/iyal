@@ -1,5 +1,7 @@
 # SPK-MD-01 parser audit (DR-K8, ADR7-C4)
 
+**Status: ACCEPTED by the owner on 2026-12-07 (DR-K8-PARSER-003), at `spike/md-01` 585b936, with the five M1 conditions below. Earlier PROVISIONAL wording in this file is historical.**
+
 Author: Karthik. Date: 2026-12-06. Reviewer: Vignesh. SUPERSEDED in part by the SPK-MD-05 update below: the parser was built, vendored and measured; reviews of SPK-MD-05 by Vignesh and Yazhini are in `implementation/audit/SPK-MD-05-REVIEW-*.md`.
 Scope: choose a CommonMark/GFM parser for Swift on macOS that gives exact source spans.
 Rule from ADR-007: our own byte spans tile the file, so a library never needs to be round-trip faithful. The parser is read-only: it is used for inline analysis, conformance of block edge cases and the INV-5 gate. We never write the file from a parser tree.
@@ -98,9 +100,15 @@ A synchronous C parse cannot be cancelled inside our process. Choice: **no helpe
 
 ## Conditions for M1 parser integration (Yazhini re-review of SPK-MD-05, approved with notes)
 
-The parser can go from PROVISIONAL to ACCEPTED from the security side if these hold before or during M1:
+The owner accepted the parser (DR-K8-PARSER-003) on these conditions, which must hold before or during M1 (security side, Yazhini):
 1. Run the long ASan+UBSan libFuzzer campaign (30 minutes or more per target) once before M1 parser integration, then nightly. Keep the crash artifacts.
-2. Run the one-cmark and visibility check on the final app binary and every linked framework, with an allowlist that includes weak symbols. Fail the build if a second cmark copy is present.
+2. Run the one-cmark and visibility check on the final app binary and every linked framework, with an allowlist that includes weak symbols, protected-visibility symbols (the Linux check now treats anything but HIDDEN or INTERNAL as exported) and exports from every section (the macOS filter looks at only some sections), and with a duplicate check that also counts weak duplicates. Fail the build if a second cmark copy is present.
 3. Implement the M1 runtime rules above (dedicated serial executor outside the cooperative pool, never on the main actor, newest-wins or try-lock, a watchdog, stalled means tiling only) and write tests for them.
 4. Memory figures use the reference platform (up to about 1.5 GB on macOS arm64, PARSER-MEM-002), with the per-shape RSS baseline and warning annotation (`tools/rss-check.sh`) as monitoring only, not a limit.
 5. Before the provenance check becomes product CI: reject dot-files, use `--no-filters` (both done in `tools/verify-provenance.sh`), and protect `tools/` and `Sources/CCmarkGFM/` with CODEOWNERS.
+
+## Position mapper: unknown named entities (Vignesh final review, item 2)
+
+An unknown named entity such as `&Aacute;` stays as literal text in cmark, so the source bytes no longer spell the node literal. The mapper then marks that text opaque (`literalMismatch`) and fails closed: every later inline of the same holder (paragraph, heading or table cell) is opaque too, because the holder's columns cannot be trusted. Corpus rows `r-unknown-entity-emph` and `r-unknown-entity-table-cell` cover the rule alone (no other opaque reason applies). Checked by disabling the rule at `PositionMapper.swift:353` locally: both rows failed (the emph was mapped from a wrong start), and they pass with the rule restored.
+
+Carried to M1 (no change now): the reason `linkRefDefParagraph` is also used when the holder position cannot be resolved (consider a generic reason); the macOS job checks only the self-consistency hash, the upstream comparison is Linux-only.
