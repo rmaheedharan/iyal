@@ -32,20 +32,18 @@ All answered with the question-with-choices method (DEC-METHOD-001); all chose t
 
 **Rule for every session:** ask owner-reserved decisions as a question with choices, recommended choice first (DEC-METHOD-001).
 
-## Session 4 status (2026-12-06, in progress — update at close)
+## Session 4 status (2026-12-07, in progress — update at close)
 
-Owner rules added: AUTO-RUN-001 (team keeps working; ask owner only with a question with choices), NEW-SESSION-001 (if a new session is needed, Arul gives the exact prompt). Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001. Team decision: M0-17-Q1B.
+Owner rules: AUTO-RUN-001, NEW-SESSION-001. Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001, C18-QUIT-001/002/003, DR-K8-PARSER-001/002 (provisional), PKG-APPR-001, CODEOWNERS-002, CODEOWNERS-003, PARSER-MEM-001/002, M0-10-P1. Team: M0-17-Q1B, ADR7-C5-ORACLE.
 
 Branches:
-- `m0/quality-gate` 0da082f: + decisions.toml entries, Kaviya's AC-PRI-001 priorities and REQGAP-003/004 links (baseline 134 → 29), Iniya's m0/gate-tests-2 (S-WF-016 placement, DECISION_LOG row rule, Swift known-issue tests). Gate commit: ALLOW_LOCAL_DEFERRED, known gaps 29.
-- `m0/gate-od-001` 1ce10c6 + UNCOMMITTED Task D (GATE-APPR-001) and Task E (GOV prefix, GATE-LINK-001) in /home/user/iyal-karthik-gate. Reviews of 1ce10c6: Vignesh and Yazhini CHANGES REQUIRED (`implementation/audit/M0-09-GATE-OD-001-REVIEW-*.md`). Karthik is fixing; Iniya's 79 ready tests in scratchpad `pending-tests.patch`.
-- `m0/gate-macos-profile` 818c472: gate macOS profile (stage_xcode reads xcresult) — xcresult layout unverified; Aravind testing on `m0/xcode-ci-f`.
-- `m0/xcode-project` e91208b: Xcode project + quality.yml; macos-build-and-test and macos-tsan pass (run 47663783451); g8 fails until M0-10; quality-gate job waits for the macOS profile.
-- `m0/ac-new` (Iniya): 5 new ACs (AC-WORK-016, AC-TERM-016/017/018, AC-PORT-001), baseline 29 → 24.
-- `spike/md-01` 75c81fe: parser audit, C18 answers, ADR7-C5 (Vignesh APPROVED WITH NOTES; Karthik fixing notes).
-- Private notes: `rmaheedharan/iyal-security` `m0/security-notes` ca70414.
+- `m0/quality-gate` 2f02b22: gate ALLOW_LOCAL_DEFERRED, known gaps 24.
+- `m0/gate-od-001` 93ab356 (round 3: Karthik fixes + Iniya tests, 556 tests OK, gate ALLOW). Round-3 reviews: Vignesh and Yazhini CHANGES REQUIRED (`implementation/audit/M0-09-GATE-OD-001-R3-REVIEW-*.md`; private parts in iyal-security 1f06def). NEXT: Karthik round 4 (blocking: flag-setting allowlist, variable rule on hardened-runtime/sandbox keys, manifest top-level bindings, CODEOWNERS-003; minors C, E/2, F, G, 3b). Then both re-review, then merge into `m0/quality-gate`.
+- `spike/md-01` 585b936: all Vignesh/Yazhini parser findings fixed; CI 47750454264 green (macOS + Linux). NEXT: Vignesh final re-review, then owner question: parser PROVISIONAL → ACCEPTED (with Yazhini's M1 conditions 1–5).
+- `m0/xcode-ci-f` fe0fec4 / `m0/xcode-project` e91208b: macOS build/test/TSan green; G-8 fails until the owner finishes M0-10 Part 1.
+- Private notes: `rmaheedharan/iyal-security` `m0/security-notes` 1f06def.
 
-Next owner questions (when ready): parser choice DR-K8; C18 quit/logout behaviour (Nila + Karthik options); M0-10 ruleset after the gate job passes in CI.
+Waiting on owner: confirm M0-10 Part 1 is done (ruleset on `main`), then re-run G-8 in CI.
 
 ## Not finished (next session, in order)
 
