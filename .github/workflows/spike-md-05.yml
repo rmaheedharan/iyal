@@ -159,8 +159,13 @@ jobs:
           # 2026-12-07 (Yazhini and Karthik): "Swift 6.x Release Signing Key".
           export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift.tgz.sig" "$SWIFT_URL.sig"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift-keys.asc" https://swift.org/keys/all-keys.asc
-          gpg --batch --quiet --import "$RUNNER_TEMP/swift-keys.asc"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift-keys.asc" https://www.swift.org/keys/all-keys.asc
+          if ! head -c 36 "$RUNNER_TEMP/swift-keys.asc" | grep -q "BEGIN PGP PUBLIC KEY BLOCK"; then
+            echo "::warning::swift.org key file is not PGP data; first bytes: $(head -c 120 "$RUNNER_TEMP/swift-keys.asc" | tr -c '[:print:]' '?')"
+            gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$SWIFT_KEY_FPR"
+          else
+            gpg --batch --quiet --import "$RUNNER_TEMP/swift-keys.asc"
+          fi
           gpg --batch --status-fd 1 --verify "$RUNNER_TEMP/swift.tgz.sig" "$RUNNER_TEMP/swift.tgz" 2>/dev/null | tee "$RUNNER_TEMP/gpg-status.txt"
           grep -q "^\[GNUPG:\] VALIDSIG .* $SWIFT_KEY_FPR\$" "$RUNNER_TEMP/gpg-status.txt" || { echo "::error::Swift tarball signature is not valid for the pinned key $SWIFT_KEY_FPR"; exit 1; }
           tar -xzf "$RUNNER_TEMP/swift.tgz" -C "$RUNNER_TEMP/swift" --strip-components=1
