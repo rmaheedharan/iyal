@@ -1,6 +1,6 @@
 # C18 answers to Aravind (O-1, O-4) and the INV-5 label table
 
-Author: Karthik. Date: 2026-12-06. Status: PROPOSAL for Vignesh and Aravind to review (revision 2, after Vignesh review 2 of 75c81fe; two items are owner + Nila decisions). Nothing here has run on a Mac (UNVERIFIED). Source of the objections: `implementation/audit/M0-17-XCODE-PROJECT-AND-CI-PLAN.md` section 6.
+Author: Karthik. Date: 2026-12-06. Status: PROPOSAL for Vignesh and Aravind to review (revision 3: section 1 rewritten to the owner decisions A2 and B1 after Vignesh's SPK-MD-05 review, findings 6 and 7). Nothing here has run on a Mac (UNVERIFIED). Source of the objections: `implementation/audit/M0-17-XCODE-PROJECT-AND-CI-PLAN.md` section 6.
 Wording shown to users belongs to Nila. I give behaviour only.
 
 ## 1. O-1: timeout numbers
@@ -9,8 +9,10 @@ All values live in one `Sendable` struct, `TimeoutPolicy`, with a default value 
 
 | Name | Value | What happens at the limit |
 |---|---|---|
-| `terminationDrainBudget` | 5 s in total | See below. |
-| `terminationRecoveryBudget` | 2 s, its own budget, separate from the drain budget | Recovery copies of all dirty buffers are written to the recovery store (app-owned storage, local disk) FIRST, before the drain budget starts (review 2, note 4: one rule only). A buffer whose copy did not finish in time is reported to the sheet as "no recovery copy", and "quit now" is not offered as safe for it. |
+| `terminationDrainBudget` (budget 1) | 5 s for saves on local volumes, 15 s for saves on network or removable volumes (Q2 in section 1.3) | The quit request is cancelled once and the banner flow of section 1.3 (A2) starts. There is no "wait again" sheet. |
+| `quitAnywayDelay` (budget 2) | 15 s (proposed), counted from the FIRST cancel for the same stuck save; a repeated Cmd-Q does not restart it | Quit Anyway is added to the banner (section 1.3, Q5). |
+| `logoutDrainCap` (B1, section 1.4) | 5 s in total, local and network together, no UI | Reply `.terminateNow`; unfinished saves are not awaited. |
+| `terminationRecoveryBudget` | 2 s, its own budget, separate from the drain budget | Recovery copies of all dirty buffers are written to the recovery store (app-owned storage, local disk) FIRST, before the drain budget starts (review 2, note 4: one rule only). A buffer whose copy cannot be written leads to Q-ERR (section 1.3): Quit Anyway is never offered for that quit request. |
 | `terminationStateFlushBudget` | 250 ms (the MainActor `flush()` from R-3, the one allowed blocking call) | Stop waiting and return `.timedOut`. Recovery data is already on disk (see line above). Mechanism in section 1.2. |
 | `readStallTimeoutLocal` | 5 s | The read returns `.unavailable(volume)`. The system call cannot be cancelled, so it keeps its thread; we count that thread as leaked and mark the volume stalled. Isolation rules in section 1.1. |
 | `readStallTimeoutNonLocal` (network, removable) | 15 s | Same as above. |
@@ -23,10 +25,10 @@ All values live in one `Sendable` struct, `TimeoutPolicy`, with a default value 
 0. Stop accepting new saves. Write recovery copies of every dirty buffer (budget `terminationRecoveryBudget`, 2 s). This is NOT part of the 5 s drain.
 1. Start the 5 s `terminationDrainBudget`: wait for in-flight saves, finish streams, remove presenters, flush the state store (section 1.2).
 
-When `terminationDrainBudget` ends:
-1. If every save landed: reply `true`.
-2. If some saves have not landed: the UI shows one sheet listing those documents with two choices: wait again (one more budget), or quit now. Quit now is safe for a document only if its recovery copy exists; a `RecoveryRef` is shown on next launch. Nila writes the text.
-3. A save that is between "replace started" and "replace finished": see section 1.3. The old rule "never reply `true` during a replace" is NOT final. It can hang quit on SMB, so it needs the owner decision below.
+When `terminationDrainBudget` (budget 1) ends, the DECIDED flow of section 1.3 (A2, C18-QUIT-001) applies. It replaces the earlier "one sheet, wait again or quit now" design (A1):
+1. If every save landed: reply `.terminateNow`, no UI.
+2. If a save is still hanging: cancel the quit once (the app stays open and usable), show the non-modal banner with Show Details (no sheet, no default button), and after budget 2 add Quit Anyway. Quit Anyway is possible only when every recovery copy is durable; it is never offered after a recovery-copy failure (Q-ERR). Nila writes the text.
+3. A save between "replace started" and "replace finished" is never awaited at Quit Anyway (section 1.3). The old rule "never reply `true` during a replace" no longer applies.
 
 ### 1.1 Isolation of stalled volumes (review 2, note 1)
 
@@ -45,7 +47,7 @@ One serial read queue and one serial write queue cannot isolate a stalled volume
 
 Owner chose Nila's A2 (team had recommended A1). Source: `ux/C18-QUIT-OPTIONS.md` (`m0/ux-specs` d903edb). This replaces my earlier options A/B/C.
 
-State machine (per quit request; drain and UI are separate, guarantee 7):
+State machine (per quit request; drain and UI are separate, guarantee 7). Open points from Vignesh's review (findings 7a and 7b) are specified here as PROPOSALS for Nila and Vignesh to confirm:
 
 | State | What happens | Terminate reply |
 |---|---|---|
@@ -54,16 +56,16 @@ State machine (per quit request; drain and UI are separate, guarantee 7):
 | Q2 Drain | Save each dirty document on its volume queue. All local saves and all network saves that finish within budget 1 (5 s local, 15 s network) end the drain. | all done: reply `.terminateNow` (no UI) |
 | Q3 Cancelled | Budget 1 reached and a save is still hanging. "Cancel the quit" means: reply `false` once, through `NSApp.reply(toApplicationShouldTerminate: false)` if we had returned `.terminateLater`, or by returning `.terminateCancel` if we decide at the first call. The app stays open and usable. The hanging replace keeps running on its volume queue; we do not cancel it. | `false`, once per quit request |
 | Q4 Banner | A non-modal banner in the front window: "Couldn't finish saving "Notes.md" to "TeamServer". Still trying." Buttons: Show Details. No default button, no focus steal, announced to VoiceOver. | none |
-| Q5 Quit Anyway offered | Budget 2 (proposed 15 s, counted from the cancel) ends and the save is still hanging: the banner adds Quit Anyway. Announce "Quit Anyway is now available". | none |
+| Q5 Quit Anyway offered | Budget 2 (proposed 15 s, counted from the FIRST cancel for the same stuck save, never restarted by a repeated Cmd-Q or by a new quit request while that save is still hanging) ends and the save is still hanging: the banner adds Quit Anyway. Announce "Quit Anyway is now available". | none |
 | Q6 Terminate | User picks Quit Anyway. Precondition: every recovery copy is durable (guarantee 1). We call `NSApp.terminate(nil)` with a flag `forceQuitAfterRecovery = true` for this process. `applicationShouldTerminate` sees the flag, re-checks that the copies are durable, and returns `.terminateNow` without waiting for the hanging replace. The recovery copy is kept and offered at next launch (guarantee 4). | `.terminateNow` |
 
 Rules:
 - A hanging replace is never awaited at Q6. This replaces the old rule "never reply true during a replace".
 - If the save finishes during Q4 or Q5, the banner changes to "Saved" and goes away. A later Cmd-Q starts again at Q0.
-- Cmd-Q again before budget 2 repeats Q1 to Q3 (cheap, copies are already durable); it does not show Quit Anyway early.
+- Cmd-Q again before budget 2 repeats Q1 to Q3 (cheap, copies are already durable); it does not show Quit Anyway early and does not restart budget 2.
 - A second quit request while Q2 is running joins the same drain.
 - The file on the server is the old version or the new version (atomic replace), or untouched. The banner details say this. The replace may also finish after we are gone.
-- Q-ERR (recovery copy cannot be written): no Quit Anyway ever; banner says "Your changes could not be kept safely. Please save them to another location." (guarantee 2).
+- Q-ERR (recovery copy cannot be written): no Quit Anyway ever, for this quit request. Terminate reply: `false` (the quit is cancelled once; the app stays open) UNLESS the drain still finishes with every save landed. The drain still runs in Q-ERR: saving the document is the way to make it safe, and if every dirty document is saved there is nothing to lose, so the reply is `.terminateNow` with no banner. If any save fails or hangs, the reply stays `false`. The banner says "Your changes could not be kept safely. Please save them to another location." (guarantee 2).
 
 Nila's 9 guarantees apply to both 1.3 and 1.4 (A1 wording in her file is now A2 here):
 1. Recovery copy durable (F_FULLFSYNC where available) before drain and before any save; again after each later change. No path replies `true` or offers Quit Anyway unless the copy is durable.
@@ -84,6 +86,8 @@ Owner chose B1: no sheet. Save what can be saved within about 5 s, keep durable 
 
 Flow:
 1. Detect power off or logout. Signal: `NSWorkspace.willPowerOffNotification`. UNVERIFIED: whether it fires for logout, restart and shutdown, and whether it arrives before `applicationShouldTerminate`. Needs a macos-26 test. Fallback signal to test in the same run: the Apple event reason on the quit request (`kAEQuitReason`, values for logout, restart, shutdown). Until verified, B1 must not be claimed to work; the code path stays behind a flag and the default quit path (1.3) is used.
+
+   **GAP, NEEDS OWNER ACKNOWLEDGEMENT (not decided here; Vignesh finding 7c).** While the logout signal is unverified, a logout or shutdown takes the 1.3 path. With a hanging network save that path cancels the quit once (Q3), which cancels the logout. C18-QUIT-002 (B1) rejected exactly that. So until the macos-26 signal test passes, B1 is not in effect and this behaviour is a temporary gap. Two ways to close it, for the owner or Arul to choose: (a) the owner acknowledges the gap for the interim; (b) the macos-26 signal test (notification and Apple-event reason, guarantee 9) becomes a gate before C18-QUIT-002 is claimed as implemented.
 2. Recovery copies are written and made durable first (guarantee 1). Then a drain with a hard cap of 5 s total, local and network together. No UI is created.
 3. At the cap, or when all saves land, reply `.terminateNow`. Saves that did not finish are not retried and are not awaited.
 4. If any recovery copy could not be written: reply `false` and log why. This is the only allowed logout cancel (guarantee 2). The old "reply true anyway, record unsaved, no copy" idea is dropped.

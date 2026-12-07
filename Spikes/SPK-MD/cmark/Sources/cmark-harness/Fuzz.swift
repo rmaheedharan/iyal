@@ -61,10 +61,11 @@ struct FuzzReport {
     var opaqueReasons: [String: Int] = [:]
 }
 
-func runFuzz(seed: UInt64, iterations: Int, maxSeconds: Double, stallDir: String?) -> FuzzReport {
+/// `stallSeconds`: a parse running longer is flagged as a stall (2 s normally; sanitizer builds are 3x to 5x slower, so CI raises it there).
+func runFuzz(seed: UInt64, iterations: Int, maxSeconds: Double, stallDir: String?, stallSeconds: Double = 2) -> FuzzReport {
     var r = SplitMix64(seed: seed)
     let corpus = buildCorpus(seed: seed).map(\.bytes)
-    let dog = Watchdog(flagSeconds: 2, hardExitSeconds: 30, dir: stallDir)
+    let dog = Watchdog(flagSeconds: stallSeconds, hardExitSeconds: max(30, stallSeconds * 3), dir: stallDir)
     var rep = FuzzReport()
     var retimed = 0
     let started = nowNanos()

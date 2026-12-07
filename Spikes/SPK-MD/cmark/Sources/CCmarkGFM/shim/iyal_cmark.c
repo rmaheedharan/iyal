@@ -1,6 +1,7 @@
 #include "iyal_cmark.h"
 #include <pthread.h>
 #include <stdlib.h>
+#include <string.h>
 #include "cmark-gfm.h"
 #include "cmark-gfm-extension_api.h"
 #include "cmark-gfm-core-extensions.h"
@@ -44,35 +45,22 @@ static const char *type_name(cmark_node *n) {
 
 static const char *const kExtensions[] = {"table", "strikethrough", "autolink", "tasklist"};
 
-// Cheap O(n) early-out: a line that starts with more than MAX_DEPTH container markers ('>' or a
-// bullet marker followed by a space) cannot parse to depth <= MAX_DEPTH, so we answer TOO_DEEP
-// without parsing. Measured on Linux: 2 MiB of "> " took about 1.3 s to parse (the slowest fuzz case).
-static int line_markers_exceed_depth(const char *p, size_t len) {
-    size_t i = 0;
-    while (i < len) {
-        int count = 0;
-        for (;;) {
-            while (i < len && (p[i] == ' ' || p[i] == '\t')) i++;
-            if (i < len && p[i] == '>') { count++; i++; }
-            else if (i + 1 < len && (p[i] == '-' || p[i] == '*' || p[i] == '+') && p[i + 1] == ' ') { count++; i++; }
-            else break;
-            if (count > IYAL_CMARK_MAX_DEPTH) return 1;
-        }
-        while (i < len && p[i] != '\n' && p[i] != '\r') i++;
-        while (i < len && (p[i] == '\n' || p[i] == '\r')) i++;
-    }
-    return 0;
-}
+// There is deliberately NO pre-parse depth or node-count early-out (SPK-MD-05 reviews: Vignesh 3, Yazhini 5;
+// owner decision PARSER-MEM-001: no node or memory limit, always use the full parser). The only guards are the
+// 2 MiB input cap and the post-parse depth check, which sees the real depth of the real tree.
 
 void iyal_cmark_free_nodes(iyal_cmark_node *nodes) { free(nodes); }
+void iyal_cmark_free_literals(char *literals) { free(literals); }
 
 int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
-                     iyal_cmark_node **out_nodes, size_t *count, int32_t *max_depth) {
+                     iyal_cmark_node **out_nodes, size_t *count, int32_t *max_depth,
+                     char **out_literals, size_t *literals_len) {
     *out_nodes = NULL;
     *count = 0;
     *max_depth = 0;
+    *out_literals = NULL;
+    *literals_len = 0;
     if (len > IYAL_CMARK_MAX_INPUT_BYTES) return IYAL_CMARK_INPUT_TOO_LARGE;
-    if (line_markers_exceed_depth(utf8, len)) { *max_depth = IYAL_CMARK_MAX_DEPTH + 1; return IYAL_CMARK_TOO_DEEP; }
     iyal_cmark_ensure_registered();
 
     pthread_mutex_lock(&g_parse_lock);
@@ -96,6 +84,8 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
     size_t capacity = 64;
     iyal_cmark_node *out = malloc(capacity * sizeof(iyal_cmark_node));
     if (!out) { cmark_node_free(doc); return IYAL_CMARK_INTERNAL; }
+    char *pool = NULL;
+    size_t pool_len = 0, pool_cap = 0;
     cmark_iter *iter = cmark_iter_new(doc);
     int32_t depth = 0;
     cmark_event_type ev;
@@ -112,7 +102,7 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
         if (depth > *max_depth) *max_depth = depth;
         if (*count == capacity) {
             size_t ncap = capacity * 2;
-            iyal_cmark_node *grown = ncap > capacity ? realloc(out, ncap * sizeof(iyal_cmark_node)) : NULL;
+            iyal_cmark_node *grown = (ncap > capacity && ncap <= SIZE_MAX / sizeof(iyal_cmark_node)) ? realloc(out, ncap * sizeof(iyal_cmark_node)) : NULL;
             if (!grown) { status = IYAL_CMARK_INTERNAL; break; }
             out = grown; capacity = ncap;
         }
@@ -124,6 +114,26 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
             o->end_line = cmark_node_get_end_line(n);
             o->end_column = cmark_node_get_end_column(n);
             o->depth = depth;
+            o->literal_offset = -1;
+            o->literal_length = 0;
+            // Literals of inline text and code nodes (for the mapper content check). Copied: the tree is freed below.
+            cmark_node_type t = cmark_node_get_type(n);
+            if (inl && (t == CMARK_NODE_TEXT || t == CMARK_NODE_CODE)) {
+                const char *lit = cmark_node_get_literal(n);
+                size_t ll = lit ? strlen(lit) : 0;
+                if (ll > (size_t)INT32_MAX || pool_len > (size_t)INT64_MAX - ll) { status = IYAL_CMARK_INTERNAL; break; }
+                if (pool_len + ll > pool_cap) {
+                    size_t ncp = pool_cap ? pool_cap : 4096;
+                    while (ncp < pool_len + ll) { if (ncp > SIZE_MAX / 2) { ncp = 0; break; } ncp *= 2; }
+                    char *g = ncp ? realloc(pool, ncp) : NULL;
+                    if (!g) { status = IYAL_CMARK_INTERNAL; break; }
+                    pool = g; pool_cap = ncp;
+                }
+                if (ll) memcpy(pool + pool_len, lit, ll);
+                o->literal_offset = (int64_t)pool_len;
+                o->literal_length = (int32_t)ll;
+                pool_len += ll;
+            }
         }
         (*count)++;
         if (!is_leaf(n)) depth++;
@@ -131,7 +141,9 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
     cmark_iter_free(iter);
     cmark_node_free(doc);
     if (status == IYAL_CMARK_OK && *max_depth > IYAL_CMARK_MAX_DEPTH) status = IYAL_CMARK_TOO_DEEP;
-    if (status != IYAL_CMARK_OK) { free(out); *count = 0; return status; }
+    if (status != IYAL_CMARK_OK) { free(out); free(pool); *count = 0; return status; }
     *out_nodes = out;
+    *out_literals = pool;
+    *literals_len = pool_len;
     return status;
 }

@@ -252,4 +252,102 @@ private func mapped(_ b: [UInt8], inlines: Bool = false) throws -> [MappedNode] 
         #expect(r.totalNodeCount == r.nodes.count)
         #expect(r.nodes.count > 5000 * 2)
     }
+
+    // MARK: review fixes (Vignesh 1, 2, 3, 5; Yazhini 5, 7)
+
+    @Test func validDeepLookingDocumentsAreNotRejected() throws {
+        // Vignesh 3 / Yazhini 5: the depth early-out rejected these real depth-1/2 documents. The post-parse check is the only guard.
+        let fenced = "```\n" + String(repeating: ">", count: 130) + "\n```\n"
+        let thematic = String(repeating: "- ", count: 130) + "\n\ntext\n"
+        let starThematic = String(repeating: "* ", count: 130) + "\n\ntext\n"
+        let indented = "    " + String(repeating: "> ", count: 130) + "\n"
+        for src in [fenced, thematic, starThematic, indented] {
+            let r = try CmarkGFM.parse(src)
+            #expect(r.maxDepth <= 2, "\(src.prefix(20).debugDescription)")
+        }
+        // really too deep is still rejected after the parse
+        #expect(throws: ParseError.self) { try CmarkGFM.parse(String(repeating: "> ", count: 200) + "x\n") }
+        #expect(throws: ParseError.self) { try CmarkGFM.parse(String(repeating: "1. ", count: 300) + "x\n") }
+    }
+
+    @Test func linkRefDefParagraphInlinesAreOpaque() throws {
+        for src in ["[a]: /u\nfoo *b*\n", "> [a]: /u\n> foo *b*\n", "- [a]: /u\n  foo *b*\n"] {
+            let m = try mapped(src, inlines: true)
+            #expect(m.filter { $0.type == "text" || $0.type == "emph" }.allSatisfy { $0.span.start == nil }, "\(src.debugDescription)")
+        }
+        // a plain bracket paragraph is still mapped
+        let ok = try mapped("[x](y) *e*\n", inlines: true)
+        #expect(ok.first { $0.type == "emph" }?.span == .startOnly(start: 7, lineOnly: false))
+    }
+
+    @Test func escapedPipeCellsAndExtendedAutolinksAreOpaque() throws {
+        let t = try mapped("| h | h |\n|---|---|\n| \\| \\| x *y* z | k |\n", inlines: true)
+        let row = try #require(t.firstIndex { $0.type == "table_row" })
+        #expect(t[(row + 1)...].allSatisfy { $0.span.start == nil })
+        let a = try mapped("see www.x.com\n", inlines: true)
+        #expect(a.first { $0.type == "link" }?.span == .opaque(.unexpectedStartByte))
+        #expect(a.first { $0.type == "text" }?.span == .startOnly(start: 0, lineOnly: false))
+    }
+
+    @Test func textStartsAreProvenThroughTheLiteral() throws {
+        // Escape, entity and multibyte at the start of text nodes
+        let m = try mapped("\\*a\\* &amp; x *e*\n&#x41;b\n", inlines: true)
+        let t = m.filter { $0.type == "text" }
+        #expect(t.first?.span == .startOnly(start: 0, lineOnly: false))
+        // a wrong start (spaces) must never pass: literal does not match the source there
+        #expect(textLiteralMatches(Array("xyz".utf8), at: 0, Array("xyz".utf8)[...]))
+        #expect(!textLiteralMatches(Array("xyz".utf8), at: 1, Array("xyz".utf8)[...]))
+        #expect(!textLiteralMatches(Array("&bogusname; a".utf8), at: 0, Array("&bogusname; a".utf8)[...]))   // unknown named entity: unprovable
+        #expect(textLiteralMatches(Array("&amp;x".utf8), at: 0, Array("&x".utf8)[...]))
+        #expect(textLiteralMatches(Array("&#65;".utf8), at: 0, Array("A".utf8)[...]))
+        #expect(textLiteralMatches([0, 0x61], at: 0, [0xEF, 0xBF, 0xBD, 0x61][...]))
+        #expect(textLiteralMatches(Array("a & b".utf8), at: 0, Array("a & b".utf8)[...]))
+    }
+
+    @Test func codeSpanMapsToTheOpeningBacktickRun() throws {
+        let m = try mapped("a `b` c\n", inlines: true)
+        let code = try #require(m.first { $0.type == "code" })
+        #expect(code.span == .startOnly(start: 2, lineOnly: false))
+        let dbl = try mapped("x ``a`b`` y\n", inlines: true)
+        #expect(dbl.first { $0.type == "code" }?.span == .startOnly(start: 2, lineOnly: false))
+        // table cell with an escaped pipe: the old mapper accepted a code span at the wrong byte
+        let tc = try mapped("| h |\n|---|\n| \\| x `c` y |\n", inlines: true)
+        #expect(tc.first { $0.type == "code" }?.span.start == nil)
+        // unit: the helper needs matching content and a backtick run before it
+        #expect(codeSpanStart(Array("a `b` c".utf8), contentStart: 3, Array("b".utf8)[...]) == 2)
+        #expect(codeSpanStart(Array("a `b` c".utf8), contentStart: 4, Array("b".utf8)[...]) == nil)
+        #expect(codeSpanStart(Array("a  b".utf8), contentStart: 3, Array("b".utf8)[...]) == nil)
+    }
+
+    @Test func endCheckFailsClosed() throws {
+        // cmark reports end 0:0 for an HTML block closed by a comment end: the end cannot be checked, so opaque (Vignesh 5)
+        let m = try mapped("<!-- c -->\n\ntext\n")
+        #expect(m[1].type == "html_block" && m[1].span == .opaque(.endDisagrees))
+        // an empty tile has no last line
+        let b = Array("# h\n".utf8)
+        let doc = try CmarkGFM.parseMapped(b, tiles: [SourceTile(start: 0, end: 0, kind: "atxHeading")])
+        #expect(doc.nodes[1].span == .opaque(.endDisagrees))
+    }
+
+    @Test func invalidTilesThrowInsteadOfTrapping() throws {
+        let b = Array("# h\n".utf8)
+        let bad: [[SourceTile]] = [
+            [SourceTile(start: 0, end: -1, kind: "bom")],                       // negative end (Yazhini 7, PoC)
+            [SourceTile(start: -1, end: 2, kind: "paragraph")],
+            [SourceTile(start: 3, end: 2, kind: "paragraph")],                  // end before start
+            [SourceTile(start: 0, end: 99, kind: "paragraph")],                 // past the file
+            [SourceTile(start: 2, end: 4, kind: "paragraph"), SourceTile(start: 0, end: 2, kind: "paragraph")],   // unsorted
+            [SourceTile(start: 0, end: 3, kind: "paragraph"), SourceTile(start: 2, end: 4, kind: "paragraph")],   // overlap
+            [SourceTile(start: 0, end: 2, kind: "list", children: [SourceTile(start: 1, end: 3, kind: "listItem")])],   // child outside parent
+        ]
+        for t in bad { #expect(throws: PositionMapError.self) { try CmarkGFM.parseMapped(b, tiles: t) } }
+        _ = try CmarkGFM.parseMapped(b, tiles: tilesOf(b))
+    }
+
+    @Test func scannerTilesAreAlwaysValid() throws {
+        for src in ["- a\n\n\n- b\n", "```\nabc\n\n\n", "---\nt: 1\n---\n# h\n", "a\r\rb", "> a\n\n- b\n  - c\n"] {
+            let b = Array(src.utf8)
+            try CmarkGFM.validateTiles(tilesOf(b), byteCount: b.count)
+        }
+    }
 }

@@ -3,6 +3,7 @@ import CmarkGFMWrapper
 
 /// Timing-curve probe (DR-K8-PARSER-002 item 1). Parses each shape at doubling sizes and prints
 /// ms and the growth exponent between consecutive sizes (log2 of the time ratio; 1.0 = linear, 2.0 = quadratic).
+nonisolated(unsafe) private var lastPeakRSS = 0
 struct Shape: Sendable { let name: String; let make: @Sendable (Int) -> [UInt8] }
 
 private func rep(_ unit: String, _ n: Int, suffix: String = "") -> [UInt8] {
@@ -77,6 +78,11 @@ let scaleShapes: [Shape] = [
     Shape(name: "dense [a](b)") { rep("[a](b)", $0) },
     Shape(name: "dense <a>") { rep("<a>", $0) },
     Shape(name: "dense |-") { Array("|a|\n|-|\n".utf8) + rep("|\n", $0) },
+    // Memory-heavy shapes from the SPK-MD-05 security review (neutral names; recipes are built here at run time).
+    Shape(name: "tbl-A") { Array("|a|\n|-|\n".utf8) + rep("a\n", $0) },
+    Shape(name: "tbl-B") { Array("|a|b|\n|-|-|\n".utf8) + rep("a\n", $0) },
+    Shape(name: "rep !") { rep("!", $0) },
+    Shape(name: "rep ]") { rep("]", $0) },
     Shape(name: "refbomb 1 big def") { n in Array("[a]: /".utf8) + [UInt8](repeating: 0x75, count: n / 2) + Array("\n\n".utf8) + rep("[a]", n / 2 - 8) },
     Shape(name: "refbomb unused defs") { n in rep("[a]: /uuuuuuuuuu\n", n) },
     Shape(name: "footnote bomb") { n in Array("[^a]: ".utf8) + [UInt8](repeating: 0x75, count: n / 2) + Array("\n\n".utf8) + rep("[^a]", n / 2 - 8) },
@@ -109,6 +115,7 @@ func runScale(filter: String?, minKB: Int, maxBytes: Int, runs: Int = 3, sizes e
     }
     print("shape".padding(toLength: 24, withPad: " ", startingAt: 0) + sizes.map { String(format: "%9dK", $0 / 1024) }.joined())
     var violations = 0
+    var rssShapes: [String] = []
     for shape in scaleShapes where filter == nil || shape.name.contains(filter!) {
         var cells: [String] = []
         var prev: Double?
@@ -128,7 +135,11 @@ func runScale(filter: String?, minKB: Int, maxBytes: Int, runs: Int = 3, sizes e
             cells.append(String(format: "%7.1f%@", ms, (failed + exp).padding(toLength: 4, withPad: " ", startingAt: 0)))
             prev = ms
         }
-        print(shape.name.padding(toLength: 24, withPad: " ", startingAt: 0) + cells.joined(separator: " "))
+        let rssBefore = lastPeakRSS
+        lastPeakRSS = max(lastPeakRSS, peakRSSMiB())
+        let rssNote = lastPeakRSS > rssBefore ? "  [process peak RSS now \(lastPeakRSS) MiB (+\(lastPeakRSS - rssBefore))]" : ""
+        if lastPeakRSS > rssBefore { rssShapes.append("\(shape.name)=\(lastPeakRSS)") }
+        print(shape.name.padding(toLength: 24, withPad: " ", startingAt: 0) + cells.joined(separator: " ") + rssNote)
         if gate, let big = sizes.last, big >= 2_000_000, let tb = times[big] {
             // Bound 1: absolute time at 2 MiB (measured worst 0.9 s on Linux; 4 s leaves room for slower runners).
             if tb > 4000 { violations += 1; print("GATE FAIL \(shape.name): \(tb) ms at \(big) bytes exceeds 4000 ms") }
@@ -140,6 +151,8 @@ func runScale(filter: String?, minKB: Int, maxBytes: Int, runs: Int = 3, sizes e
             }
         }
     }
-    if gate { print("scale gate: \(violations) violation(s)") }
+    // Memory is MONITORED, not gated (owner decision PARSER-MEM-001: no node or memory limit).
+    print("scale monitor: process peak RSS \(peakRSSMiB()) MiB; shapes that raised the peak, in order: \(rssShapes.joined(separator: ", "))")
+    if gate { print("scale gate: \(violations) violation(s) (time over 4 s at 2 MiB, or super-linear growth; memory is not gated)") }
     return violations
 }

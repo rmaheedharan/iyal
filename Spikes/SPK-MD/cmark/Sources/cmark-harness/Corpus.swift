@@ -119,6 +119,20 @@ func positionCases() -> [CorpusDoc] {
     c.append(e("m-lazy-line-inline", Array("- a\nb *c*\n".utf8), inl: true, note: "inline after a soft break on a lazy line is not trusted"))
     c.append(e("m-crlf-nested-list", Array("- a\r\n  - b\r\n".utf8)))
     c.append(e("m-list-then-text-no-eol", Array("- a\n- b".utf8), note: "no final newline"))
+    // SPK-MD-05 review fixes (Vignesh 1, 2, 5, notes f; Yazhini 5): every reproduction from the reviews, mapper-only rows.
+    c.append(e("r-refdef-before-inline", Array("[a]: /u\nfoo *b*\n".utf8), inl: true, note: "cmark counts inline columns after the definition was removed"))
+    c.append(e("r-refdef-in-quote", Array("> [a]: /u\n> foo *b*\n".utf8), inl: true))
+    c.append(e("r-refdef-in-list", Array("- [a]: /u\n  foo *b*\n".utf8), inl: true))
+    c.append(e("r-refdef-after-paragraph", Array("[a]\n\n[a]: /u\nfoo *b*\n".utf8), inl: true, note: "a plain [a] paragraph stays mapped; the definition paragraph is opaque"))
+    c.append(e("r-escaped-pipe-emph", Array("| h | h |\n|---|---|\n| \\| \\| x *y* z | k |\n".utf8), inl: true, note: "each escaped pipe shifts later cell columns by -1"))
+    c.append(e("r-escaped-pipe-code", Array("| h |\n|---|\n| \\| x `c` y |\n".utf8), inl: true))
+    c.append(e("r-extended-autolink", Array("see www.x.com\n".utf8), inl: true, note: "cmark reports the link at the space before www"))
+    c.append(e("r-link-after-text", Array("[x](y) *e*\n".utf8), inl: true))
+    c.append(e("r-code-span", Array("a `b` c\n".utf8), inl: true, note: "cmark reports the content column; the span starts at the backtick"))
+    c.append(e("r-code-span-double-run", Array("x ``a`b`` y\n".utf8), inl: true))
+    c.append(e("r-code-escape-entity-multibyte", Array("é `c` \\*q\\* &amp;z &#x41;Q *e*\n".utf8), inl: true, note: "text start proven through escapes and entities"))
+    c.append(e("r-list-two-blank-lines", Array("- a\n\n\n- b\n".utf8), inl: true, note: "falls back to opaque (endDisagrees), safe"))
+    c.append(e("r-unclosed-fence-trailing-blanks", Array("```\nabc\n\n\n".utf8), note: "falls back to opaque (endDisagrees), safe"))
     // Point 1: NUL and invalid UTF-8 (replaced by U+FFFD, 1 byte -> 3 bytes).
     c.append(dBytes("p1-invalid-utf8-before-emph", [0xFF] + Array("*a*\n".utf8),
                     all: ["document@1:1", "paragraph@1:1", "text@1:1", "emph@1:2", "text@1:3"], inl: true,
@@ -172,6 +186,19 @@ func positionCases() -> [CorpusDoc] {
 /// [start, end) from the tiling span, "s" = start only, "ls" = start only from the line start (column not
 /// trusted), "o=reason" = opaque. Offsets were counted by hand from the document text, not taken from the mapper.
 let handSpanExpectations: [String: [String]] = [
+    "r-refdef-before-inline": ["document:x0-16", "paragraph:x0-16", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
+    "r-refdef-in-quote": ["document:x0-20", "block_quote:x0-20", "paragraph:s2", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
+    "r-refdef-in-list": ["document:x0-20", "list:x0-20", "item:x0-20", "paragraph:s2", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
+    "r-refdef-after-paragraph": ["document:x0-21", "paragraph:x0-4", "link:s0", "text:s1", "paragraph:x5-21", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
+    "r-escaped-pipe-emph": ["document:x0-42", "table:x0-42", "table_header:s0", "table_cell:s1", "text:s2", "table_cell:s5", "text:s6", "table_row:s20", "table_cell:o=escapedPipeInCell", "text:o=ancestorOpaque", "emph:o=ancestorOpaque", "text:o=ancestorOpaque", "text:o=ancestorOpaque", "table_cell:o=escapedPipeInCell", "text:o=ancestorOpaque"],
+    "r-escaped-pipe-code": ["document:x0-27", "table:x0-27", "table_header:s0", "table_cell:s1", "text:s2", "table_row:s12", "table_cell:o=escapedPipeInCell", "text:o=ancestorOpaque", "code:o=ancestorOpaque", "text:o=ancestorOpaque"],
+    "r-extended-autolink": ["document:x0-14", "paragraph:x0-14", "text:s0", "link:o=unexpectedStartByte", "text:o=ancestorOpaque"],
+    "r-link-after-text": ["document:x0-11", "paragraph:x0-11", "link:s0", "text:s1", "text:s6", "emph:s7", "text:s8"],
+    "r-code-span": ["document:x0-8", "paragraph:x0-8", "text:s0", "code:s2", "text:s5"],
+    "r-code-span-double-run": ["document:x0-12", "paragraph:x0-12", "text:s0", "code:s2", "text:s9"],
+    "r-code-escape-entity-multibyte": ["document:x0-32", "paragraph:x0-32", "text:s0", "code:s3", "text:s6", "emph:s28", "text:s29"],
+    "r-list-two-blank-lines": ["document:x0-10", "list:x0-10", "item:o=endDisagrees", "paragraph:o=ancestorOpaque", "text:o=ancestorOpaque", "item:x6-10", "paragraph:s8", "text:s8"],
+    "r-unclosed-fence-trailing-blanks": ["document:x0-10", "code_block:o=endDisagrees"],
     "m-two-nuls-before-emph": ["document:x0-9", "paragraph:x0-9", "text:s0", "emph:s5", "text:s6"],
     "m-nul-line1-heading-line2": ["document:x0-7", "paragraph:x0-3", "heading:x3-7"],
     "m-bom-and-front-matter": ["document:x0-20", "heading:x16-20"],
@@ -203,7 +230,7 @@ let handSpanExpectations: [String: [String]] = [
     "empty": ["document:x0-0"],
     "only-blank-lines": ["document:x0-3"],
     "fence-unterminated": ["document:x0-22", "code_block:x0-22"],
-    "html-block-and-comment": ["document:x0-17", "html_block:x0-11", "paragraph:x12-17"],
+    "html-block-and-comment": ["document:x0-17", "html_block:o=endDisagrees", "paragraph:x12-17"],
     "footnote": ["document:x0-23", "paragraph:x0-10", "footnote_definition:x11-23", "paragraph:s17"],
     "link-ref-def-consumed": ["document:x0-13", "heading:x9-13"],
     "setext": ["document:x0-18", "heading:x0-12", "paragraph:x13-18"],

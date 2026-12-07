@@ -1,0 +1,28 @@
+#!/bin/bash
+# Duplicate cmark symbol check (SPK-MD-05, Yazhini 4). Run from the cmark/ spike directory after `swift build -c release`.
+# Hidden visibility does NOT prevent a duplicate-definition link error between two static copies; for that the only
+# real fix is symbol prefixing (build flag -Dcmark_=iyal_cmark_ style renaming) or a single copy.
+# One cmark per process: a second copy of cmark (for example swift-cmark through swift-markdown) would define the same
+# cmark_* symbols. Checks (1) no cmark_* symbol is defined in more than one object file of the build, and
+# (2) upstream symbols have hidden visibility (gen/cmark-gfm_export.h); only iyal_cmark_* is visible.
+# The M1 app must run the same check on the FINAL app binary and all linked frameworks.
+set -euo pipefail
+fail=0
+dir=$(find -L .build -maxdepth 2 -type d -name release | head -1)
+[ -n "$dir" ] || { echo "::error::no release build under .build (run swift build -c release first)"; exit 1; }
+objs=$(find -L "$dir/CCmarkGFM.build" -name '*.o' | LC_ALL=C sort)
+[ -n "$objs" ] || { echo "::error::no CCmarkGFM object files under $dir"; exit 1; }
+# (1) each cmark_*/houdini_* symbol is defined in exactly one object file
+dups=$(for o in $objs; do nm -g --defined-only "$o" 2>/dev/null | awk '$2 ~ /^[TDBRSC]$/ && $3 ~ /^_?(cmark_|houdini_)/ {print $3}' | sort -u; done | sort | uniq -d)
+if [ -n "$dups" ]; then echo "::error::cmark_ symbols defined more than once:"; echo "$dups" | head -20; fail=1; fi
+# (2) upstream symbols have hidden visibility; only iyal_cmark_* may be visible
+if [ "$(uname)" = "Darwin" ]; then
+  vis=$(for o in $objs; do nm -m "$o" | awk '/\(__TEXT|\(__DATA/ && / external / && !/non-external/ {print $NF}'; done | sort -u)
+else
+  vis=$(for o in $objs; do readelf -sW "$o" | awk '$5=="GLOBAL" && $6=="DEFAULT" && $7!="UND" {print $8}'; done | sort -u)
+fi
+leak=$(echo "$vis" | grep -E '^_?(cmark_|houdini_)' || true)
+if [ -n "$leak" ]; then echo "::error::cmark symbols have default visibility (expected hidden):"; echo "$leak" | head -20; fail=1; fi
+echo "symbols: $(echo "$objs" | wc -l | tr -d ' ') object files; default-visibility symbols: $(echo "$vis" | tr '\n' ' ')"
+echo "$vis" | grep -q 'iyal_cmark_parse' || { echo "::error::iyal_cmark_parse is not visible: the check itself is broken"; fail=1; }
+[ "$fail" -eq 0 ] && echo "symbols: OK" || { echo "symbols: FAILED"; exit 1; }

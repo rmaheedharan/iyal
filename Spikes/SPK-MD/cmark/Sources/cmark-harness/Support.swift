@@ -127,3 +127,17 @@ func mappedInvariantViolation(_ bytes: [UInt8], _ m: MappedDocument) -> String? 
     }
     return nil
 }
+
+/// Peak resident set size of this process in MiB (monitoring only; PARSER-MEM-001 sets no memory limit).
+/// Linux: VmHWM from /proc/self/status. macOS: ru_maxrss (bytes).
+func peakRSSMiB() -> Int {
+    #if os(macOS)
+    var ru = rusage(); getrusage(RUSAGE_SELF, &ru)
+    return Int(ru.ru_maxrss) / 1_048_576
+    #else
+    guard let st = try? String(contentsOfFile: "/proc/self/status", encoding: .utf8),
+          let l = st.split(separator: "\n").first(where: { $0.hasPrefix("VmHWM") }),
+          let kb = l.split(whereSeparator: { $0 == " " || $0 == "\t" }).compactMap({ Int($0) }).first else { return -1 }
+    return kb / 1024
+    #endif
+}

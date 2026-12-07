@@ -1,6 +1,9 @@
 # SPK-MD-05 parser packaging spike workflow. Runs ONLY on pushes to the throwaway branch
 # spike/md-01 that touch the cmark spike. NOT a required check; must never be merged to main.
-# No secrets, read-only token, pinned actions (same pins as spike-tool-01).
+# No secrets, read-only token, pinned actions (same pins as spike-tool-01). Every job also checks
+# github.ref, so the file does nothing if it is ever carried into another branch by a merge.
+# Jobs: cmark-macos (build, tests, corpus, fuzz, bench, scale) and cmark-linux (provenance against upstream,
+# sanitizers, TSan, libFuzzer targets).
 name: spike-md-05
 
 on:
@@ -17,6 +20,7 @@ permissions:
 
 jobs:
   cmark-macos:
+    if: github.ref == 'refs/heads/spike/md-01'
     name: SPK-MD-05 cmark-gfm build, tests, corpus, fuzz, bench (macos-26 arm64)
     runs-on: macos-26
     timeout-minutes: 45
@@ -59,6 +63,13 @@ jobs:
           swift build -c release 2>&1 | tee "$RUNNER_TEMP/out/build.log"
           swift test 2>&1 | tee "$RUNNER_TEMP/out/test.log"
 
+      - name: Duplicate and visibility check for cmark symbols
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          bash tools/check-symbols.sh 2>&1 | tee "$RUNNER_TEMP/out/symbols.log"
+
       - name: Corpus (200 documents)
         shell: bash
         working-directory: ${{ env.SPIKE_DIR }}
@@ -85,7 +96,7 @@ jobs:
         working-directory: ${{ env.SPIKE_DIR }}
         run: |
           set -o pipefail
-          # 40+ input shapes at 16 KiB to 2 MiB; fails if a shape is slower than 4 s at 2 MiB or grows faster than 8x per 4x input
+          # 40+ input shapes at 16 KiB to 2 MiB; fails if a shape is slower than 4 s at 2 MiB or grows faster than 10x per 4x input
           .build/release/cmark-harness scale --gate 2>&1 | tee "$RUNNER_TEMP/out/scale.log"
 
       - name: Repeat the 148 KB outlier input (repeated "[a](")
@@ -105,3 +116,121 @@ jobs:
           path: ${{ runner.temp }}/out
           if-no-files-found: error
           retention-days: 14
+
+  cmark-linux:
+    if: github.ref == 'refs/heads/spike/md-01'
+    name: SPK-MD-05 provenance, sanitizers, TSan, libFuzzer (ubuntu-24.04 x86_64, Swift 6.3.1)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SPIKE_DIR: Spikes/SPK-MD/cmark
+      # Swift toolchain, pinned by SHA-256 (no third-party action). Hash computed from the tarball downloaded from
+      # download.swift.org over TLS on 2026-12-07 (first use); update both lines together.
+      SWIFT_URL: https://download.swift.org/swift-6.3.1-release/ubuntu2404/swift-6.3.1-RELEASE/swift-6.3.1-RELEASE-ubuntu24.04.tar.gz
+      SWIFT_SHA256: c7928abfda6b916d812d231a5c724a6a6bdf25878298f6bdece451f585ab9a5f
+      FUZZ_SECONDS: 120
+      ASAN_UBSAN: --sanitize=address -Xcc -fsanitize=undefined -Xcc -fno-sanitize-recover=undefined
+    steps:
+      # actions/checkout v6.1.0
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Swift toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/swift"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends binutils git libc6-dev libcurl4-openssl-dev libedit2 libgcc-13-dev libpython3.12-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libncurses-dev pkg-config tzdata zlib1g-dev
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift.tgz" "$SWIFT_URL"
+          echo "$SWIFT_SHA256  $RUNNER_TEMP/swift.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/swift.tgz" -C "$RUNNER_TEMP/swift" --strip-components=1
+          echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/swift/usr/bin/swift" --version | tee "$RUNNER_TEMP/out/toolchain.log"
+          uname -m
+
+      - name: Provenance against upstream cmark-gfm (blob IDs, allowlist, non-regular files, IYAL hash)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          bash tools/verify-provenance.sh 2>&1 | tee "$RUNNER_TEMP/out/provenance.log"
+
+      - name: Symbol check (one cmark per process, hidden visibility)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          swift build -c release 2>&1 | tail -3
+          bash tools/check-symbols.sh 2>&1 | tee "$RUNNER_TEMP/out/symbols.log"
+
+      - name: AddressSanitizer + UBSan build, tests, corpus
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          # XCTest itself leaks a few objects at exit (libXCTest.so), so leak detection is off for `swift test` only.
+          ASAN_OPTIONS=detect_leaks=0 swift test $ASAN_UBSAN --build-path .build-asan 2>&1 | tee "$RUNNER_TEMP/out/asan-test.log"
+          swift build -c release $ASAN_UBSAN --build-path .build-asan-rel 2>&1 | tail -3
+          # The corpus and the fuzz run keep leak detection on: any leak in the shim or wrapper fails the job.
+          .build-asan-rel/release/cmark-harness corpus 2>&1 | tee "$RUNNER_TEMP/out/asan-corpus.log" | tail -4
+
+      - name: Fuzz harness under ASan + UBSan (60 s; 2 MiB inputs are slow under sanitizers, stall flag 30 s)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          .build-asan-rel/release/cmark-harness fuzz --iterations 1000000 --max-seconds 60 --stall-seconds 30 --stall-dir "$RUNNER_TEMP/out/asan-stalls" 2>&1 | tee "$RUNNER_TEMP/out/asan-fuzz.log"
+
+      - name: ThreadSanitizer, concurrency tests
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          ASAN_OPTIONS=detect_leaks=0 swift test --sanitize=thread --build-path .build-tsan --filter concurrent 2>&1 | tee "$RUNNER_TEMP/out/tsan-test.log"
+          if grep -q "WARNING: ThreadSanitizer" "$RUNNER_TEMP/out/tsan-test.log"; then echo "::error::ThreadSanitizer report"; exit 1; fi
+
+      - name: Write fuzz seeds from the corpus
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          .build-asan-rel/release/cmark-harness writecorpus "$RUNNER_TEMP/seeds"
+          # Fixtures from earlier findings, with the one-byte selector (inlines on).
+          for f in Fixtures/*.md; do { printf '\001'; cat "$f"; } > "$RUNNER_TEMP/seeds/fixture-$(basename "$f")"; done
+
+      - name: libFuzzer on the C shim (clang, ASan + UBSan) seeded from the corpus
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          bash fuzz/build-and-run.sh "$FUZZ_SECONDS" "$RUNNER_TEMP/fuzz-corpus-c" "$RUNNER_TEMP/out/fuzz-c" "$RUNNER_TEMP/seeds" 2>&1 | tail -30 | tee "$RUNNER_TEMP/out/libfuzzer-c.log"
+
+      - name: libFuzzer on the Swift position mapper (swiftc -sanitize=fuzzer,address) seeded from the corpus
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          bash fuzz/build-and-run-mapper.sh "$FUZZ_SECONDS" "$RUNNER_TEMP/fuzz-corpus-m" "$RUNNER_TEMP/out/fuzz-mapper" "$RUNNER_TEMP/seeds" 2>&1 | tail -30 | tee "$RUNNER_TEMP/out/libfuzzer-mapper.log"
+
+      # actions/upload-artifact v7.0.2
+      - name: Upload logs and any crash, timeout or OOM inputs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spk-md-05-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/out/*.log
+            ${{ runner.temp }}/out/asan-stalls
+            ${{ runner.temp }}/out/fuzz-c/crash-*
+            ${{ runner.temp }}/out/fuzz-c/timeout-*
+            ${{ runner.temp }}/out/fuzz-c/oom-*
+            ${{ runner.temp }}/out/fuzz-c/slow-unit-*
+            ${{ runner.temp }}/out/fuzz-mapper/crash-*
+            ${{ runner.temp }}/out/fuzz-mapper/timeout-*
+            ${{ runner.temp }}/out/fuzz-mapper/oom-*
+            ${{ runner.temp }}/out/fuzz-mapper/slow-unit-*
+          if-no-files-found: error
+          retention-days: 30

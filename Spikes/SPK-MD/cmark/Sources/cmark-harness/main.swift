@@ -2,7 +2,7 @@ import Foundation
 import CmarkGFMWrapper
 
 // cmark-harness corpus [--seed N] [-v]
-// cmark-harness fuzz   [--seed N] [--iterations N] [--max-seconds S] [--stall-dir DIR]
+// cmark-harness fuzz   [--seed N] [--iterations N] [--max-seconds S] [--stall-dir DIR] [--stall-seconds S]
 // cmark-harness bench  [--seed N] [--bytes N] [--runs N]
 // Exit code 0 = all checks passed, 1 = a check failed, 3 = hard stall.
 
@@ -26,7 +26,8 @@ case "corpus":
     exit(rep.failed.isEmpty ? 0 : 1)
 case "fuzz":
     let rep = runFuzz(seed: seed, iterations: Int(opt("--iterations", "20000")) ?? 20000,
-                      maxSeconds: Double(opt("--max-seconds", "120")) ?? 120, stallDir: args.contains("--stall-dir") ? opt("--stall-dir", "") : nil)
+                      maxSeconds: Double(opt("--max-seconds", "120")) ?? 120, stallDir: args.contains("--stall-dir") ? opt("--stall-dir", "") : nil,
+                      stallSeconds: Double(opt("--stall-seconds", "2")) ?? 2)
     print("fuzz: seed \(seed) iterations \(rep.iterations) ok \(rep.ok) tooDeep \(rep.tooDeep) tooLarge \(rep.tooLarge) otherErrors \(rep.otherErrors)")
     print("fuzz: badPositions \(rep.badPositions) nondeterministic \(rep.nondeterministic) stalls(>2s) \(rep.stalls) maxParse \(String(format: "%.1f", rep.maxMillis)) ms maxInput \(rep.maxInput) bytes")
     print("fuzz: nodes with position 0:0 (known upstream deviation): \(rep.zeroPositionNodes); inline nodes with negative column (known): \(rep.negativeInlineColumns)")
@@ -65,6 +66,15 @@ case "writegen":
         if let i = Int(args[0]) { FileManager.default.createFile(atPath: args[1], contents: Data(generatedDoc(index: i, seed: seed).bytes)) }
         else if let d = buildCorpus(seed: seed).first(where: { $0.name == args[0] }) { FileManager.default.createFile(atPath: args[1], contents: Data(d.bytes)) }
     }
+case "writecorpus":
+    // cmark-harness writecorpus DIR: writes every corpus document (and the Fixtures) to DIR as seed inputs for the fuzzers.
+    // Each file is prefixed with one selector byte (include_inlines) because fuzz/fuzz_parse.c reads it.
+    guard let dir = args.first else { print("usage: writecorpus DIR"); exit(2) }
+    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+    for (i, d) in buildCorpus(seed: seed).enumerated() {
+        for sel in [UInt8(0), 1] { FileManager.default.createFile(atPath: "\(dir)/c\(i)-\(sel)", contents: Data([sel] + d.bytes)) }
+    }
+    print("writecorpus: seeds written to \(dir)")
 case "dump":
     // cmark-harness dump PATH [--inlines]: raw cmark nodes next to the mapped spans.
     guard let path = args.first, let data = FileManager.default.contents(atPath: path) else { print("usage: dump PATH"); exit(2) }
