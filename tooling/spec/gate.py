@@ -170,34 +170,84 @@ def run_bounded(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int
         return None, out or "", err or ""
 
 
-def decision_log_accepted(root: Path) -> set[str] | None:
+_WITHDRAW = r"(?i)\b(?:superseded|supersedes|revoked|rejected|withdrawn|retracted|replaced|cancell?ed|void|obsolete|reverted)\b"
+# Closed rule (round 3): ACCEPTED, optionally WITH CONDITIONS, optionally ONE parenthesised note, optionally
+# ", provisional", then either the end of the cell, "as confirmed existing requirement", or a separator
+# (em/en dash, ";", ":", " - ") followed by free text. Anything else (e.g. "ACCEPTED?") is not accepted.
+_STATUS_RE = re.compile(r"ACCEPTED(?: WITH CONDITIONS)?(?: \((?P<note>[^()]*)\))?(?:, provisional)?"
+                        r"(?P<tail>\s*(?:$|(?:—|–|;|:|-)\s.*|as confirmed existing requirement\s*))\Z", re.S)
+
+
+def _status_accepted(cell: str) -> bool:
+    """True when the Status cell is ACCEPTED in one of the closed forms the log uses (see _STATUS_RE) and neither
+    the parenthesised note nor the trailing text holds a withdrawing word (superseded, revoked, rejected,
+    withdrawn, replaced, ...). Free text such as "no Xcode 27-only features" does not withdraw anything."""
+    c = re.sub(r"[*_`]", "", cell).strip()
+    m = _STATUS_RE.match(c)
+    if not m:
+        return False
+    note = m.group("note") or ""
+    return not (_re_search(note) or _re_search(m.group("tail"))
+                or re.search(r"(?i)\b(?:not|no|pending|proposed|draft|expired|deprecated)\b|\?", note))
+
+
+def _re_search(t: str | None) -> bool:
+    return bool(t) and re.search(_WITHDRAW, t) is not None
+
+
+def decision_log_accepted(root: Path, text: str | None = None) -> set[str] | None:
     """IDs whose Status column in project/DECISION_LOG.md says ACCEPTED. None if the log is absent.
 
-    The Status column is found from the header row of each table (a cell named Status); a row counts only
-    when that exact cell is ACCEPTED (word ACCEPTED in another cell, such as the title, never counts).
-    A table without a Status header counts nothing.
+    `text` is the log content (the gate passes the file AT THE BASE, so a branch cannot edit its own
+    approval; N5). Without it the working-tree file is read.
+
+    The Status column is found from the header row of each table (a cell named Status) and is forgotten at
+    the end of the table. A row counts only when that cell matches the closed ACCEPTED form
+    (see _status_accepted; "ACCEPTED? no, REJECTED" and "ACCEPTED (superseded ...)" do not count).
+    Known limit: an ID must end in a digit, so rows such as D10-RES, D-07b and D-09(a) never match (old behaviour;
+    nothing in spec/decisions.toml refers to them).
+    Rows inside code blocks and HTML comments are ignored. The LAST row for an ID wins (the log records
+    AWAITING first and ACCEPTED later, and a later "superseded" row cancels an acceptance).
     """
-    log = root / "project" / "DECISION_LOG.md"
-    if not log.is_file():
-        return None
-    out = set()
+    if text is None:
+        log = root / "project" / "DECISION_LOG.md"
+        if not log.is_file():
+            return None
+        text = log.read_text(encoding="utf-8", errors="replace")
+    text = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
+    rows: dict[str, list[bool]] = {}
     status_col = None
-    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-        if not line.lstrip().startswith("|") or re.fullmatch(r"[-:| ]+", line.strip()):
+    prev_low: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if re.match(r"\s*(```|~~~)", line):
+            in_fence = not in_fence
+            status_col, prev_low = None, []
+            continue
+        if in_fence:
+            continue
+        if not line.strip():
+            continue  # a blank line inside a table does not end it (the next heading or text does)
+        if not line.lstrip().startswith("|"):
+            status_col, prev_low = None, []  # the table ended
+            continue
+        if re.fullmatch(r"[-:| ]+", line.strip()):
+            # separator row: the row before it is the header of a NEW table; forget the old Status column
+            status_col = prev_low.index("status") if "status" in prev_low else None
             continue
         # a pipe inside a code span (`a|b`) or an escaped pipe (\\|) is not a cell separator
         flat = re.sub(r"`[^`]*`", lambda m: m.group(0).replace("|", "\x00"), line.strip()).replace("\\|", "\x00")
         cells = [c.strip() for c in flat.strip("|").split("|")]
         low = [re.sub(r"[*_` ]", "", c).lower() for c in cells]
-        if low[0] == "id":  # header row of a new table
-            status_col = low.index("status") if "status" in low else None
+        prev_low = low
+        if low[0] == "id":  # header row (the separator row after it sets the column)
             continue
         m = re.match(r"^[*_` ]*([A-Z][A-Z0-9-]*[0-9])[*_` ]*$", cells[0])
-        if m and status_col is not None and status_col < len(cells) \
-                and re.match(r"(?i)[*_` ]*ACCEPTED\b", cells[status_col]) \
-                and not re.match(r"(?i)[*_` ]*ACCEPTED\s+(?:BY\s+)?NOT\b", cells[status_col]):
-            out.add(m.group(1))
-    return out
+        if m and status_col is not None and status_col < len(cells):
+            rows.setdefault(m.group(1), []).append(_status_accepted(cells[status_col]))
+        elif m:
+            rows.setdefault(m.group(1), []).append(False)
+    return {i for i, v in rows.items() if v and v[-1]}
 
 
 def nested_token_valid() -> bool:
@@ -509,7 +559,15 @@ class Run:
                 self.result("decisions-introduced", "spec", "PASS",
                             evidence=[f"spec/decisions.toml is new versus {base_ref}: protected path, "
                                       "human review required"])
-        log = decision_log_accepted(self.root)
+        # N5: the log is read AT THE BASE (a branch cannot edit its own approval). If decisions.toml exists at the
+        # base the log must exist there too; otherwise nothing is accepted (fail closed).
+        if base_ref and base_has:
+            raw = self.git.show_bytes(base_ref, "project/DECISION_LOG.md")
+            if raw is None:
+                return set()
+            log = decision_log_accepted(self.root, raw.decode("utf-8", errors="replace"))
+        else:
+            log = decision_log_accepted(self.root)
         if log is not None:
             acc &= log
         return acc
@@ -606,6 +664,7 @@ class Run:
                            for e in tree.split(b"\0") if e.startswith(b"160000 ") and b"\t" in e})
         paths = sorted({p for p in all_paths if xcode_checks.is_xcode_file(p)})
         files: dict = {}
+        deleted_wt: set = set()
         for p in paths:
             if is_push:
                 files[p] = self.git.show_bytes(head_ref, p)
@@ -614,7 +673,8 @@ class Run:
             else:
                 fp = self.repo / p
                 if not fp.is_file() and not fp.is_symlink():
-                    continue  # tracked but deleted in the working tree
+                    deleted_wt.add(p)  # tracked but deleted in the working tree
+                    continue
                 try:
                     files[p] = fp.read_bytes()
                 except OSError:
@@ -634,7 +694,15 @@ class Run:
         if base_ok:
             base_files = {p: self.git.show_bytes(base_ref, p) for p in files}
             base_cat = catalog.load_catalog_at_ref(self.repo, base_ref, self.git)
-        found = xcode_checks.scan(files, base_files, all_paths, gitlinks)
+        # Files at the base that are gone at head (deleted or moved): deleting a lock file, test plan or
+        # entitlements file is a change (Vignesh 6).
+        deleted = set()
+        if base_ok:
+            base_paths = set(self.git.paths("ls-tree", "-r", "--name-only", base_ref))
+            path_set = set(all_paths)
+            deleted = {p for p in base_paths if xcode_checks.is_xcode_file(p) and p not in path_set}
+            deleted |= {p for p in deleted_wt}
+        found = xcode_checks.scan(files, base_files, all_paths, gitlinks, deleted)
         cat = None
         if found:
             try:
@@ -645,7 +713,7 @@ class Run:
         failed, approved = [], []
         accepted = getattr(self, "accepted", None)
         if accepted is None and found:
-            accepted = self._accepted_decisions(cat, base_cat, None) if cat is not None else set()
+            accepted = self._accepted_decisions(cat, base_cat, base_ref if base_ok else None) if cat is not None else set()
         for f in found:
             aid = None if f.code == "S-XC-000" else validate.xcode_approved(cat, base_cat, f.code, f.file, f.shas, accepted=accepted, state=f.state)
             if aid:
@@ -653,6 +721,13 @@ class Run:
             else:
                 failed.append(f)
                 self.finding("static", f.code, f.message, f.file)
+                if f.code != "S-XC-000" and f.shas:
+                    # Print the exact approval line unredacted (a hash is not a secret, and a secret filter
+                    # must not hide what the owner has to copy).
+                    safe = "".join(ch if ch.isprintable() else "?" for ch in f.file)
+                    print(f"  approval line: type=xcode_setting code={f.code} file={safe} sha256={f.shas[0]}"
+                          f"{' (state approval: stays valid while the setting is unchanged)' if f.state else ''}",
+                          file=sys.stderr)
         self.result("S-XC", "static", "FAIL" if failed else "PASS",
                     evidence=[f"checked {len(files)} Xcode file(s) against {base_ref or 'no base'}"] + approved)
         return bool(failed)
@@ -921,6 +996,9 @@ class Run:
                 outcomes = self._xcresult_outcomes()
                 mine = [(n, k) for n, k in outcomes if any(xcresult.matches(c, n) for c in cases)] if cases else []
                 status, log, outcomes = classify_outcomes(mine), f"{len(mine)} matching xcresult test case(s)", mine
+                if cases and not mine:
+                    # None of the catalogued cases is in the xcresult: a missing case, not a skipped test.
+                    status = "FAIL"
             else:
                 self.result(tid, stage, "NOT_RUN", [tid], [f"no runner for framework {fw!r} in {self.env['profile']}"])
                 if required:
@@ -1000,7 +1078,7 @@ class Run:
             if not hasattr(self, "accepted"):
                 ref = self.args.base or ("HEAD" if self.git.head() else None)
                 base_cat = catalog.load_catalog_at_ref(self.repo, ref, self.git) if ref else None
-                self.accepted = self._accepted_decisions(self._cat, base_cat, None)
+                self.accepted = self._accepted_decisions(self._cat, base_cat, ref)
             if boot.get("zero_tests_allowed") is True and base_boot.get("zero_tests_allowed") is True and \
                     str(boot.get("decision_ref")) in self.accepted:
                 self.result("unit", "unit", "WAIVED",

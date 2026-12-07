@@ -81,9 +81,41 @@ WATCH_CHANGE = {
 BASE_CONFIG_KEY = "baseConfigurationReference"  # an attribute of XCBuildConfiguration, not a build setting
 # Flag settings are change-detected only when they carry compiler/linker plugin options.
 FLAG_KEYS = ("OTHER_SWIFT_FLAGS", "OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS", "OTHER_LDFLAGS")
-FLAG_DANGEROUS = ("-load-plugin", "-xfrontend", "-fplugin", "-xclang", "-fpass-plugin", "-plugin-path", "-plugin")
+FLAG_DANGEROUS = ("-load-plugin", "-xfrontend", "-fplugin", "-xclang", "-fpass-plugin", "-plugin-path", "-plugin",
+                  "-fuse-ld", "--ld-path", "-tools-directory")
+_FLAG_B = re.compile(r"(?:^|[\s\"'=,;])-B")  # -B<dir>: compiler search path for tools (case-sensitive)
+ALLOWED_VARS = ("inherited", "SRCROOT", "PROJECT_DIR")  # the only $(...) references allowed in watched values
+_VAR_REF = re.compile(r"\$[({]\s*([^)}]*)")
+# Characters that end a line for some readers but not for others: rejected in pbxproj and xcconfig files
+# (a lone CR, VT, FF, NEL, U+2028, U+2029), so the gate and Apple cannot disagree on where a comment ends.
+_LINE_ODD = re.compile("\r(?!\n)|[\v\f\x85\u2028\u2029]")
 PKG_ISAS = ("XCRemoteSwiftPackageReference", "XCLocalSwiftPackageReference", "XCSwiftPackageProductDependency")
 MAX_DEPTH = 200
+
+
+def dangerous_flag(val: str) -> bool:
+    low = val.lower()
+    return any(t in low for t in FLAG_DANGEROUS) or bool(_FLAG_B.search(val))
+
+
+def foreign_vars(val: str) -> list[str]:
+    """Variable references in a value other than the allowed ones."""
+    return [m.group(1).strip() for m in _VAR_REF.finditer(val) if m.group(1).strip() not in ALLOWED_VARS]
+
+
+def is_flag_or_watched(base_key: str) -> bool:
+    return base_key in WATCH_CHANGE or base_key in FLAG_KEYS
+
+
+def ent_path_problem(val: str) -> str | None:
+    """CODE_SIGN_ENTITLEMENTS must be a repo-relative .entitlements path the gate can scan."""
+    if not val.lower().endswith(".entitlements"):
+        return "must end in .entitlements"
+    if val.startswith(("/", "~")) or ".." in val.replace("\\", "/").split("/"):
+        return "must be a path inside the repository (no absolute path, no '..')"
+    if foreign_vars(val):
+        return "may only use $(SRCROOT) or $(PROJECT_DIR) as variables"
+    return None
 
 
 def is_xcode_file(path: str) -> bool:
@@ -142,8 +174,11 @@ class _Plist:
             if c in " \t\r\n":
                 self.i += 1
             elif s.startswith("//", self.i):
-                j = s.find("\n", self.i)
-                self.i = n if j < 0 else j + 1
+                # A // comment ends at LF or CR (Apple's reader ends it at either; lone CR is rejected earlier).
+                j = self.i
+                while j < n and s[j] not in "\r\n":
+                    j += 1
+                self.i = j
             elif s.startswith("/*", self.i):
                 j = s.find("*/", self.i + 2)
                 if j < 0:
@@ -268,6 +303,10 @@ def parse_pbxproj(raw: bytes) -> dict:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ParseError(f"not UTF-8: {exc}") from exc
+    m = _LINE_ODD.search(text)
+    if m:
+        raise ParseError(f"line-ending character U+{ord(m.group(0)):04X} that readers disagree on "
+                         f"(offset {m.start()}; only LF and CRLF are accepted)")
     try:
         root = _Plist(text).parse()
     except RecursionError as exc:
@@ -319,8 +358,12 @@ class Model:
                 if not isinstance(bs, dict):
                     raise ParseError(f"buildSettings of {oid} is not a dictionary")
                 self.cfg[oid] = (_s(o.get("name")), bs, o)
-        # scope of each configuration: ("project"|"target", name, productType or "")
-        self.scope: dict[str, tuple[str, str, str]] = {}
+        # scope of each configuration: ("project"|"target", name, productType or "", owner object id)
+        self.scope: dict[str, tuple[str, str, str, str]] = {}
+        self.native_no_type: set[str] = set()  # configs of a PBXNativeTarget that has no productType
+        self.problems: list[str] = []  # ambiguity: shared configurations or lists (S-XC-000)
+        list_owner: dict[str, list[str]] = {}
+        cfg_list: dict[str, list[str]] = {}
         self.owners: dict[str, list[str]] = {}
         self.project_cfg: dict[str, str] = {}  # config name -> HR value at project level
         for oid, o in self.objs.items():
@@ -329,15 +372,27 @@ class Model:
             if lid:
                 kind = "project" if isa == "PBXProject" else "target"
                 name = _s(o.get("name")) or oid
+                list_owner.setdefault(lid, []).append(oid)
                 for cid in self._config_ids(lid):
-                    self.scope[cid] = (kind, name, _s(o.get("productType")))
+                    cfg_list.setdefault(cid, []).append(lid)
+                    self.scope[cid] = (kind, name, _s(o.get("productType")), oid)
+                    if isa == "PBXNativeTarget" and not _s(o.get("productType")):
+                        self.native_no_type.add(cid)
             if isa.endswith("Target"):
                 for lst in ("buildPhases", "buildRules"):
                     ids = o.get(lst)
                     if isinstance(ids, list):
                         for i in ids:
                             self.owners.setdefault(_s(i), []).append(_s(o.get("name")) or oid)
-        for cid, (kind, _, _) in self.scope.items():
+        for lid, owners in sorted(list_owner.items()):
+            if len(owners) > 1:
+                self.problems.append(f"configuration list {lid} is used by more than one owner "
+                                     f"({', '.join(sorted(owners))})")
+        for cid, lists in sorted(cfg_list.items()):
+            if len(set(lists)) > 1:
+                self.problems.append(f"configuration {cid} is in more than one configuration list "
+                                     f"({', '.join(sorted(set(lists)))})")
+        for cid, (kind, _, _, _) in self.scope.items():
             if kind == "project" and cid in self.cfg:
                 name, bs, _o = self.cfg[cid]
                 if HR_KEY in bs:
@@ -351,8 +406,9 @@ class Model:
         return [_s(i) for i in ids] if isinstance(ids, list) else []
 
     def scope_text(self, cid: str) -> str:
-        kind, name, _ = self.scope.get(cid, ("orphan", cid, ""))
-        return f"{kind}:{name}"
+        """Scope used in messages and in every approval hash: kind, name, owner object id and product type."""
+        kind, name, ptype, owner = self.scope.get(cid, ("orphan", cid, "", ""))
+        return f"{kind}:{name}:{owner}:{ptype}"
 
     def base_config_ref(self, cid: str) -> str:
         ref = _s(self.cfg[cid][2].get("baseConfigurationReference"))
@@ -360,6 +416,18 @@ class Model:
             return ""
         fr = self.objs.get(ref, {})
         return _s(fr.get("path")) or ref
+
+    def link_records(self) -> dict[str, tuple[str, str]]:
+        """Facts that decide which settings apply to which target: object id -> (label, digest). A change to
+        a target's productType or buildConfigurationList can move an approved exception onto another target."""
+        out = {}
+        for oid, o in sorted(self.objs.items()):
+            isa = _s(o.get("isa"))
+            if isa.endswith("Target") or isa == "PBXProject":
+                facts = {"productType": _s(o.get("productType")),
+                         "buildConfigurationList": _s(o.get("buildConfigurationList"))}
+                out[oid] = (f"{_s(o.get('name')) or oid}: {_canon(facts)}", H("S-XC-003", "link", oid, _canon(facts)))
+        return out
 
     def build_records(self) -> dict[str, tuple[str, str]]:
         """Build-time code objects: oid -> (kind, digest). The digest covers the whole object, its id and
@@ -390,7 +458,7 @@ class Model:
                 b = _base_key(k)
                 if b in WATCH_CHANGE:
                     d[k] = _val(v)
-                elif b in FLAG_KEYS and any(t in _val(v).lower() for t in FLAG_DANGEROUS):
+                elif dangerous_flag(_val(v)):  # any setting, so a flag cannot be moved into a variable
                     d[k] = _val(v)
             ref = self.base_config_ref(cid)
             if ref:
@@ -431,6 +499,29 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding
             base_model = Model(parse_pbxproj(base_raw))
         except ParseError:
             base_model = None  # unparseable or absent base counts as "nothing was there"
+    # 0. ambiguity that cannot be approved (fail closed)
+    for msg in model.problems:
+        out.append(XFinding("S-XC-000", path, f"{path}: {msg} (a configuration must belong to exactly one owner)"))
+    for cid, (name, bs, _o) in sorted(model.cfg.items()):
+        for k, v in bs.items():
+            b = _base_key(k)
+            fv = foreign_vars(_val(v)) if is_flag_or_watched(b) else []
+            if fv:
+                out.append(XFinding("S-XC-000", path, f"{path}: setting {k} in configuration {name!r} ({cid}) refers "
+                                                      f"to variable(s) {', '.join(sorted(set(fv)))}; only "
+                                                      "$(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed in "
+                                                      "watched settings (fail closed)"))
+        ref = model.base_config_ref(cid)
+        if ref and not ref.lower().endswith(".xcconfig"):
+            out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
+                                                  f"({cid}) must be a .xcconfig file the gate can scan: {ref}"))
+    # 0b. which target a configuration list and product type belong to: a change needs approval
+    base_link = base_model.link_records() if base_model else {}
+    for oid, (label, digest) in model.link_records().items():
+        if oid in base_link and base_link[oid][1] != digest:
+            out.append(XFinding("S-XC-003", path, _msg(
+                "S-XC-003", path, f"changed product type or configuration list of {label} (was {base_link[oid][0]})",
+                digest), [digest]))
     # 1. build-time code objects: new or changed (per object, including owners)
     base_rec = base_model.build_records() if base_model else {}
     for oid, (kind, digest) in model.build_records().items():
@@ -464,10 +555,12 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding
                     "S-XC-003", path, f"hardened runtime is not YES in {model.scope_text(cid)} configuration "
                                       f"{name!r} ({cid}): {ln}", digest), [digest], state=True))
     for cid, (name, bs, _o) in sorted(model.cfg.items()):
-        kind, tname, ptype = model.scope.get(cid, ("orphan", cid, ""))
+        kind, tname, ptype, _owner = model.scope.get(cid, ("orphan", cid, "", ""))
         if kind != "target" or cid in flagged:
             continue
         need = _exec_type(ptype)
+        if cid in model.native_no_type:
+            need = None  # a native target without a product type cannot be classified (fail closed)
         if need is False:
             continue
         v = bs.get(HR_KEY)
@@ -501,8 +594,8 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding
                 out.append(XFinding("S-XC-004", path, _msg(
                     "S-XC-004", path, f"weakening entitlement setting in {model.scope_text(cid)} configuration "
                                       f"{name!r} ({cid}): {ln}", digest), [digest], state=True))
-            if b == ENT_FILE_KEY and not val.lower().endswith(".entitlements"):
-                out.append(XFinding("S-XC-000", path, f"{path}: {ENT_FILE_KEY} must end in .entitlements so the "
+            if b == ENT_FILE_KEY and ent_path_problem(val):
+                out.append(XFinding("S-XC-000", path, f"{path}: {ENT_FILE_KEY} {ent_path_problem(val)} so the "
                                                       f"gate can scan it (configuration {name!r} {cid}): {val}"))
     return out
 
@@ -617,7 +710,7 @@ def _ent_dict(raw: bytes) -> dict:
 
 def _ent_bad(k: str, v) -> bool:
     if k == ENT_SANDBOX:
-        return v is False
+        return v is not True  # false, a string, a number: anything but true is not a sandbox
     if k in ENT_BAD:
         return v is not False
     return k.startswith(ENT_BAD_PREFIX)
@@ -655,12 +748,26 @@ _XCC_SETTING = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*((?:\[[^\]]*\]\s*)*)=
 _XCC_INCLUDE = re.compile(r"^\s*#include\??\s+\"([^\"]*)\"")
 
 
-def scan_xcconfig(path: str, raw: bytes) -> list[XFinding]:
-    """Any xcconfig that sets a watched key is a state finding: an xcconfig can override the project file."""
+def _xcc_includes(text: str) -> list[str]:
+    out = []
+    for l in text.splitlines():
+        part = l.split("//", 1)[0].strip()
+        if part.startswith("#"):
+            out.append(" ".join(part.split()))
+    return out
+
+
+def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[XFinding]:
+    """Any xcconfig that sets a watched key is a state finding: an xcconfig can override the project file.
+    A new, changed or removed #include line is a change finding (it can pull in another file's settings)."""
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         return [XFinding("S-XC-000", path, f"{path}: cannot read xcconfig: not UTF-8: {exc}")]
+    m0 = _LINE_ODD.search(text)
+    if m0:
+        return [XFinding("S-XC-000", path, f"{path}: line-ending character U+{ord(m0.group(0)):04X} that readers "
+                                           "disagree on (only LF and CRLF are accepted)")]
     out = []
     for n, l in enumerate(text.splitlines(), 1):
         part = l.split("//", 1)[0]
@@ -672,19 +779,30 @@ def scan_xcconfig(path: str, raw: bytes) -> list[XFinding]:
             if inc is None or inc.startswith("/") or ".." in inc.split("/") or "$" in inc or "<" in inc:
                 out.append(XFinding("S-XC-000", path, f"{path}:{n}: xcconfig include cannot be resolved inside the "
                                                       "repository (fail closed)"))
+            elif not inc.lower().endswith(".xcconfig"):
+                out.append(XFinding("S-XC-000", path, f"{path}:{n}: xcconfig include must be a .xcconfig file the "
+                                                      "gate can scan (fail closed)"))
             continue
         m = _XCC_SETTING.match(part)
         if not m:
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: cannot parse xcconfig line (fail closed)"))
             continue
         key, cond, val = m.group(1), m.group(2), m.group(3)
+        if is_flag_or_watched(key) and foreign_vars(val):
+            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} refers to variable(s) "
+                                                  f"{', '.join(sorted(set(foreign_vars(val))))}; only $(inherited), "
+                                                  "$(SRCROOT) and $(PROJECT_DIR) are allowed (fail closed)"))
+            continue
+        if key == ENT_FILE_KEY and ent_path_problem(val.strip('"')):
+            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {ENT_FILE_KEY} {ent_path_problem(val.strip(chr(34)))}"))
+            continue
         if key == HR_KEY:
             code = "S-XC-003"
         elif key in WATCH_CHANGE:
             code = WATCH_CHANGE[key]
         elif key.startswith("RUNTIME_EXCEPTION_") or key == "ENABLE_APP_SANDBOX":
             code = "S-XC-004"
-        elif key in FLAG_KEYS and any(t in val.lower() for t in FLAG_DANGEROUS):
+        elif dangerous_flag(val):  # any key: a flag can be moved into a variable
             code = "S-XC-001"
         else:
             continue
@@ -692,6 +810,21 @@ def scan_xcconfig(path: str, raw: bytes) -> list[XFinding]:
         digest = H(code, path, ln)
         out.append(XFinding(code, path, _msg(code, path, f"xcconfig sets a watched setting (line {n}): {ln}",
                                              digest), [digest], state=True))
+    # include lines: any new, changed or removed line needs approval (change finding)
+    base_inc: list[str] = []
+    if base_raw is not None:
+        try:
+            base_inc = _xcc_includes(base_raw.decode("utf-8-sig"))
+        except UnicodeDecodeError:
+            base_inc = []
+    head_inc = _xcc_includes(text)
+    added = sorted(set(head_inc) - set(base_inc))
+    removed = sorted(set(base_inc) - set(head_inc))
+    if added or removed:
+        digest = H("S-XC-003", path, "include", *["+" + x for x in added], *["-" + x for x in removed])
+        out.append(XFinding("S-XC-003", path, _msg(
+            "S-XC-003", path, "new, changed or removed xcconfig directive line(s): "
+                              + " ".join(["+" + x for x in added] + ["-" + x for x in removed]), digest), [digest]))
     return out
 
 
@@ -706,7 +839,8 @@ def scan_xcconfig(path: str, raw: bytes) -> list[XFinding]:
 #   * Plain target / source / path / resource list edits pass.
 PKG_RISK_IDENTS = frozenset({
     "package", "plugin", "plugins", "macro", "binaryTarget", "unsafeFlags", "linkerSettings", "linkedLibrary",
-    "linkedFramework", "buildTool", "command", "prebuildCommand", "buildCommand", "pluginUsage"})
+    "linkedFramework", "buildTool", "command", "prebuildCommand", "buildCommand", "pluginUsage",
+    "pkgConfig", "headerSearchPath"})
 PKG_VOCAB = frozenset({
     "import", "PackageDescription", "Package", "name", "defaultLocalization", "platforms", "pkgConfig",
     "providers", "products", "dependencies", "targets", "swiftLanguageVersions", "swiftLanguageModes",
@@ -737,15 +871,19 @@ def _pkg_tokens(raw: bytes) -> list[tuple[str, str]]:
         t = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise Unclassifiable(f"not UTF-8: {exc}")
+    if re.search(r"\r(?!\n)", t):
+        raise Unclassifiable("a carriage return that is not part of CRLF (readers disagree on line ends)")
     out: list[tuple[str, str]] = []
     i, n = 0, len(t)
     while i < n:
         c = t[i]
-        if c.isspace():
+        if c in " \t\n\r\v\f":
             i += 1
         elif t.startswith("//", i):
-            j = t.find("\n", i)
-            i = n if j < 0 else j
+            j = i
+            while j < n and t[j] not in "\r\n":  # Swift ends a // comment at CR as well as LF
+                j += 1
+            i = j
         elif t.startswith("/*", i):
             depth, i = 1, i + 2
             while depth:
@@ -791,6 +929,12 @@ def _pkg_tokens(raw: bytes) -> list[tuple[str, str]]:
                 raise Unclassifiable("unterminated backtick identifier")
             out.append(("ident", t[i:j + 1]))
             i = j + 1
+        elif c == "/" or (c == "#" and re.match(r"#+/", t[i:])):
+            # Division, regex literals (`/x/`, `#/x/#`): a manifest needs none, and a regex literal can hide
+            # code from this lexer (Swift 6 tools). Fail closed.
+            raise Unclassifiable("a '/' outside strings and comments (regex literal or operator)")
+        elif ord(c) > 127:
+            raise Unclassifiable("non-ASCII character outside strings and comments")
         elif c == "#":
             m = _PKG_IDENT.match(t, i + 1)
             out.append(("ident", "#" + (m.group(0) if m else "")))
@@ -881,10 +1025,13 @@ def _pkg_profile(raw: bytes | None) -> tuple[dict[str, int], dict[str, int]]:
         elif kind == "str":
             body = text.strip("#")
             body = body[1:] if not body.startswith('"""') else body[3:]
-            if body.startswith("-") or "\\(" in text or "-Xlinker" in text:
+            if body.startswith("-") or re.search(r"\\#*\(", text) or "-Xlinker" in text:
                 add(regions, "string:" + text)
         i += 1
     return regions, unknown
+
+
+_TOOLS_VER = re.compile(r"\A\s*//\s*swift-tools-version\s*:?\s*([^\r\n]*)")
 
 
 def classify_manifest_change(raw: bytes, base_raw: bytes | None) -> list[str]:
@@ -892,6 +1039,8 @@ def classify_manifest_change(raw: bytes, base_raw: bytes | None) -> list[str]:
     try:
         head_r, head_u = _pkg_profile(raw)
         base_r, base_u = _pkg_profile(base_raw)
+        head_t = _pkg_tokens(raw)
+        base_t = _pkg_tokens(base_raw) if base_raw is not None else []
     except Unclassifiable as exc:
         return [f"manifest cannot be classified safely ({exc})"]
     reasons = []
@@ -901,6 +1050,13 @@ def classify_manifest_change(raw: bytes, base_raw: bytes | None) -> list[str]:
     for ident in sorted(head_u):
         if head_u[ident] > base_u.get(ident, 0):
             reasons.append(f"construct outside the simple manifest vocabulary added: {ident}")
+    if (head_u or base_u) and head_t != base_t:
+        # Such a manifest cannot be classified, so any change to its code (comments ignored) is reviewed.
+        reasons.append("manifest holds constructs outside the simple vocabulary and its code changed")
+    tv = lambda b: (_TOOLS_VER.match(b.decode("utf-8-sig", errors="replace")) or [None, ""])[1].strip() \
+        if b is not None else ""
+    if base_raw is not None and tv(raw) != tv(base_raw):
+        reasons.append("swift-tools-version line changed")
     return reasons
 
 
@@ -941,11 +1097,28 @@ def path_findings(all_paths, gitlinks=()) -> list[XFinding]:
     return out
 
 
+def deleted_findings(deleted) -> list[XFinding]:
+    """Deleting Package.resolved, a test plan or an entitlements file is a change: SwiftPM would resolve fresh
+    versions, and the app would lose or move its entitlements."""
+    out = []
+    for path in sorted(deleted):
+        low = path.rsplit("/", 1)[-1].lower()
+        if low == "package.resolved" or low.endswith(".xctestplan"):
+            code = "S-XC-001"
+        elif low.endswith(".entitlements"):
+            code = "S-XC-004"
+        else:
+            continue
+        digest = H(code, path, "deleted")
+        out.append(XFinding(code, path, _msg(code, path, "file deleted (or moved away)", digest), [digest]))
+    return out
+
+
 def scan(files: dict[str, bytes | None], base_files: dict[str, bytes | None],
-         all_paths=(), gitlinks=()) -> list[XFinding]:
+         all_paths=(), gitlinks=(), deleted=()) -> list[XFinding]:
     """files: head content per path (None = unreadable, fail closed). base_files: content at the base.
     all_paths: every tracked path (for the case-collision check); gitlinks: submodule paths."""
-    out: list[XFinding] = path_findings(all_paths, gitlinks)
+    out: list[XFinding] = path_findings(all_paths, gitlinks) + deleted_findings(deleted)
     for path in sorted(files):
         raw = files[path]
         low = path.rsplit("/", 1)[-1].lower()
@@ -958,7 +1131,7 @@ def scan(files: dict[str, bytes | None], base_files: dict[str, bytes | None],
         elif low.endswith(".entitlements"):
             out += scan_entitlements(path, raw, base_files.get(path))
         elif low.endswith(".xcconfig"):
-            out += scan_xcconfig(path, raw)
+            out += scan_xcconfig(path, raw, base_files.get(path))
         elif low.endswith(".xctestplan") or low in XCODE_NAMES or low.startswith("package@swift-"):
             out += scan_content_change(path, raw, base_files.get(path))
     return out

@@ -111,6 +111,37 @@ or reject the file:
   entitlements also reject comments and duplicate keys in a dict. Scheme matching uses local element names
   (a default `xmlns` cannot hide an action).
 
+## Round 3 rules (re-review of a1af91d)
+
+- **Line ends.** A `//` comment in a pbxproj ends at LF or CR. A pbxproj or xcconfig that holds a lone CR, VT, FF,
+  NEL, U+2028 or U+2029 is S-XC-000 (only LF and CRLF are accepted), so the gate and Apple cannot disagree on
+  where a comment ends. Package manifests treat CR as a newline and fail closed on a lone CR.
+- **Watched settings and variables.** Every setting value is scanned for dangerous flags (`-load-plugin`,
+  `-Xfrontend`, `-fplugin`, `-Xclang`, `-fpass-plugin`, `-plugin-path`, `-fuse-ld`, `--ld-path`,
+  `-tools-directory`, `-B<dir>`), so a flag cannot be hidden in a variable. A watched key or flag key
+  (`WATCH_CHANGE`, `FLAG_KEYS`) whose value uses any `$(...)` other than `$(inherited)`, `$(SRCROOT)` or
+  `$(PROJECT_DIR)` is S-XC-000.
+- **Included files.** An xcconfig `#include` path and every `baseConfigurationReference` path must end in
+  `.xcconfig` (else S-XC-000). A new, changed or removed `#include` line is an S-XC-003 change finding.
+- **Which target an approval covers.** Every state-approval hash includes the owning object id and the product
+  type. A configuration list used by more than one owner, or a configuration in more than one list, is S-XC-000. A
+  changed `productType` or `buildConfigurationList` of a target or project is an S-XC-003 change finding. A
+  native target without a `productType` fails closed.
+- **Entitlements path.** `CODE_SIGN_ENTITLEMENTS` must be repo-relative (no absolute path, no `..`, only
+  `$(SRCROOT)`/`$(PROJECT_DIR)`). A non-boolean app-sandbox value counts as "not sandboxed". Deleting
+  `Package.resolved`, a test plan or an `.entitlements` file is a change finding.
+- **Package manifests.** Any `/` or `#/` outside strings and comments, and any non-ASCII outside strings and
+  comments, is "cannot be classified". When the base or head holds an identifier outside the vocabulary, any
+  change of the token stream (comments ignored) is a finding. A `swift-tools-version` change, `pkgConfig`,
+  `headerSearchPath` and raw-string interpolation `\#(` are risky. Not done (before main): tracking a risky
+  entry that moves from one target to another (regions are compared by text and count, not per target).
+- **Decision log.** The gate reads `project/DECISION_LOG.md` at the base (fail closed if it is missing while
+  `spec/decisions.toml` exists). If the branch deletes or edits the log, nothing changes: the base copy is the one read. A Status cell must match a closed form: ACCEPTED, optionally WITH CONDITIONS, optionally one parenthesised note, optionally ", provisional", then the end of the cell, "as confirmed existing requirement", or a dash/semicolon/colon followed by free text. A withdrawing word (superseded, revoked, rejected, withdrawn, replaced, ...) in the note or the free text, or a note holding not/no/pending/proposed/draft/expired, means not accepted; plain free text such as "no Xcode 27-only features" does not. Known limit: log IDs that do not end in a digit (D10-RES, D-07b, D-09(a), C18-UI) never match; nothing in spec/decisions.toml uses them. The
+  status column is forgotten at the end of each table; code blocks and HTML comments are ignored; the last row
+  of an ID wins (the real log records AWAITING first and ACCEPTED later).
+- **Approval line.** Every failing S-XC finding prints an `approval line:` with the exact `type`, `code`, `file`
+  and `sha256` the owner has to add, unredacted.
+
 ## Limits and notes
 
 - Settings are read from the project file and from `.xcconfig` files separately. An xcconfig cannot be

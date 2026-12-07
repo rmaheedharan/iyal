@@ -6,7 +6,7 @@
 import re
 import unittest
 
-from gate_harness import ApprovalCase, GateCase, line_hash, q, sha_text
+from gate_harness import ApprovalCase, GateCase, accept_decisions, line_hash, q, sha_text
 
 DECISIONS_ACCEPTED = '[[decision]]\nid = "D-97"\nstatus = "ACCEPTED"\ntitle = "baseline"\n'
 DECISIONS_PROPOSED = '[[decision]]\nid = "D-97"\nstatus = "PROPOSED"\ntitle = "baseline"\n'
@@ -110,6 +110,7 @@ class TestG2Priority(GateCase):
         set_priority(sb, "AC-DOC-002", None)
         sb.write("spec/baseline.toml", BASELINE_PRI001)
         sb.write("spec/decisions.toml", DECISIONS_ACCEPTED)
+        accept_decisions(sb, "D-97", toml=False)  # the log row must be in the base commit (read at the base)
         sb.commit_all()
         p = sb.run(["spec"])
         self.assertAllow(p)
@@ -147,6 +148,7 @@ class TestG2BaselineRatchet(GateCase):
         sb = self.sandbox(commit=False)
         set_priority(sb, "AC-DOC-002", None)
         sb.write("spec/decisions.toml", DECISIONS_ACCEPTED)
+        accept_decisions(sb, "D-97", toml=False)  # the log row must be in the base commit (read at the base)
         if baseline_in_base:
             sb.write("spec/baseline.toml", BASELINE_PRI001)
         sb.commit_all()
@@ -185,6 +187,8 @@ class TestG2DecisionRef(GateCase):
         sb.write("spec/baseline.toml", BASELINE_PRI001)
         if decisions is not None:
             sb.write("spec/decisions.toml", decisions)
+        if decisions == DECISIONS_ACCEPTED:
+            accept_decisions(sb, "D-97", toml=False)  # the log row must be in the base commit (read at the base)
         sb.commit_all()
         return sb
 

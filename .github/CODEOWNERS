@@ -45,6 +45,7 @@ PrivacyInfo.xcprivacy @rmaheedharan
 
 # Major dependency choices
 Package.swift @rmaheedharan
+**/Package@swift-*.swift @rmaheedharan
 Package.resolved @rmaheedharan
 package.json @rmaheedharan
 package-lock.json @rmaheedharan

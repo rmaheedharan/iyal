@@ -69,7 +69,7 @@ PROTECTED_GLOBS = (
     # requirements, acceptance, governance (7069514 list, design section 5)
     "product/**", "acceptance/**", "qa/**", "team/**", "automation/**", "architecture/**",
     "**/*.entitlements", "**/Info.plist", "**/PrivacyInfo.xcprivacy", "**/Package.swift",
-    "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
+    "**/Package@swift-*.swift", "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
     "LICENSE*", "NOTICE*", "SECURITY.md",
     # gate, hooks, CI, tests of the gate (M0-09F)
     "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",

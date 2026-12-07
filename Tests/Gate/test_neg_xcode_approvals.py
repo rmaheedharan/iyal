@@ -13,8 +13,8 @@ import hashlib
 import re
 import unittest
 
-from test_neg_xcode import (ENT, GOOD_ENT, PBX, SB_KEY, SCRIPT_ID, XcodeCase, H, approval_entry, entitlements, oid,
-                            pbx, script_hash, script_obj)
+from test_neg_xcode import (APP_TYPE, ENT, GOOD_ENT, PBX, SB_KEY, SCRIPT_ID, TEST_TYPE, XcodeCase, H, app_scope,
+                            approval_entry, entitlements, oid, pbx, project_scope, scope, script_hash, script_obj)
 
 HR_LINE = "ENABLE_HARDENED_RUNTIME = NO;"
 JIT = "com.apple.security.cs.allow-jit"
@@ -22,11 +22,11 @@ TASK = "com.apple.security.get-task-allow"
 
 
 def project_hr_hash(suffix, name, line=HR_LINE):
-    return H("S-XC-003", "project:" + oid("E001"), name, oid(suffix), line)
+    return H("S-XC-003", project_scope(), name, oid(suffix), line)
 
 
-def target_hr_hash(suffix, name, target="App", line=HR_LINE):
-    return H("S-XC-003", "target:" + target, name, oid(suffix), line)
+def target_hr_hash(suffix, name, target="App", line=HR_LINE, owner="F001", ptype=APP_TYPE):
+    return H("S-XC-003", scope("target", target, owner, ptype), name, oid(suffix), line)
 
 
 def _sha(text):
@@ -44,7 +44,7 @@ PROJECT_NO_PLUS = PROJECT_NO + (("SWIFT_VERSION", "6.0"),)
 
 def needed_hashes(p, code):
     """sha256 values the gate asks an approval for, for one finding code (the two-pass method)."""
-    return re.findall(rf"code={code} file=\S+ sha256=([0-9a-f]{{64}})", p.stderr)
+    return re.findall(rf"^  approval line: type=xcode_setting code={code} file=\S+ sha256=([0-9a-f]{{64}})(?: \(.*\))?$", p.stderr, re.M)
 
 
 class StateCase(XcodeCase):

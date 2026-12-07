@@ -12,7 +12,10 @@ Test Suite -> Test Case, id "Suite/test()", result "Passed". Result strings "Fai
 "Expected Failure" have not been seen in real output yet. Those tests say "layout UNVERIFIED for this result string".
 """
 import json
+import os
+import sys
 import unittest
+from pathlib import Path
 
 from gate_harness import GateCase, MARK, PY_TEST_OK, default_tests_toml, q, arr
 
@@ -165,13 +168,21 @@ class TestXcresultInput(XcCase):
         self.assertBlock(self.pr(sb, xc, shim, args=[]), 16, "V-GATE-009")
 
     def test_unreadable_bundle_is_V_GATE_009_exit_16(self):
-        """A .xcresult directory cannot be read without xcrun (this sandbox has none): fails closed."""
+        """A .xcresult directory cannot be read when xcrun fails (a stub that always fails): fails closed."""
         sb, xc, shim = self.setup_xc()
         b = sb.tmp / "bundle" / "Run.xcresult"
         b.mkdir(parents=True)
         (b / "Info.plist").write_text("x")
         (b.parent / "xcresult-commit.txt").write_text(sb.git("rev-parse", "HEAD"))
-        p = self.pr(sb, xc, shim, args=["--xcresult", str(b)], extra_env={"PATH": "/usr/bin:/bin"})
+        # Portable PATH: a stub dir first (the running python as python3, and an xcrun that always fails), then the
+        # directory of that python and the system dirs. On macOS the real xcrun in /usr/bin is never reached.
+        stub = sb.tmp / "stubbin"
+        stub.mkdir()
+        (stub / "python3").symlink_to(sys.executable)
+        (stub / "xcrun").write_text("#!/bin/sh\necho 'xcrun: error: unable to find utility (test stub)' >&2\nexit 1\n")
+        (stub / "xcrun").chmod(0o755)
+        path = os.pathsep.join([str(stub), str(Path(sys.executable).resolve().parent), "/usr/bin", "/bin"])
+        p = self.pr(sb, xc, shim, args=["--xcresult", str(b)], extra_env={"PATH": path})
         self.assertBlock(p, 16, "V-GATE-009")
 
 
@@ -241,18 +252,22 @@ class TestXcresultCasesMapping(XcCase):
         self.assertEqual([r["status"] for r in p.report["results"] if r["id"] == "T-MAC-1"], ["PASS"])
 
     def test_missing_catalogued_case_blocks(self):
-        """The doc says V-TST-009. When NO case matches, the gate gives V-SKP-001 (exit 14) instead: it never passes,
-        so this test requires a block with either code. Finding reported to Karthik."""
+        """No catalogued case matches any xcresult case: V-TST-009 (not V-SKP-001), with the exit of V-TST-009."""
         e = mac_entry("T-MAC-1", ["AC-DOC-002"], ["IYALTests.testDoesNotExist"])
         p = self.run_with({}, e)
-        self.assertNotEqual(p.returncode, 0, p.all_text)
-        self.assertTrue({"V-TST-009", "V-SKP-001"} & p.codes, p.all_text)
+        self.assertIn("V-TST-009", p.codes, p.all_text)
+        self.assertNotIn("V-SKP-001", p.codes, p.all_text)
         self.assertNotEqual(p.report["decision"], "ALLOW")
+        e2 = mac_entry("T-MAC-1", ["AC-DOC-002"], ["IYALTests.testBundleIdentifier", "IYALTests.testGone"])
+        p2 = self.run_with({}, e2)
+        self.assertEqual(p.returncode, p2.returncode, "all-missing and one-missing must end with the same exit code")
+        self.assertNotIn(p.returncode, (0, 14), p.all_text)
 
     def test_one_missing_case_of_two_is_V_TST_009(self):
         e = mac_entry("T-MAC-1", ["AC-DOC-002"], ["IYALTests.testBundleIdentifier", "IYALTests.testGone"])
         p = self.run_with({}, e)
         self.assertIn("V-TST-009", p.codes, p.all_text)
+        self.assertNotIn("V-SKP-001", p.codes, p.all_text)
         self.assertNotEqual(p.returncode, 0)
 
     def test_entry_result_comes_from_its_own_cases_only(self):

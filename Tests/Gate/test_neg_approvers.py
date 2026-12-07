@@ -348,5 +348,158 @@ class TestDecisionLogStatusColumn(XcodeCase):
         self.assertAllow(good, not_codes=("V-SPC-001", "V-SPC-003"))
 
 
+class TestDecisionLogAtTheBase(XcodeCase):
+    """GATE-APPR-001, round 3: the log and decisions.toml are read AT THE BASE, the last row of an ID wins, and a
+    Status cell must start with ACCEPTED and hold no word that withdraws it."""
+
+    def _toml(self, ids, status="ACCEPTED"):
+        return "".join(f'[[decision]]\nid = {q(i)}\nstatus = {q(status)}\ntitle = "t"\n\n' for i in ["D-96"] + list(ids))
+
+    def _script(self, ref):
+        return approval_entry("S-XC-001", PBX, script_hash("echo hello"), ref=ref)
+
+    def _run_script_change(self, sb, base):
+        return self.change(sb, base, PBX, pbx(scripts=[(SCRIPT_ID, script_obj("echo hello"))]))
+
+    def _probe(self, log, ref, toml_ids=None):
+        """Script approval citing `ref`; `log` is the decision log at the base (None: no log file at the base)."""
+        ids = [ref] if toml_ids is None else toml_ids
+        sb = self.sandbox(commit=False)
+        sb.write("spec/decisions.toml", self._toml(ids))
+        if log is None:
+            (sb.repo / "project/DECISION_LOG.md").unlink()
+        else:
+            sb.write("project/DECISION_LOG.md", log)
+        sb.write(PBX, pbx())
+        base = sb.commit_all("base")
+        sb.write("spec/approvals.toml", self._script(ref))
+        return self._run_script_change(sb, base)
+
+    def _accepted(self, log, ref, **kw):
+        p = self._probe(log, ref, **kw)
+        self.assertEqual(p.returncode, 0, f"{ref} should count as accepted\n{p.stderr}")
+
+    def _not_accepted(self, log, ref, **kw):
+        self.assertXC(self._probe(log, ref, **kw), "S-XC-001")
+
+    def _rows(self, *rows):
+        return DECISION_LOG_HEAD + "".join(r + "\n" for r in rows)
+
+    # ---- read at the base (N5) ----
+    def test_branch_that_deletes_the_log_cannot_use_a_decision_that_the_base_log_revoked(self):
+        sb = self.sandbox(commit=False)
+        sb.write("spec/decisions.toml", self._toml(["D-29"]))
+        sb.write("project/DECISION_LOG.md", self._rows("| D-29 | t | ACCEPTED | x | y |", "| D-29 | t | REVOKED | x | y |"))
+        sb.write(PBX, pbx())
+        base = sb.commit_all("base")
+        (sb.repo / "project/DECISION_LOG.md").unlink()
+        sb.write("spec/approvals.toml", self._script("D-29"))
+        self.assertXC(self._run_script_change(sb, base), "S-XC-001")
+
+    def test_spec_approval_is_judged_by_the_log_at_the_base_even_if_the_branch_deletes_it(self):
+        """As implemented: D-96 is ACCEPTED in the log at the base, so deleting the log in the branch changes nothing."""
+        sb = self.sandbox()
+        old, new = change_wording(sb)
+        (sb.repo / "project/DECISION_LOG.md").unlink()
+        sb.write("spec/approvals.toml", appr(1, old=old, new=new))
+        self.assertAllow(sb.run(["spec"]), not_codes=("V-SPC-001", "V-SPC-003"))
+
+    def test_spec_approval_fails_when_the_log_is_missing_at_the_base_and_added_by_the_branch(self):
+        sb = self.sandbox(commit=False)
+        (sb.repo / "project/DECISION_LOG.md").unlink()
+        sb.commit_all("base without a log")
+        old, new = change_wording(sb)
+        sb.write("project/DECISION_LOG.md", self._rows("| D-96 | t | ACCEPTED | x | y |"))
+        sb.write("spec/approvals.toml", appr(1, old=old, new=new))
+        p = sb.run(["spec"])
+        self.assertNotEqual(p.returncode, 0, p.stderr)
+        self.assertIn("V-SPC-003", p.codes, sorted(p.codes))
+
+    def test_branch_that_edits_the_log_to_ACCEPTED_in_the_same_commit_gains_nothing(self):
+        sb = self.sandbox(commit=False)
+        sb.write("spec/decisions.toml", self._toml(["D-30"]))
+        sb.write("project/DECISION_LOG.md", self._rows("| D-30 | t | PROPOSED | x | y |"))
+        sb.write(PBX, pbx())
+        base = sb.commit_all("base")
+        sb.write("project/DECISION_LOG.md", self._rows("| D-30 | t | ACCEPTED | x | y |"))
+        sb.write("spec/approvals.toml", self._script("D-30"))
+        self.assertXC(self._run_script_change(sb, base), "S-XC-001")
+
+    def test_spec_approval_in_the_same_commit_as_the_log_edit_fails_with_V_SPC_003(self):
+        sb = self.sandbox(commit=False)
+        sb.write("spec/decisions.toml", self._toml(["D-31"]))
+        sb.write("project/DECISION_LOG.md", self._rows("| D-31 | t | PROPOSED | x | y |"))
+        sb.commit_all("base")
+        old, new = change_wording(sb)
+        sb.write("project/DECISION_LOG.md", self._rows("| D-31 | t | ACCEPTED | x | y |"))
+        sb.write("spec/approvals.toml", appr(1, ref="D-31", old=old, new=new))
+        p = sb.run(["spec"])
+        self.assertIn("V-SPC-003", p.codes, sorted(p.codes))
+
+    def test_log_missing_at_the_base_while_decisions_toml_exists_accepts_nothing(self):
+        sb = self.sandbox(commit=False)
+        sb.write("spec/decisions.toml", self._toml(["D-32"]))
+        (sb.repo / "project/DECISION_LOG.md").unlink()
+        sb.write(PBX, pbx())
+        base = sb.commit_all("base")
+        sb.write("project/DECISION_LOG.md", self._rows("| D-32 | t | ACCEPTED | x | y |", "| D-96 | t | ACCEPTED | x | y |"))
+        sb.write("spec/approvals.toml", self._script("D-32"))
+        self.assertXC(self._run_script_change(sb, base), "S-XC-001")
+
+    def test_log_added_in_the_base_commit_does_count(self):
+        self._accepted(self._rows("| D-33 | t | ACCEPTED | x | y |"), "D-33")
+
+    # ---- later rows, team-level rows (item 16) ----
+    def test_later_superseded_or_revoked_row_cancels_the_acceptance(self):
+        for ref, later in (("D-34", "SUPERSEDED"), ("D-35", "REVOKED"), ("D-36", "SUPERSEDED BY D-99")):
+            with self.subTest(later=later):
+                self._not_accepted(self._rows(f"| {ref} | t | ACCEPTED | x | y |", f"| {ref} | t | {later} | x | y |"), ref)
+
+    def test_awaiting_then_accepted_counts_and_the_reverse_does_not(self):
+        self._accepted(self._rows("| D-37 | t | AWAITING HUMAN APPROVAL | x | y |", "| D-37 | t | ACCEPTED (owner, 2026-12-06) | x | y |"), "D-37")
+        self._not_accepted(self._rows("| D-38 | t | ACCEPTED | x | y |", "| D-38 | t | PROPOSED | x | y |"), "D-38")
+
+    def test_team_level_row_for_an_id_that_is_not_in_decisions_toml_is_irrelevant(self):
+        log = self._rows("| D-39 | t | ACCEPTED (Arul, team-level design) | x | y |")
+        self._not_accepted(log, "D-39", toml_ids=[])
+        # and it does not disturb another decision
+        self._accepted(log + "| D-40 | t | ACCEPTED | x | y |\n", "D-40", toml_ids=["D-40"])
+
+    # ---- status cells (item 29) ----
+    def test_withdrawn_status_cells_do_not_count(self):
+        for ref, cell in (("D-41", "ACCEPTED? no, REJECTED"), ("D-42", "ACCEPTED (superseded by X)"), ("D-43", "ACCEPTED NOT"),
+                          ("D-44", "ACCEPTED (revoked)"), ("D-45", "ACCEPTED (pending)")):
+            with self.subTest(cell=cell):
+                self._not_accepted(self._rows(f"| {ref} | t | {cell} | x | y |"), ref)
+
+    def test_ordinary_accepted_cells_count(self):
+        for ref, cell in (("D-46", "ACCEPTED (owner, 2026-12-06)"), ("D-47", "**ACCEPTED**"),
+                          ("D-48", "ACCEPTED WITH CONDITIONS (team, technical)")):
+            with self.subTest(cell=cell):
+                self._accepted(self._rows(f"| {ref} | t | {cell} | x | y |"), ref)
+
+    # ---- table and block structure (item 30) ----
+    def test_second_table_without_a_status_header_does_not_reuse_the_status_column(self):
+        log = (self._rows("| D-50 | t | ACCEPTED | x | y |") + "\nOther notes\n\n| Name | Note | Mark |\n|---|---|---|\n"
+               "| D-51 | t | ACCEPTED |\n")
+        self._accepted(log, "D-50")
+        self._not_accepted(log, "D-51")
+
+    def test_rows_in_code_fences_and_html_comments_are_ignored(self):
+        log = (DECISION_LOG_HEAD + "| D-52 | t | PROPOSED | x | y |\n\n```\n| D-53 | t | ACCEPTED | x | y |\n```\n\n"
+               "<!--\n| D-54 | t | ACCEPTED | x | y |\n-->\n")
+        self._not_accepted(log, "D-53")
+        self._not_accepted(log, "D-54")
+        fenced = DECISION_LOG_HEAD + "```\n" + "| D-55 | t | ACCEPTED | x | y |\n```\n" + "| D-55 | t | PROPOSED | x | y |\n"
+        self._not_accepted(fenced, "D-55")
+
+    def test_last_row_for_an_id_wins(self):
+        self._accepted(self._rows("| D-56 | t | PROPOSED | x | y |", "| D-56 | t | ACCEPTED | x | y |"), "D-56")
+        self._not_accepted(self._rows("| D-57 | t | ACCEPTED | x | y |", "| D-57 | t | PROPOSED | x | y |"), "D-57")
+
+    def test_unclosed_html_comment_hides_the_rest_of_the_file(self):
+        self._not_accepted(self._rows("<!-- never closed", "| D-58 | t | ACCEPTED | x | y |"), "D-58")
+
+
 if __name__ == "__main__":
     unittest.main()

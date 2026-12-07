@@ -14,8 +14,8 @@ import plistlib
 import re
 import unittest
 
-from test_neg_xcode import (ENT, GOOD_ENT, PBX, SB_KEY, SCHEME, SCRIPT_ID, XcodeCase, H, approval_entry, entitlements,
-                            oid, pbx, script_obj, text_sha)
+from test_neg_xcode import (ENT, GOOD_ENT, PBX, SB_KEY, SCHEME, SCRIPT_ID, XcodeCase, H, app_scope,
+                            approval_entry, entitlements, oid, pbx, script_obj, text_sha)
 
 APP_BASE = (("ENABLE_HARDENED_RUNTIME", "YES"), ("CODE_SIGN_ENTITLEMENTS", "App/App.entitlements"))
 BS = "\\"  # one backslash, so the escapes below are built rather than written as literals
@@ -77,7 +77,7 @@ def ent_kv(key, value_xml):
 
 
 def needed(p, code):
-    return re.findall(rf"code={code} file=\S+ sha256=([0-9a-f]{{64}})", p.stderr)
+    return re.findall(rf"^  approval line: type=xcode_setting code={code} file=\S+ sha256=([0-9a-f]{{64}})(?: \(.*\))?$", p.stderr, re.M)
 
 
 class InputCase(XcodeCase):
@@ -259,21 +259,24 @@ class TestHardenedRuntimeValues(InputCase):
         return t
 
     def test_executable_product_types_need_hardened_runtime(self):
+        # The base holds the same product type, so a product type change (its own finding) does not mix in.
         for t in ("xpc-service", "app-extension", "extensionkit-extension", "system-extension", "driver-extension",
                   "application.on-demand-install-capable", "tool"):
             ptype = "com.apple.product-type." + t
             with self.subTest(type=ptype, hardened=False):
-                self.expect(self._typed(ptype, False), "S-XC-003")
+                self.expect(self._typed(ptype, False) + "\n", "S-XC-003", base_text=self._typed(ptype, False))
             with self.subTest(type=ptype, hardened=True):
-                self.clean(self._typed(ptype, True))
+                self.clean(self._typed(ptype, True) + "\n", base_text=self._typed(ptype, True))
 
     def test_known_non_executable_product_types_are_exempt(self):
         for t in ("bundle.unit-test", "bundle.ui-testing", "framework", "library.dynamic", "library.static", "bundle"):
             with self.subTest(type=t):
-                self.clean(self._typed("com.apple.product-type." + t, False) + "\n")
+                ptype = "com.apple.product-type." + t
+                self.clean(self._typed(ptype, False) + "\n", base_text=self._typed(ptype, False))
 
     def test_unknown_product_type_is_refused(self):
-        p = self.expect(self._typed("com.apple.product-type.weird", False), "S-XC-003")
+        ptype = "com.apple.product-type.weird"
+        p = self.expect(self._typed(ptype, False) + "\n", "S-XC-003", base_text=self._typed(ptype, False))
         self.assertIn("unknown product type", p.stderr)
 
 
@@ -358,8 +361,8 @@ class TestSigningAndEntitlementSettings(InputCase):
         got = needed(p, "S-XC-004")
         self.assertEqual(len(got), 2, p.stderr)  # one per configuration, not one per key
         lines = [f"{k} = YES;" for k in keys]
-        self.assertIn(H("S-XC-004", "target:App", "Debug", oid("C101"), *lines), got)
-        self.assertIn(H("S-XC-004", "target:App", "Release", oid("C201"), *lines), got)
+        self.assertIn(H("S-XC-004", app_scope(), "Debug", oid("C101"), *lines), got)
+        self.assertIn(H("S-XC-004", app_scope(), "Release", oid("C201"), *lines), got)
         self.assertAllow(self.approve_every(sb, base, p, "S-XC-004", PBX), not_codes=("S-XC-004",))
 
     def test_entitlements_file_name_must_end_in_dot_entitlements(self):
@@ -488,7 +491,10 @@ class TestXcconfigFiles(InputCase):
                 self.assertXC(p, "S-XC-000")
 
     def test_include_of_a_sibling_file_is_clean(self):
-        _, _, p = self._cfg('#include "Other.xcconfig"\n', path="Config/Debug.xcconfig")
+        # The base already holds the include line, so the include itself is not a change (a new one is, see below).
+        inc = '#include "Other.xcconfig"\n'
+        _, _, p = self._cfg(inc + "PRODUCT_NAME = X\n", path="Config/Debug.xcconfig",
+                            extra={"Config/Debug.xcconfig": inc})
         self.assertAllow(p)
         self.assertNoXC(p)
 

@@ -26,7 +26,7 @@ MARK = "# cov" + "ers: "  # assembled so this file never carries a literal marke
 PROTECTED_GLOBS = [  # the union list of the plan amendments (design s5, M0-09F, SEC-R4)
     "product/**", "acceptance/**", "qa/**", "team/**", "automation/**", "architecture/**",
     "**/*.entitlements", "**/Info.plist", "**/PrivacyInfo.xcprivacy", "**/Package.swift",
-    "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
+    "**/Package@swift-*.swift", "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
     "LICENSE*", "NOTICE*", "SECURITY.md",
     "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
     "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md",

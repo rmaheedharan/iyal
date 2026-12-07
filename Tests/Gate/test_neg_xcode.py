@@ -116,6 +116,23 @@ def oid(suffix):
     return "B0000000000000000000" + suffix
 
 
+APP_TYPE = "com.apple.product-type.application"
+TEST_TYPE = "com.apple.product-type.bundle.unit-test"
+
+
+def scope(kind, name, owner_suffix, ptype=""):
+    """Scope text of every state approval hash: kind, name, owner object id and product type (round 3)."""
+    return f"{kind}:{name}:{oid(owner_suffix)}:{ptype}"
+
+
+def project_scope():
+    return scope("project", oid("E001"), "E001")
+
+
+def app_scope():
+    return scope("target", "App", "F001", APP_TYPE)
+
+
 def script_hash(body, sid=SCRIPT_ID, name="Run Script", owners=("App",)):
     """Approval hash of a build-phase script object: over its id, owning targets and the whole decoded object."""
     obj = {"isa": "PBXShellScriptBuildPhase", "buildActionMask": "2147483647", "files": [], "name": name,
@@ -417,7 +434,7 @@ class TestOwnerException(XcodeCase):
 
     @staticmethod
     def _hr_hash(config_suffix, config_name):
-        return H("S-XC-003", "project:" + oid("E001"), config_name, oid(config_suffix), "ENABLE_HARDENED_RUNTIME = NO;")
+        return H("S-XC-003", project_scope(), config_name, oid(config_suffix), "ENABLE_HARDENED_RUNTIME = NO;")
 
     def test_approval_for_the_hardened_runtime_setting_line_clears_it(self):
         # The fixture sets NO at project level in Debug and Release: two findings, two approvals.
