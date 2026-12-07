@@ -9,17 +9,24 @@ HARNESS=${HARNESS:-.build/release/cmark-harness}
 # Baselines in MiB (peak RSS of the whole process, release build, one 2 MiB parse, no sanitizers).
 # linux = Linux x86_64 (ubuntu-24.04). macos = macOS arm64 (macos-26, reference platform; tbl-A 1508 from run 47742488172).
 # An empty baseline means "not recorded yet": the value is printed only.
-declare -A LINUX=( ["tbl-A"]=886 ["tbl-B"]=815 ["rep !"]=410 ["rep ]"]=410 ["html blocks"]=108 ["refbomb unused defs"]=39 )   # measured on Linux x86_64, session 4
-declare -A MACOS=( ["tbl-A"]=1508 )
+# (No associative arrays: macOS ships bash 3.2.)
+baseline() { # <platform> <shape>
+  case "$1:$2" in
+    linux:tbl-A) echo 886 ;; linux:tbl-B) echo 815 ;; "linux:rep !") echo 410 ;; "linux:rep ]") echo 410 ;;
+    "linux:html blocks") echo 108 ;; "linux:refbomb unused defs") echo 39 ;;
+    macos:tbl-A) echo 1508 ;;
+    *) echo "" ;;
+  esac
+}
 if [ "$(uname)" = "Darwin" ]; then plat=macos; else plat=linux; fi
 shapes=("tbl-A" "tbl-B" "rep !" "rep ]" "html blocks" "refbomb unused defs")
 status=0
 for s in "${shapes[@]}"; do
   out=$("$HARNESS" scale --shape "$s" --sizes 2097152 --runs 1 2>&1) || { echo "::error::harness failed for shape $s"; echo "$out" | tail -5; status=1; continue; }
   rss=$(echo "$out" | sed -n 's/.*scale monitor: process peak RSS \([0-9]*\) MiB.*/\1/p')
-  if [ "$plat" = macos ]; then base=${MACOS[$s]:-}; else base=${LINUX[$s]:-}; fi
+  base=$(baseline "$plat" "$s")
   if [ -z "$rss" ]; then echo "::error::no RSS figure for shape $s"; status=1; continue; fi
-  if [ -z "$base" ] || [ "$base" -eq 0 ]; then echo "rss: $s: $rss MiB (no baseline recorded for $plat)"; continue; fi
+  if [ -z "$base" ]; then echo "rss: $s: $rss MiB (no baseline recorded for $plat)"; continue; fi
   limit=$(( base * 13 / 10 ))
   if [ "$rss" -gt "$limit" ]; then
     echo "::warning::peak RSS of shape '$s' is $rss MiB, above 1.3x the $plat baseline of $base MiB (limit $limit MiB). Monitoring only, not a failure (PARSER-MEM-002)."
