@@ -17,7 +17,7 @@ dups=$(for o in $objs; do nm -g --defined-only "$o" 2>/dev/null | awk '$2 ~ /^[T
 if [ -n "$dups" ]; then echo "::error::cmark_ symbols defined more than once:"; echo "$dups" | head -20; fail=1; fi
 # (2) upstream symbols have hidden visibility; only iyal_cmark_* may be visible
 if [ "$(uname)" = "Darwin" ]; then
-  vis=$(for o in $objs; do nm -m "$o" | awk '/\(__TEXT|\(__DATA/ && / external / && !/non-external/ {print $NF}'; done | sort -u)
+  vis=$(for o in $objs; do nm -m "$o" | awk '/\(__TEXT|\(__DATA/ && / external / && !/non-external/ && !/private external/ {print $NF}'; done | sort -u)
 else
   vis=$(for o in $objs; do readelf -sW "$o" | awk '$5=="GLOBAL" && $6=="DEFAULT" && $7!="UND" {print $8}'; done | sort -u)
 fi
