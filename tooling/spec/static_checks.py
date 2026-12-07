@@ -73,7 +73,7 @@ PROTECTED_GLOBS = (
     "LICENSE*", "NOTICE*", "SECURITY.md",
     # gate, hooks, CI, tests of the gate (M0-09F)
     "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
-    "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md",
+    "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md", "project/DECISION_LOG.md",
     "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".mcp.json",
     "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig",
     # SEC-R4 security-critical modules

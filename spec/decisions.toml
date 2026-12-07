@@ -153,3 +153,19 @@ approved_by = "human product owner"
 date = "2026-12-06"
 summary = "Parser stays provisional until the slow input is explained, the full wrapper passes the corpus, and reviews of the vendored code and lock."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add **/Package@swift-*.swift to .github/CODEOWNERS (owner review) and to the gate's PROTECTED_GLOBS, same as Package.swift."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add /project/DECISION_LOG.md to .github/CODEOWNERS (owner review), because the gate trusts the base copy of the log."
+source = "project/DECISION_LOG.md"

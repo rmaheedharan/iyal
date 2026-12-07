@@ -809,3 +809,64 @@ owner = "iniya"
 expected_runtime_s = 90
 evidence = "junit"
 timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-006"
+name = "test_neg_xcode_round4.py"
+path = "Tests/Gate/test_neg_xcode_round4.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestApprovalSnippet.test_file_names_with_odd_characters_are_escaped",
+  "TestApprovalSnippet.test_snippet_is_valid_toml_with_quoted_values",
+  "TestDeletedManifestsAndBaseConfig.test_a_group_path_that_leaves_the_repository_is_S_XC_000",
+  "TestDeletedManifestsAndBaseConfig.test_deleting_a_version_specific_manifest_is_a_finding",
+  "TestDeletedManifestsAndBaseConfig.test_deleting_package_swift_itself_is_still_no_finding",
+  "TestDeletedManifestsAndBaseConfig.test_moving_the_group_changes_the_resolved_path_and_is_a_finding",
+  "TestDeletedManifestsAndBaseConfig.test_the_path_is_resolved_through_the_parent_group",
+  "TestFlagSettings.test_a_bare_variable_in_the_entitlements_path_is_S_XC_000",
+  "TestFlagSettings.test_a_bare_variable_is_S_XC_000",
+  "TestFlagSettings.test_a_braced_variable_other_than_the_allowed_ones_is_S_XC_000",
+  "TestFlagSettings.test_a_changed_or_removed_flag_value_is_a_change_finding",
+  "TestFlagSettings.test_a_flag_setting_that_is_unchanged_from_the_base_is_clean",
+  "TestFlagSettings.test_a_flag_split_over_variables_is_S_XC_000_in_every_flag_key",
+  "TestFlagSettings.test_a_quote_or_backslash_inside_a_word_is_S_XC_000",
+  "TestFlagSettings.test_a_word_starting_with_at_is_S_XC_000",
+  "TestFlagSettings.test_allowed_variables_stay_allowed_in_flag_keys",
+  "TestFlagSettings.test_an_array_value_in_the_project_file_is_judged_per_element",
+  "TestFlagSettings.test_any_new_flag_value_is_a_change_finding_in_both_file_types",
+  "TestFlagSettings.test_change_finding_can_be_approved_once",
+  "TestFlagSettings.test_linker_and_compiler_tool_options_are_findings",
+  "TestFlagSettings.test_one_pair_of_quotes_around_the_whole_xcconfig_value_is_allowed",
+  "TestFlagSettings.test_text_that_merely_contains_a_flag_name_is_not_a_finding",
+  "TestIncludeOrder.test_a_file_without_includes_has_no_directive_finding_when_a_setting_is_added",
+  "TestIncludeOrder.test_comments_blank_lines_and_other_settings_do_not_count",
+  "TestIncludeOrder.test_moving_an_include_below_a_checked_setting_is_a_finding",
+  "TestIncludeOrder.test_swapping_two_includes_is_a_finding",
+  "TestIncludeOrder.test_the_approval_of_a_reorder_is_for_that_order_only",
+  "TestMacosEntryWithoutCases.test_empty_cases_is_V_TST_009",
+  "TestManifestVocabulary.test_a_bare_identifier_as_a_value_in_a_risky_entry_is_a_finding_even_in_a_new_file",
+  "TestManifestVocabulary.test_a_changed_value_bound_to_a_top_level_name_is_a_finding",
+  "TestManifestVocabulary.test_a_comment_only_change_in_such_a_manifest_is_clean",
+  "TestManifestVocabulary.test_a_flag_hidden_behind_a_name_and_a_unicode_escape_is_a_finding",
+  "TestManifestVocabulary.test_a_unicode_escape_in_a_risky_entry_is_a_finding",
+  "TestManifestVocabulary.test_an_extra_top_level_statement_is_outside_the_vocabulary",
+  "TestManifestVocabulary.test_plain_manifest_edits_still_pass",
+  "TestStateKeysRejectForeignVariables.test_a_state_setting_cannot_be_moved_behind_a_variable",
+  "TestStateKeysRejectForeignVariables.test_a_variable_in_a_state_key_is_S_XC_000_in_both_file_types",
+  "TestStateKeysRejectForeignVariables.test_inherited_and_plain_values_are_not_S_XC_000",
+  "TestStateKeysRejectForeignVariables.test_other_watched_keys_reject_a_variable_too",
+  "TestStateKeysRejectForeignVariables.test_signing_identity_is_free_text",
+  "TestStatusRule.test_a_later_table_without_a_status_column_cancels_an_earlier_acceptance",
+  "TestStatusRule.test_negative_or_conditional_tails_are_not_acceptances",
+  "TestStatusRule.test_ordinary_acceptances_and_the_existing_tail_still_count",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "junit"
+timeout_s = 600

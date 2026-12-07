@@ -32,7 +32,7 @@ that is given but cannot be resolved is an environment error (fail closed), not 
 | Code | Meaning | Kind |
 |---|---|---|
 | S-XC-000 | File cannot be parsed or read; two paths differ only by case; a `.pbxproj` inside `.xcodeproj` not named exactly `project.pbxproj`; a Git submodule exists; `CODE_SIGN_ENTITLEMENTS` does not end in `.entitlements`; an xcconfig line cannot be parsed or `#include`s something outside the repo | always, cannot be approved |
-| S-XC-001 | New or changed script phase, build rule script, legacy target, Swift package reference or product dependency (compared per object id, including the owning targets); changed `CC`, `CPLUSPLUS`, `LD`, `LDPLUSPLUS`, `LIBTOOL`, `SWIFT_EXEC`, `ENABLE_USER_SCRIPT_SANDBOXING`, or `OTHER_SWIFT_FLAGS`/`OTHER_CFLAGS`/`OTHER_CPLUSPLUSFLAGS`/`OTHER_LDFLAGS` carrying plugin options (`-load-plugin*`, `-Xfrontend`, `-fplugin`, `-Xclang`, ...); any change to `Package.resolved` or `*.xctestplan`; a RISKY change to `Package.swift` / `Package@swift-*.swift` (see "Swift package manifests" below; plain target/source-list edits pass) | change |
+| S-XC-001 | New or changed script phase, build rule script, legacy target, Swift package reference or product dependency (compared per object id, including the owning targets); changed `CC`, `CPLUSPLUS`, `LD`, `LDPLUSPLUS`, `LIBTOOL`, `SWIFT_EXEC`, `ENABLE_USER_SCRIPT_SANDBOXING`, or any new, changed or removed setting whose name contains `FLAGS` (see "Round 4 rules"), or any setting with a word that is a plugin or tool option (`-load-plugin*`, `-Xfrontend`, `-fplugin`, `-Xclang`, `-lto_library`, `--prefix`, ...); any change to `Package.resolved` or `*.xctestplan`; a RISKY change to `Package.swift` / `Package@swift-*.swift` (see "Swift package manifests" below; plain target/source-list edits pass) | change |
 | S-XC-002 | New or changed scheme `ExecutionAction` in `PreActions`/`PostActions` (compared with its parent action, so moving one is a change), `PathRunnable`, or `DYLD_*`/`LD_*` environment variable | change |
 | S-XC-003 | `ENABLE_HARDENED_RUNTIME` not exactly `YES` anywhere (also conditional keys); an executable target configuration (application, tool, xpc-service, app-extension, extensionkit-extension, system-extension, driver-extension, kernel-extension, watchkit extensions, and their variants) that does not end up with exactly `YES`; an unknown product type (fail closed); any watched key in an `.xcconfig` | state |
 | S-XC-003 | Changed, added or removed `OTHER_CODE_SIGN_FLAGS`, `CODE_SIGN_IDENTITY`, `CODE_SIGN_STYLE`, or a configuration's `baseConfigurationReference` (the xcconfig it uses) | change |
@@ -116,13 +116,9 @@ or reject the file:
 - **Line ends.** A `//` comment in a pbxproj ends at LF or CR. A pbxproj or xcconfig that holds a lone CR, VT, FF,
   NEL, U+2028 or U+2029 is S-XC-000 (only LF and CRLF are accepted), so the gate and Apple cannot disagree on
   where a comment ends. Package manifests treat CR as a newline and fail closed on a lone CR.
-- **Watched settings and variables.** Every setting value is scanned for dangerous flags (`-load-plugin`,
-  `-Xfrontend`, `-fplugin`, `-Xclang`, `-fpass-plugin`, `-plugin-path`, `-fuse-ld`, `--ld-path`,
-  `-tools-directory`, `-B<dir>`), so a flag cannot be hidden in a variable. A watched key or flag key
-  (`WATCH_CHANGE`, `FLAG_KEYS`) whose value uses any `$(...)` other than `$(inherited)`, `$(SRCROOT)` or
-  `$(PROJECT_DIR)` is S-XC-000.
+- **Watched settings and variables.** Superseded by the Round 4 rules below.
 - **Included files.** An xcconfig `#include` path and every `baseConfigurationReference` path must end in
-  `.xcconfig` (else S-XC-000). A new, changed or removed `#include` line is an S-XC-003 change finding.
+  `.xcconfig` (else S-XC-000). A new, changed or removed `#include` line is an S-XC-003 change finding (round 4: order and position too).
 - **Which target an approval covers.** Every state-approval hash includes the owning object id and the product
   type. A configuration list used by more than one owner, or a configuration in more than one list, is S-XC-000. A
   changed `productType` or `buildConfigurationList` of a target or project is an S-XC-003 change finding. A
@@ -141,6 +137,45 @@ or reject the file:
   of an ID wins (the real log records AWAITING first and ACCEPTED later).
 - **Approval line.** Every failing S-XC finding prints an `approval line:` with the exact `type`, `code`, `file`
   and `sha256` the owner has to add, unredacted.
+
+## Round 4 rules (re-review of 93ab356)
+
+- **Flag settings.** Every setting whose name contains `FLAGS` (OTHER_*, WARNING_*, PER_ARCH_*, `*_normal`,
+  conditional keys) is change-detected: a new, changed or removed value is an S-XC-001 change finding, in the
+  project file and in an xcconfig. This list of settings is an allowlist by name only; a setting that does not
+  contain `FLAGS` but names a tool is only covered when it is in `WATCH_CHANGE` or carries a dangerous word.
+- **Dangerous words.** A value is split into words (at white space and commas) and a word is dangerous when it
+  starts with `-load-plugin`, `-Xfrontend`, `-fplugin`, `-Xclang`, `-fpass-plugin`, `-plugin`, `-fuse-ld`,
+  `--ld-path`, `-tools-directory`, `-lto_library`, `--prefix` or `-B`, or is `-load` / `-load=...` (for `-mllvm`).
+  Matching whole words means text that merely contains such a name (a bundle id) is not a finding. A dangerous
+  word in any setting is S-XC-001, so it cannot be moved to another key.
+- **Fail closed (S-XC-000).** In every checked key (flag settings, `WATCH_CHANGE` keys, `ENABLE_HARDENED_RUNTIME`,
+  `ENABLE_APP_SANDBOX`, `RUNTIME_EXCEPTION_*`) a value is rejected when it holds a variable reference other than
+  `$(inherited)`, `$(SRCROOT)`, `$(PROJECT_DIR)` (the braced form and a bare `$NAME` included), a word starting with
+  `@`, or a quote, backquote or backslash inside a word. One pair of double quotes around the whole value is
+  removed first. `CODE_SIGN_IDENTITY` is free text, so only the variable rule applies. `CODE_SIGN_ENTITLEMENTS`
+  also rejects a bare `$NAME`.
+- **What this does not cover.** The check reads the text of the setting. How Xcode expands variables, quotes and
+  response files is not tested here; the rules above reject the forms where that matters instead of modelling them.
+  Settings outside the checked keys can hold anything that is not a dangerous word. Which other settings name a
+  tool path is to be confirmed on a Mac.
+- **xcconfig order.** The ordered list of `#include` lines and of checked-setting names (not values) is compared with
+  the base: moving an include or swapping two includes is an S-XC-003 change finding.
+- **Package manifests.** At the top level only `import PackageDescription` and the exact binding
+  `let package = Package(...)` are inside the vocabulary; any other top-level token counts as outside it (so a
+  helper variable makes any later code change a finding). Inside a risky entry an identifier must be a member
+  (`.name`) or an argument label (`name:`); a bare identifier used as a value, and any `\u{...}` escape in a string,
+  cannot be classified (finding).
+- **Deleted files.** Deleting a `Package@swift-*.swift` file is an S-XC-001 change finding (Package.swift itself is not).
+- **Base configuration path.** The xcconfig path of `baseConfigurationReference` is resolved through the parent
+  groups; a path outside the repository, or in another source tree, is S-XC-000.
+- **Decision log Status.** Negative or conditional words (not, no, pending, awaiting, proposed, draft, expired,
+  expires, deprecated, on hold, suspended, `?`) in the note or the trailing text void an acceptance. One existing
+  tail ("no Xcode 27-only features") is allowlisted. A later table without a Status column that lists the same ID
+  counts as not accepted (fails closed).
+- **Approval output.** Besides the `approval line:`, the gate prints a TOML snippet with quoted values to paste into
+  `spec/approvals.toml` (add `id`, `approved_by` and `decision_log_ref`).
+- **CODEOWNERS.** `/project/DECISION_LOG.md` is code-owned and in the gate's protected list (CODEOWNERS-003).
 
 ## Limits and notes
 
@@ -197,6 +232,8 @@ Fail closed (finding) when the change cannot be classified safely:
 - the head adds more occurrences than the base of any identifier outside the known manifest vocabulary
   (`PKG_VOCAB` in `xcode_checks.py`). This catches `#if`, `import Foundation`, `Process`, `FileManager`,
   `func`, new variables and anything unfamiliar. Version names such as `v5_9` are accepted.
+- a top-level declaration other than `import PackageDescription` and `let package = Package(...)`, a bare identifier
+  used as a value in a risky entry, and a `\u{...}` string escape (round 4);
 - a new manifest is compared with an empty base, so it passes only when it has no risky region and no
   construct outside the vocabulary.
 

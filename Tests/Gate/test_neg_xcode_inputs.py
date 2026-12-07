@@ -351,7 +351,13 @@ class TestSigningAndEntitlementSettings(InputCase):
                 self.assertXC(self.change(sb, base, PBX, self._with((key, value))), "S-XC-001")
 
     def test_ordinary_compiler_flags_are_clean(self):
-        self.clean(self._with(("OTHER_SWIFT_FLAGS", '"-DDEBUG"')))
+        # Round 4: a new or changed FLAGS value is an S-XC-001 change finding (approvable); unchanged it is clean.
+        head = self._with(("OTHER_SWIFT_FLAGS", '"-DDEBUG"'))
+        sb, base = self.project()
+        p = self.change(sb, base, PBX, head)
+        self.assertXC(p, "S-XC-001")
+        self.assertNotIn("S-XC-000", p.codes, p.stderr)
+        self.clean(head, base_text=head)
 
     def test_changed_settings_of_one_configuration_and_code_are_one_finding_with_one_hash(self):
         keys = ("CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION", "CODE_SIGN_INJECT_BASE_ENTITLEMENTS")

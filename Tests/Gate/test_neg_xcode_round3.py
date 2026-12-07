@@ -91,14 +91,23 @@ class TestVariablesAndToolFlags(R3Case):
                     self.assertHas(self.change(sb, base, CFG, f"{where_key} = {val}\n"), "S-XC-001")
 
     def test_allowed_flag_spellings_are_clean(self):
+        # Round 4: every FLAGS setting is change-detected, so a new value is an approvable S-XC-001 change
+        # finding. These spellings are plain values: never S-XC-000, and clean when unchanged from the base.
         for val in ('"$(inherited) -lfoo"', '"-Wl,-bundle"', '"-L$(SRCROOT)/x"', '"-lfoo"'):
             with self.subTest(value=val, file="pbxproj"):
                 p = self.probe(app(("OTHER_LDFLAGS", val)))
-                self.assertAllow(p)
-                self.assertNoXC(p)
+                self.assertLacks(p, "S-XC-000")
+                self.assertHas(p, "S-XC-001")
+                self.assertAllow(self.probe(app(("OTHER_LDFLAGS", val)), base_text=app(("OTHER_LDFLAGS", val))))
             with self.subTest(value=val, file="xcconfig"):
                 sb, base = self.project()
                 p = self.change(sb, base, "Config/Other.xcconfig", f"OTHER_LDFLAGS = {val.strip(chr(34))}\n")
+                self.assertLacks(p, "S-XC-000")
+                self.assertHas(p, "S-XC-001")
+                sb, base = self.project(extra={"Config/Other.xcconfig": f"OTHER_LDFLAGS = {val.strip(chr(34))}\n"})
+                sb.write("README.md", "x\n")
+                sb.commit_all("unrelated")
+                p = sb.run(["static", "--base", base])
                 self.assertAllow(p)
                 self.assertNoXC(p)
 

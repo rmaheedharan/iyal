@@ -79,13 +79,17 @@ WATCH_CHANGE = {
     "LIBTOOL": "S-XC-001", "SWIFT_EXEC": "S-XC-001",
 }
 BASE_CONFIG_KEY = "baseConfigurationReference"  # an attribute of XCBuildConfiguration, not a build setting
-# Flag settings are change-detected only when they carry compiler/linker plugin options.
-FLAG_KEYS = ("OTHER_SWIFT_FLAGS", "OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS", "OTHER_LDFLAGS")
+# Every setting whose name contains FLAGS (OTHER_*, WARNING_*, PER_ARCH_*, *_normal ...) is change-detected and
+# its value is checked word by word (see checked_problems). Tool and plugin options are findings.
 FLAG_DANGEROUS = ("-load-plugin", "-xfrontend", "-fplugin", "-xclang", "-fpass-plugin", "-plugin-path", "-plugin",
-                  "-fuse-ld", "--ld-path", "-tools-directory")
-_FLAG_B = re.compile(r"(?:^|[\s\"'=,;])-B")  # -B<dir>: compiler search path for tools (case-sensitive)
-ALLOWED_VARS = ("inherited", "SRCROOT", "PROJECT_DIR")  # the only $(...) references allowed in watched values
+                  "-fuse-ld", "--ld-path", "-tools-directory", "-lto_library", "--prefix")
+_LOAD_OPT = re.compile(r"-load(?:=|\Z)")  # -mllvm -load=<lib>
+ALLOWED_VARS = ("inherited", "SRCROOT", "PROJECT_DIR")  # the only variable references allowed in checked values
 _VAR_REF = re.compile(r"\$[({]\s*([^)}]*)")
+_BARE_VAR = re.compile(r"\$(?![({])([A-Za-z0-9_]*)")  # $NAME, $$ or a lone $
+_QUOTE_CHARS = re.compile(r"[\"'`\\]")
+# Keys whose values the state checks read (hardened runtime, sandbox, runtime exceptions) are checked too.
+STATE_KEYS = ("ENABLE_HARDENED_RUNTIME", "ENABLE_APP_SANDBOX")
 # Characters that end a line for some readers but not for others: rejected in pbxproj and xcconfig files
 # (a lone CR, VT, FF, NEL, U+2028, U+2029), so the gate and Apple cannot disagree on where a comment ends.
 _LINE_ODD = re.compile("\r(?!\n)|[\v\f\x85\u2028\u2029]")
@@ -93,18 +97,75 @@ PKG_ISAS = ("XCRemoteSwiftPackageReference", "XCLocalSwiftPackageReference", "XC
 MAX_DEPTH = 200
 
 
+def flag_words(val: str) -> list[str]:
+    """Words of a flag value: split at white space and commas (so -Wl,-x,y is three words)."""
+    return [w for w in re.split(r"[\s,]+", val) if w]
+
+
 def dangerous_flag(val: str) -> bool:
-    low = val.lower()
-    return any(t in low for t in FLAG_DANGEROUS) or bool(_FLAG_B.search(val))
+    """True when a word of the value is a compiler/linker option that loads a plugin or picks a tool. Whole words
+    are matched (a bundle id that merely contains the text is not a flag)."""
+    for w in flag_words(val):
+        if w.lower().startswith(FLAG_DANGEROUS) or w.startswith("-B") or _LOAD_OPT.match(w):
+            return True
+    return False
 
 
 def foreign_vars(val: str) -> list[str]:
-    """Variable references in a value other than the allowed ones."""
-    return [m.group(1).strip() for m in _VAR_REF.finditer(val) if m.group(1).strip() not in ALLOWED_VARS]
+    """Variable references in a value other than the allowed ones; a bare $NAME counts."""
+    out = [m.group(1).strip() for m in _VAR_REF.finditer(val) if m.group(1).strip() not in ALLOWED_VARS]
+    out += ["$" + m.group(1) for m in _BARE_VAR.finditer(val)]
+    return out
 
 
-def is_flag_or_watched(base_key: str) -> bool:
-    return base_key in WATCH_CHANGE or base_key in FLAG_KEYS
+def is_flag_key(base_key: str) -> bool:
+    return "FLAGS" in base_key.upper()
+
+
+def is_checked_key(base_key: str) -> bool:
+    """Keys whose values must be plain text the gate can judge: tool paths and signing settings, flag settings,
+    and the settings the state checks read."""
+    return (base_key in WATCH_CHANGE or is_flag_key(base_key) or base_key in STATE_KEYS
+            or base_key.startswith("RUNTIME_EXCEPTION_"))
+
+
+def _flat(v) -> str:
+    """Value text for flag matching: a list of strings is its elements joined by a space."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, list) and all(isinstance(x, str) for x in v):
+        return " ".join(v)
+    return _canon(v)
+
+
+def checked_problems(base_key: str, v) -> list[str]:
+    """Why a value of a checked key cannot be judged (fail closed, S-XC-000). Empty list = fine.
+    Rejected: a variable reference other than the allowed ones (including bare $NAME); a word starting with @
+    (response file); a quote, backquote or backslash inside a word. One pair of double quotes around the whole
+    value is removed first. CODE_SIGN_IDENTITY is free text, so only the variable rule applies to it."""
+    if isinstance(v, str):
+        parts = [v]
+    elif isinstance(v, list) and all(isinstance(x, str) for x in v):
+        parts = list(v)
+    else:
+        return ["the value is not a string or a list of strings"]
+    out: list[str] = []
+    for part in parts:
+        t = part.strip()
+        if len(t) >= 2 and t[0] == t[-1] == '"' and not re.search(r'["\\]', t[1:-1]):
+            t = t[1:-1]
+        fv = foreign_vars(t)
+        if fv:
+            out.append("refers to variable(s) " + ", ".join(sorted(set(fv))) +
+                       "; only $(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed")
+        if base_key == "CODE_SIGN_IDENTITY":
+            continue
+        for w in t.split():
+            if w.startswith("@"):
+                out.append(f"word {w[:40]!r} starts with '@' (response file)")
+            elif _QUOTE_CHARS.search(w):
+                out.append(f"word {w[:40]!r} holds a quote or backslash")
+    return out
 
 
 def ent_path_problem(val: str) -> str | None:
@@ -392,6 +453,10 @@ class Model:
             if len(set(lists)) > 1:
                 self.problems.append(f"configuration {cid} is in more than one configuration list "
                                      f"({', '.join(sorted(set(lists)))})")
+        self._brc: dict[str, str] = {}
+        for cid in self.cfg:
+            ref = _s(self.cfg[cid][2].get("baseConfigurationReference"))
+            self._brc[cid] = self.resolve_path(ref) if ref else ""
         for cid, (kind, _, _, _) in self.scope.items():
             if kind == "project" and cid in self.cfg:
                 name, bs, _o = self.cfg[cid]
@@ -411,11 +476,36 @@ class Model:
         return f"{kind}:{name}:{owner}:{ptype}"
 
     def base_config_ref(self, cid: str) -> str:
-        ref = _s(self.cfg[cid][2].get("baseConfigurationReference"))
-        if not ref:
-            return ""
-        fr = self.objs.get(ref, {})
-        return _s(fr.get("path")) or ref
+        return self._brc[cid]
+
+    def resolve_path(self, ref: str) -> str:
+        """Project-relative path of a file reference: its own path joined with the paths of its parent groups
+        (a group's path is part of its children's path). A source tree other than <group> / SOURCE_ROOT is kept as
+        a prefix, so the path is not mistaken for a repository path. Falls back to the id when there is no path."""
+        parents: dict[str, list[str]] = {}
+        for oid, o in self.objs.items():
+            if _s(o.get("isa")) in ("PBXGroup", "PBXVariantGroup", "XCVersionGroup"):
+                kids = o.get("children")
+                for k in (kids if isinstance(kids, list) else []):
+                    parents.setdefault(_s(k), []).append(oid)
+        parts: list[str] = []
+        cur, seen, prefix = ref, set(), ""
+        while cur and cur not in seen:
+            seen.add(cur)
+            o = self.objs.get(cur, {})
+            tree = _s(o.get("sourceTree")) or "<group>"
+            if _s(o.get("path")):
+                parts.append(_s(o.get("path")))
+            if tree not in ("<group>", "SOURCE_ROOT"):
+                prefix = f"{tree}:"
+                break
+            if tree == "SOURCE_ROOT":
+                break
+            ps = sorted(parents.get(cur, []))
+            if len(ps) > 1:
+                self.problems.append(f"file reference {cur} is in more than one group ({', '.join(ps)})")
+            cur = ps[0] if ps else ""
+        return (prefix + "/".join(reversed(parts))) if parts else ref
 
     def link_records(self) -> dict[str, tuple[str, str]]:
         """Facts that decide which settings apply to which target: object id -> (label, digest). A change to
@@ -456,9 +546,9 @@ class Model:
             d: dict[str, str] = {}
             for k, v in bs.items():
                 b = _base_key(k)
-                if b in WATCH_CHANGE:
+                if b in WATCH_CHANGE or is_flag_key(b):
                     d[k] = _val(v)
-                elif dangerous_flag(_val(v)):  # any setting, so a flag cannot be moved into a variable
+                elif dangerous_flag(_flat(v)):  # any setting, so a flag cannot be moved into another key
                     d[k] = _val(v)
             ref = self.base_config_ref(cid)
             if ref:
@@ -505,16 +595,17 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding
     for cid, (name, bs, _o) in sorted(model.cfg.items()):
         for k, v in bs.items():
             b = _base_key(k)
-            fv = foreign_vars(_val(v)) if is_flag_or_watched(b) else []
-            if fv:
-                out.append(XFinding("S-XC-000", path, f"{path}: setting {k} in configuration {name!r} ({cid}) refers "
-                                                      f"to variable(s) {', '.join(sorted(set(fv)))}; only "
-                                                      "$(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed in "
-                                                      "watched settings (fail closed)"))
+            for why in (checked_problems(b, v) if is_checked_key(b) else []):
+                out.append(XFinding("S-XC-000", path, f"{path}: setting {k} in configuration {name!r} ({cid}): "
+                                                      f"{why} (fail closed)"))
         ref = model.base_config_ref(cid)
         if ref and not ref.lower().endswith(".xcconfig"):
             out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
                                                   f"({cid}) must be a .xcconfig file the gate can scan: {ref}"))
+        elif ref and (re.match(r"[<>A-Za-z_]+:", ref) or ref.startswith(("/", "~"))
+                      or ".." in ref.replace("\\", "/").split("/")):
+            out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
+                                                  f"({cid}) must be a path inside the repository: {ref}"))
     # 0b. which target a configuration list and product type belong to: a change needs approval
     base_link = base_model.link_records() if base_model else {}
     for oid, (label, digest) in model.link_records().items():
@@ -748,18 +839,36 @@ _XCC_SETTING = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*((?:\[[^\]]*\]\s*)*)=
 _XCC_INCLUDE = re.compile(r"^\s*#include\??\s+\"([^\"]*)\"")
 
 
-def _xcc_includes(text: str) -> list[str]:
+def _xcc_sequence(text: str) -> list[str]:
+    """Ordered list of the directive lines (#include ...) and, for each checked setting, its key and condition
+    (not its value, which has its own finding). The order decides which setting wins, so a change of order or
+    of the position of an include relative to a checked setting is a change."""
     out = []
     for l in text.splitlines():
         part = l.split("//", 1)[0].strip()
         if part.startswith("#"):
             out.append(" ".join(part.split()))
+            continue
+        m = _XCC_SETTING.match(part)
+        if m and (is_checked_key(m.group(1)) or dangerous_flag(m.group(3))):
+            out.append("set " + m.group(1) + re.sub(r"\s+", "", m.group(2)))
+    return out
+
+
+def _xcc_flag_lines(text: str) -> set[str]:
+    """Normalised non-dangerous settings of flag keys (those are change-detected, not state findings)."""
+    out = set()
+    for l in text.splitlines():
+        m = _XCC_SETTING.match(l.split("//", 1)[0])
+        if m and is_flag_key(m.group(1)) and m.group(1) not in WATCH_CHANGE and not dangerous_flag(m.group(3)):
+            out.add(f"{m.group(1)}{re.sub(chr(32), '', m.group(2))} = {m.group(3)};")
     return out
 
 
 def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[XFinding]:
     """Any xcconfig that sets a watched key is a state finding: an xcconfig can override the project file.
-    A new, changed or removed #include line is a change finding (it can pull in another file's settings)."""
+    A new, changed or removed flag setting, and a new, changed, removed or moved directive line or checked
+    setting, are change findings (an #include can pull in another file's settings)."""
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -788,11 +897,11 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: cannot parse xcconfig line (fail closed)"))
             continue
         key, cond, val = m.group(1), m.group(2), m.group(3)
-        if is_flag_or_watched(key) and foreign_vars(val):
-            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} refers to variable(s) "
-                                                  f"{', '.join(sorted(set(foreign_vars(val))))}; only $(inherited), "
-                                                  "$(SRCROOT) and $(PROJECT_DIR) are allowed (fail closed)"))
-            continue
+        if is_checked_key(key):
+            why = checked_problems(key, val)
+            if why:
+                out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {'; '.join(why)} (fail closed)"))
+                continue
         if key == ENT_FILE_KEY and ent_path_problem(val.strip('"')):
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {ENT_FILE_KEY} {ent_path_problem(val.strip(chr(34)))}"))
             continue
@@ -802,29 +911,39 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
             code = WATCH_CHANGE[key]
         elif key.startswith("RUNTIME_EXCEPTION_") or key == "ENABLE_APP_SANDBOX":
             code = "S-XC-004"
-        elif dangerous_flag(val):  # any key: a flag can be moved into a variable
+        elif dangerous_flag(val):  # any key: a flag can be moved into another key
             code = "S-XC-001"
         else:
-            continue
+            continue  # other flag settings: change findings below
         ln = f"{key}{cond.strip()} = {val};"
         digest = H(code, path, ln)
         out.append(XFinding(code, path, _msg(code, path, f"xcconfig sets a watched setting (line {n}): {ln}",
                                              digest), [digest], state=True))
-    # include lines: any new, changed or removed line needs approval (change finding)
-    base_inc: list[str] = []
+    base_text = ""
     if base_raw is not None:
         try:
-            base_inc = _xcc_includes(base_raw.decode("utf-8-sig"))
+            base_text = base_raw.decode("utf-8-sig")
         except UnicodeDecodeError:
-            base_inc = []
-    head_inc = _xcc_includes(text)
-    added = sorted(set(head_inc) - set(base_inc))
-    removed = sorted(set(base_inc) - set(head_inc))
-    if added or removed:
-        digest = H("S-XC-003", path, "include", *["+" + x for x in added], *["-" + x for x in removed])
+            base_text = ""
+    # flag settings: any new, changed or removed line needs approval (change finding)
+    head_f, base_f = _xcc_flag_lines(text), _xcc_flag_lines(base_text)
+    f_add, f_del = sorted(head_f - base_f), sorted(base_f - head_f)
+    if f_add or f_del:
+        digest = H("S-XC-001", path, "flags", *["+" + x for x in f_add], *["-" + x for x in f_del])
+        out.append(XFinding("S-XC-001", path, _msg(
+            "S-XC-001", path, "new, changed or removed flag setting(s): "
+                              + " ".join(["+" + x for x in f_add] + ["-" + x for x in f_del]), digest), [digest]))
+    # directive lines and the position of checked settings: any change needs approval (change finding)
+    head_seq, base_seq = _xcc_sequence(text), _xcc_sequence(base_text)
+    added = sorted(set(x for x in head_seq if x.startswith("#")) - set(x for x in base_seq if x.startswith("#")))
+    removed = sorted(set(x for x in base_seq if x.startswith("#")) - set(x for x in head_seq if x.startswith("#")))
+    if head_seq != base_seq and (added or removed or [x for x in head_seq if x.startswith("#")]
+                                 or [x for x in base_seq if x.startswith("#")]):
+        digest = H("S-XC-003", path, "include", *["+" + x for x in added], *["-" + x for x in removed],
+                   "order", *head_seq)
+        what = " ".join(["+" + x for x in added] + ["-" + x for x in removed]) or "(order or position changed)"
         out.append(XFinding("S-XC-003", path, _msg(
-            "S-XC-003", path, "new, changed or removed xcconfig directive line(s): "
-                              + " ".join(["+" + x for x in added] + ["-" + x for x in removed]), digest), [digest]))
+            "S-XC-003", path, f"new, changed, removed or moved xcconfig directive line(s): {what}", digest), [digest]))
     return out
 
 
@@ -854,7 +973,7 @@ PKG_VOCAB = frozenset({
     "gnu99", "gnu11", "cxx98", "cxx03", "cxx11", "cxx14", "cxx17", "cxx20", "gnucxx98", "gnucxx03", "gnucxx11",
     "gnucxx14", "gnucxx17", "gnucxx20", "v1", "v2", "v3", "v4", "v4_2", "v5", "v6", "swift", "tools", "version",
     "language", "interoperabilityMode", "C", "Cxx", "strictMemorySafety", "treatAllWarnings", "treatWarning",
-    "error", "warning", "remove", "let", "url", "from", "exact", "branch", "revision", "upToNextMajor",
+    "error", "warning", "remove", "url", "from", "exact", "branch", "revision", "upToNextMajor",
     "upToNextMinor", "id", "range", "package"})
 _PKG_VER = re.compile(r"v\d+(_\d+)*$")
 _PKG_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -989,6 +1108,55 @@ def _pkg_region(toks: list[tuple[str, str]], i: int) -> tuple[int, str]:
     return j, "".join(x[1] for x in toks[i:j])
 
 
+_OPEN, _CLOSE = "([{", ")]}"
+
+
+def _pkg_match(toks: list[tuple[str, str]], i: int) -> int:
+    """Index just after the bracket group that opens at i."""
+    depth = 0
+    j = i
+    while j < len(toks):
+        if toks[j][0] == "punct":
+            depth += 1 if toks[j][1] in _OPEN else -1 if toks[j][1] in _CLOSE else 0
+        j += 1
+        if depth == 0:
+            return j
+    raise Unclassifiable("unbalanced brackets")
+
+
+def _pkg_toplevel(toks: list[tuple[str, str]], unknown: dict[str, int]) -> set[int]:
+    """Top-level declarations: only `import PackageDescription` and the exact binding `let package = Package(...)`
+    are inside the vocabulary. Every other top-level token is counted as outside it (key "top-level:<token>"),
+    so a manifest with helper variables, extra statements or a changed `package` is reviewed on any code change.
+    Returns the indexes of the binding's own tokens (not counted as unknown identifiers)."""
+    exempt: set[int] = set()
+    i, n = 0, len(toks)
+    texts = [t[1] for t in toks]
+    while i < n:
+        if texts[i:i + 2] == ["import", "PackageDescription"]:
+            i += 2
+        elif texts[i:i + 5] == ["let", "package", "=", "Package", "("]:
+            exempt.add(i)
+            i = _pkg_match(toks, i + 4)
+        else:
+            key = "top-level:" + texts[i]
+            unknown[key] = unknown.get(key, 0) + 1
+            i = _pkg_match(toks, i) if toks[i][0] == "punct" and texts[i] in _OPEN else i + 1
+    return exempt
+
+
+def _pkg_region_values(toks: list[tuple[str, str]], start: int, end: int) -> None:
+    """Inside a risky region an identifier must be a member (`.name`) or an argument label (`name:`). A bare
+    identifier used as a value hides what the region holds (a variable, a function call), so it fails closed."""
+    for k in range(start, end):
+        kind, text = toks[k]
+        if kind != "ident" or text in ("true", "false", "nil"):
+            continue
+        if k > 0 and toks[k - 1][1] == "." or (k + 1 < len(toks) and toks[k + 1][1] == ":"):
+            continue
+        raise Unclassifiable(f"identifier {text!r} used as a value in a risky entry")
+
+
 def _pkg_profile(raw: bytes | None) -> tuple[dict[str, int], dict[str, int]]:
     """(risky regions, counts of identifiers outside the vocabulary). Raises Unclassifiable."""
     if raw is None:
@@ -1010,6 +1178,7 @@ def _pkg_profile(raw: bytes | None) -> tuple[dict[str, int], dict[str, int]]:
     def add(d, key):
         d[key] = d.get(key, 0) + 1
 
+    exempt = _pkg_toplevel(toks, unknown)
     i = 0
     while i < len(toks):
         kind, text = toks[i]
@@ -1018,11 +1187,14 @@ def _pkg_profile(raw: bytes | None) -> tuple[dict[str, int], dict[str, int]]:
                 i > 0 and toks[i - 1][1] == "let"):  # the usual `let package = Package(` binding
             j, reg = _pkg_region(toks, i)
             add(regions, reg)
+            _pkg_region_values(toks, i + 1, j)
             i += 1  # keep scanning inside the region, so nested identifiers are also counted
             continue
-        if kind == "ident" and text not in PKG_VOCAB and not _PKG_VER.match(text):
+        if kind == "ident" and text not in PKG_VOCAB and not _PKG_VER.match(text) and i not in exempt:
             add(unknown, text)
         elif kind == "str":
+            if re.search(r"\\#*u\{", text):
+                raise Unclassifiable("a \\u{...} escape in a string (it can spell a flag the check cannot see)")
             body = text.strip("#")
             body = body[1:] if not body.startswith('"""') else body[3:]
             if body.startswith("-") or re.search(r"\\#*\(", text) or "-Xlinker" in text:
@@ -1098,12 +1270,14 @@ def path_findings(all_paths, gitlinks=()) -> list[XFinding]:
 
 
 def deleted_findings(deleted) -> list[XFinding]:
-    """Deleting Package.resolved, a test plan or an entitlements file is a change: SwiftPM would resolve fresh
-    versions, and the app would lose or move its entitlements."""
+    """Deleting Package.resolved, a test plan, a version-specific manifest (Package@swift-*.swift) or an
+    entitlements file is a change: SwiftPM would resolve fresh versions or fall back to another manifest, and the
+    app would lose or move its entitlements. (Deleting Package.swift itself breaks the build and is no finding.)"""
     out = []
     for path in sorted(deleted):
         low = path.rsplit("/", 1)[-1].lower()
-        if low == "package.resolved" or low.endswith(".xctestplan"):
+        if low == "package.resolved" or low.endswith(".xctestplan") or (
+                low.startswith("package@swift-") and low.endswith(".swift")):
             code = "S-XC-001"
         elif low.endswith(".entitlements"):
             code = "S-XC-004"

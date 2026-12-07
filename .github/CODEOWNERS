@@ -17,6 +17,7 @@
 /Tests/Fixtures/Spec/ @rmaheedharan
 /Tests/Security/ @rmaheedharan
 /implementation/QUALITY_GATE_DESIGN.md @rmaheedharan
+/project/DECISION_LOG.md @rmaheedharan
 
 # CI, secrets boundary, ruleset inputs, this file
 /.github/ @rmaheedharan

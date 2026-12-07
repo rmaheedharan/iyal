@@ -170,12 +170,31 @@ def run_bounded(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int
         return None, out or "", err or ""
 
 
+def _toml_quote(text: str) -> str:
+    """A TOML basic string: quote and backslash escaped, control and non-ASCII characters as \\UXXXXXXXX."""
+    out = []
+    for ch in text:
+        if ch in '"\\':
+            out.append("\\" + ch)
+        elif ch.isascii() and ch.isprintable():
+            out.append(ch)
+        else:
+            out.append(f"\\U{ord(ch):08X}")
+    return '"' + "".join(out) + '"'
+
+
 _WITHDRAW = r"(?i)\b(?:superseded|supersedes|revoked|rejected|withdrawn|retracted|replaced|cancell?ed|void|obsolete|reverted)\b"
 # Closed rule (round 3): ACCEPTED, optionally WITH CONDITIONS, optionally ONE parenthesised note, optionally
 # ", provisional", then either the end of the cell, "as confirmed existing requirement", or a separator
 # (em/en dash, ";", ":", " - ") followed by free text. Anything else (e.g. "ACCEPTED?") is not accepted.
 _STATUS_RE = re.compile(r"ACCEPTED(?: WITH CONDITIONS)?(?: \((?P<note>[^()]*)\))?(?:, provisional)?"
                         r"(?P<tail>\s*(?:$|(?:—|–|;|:|-)\s.*|as confirmed existing requirement\s*))\Z", re.S)
+
+
+# Negative or conditional words in the note or the trailing text void an acceptance ("ACCEPTED - pending ...").
+_STATUS_NEG = (r"(?i)\b(?:not|no|pending|awaiting|proposed|draft|expired|expires|deprecated|on hold|suspended)\b|\?")
+# Existing tails of ACCEPTED rows that hold a negative word and are still acceptances (checked against the logs).
+_STATUS_TAIL_OK: tuple[str, ...] = ("no Xcode 27-only features",)
 
 
 def _status_accepted(cell: str) -> bool:
@@ -187,8 +206,10 @@ def _status_accepted(cell: str) -> bool:
     if not m:
         return False
     note = m.group("note") or ""
-    return not (_re_search(note) or _re_search(m.group("tail"))
-                or re.search(r"(?i)\b(?:not|no|pending|proposed|draft|expired|deprecated)\b|\?", note))
+    tail = m.group("tail") or ""
+    for ok in _STATUS_TAIL_OK:
+        tail = tail.replace(ok, " ")
+    return not (_re_search(note) or _re_search(tail) or re.search(_STATUS_NEG, note) or re.search(_STATUS_NEG, tail))
 
 
 def _re_search(t: str | None) -> bool:
@@ -203,7 +224,10 @@ def decision_log_accepted(root: Path, text: str | None = None) -> set[str] | Non
 
     The Status column is found from the header row of each table (a cell named Status) and is forgotten at
     the end of the table. A row counts only when that cell matches the closed ACCEPTED form
-    (see _status_accepted; "ACCEPTED? no, REJECTED" and "ACCEPTED (superseded ...)" do not count).
+    (see _status_accepted; "ACCEPTED? no, REJECTED", "ACCEPTED (superseded ...)" and "ACCEPTED - pending ..." do
+    not count: negative or conditional words in the note or the trailing text void it).
+    A later table WITHOUT a Status column that holds a row for the same ID counts as a non-acceptance for that
+    ID (fails closed): the LAST row wins, and a row without a Status cell is never an acceptance.
     Known limit: an ID must end in a digit, so rows such as D10-RES, D-07b and D-09(a) never match (old behaviour;
     nothing in spec/decisions.toml refers to them).
     Rows inside code blocks and HTML comments are ignored. The LAST row for an ID wins (the log records
@@ -728,6 +752,14 @@ class Run:
                     print(f"  approval line: type=xcode_setting code={f.code} file={safe} sha256={f.shas[0]}"
                           f"{' (state approval: stays valid while the setting is unchanged)' if f.state else ''}",
                           file=sys.stderr)
+                    print("  paste into spec/approvals.toml (add id, approved_by and decision_log_ref):",
+                          file=sys.stderr)
+                    print("    [[approval]]\n"
+                          '    type = "xcode_setting"\n'
+                          f'    code = "{f.code}"\n'
+                          f"    file = {_toml_quote(f.file)}\n"
+                          f'    sha256 = "{f.shas[0]}"',
+                          file=sys.stderr)
         self.result("S-XC", "static", "FAIL" if failed else "PASS",
                     evidence=[f"checked {len(files)} Xcode file(s) against {base_ref or 'no base'}"] + approved)
         return bool(failed)
@@ -993,6 +1025,12 @@ class Run:
                 status, log, outcomes = swift_done[pkg]
             elif fw in ("swift-testing", "xctest") and env_req == "macos-hosted" and \
                     self.env["profile"] != "linux-portable" and getattr(self.args, "xcresult", None):
+                if not cases:
+                    self.finding(stage, "V-TST-009", f"{tid}: a Swift test entry must list `cases` so its own "
+                                                     "tests can be found in the results", tid)
+                    self.result(tid, stage, "BLOCKED", [tid])
+                    bad = True
+                    continue
                 outcomes = self._xcresult_outcomes()
                 mine = [(n, k) for n, k in outcomes if any(xcresult.matches(c, n) for c in cases)] if cases else []
                 status, log, outcomes = classify_outcomes(mine), f"{len(mine)} matching xcresult test case(s)", mine
