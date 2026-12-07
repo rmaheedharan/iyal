@@ -35,7 +35,7 @@ Definition of the first hash: SHA-256 of the sorted list of lines `<sha256 of fi
 
 - The Linux job verifies the Swift 6.3.1 tarball two ways: SHA-256 pin, and the detached PGP signature (`.sig`) against the pinned signing-key fingerprint 52BB7E3DE28A71BE22EC05FFEF80A866B47A981F ("Swift 6.x Release Signing Key"; VALIDSIG must name exactly this fingerprint). Both were also checked by hand on 2026-12-07.
 - `tools/check-symbols.sh` uses an allowlist: only `iyal_cmark_*` may have default visibility; weak symbols (ELF WEAK, Mach-O weak external) count.
-- `tools/rss-check.sh` runs each heavy 2 MiB shape in its own process and prints a non-failing `::warning::` above 1.3x the recorded per-platform baseline (monitoring only, PARSER-MEM-002). Baselines are in the script.
+- `tools/rss-check.sh` runs each heavy 2 MiB shape in its own process and prints a non-failing `::warning::` above 1.3x the recorded per-platform baseline (monitoring only, PARSER-MEM-002). Baselines are in the script. First per-process macOS measurement (run 47748837297): tbl-A alone peaks at 1,007 MiB, so the 1.5 GB figure (PARSER-MEM-002) is the conservative process-wide upper figure; both are monitoring numbers, not limits.
 - Open (M1 condition): protect `tools/` and `Sources/CCmarkGFM/` with CODEOWNERS; review `Package.swift` as code.
 
 ## One cmark per process (Yazhini 4, Vignesh b)

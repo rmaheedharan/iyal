@@ -7,14 +7,15 @@
 set -uo pipefail
 HARNESS=${HARNESS:-.build/release/cmark-harness}
 # Baselines in MiB (peak RSS of the whole process, release build, one 2 MiB parse, no sanitizers).
-# linux = Linux x86_64 (ubuntu-24.04). macos = macOS arm64 (macos-26, reference platform; tbl-A 1508 from run 47742488172).
+# linux = Linux x86_64 (ubuntu-24.04). macos = macOS arm64 (macos-26, reference platform; measured per shape in its own process, run 47748837297; the 1508 MiB of run 47742488172 was a process-wide high-water mark inherited from earlier shapes).
 # An empty baseline means "not recorded yet": the value is printed only.
 # (No associative arrays: macOS ships bash 3.2.)
 baseline() { # <platform> <shape>
   case "$1:$2" in
     linux:tbl-A) echo 886 ;; linux:tbl-B) echo 815 ;; "linux:rep !") echo 410 ;; "linux:rep ]") echo 410 ;;
     "linux:html blocks") echo 108 ;; "linux:refbomb unused defs") echo 39 ;;
-    macos:tbl-A) echo 1508 ;;
+    macos:tbl-A) echo 1007 ;; macos:tbl-B) echo 904 ;; "macos:rep !") echo 406 ;; "macos:rep ]") echo 406 ;;
+    "macos:html blocks") echo 120 ;; "macos:refbomb unused defs") echo 27 ;;
     *) echo "" ;;
   esac
 }
