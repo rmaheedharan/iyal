@@ -11,7 +11,7 @@ R=Sources/CCmarkGFM
 SAN="-fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g -O1"
 clang $SAN -I$R/include -I$R/upstream/src -I$R/upstream/extensions -I$R/gen \
   $R/upstream/src/*.c $R/upstream/extensions/*.c $R/shim/iyal_cmark.c fuzz/fuzz_parse.c -o "$ART/fuzz_parse" -lpthread
-# -rss_limit_mb: the known worst 2 MiB shape needs about 0.9 GB without sanitizers (PARSER-MEM-001), more under ASan,
+# -rss_limit_mb: the known worst 2 MiB shape needs up to about 1.5 GB on macOS arm64 (reference), about 0.9 GB on Linux, without sanitizers (PARSER-MEM-002), more under ASan,
 # so the limit is high; -timeout flags hangs; -max_len is the 2 MiB cap plus the selector byte.
 "$ART/fuzz_parse" "$CORPUS" -max_total_time="$SECS" -max_len=2097153 -timeout=30 -rss_limit_mb=6144 \
   -artifact_prefix="$ART/" -print_final_stats=1

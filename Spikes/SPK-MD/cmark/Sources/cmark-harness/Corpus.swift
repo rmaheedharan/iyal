@@ -131,6 +131,9 @@ func positionCases() -> [CorpusDoc] {
     c.append(e("r-code-span", Array("a `b` c\n".utf8), inl: true, note: "cmark reports the content column; the span starts at the backtick"))
     c.append(e("r-code-span-double-run", Array("x ``a`b`` y\n".utf8), inl: true))
     c.append(e("r-code-escape-entity-multibyte", Array("é `c` \\*q\\* &amp;z &#x41;Q *e*\n".utf8), inl: true, note: "text start proven through escapes and entities"))
+    c.append(e("r-refdef-before-setext", Array("[a]: *\nabcde*b*\n===\n".utf8), inl: true, note: "Vignesh re-review: setext heading after a definition; emph must not map to the definition"))
+    c.append(e("r-refdef-before-setext-quote", Array("> [a]: *\n> abcde*b*\n> ===\n".utf8), inl: true))
+    c.append(e("r-refdef-before-setext-list", Array("- x\n\n  [a]: *\n  abcde*b*\n  ===\n".utf8), inl: true))
     c.append(e("r-list-two-blank-lines", Array("- a\n\n\n- b\n".utf8), inl: true, note: "falls back to opaque (endDisagrees), safe"))
     c.append(e("r-unclosed-fence-trailing-blanks", Array("```\nabc\n\n\n".utf8), note: "falls back to opaque (endDisagrees), safe"))
     // Point 1: NUL and invalid UTF-8 (replaced by U+FFFD, 1 byte -> 3 bytes).
@@ -197,6 +200,9 @@ let handSpanExpectations: [String: [String]] = [
     "r-code-span": ["document:x0-8", "paragraph:x0-8", "text:s0", "code:s2", "text:s5"],
     "r-code-span-double-run": ["document:x0-12", "paragraph:x0-12", "text:s0", "code:s2", "text:s9"],
     "r-code-escape-entity-multibyte": ["document:x0-32", "paragraph:x0-32", "text:s0", "code:s3", "text:s6", "emph:s28", "text:s29"],
+    "r-refdef-before-setext": ["document:x0-20", "heading:x0-20", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
+    "r-refdef-before-setext-quote": ["document:x0-26", "block_quote:x0-26", "heading:s2", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
+    "r-refdef-before-setext-list": ["document:x0-31", "list:x0-31", "item:x0-31", "paragraph:s2", "text:s2", "heading:s7", "text:o=linkRefDefParagraph", "emph:o=linkRefDefParagraph", "text:o=ancestorOpaque"],
     "r-list-two-blank-lines": ["document:x0-10", "list:x0-10", "item:o=endDisagrees", "paragraph:o=ancestorOpaque", "text:o=ancestorOpaque", "item:x6-10", "paragraph:s8", "text:s8"],
     "r-unclosed-fence-trailing-blanks": ["document:x0-10", "code_block:o=endDisagrees"],
     "m-two-nuls-before-emph": ["document:x0-9", "paragraph:x0-9", "text:s0", "emph:s5", "text:s6"],
@@ -258,7 +264,8 @@ func buildCorpus(seed: UInt64) -> [CorpusDoc] {
     for i in hand.indices { hand[i].expectedSpans = handSpanExpectations[hand[i].name] }
     var docs = hand
     var i = 0
-    while docs.count < 200 {
+    // Hand-written rows ADD to the 200 generated documents (they must not replace any).
+    while docs.count < 200 + hand.count {
         docs.append(generatedDoc(index: i, seed: seed))
         i += 1
     }

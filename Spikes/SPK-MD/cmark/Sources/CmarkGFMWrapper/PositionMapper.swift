@@ -284,7 +284,7 @@ extension CmarkGFM {
             if let d = inlineBlockDepth, n.depth <= d { inlineBlockDepth = nil }
             if inlineHolders.contains(n.type) {
                 inlineBlockDepth = n.depth; inlineBroken = false
-                holderReason = n.type == "paragraph" ? paragraphMayStartWithLinkRefDef(n) : nil
+                holderReason = n.type != "table_cell" ? paragraphMayStartWithLinkRefDef(n) : nil   // paragraph, and setext heading (a definition can precede it)
             }
             var span: NodeSpan
             if inlineBlockDepth != nil, let r = holderReason, inlineTypes.contains(n.type) {
@@ -348,6 +348,9 @@ extension CmarkGFM {
                 if let st = span.start, case .startOnly(_, false) = span, st < lastStart { span = .opaque(.startsBeforePrevious) }
                 if n.type == "list", case .exact = span, let t = candidate { childTiles[n.depth + 1] = Dictionary(t.children.map { ($0.start, $0) }, uniquingKeysWith: { a, _ in a }) }
             }
+            // Fail closed: a text node that fails the literal check shows the holder's columns are off,
+            // so every later inline of the same holder is opaque.
+            if inlineBlockDepth != nil, holderReason == nil, n.type == "text", case .opaque(.literalMismatch) = span { holderReason = .literalMismatch }
             if inlineBlockDepth != nil, n.type == "softbreak" || n.type == "linebreak" { inlineBroken = true }
             if case .opaque = span { opaqueFromDepth = n.depth } else if let st = span.start { lastStart = max(lastStart, st) }
             out.append(MappedNode(type: n.type, depth: n.depth, span: span))

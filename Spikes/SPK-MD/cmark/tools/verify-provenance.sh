@@ -8,6 +8,8 @@
 #  3. every upstream file that is not vendored is on the documented exclusion list;
 #  4. no non-regular file (symlink, device, fifo) and no executable file anywhere under Sources/CCmarkGFM;
 #  5. no file outside the allowlist: upstream/{src,extensions}/*, the 4 gen headers, shim/iyal_cmark.c, include/iyal_cmark.h;
+#  4b. no path component under Sources/CCmarkGFM or COPYING starts with "." (dot-files are not compiled by SwiftPM but
+#     an Xcode folder reference could pick them up);
 #  6. the IYAL-authored C files hash to the value recorded in VENDOR.md.
 set -euo pipefail
 PIN_COMMIT=7fe8904ee31fa24b772ae565c4908b1394850de6
@@ -31,6 +33,10 @@ fi
 bad=$(find "$ROOT" COPYING ! -type f ! -type d -print; find "$ROOT" COPYING -type f -perm /111 -print)
 [ -z "$bad" ] || err "non-regular or executable files: $bad"
 
+# 4b. dot-files and dot-directories anywhere under the vendored tree
+dots=$(find "$ROOT" -name '.*' -print)
+[ -z "$dots" ] || err "path component starting with a dot: $dots"
+
 # 5. allowlist
 allowed_gen="cmark-gfm-extensions_export.h cmark-gfm_export.h cmark-gfm_version.h config.h"
 while IFS= read -r f; do
@@ -47,15 +53,19 @@ n=0
 check_blob() { # <local path> <upstream path>
   local want got
   want=$(git -C "$up" rev-parse "$PIN_COMMIT:$2" 2>/dev/null) || { err "not in upstream: $2"; return; }
-  got=$(git hash-object "$1")
+  got=$(git hash-object --no-filters "$1")   # --no-filters: compare the bytes on disk, not .gitattributes-converted bytes
   [ "$want" = "$got" ] || err "blob differs from upstream: $1 (local $got, upstream $want)"
   n=$((n+1))
 }
 check_blob COPYING COPYING
-for dir in src extensions; do
-  for f in "$ROOT/upstream/$dir"/*; do [ -f "$f" ] && check_blob "$f" "$dir/$(basename "$f")"; done
-done
+# The loop and the count come from find (dot-files included), not from a shell glob.
+while IFS= read -r f; do
+  rel=${f#"$ROOT/upstream/"}
+  check_blob "$f" "$rel"
+done < <(find "$ROOT/upstream" -type f | LC_ALL=C sort)
 echo "provenance: $n vendored files compared against upstream $PIN_COMMIT"
+expected=$(( $(find "$ROOT/upstream" -type f | wc -l) + 1 ))
+[ "$n" -eq "$expected" ] || err "compared $n files but found $expected on disk"
 [ "$n" -eq 64 ] || err "expected 64 vendored files (63 + COPYING), found $n"
 
 # 3. upstream files not vendored must all be on the documented exclusion list

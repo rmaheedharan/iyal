@@ -15,14 +15,15 @@ objs=$(find -L "$dir/CCmarkGFM.build" -name '*.o' | LC_ALL=C sort)
 # (1) each cmark_*/houdini_* symbol is defined in exactly one object file
 dups=$(for o in $objs; do nm -g --defined-only "$o" 2>/dev/null | awk '$2 ~ /^[TDBRSC]$/ && $3 ~ /^_?(cmark_|houdini_)/ {print $3}' | sort -u; done | sort | uniq -d)
 if [ -n "$dups" ]; then echo "::error::cmark_ symbols defined more than once:"; echo "$dups" | head -20; fail=1; fi
-# (2) upstream symbols have hidden visibility; only iyal_cmark_* may be visible
+# (2) allowlist: the ONLY symbols with default visibility may be iyal_cmark_* (any other prefix fails). Weak symbols count:
+#     Linux binding GLOBAL or WEAK, macOS "external" including "weak external".
 if [ "$(uname)" = "Darwin" ]; then
   vis=$(for o in $objs; do nm -m "$o" | awk '/\(__TEXT|\(__DATA/ && / external / && !/non-external/ && !/private external/ {print $NF}'; done | sort -u)
 else
-  vis=$(for o in $objs; do readelf -sW "$o" | awk '$5=="GLOBAL" && $6=="DEFAULT" && $7!="UND" {print $8}'; done | sort -u)
+  vis=$(for o in $objs; do readelf -sW "$o" | awk '($5=="GLOBAL" || $5=="WEAK") && $6=="DEFAULT" && $7!="UND" {print $8}'; done | sort -u)
 fi
-leak=$(echo "$vis" | grep -E '^_?(cmark_|houdini_)' || true)
-if [ -n "$leak" ]; then echo "::error::cmark symbols have default visibility (expected hidden):"; echo "$leak" | head -20; fail=1; fi
+leak=$(echo "$vis" | grep -v '^$' | grep -Ev '^_?iyal_cmark_' || true)
+if [ -n "$leak" ]; then echo "::error::symbols with default visibility that are not on the iyal_cmark_* allowlist:"; echo "$leak" | head -20; fail=1; fi
 echo "symbols: $(echo "$objs" | wc -l | tr -d ' ') object files; default-visibility symbols: $(echo "$vis" | tr '\n' ' ')"
 echo "$vis" | grep -q 'iyal_cmark_parse' || { echo "::error::iyal_cmark_parse is not visible: the check itself is broken"; fail=1; }
 [ "$fail" -eq 0 ] && echo "symbols: OK" || { echo "symbols: FAILED"; exit 1; }

@@ -70,7 +70,7 @@ jobs:
           set -o pipefail
           bash tools/check-symbols.sh 2>&1 | tee "$RUNNER_TEMP/out/symbols.log"
 
-      - name: Corpus (200 documents)
+      - name: Corpus (200 generated documents plus the hand-written rows)
         shell: bash
         working-directory: ${{ env.SPIKE_DIR }}
         run: |
@@ -98,6 +98,13 @@ jobs:
           set -o pipefail
           # 40+ input shapes at 16 KiB to 2 MiB; fails if a shape is slower than 4 s at 2 MiB or grows faster than 10x per 4x input
           .build/release/cmark-harness scale --gate 2>&1 | tee "$RUNNER_TEMP/out/scale.log"
+
+      - name: Per-shape peak RSS, each shape in its own process (monitoring only, warning above 1.3x baseline)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          bash tools/rss-check.sh 2>&1 | tee "$RUNNER_TEMP/out/rss.log"
 
       - name: Repeat the 148 KB outlier input (repeated "[a](")
         shell: bash
@@ -128,6 +135,7 @@ jobs:
       # download.swift.org over TLS on 2026-12-07 (first use); update both lines together.
       SWIFT_URL: https://download.swift.org/swift-6.3.1-release/ubuntu2404/swift-6.3.1-RELEASE/swift-6.3.1-RELEASE-ubuntu24.04.tar.gz
       SWIFT_SHA256: c7928abfda6b916d812d231a5c724a6a6bdf25878298f6bdece451f585ab9a5f
+      SWIFT_KEY_FPR: 52BB7E3DE28A71BE22EC05FFEF80A866B47A981F
       FUZZ_SECONDS: 120
       ASAN_UBSAN: --sanitize=address -Xcc -fsanitize=undefined -Xcc -fno-sanitize-recover=undefined
     steps:
@@ -146,6 +154,15 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends binutils git libc6-dev libcurl4-openssl-dev libedit2 libgcc-13-dev libpython3.12-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libncurses-dev pkg-config tzdata zlib1g-dev
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift.tgz" "$SWIFT_URL"
           echo "$SWIFT_SHA256  $RUNNER_TEMP/swift.tgz" | sha256sum -c -
+          # Second check: the detached PGP signature, with the signing key pinned by its FULL fingerprint (the key file is
+          # fetched over TLS, but a key file cannot make a signature verify as this fingerprint). Verified by hand on
+          # 2026-12-07 (Yazhini and Karthik): "Swift 6.x Release Signing Key".
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift.tgz.sig" "$SWIFT_URL.sig"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/swift-keys.asc" https://swift.org/keys/all-keys.asc
+          gpg --batch --quiet --import "$RUNNER_TEMP/swift-keys.asc"
+          gpg --batch --status-fd 1 --verify "$RUNNER_TEMP/swift.tgz.sig" "$RUNNER_TEMP/swift.tgz" 2>/dev/null | tee "$RUNNER_TEMP/gpg-status.txt"
+          grep -q "^\[GNUPG:\] VALIDSIG .* $SWIFT_KEY_FPR\$" "$RUNNER_TEMP/gpg-status.txt" || { echo "::error::Swift tarball signature is not valid for the pinned key $SWIFT_KEY_FPR"; exit 1; }
           tar -xzf "$RUNNER_TEMP/swift.tgz" -C "$RUNNER_TEMP/swift" --strip-components=1
           echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/swift/usr/bin/swift" --version | tee "$RUNNER_TEMP/out/toolchain.log"
@@ -165,6 +182,13 @@ jobs:
           set -o pipefail
           swift build -c release 2>&1 | tail -3
           bash tools/check-symbols.sh 2>&1 | tee "$RUNNER_TEMP/out/symbols.log"
+
+      - name: Per-shape peak RSS, each shape in its own process (monitoring only, warning above 1.3x baseline)
+        shell: bash
+        working-directory: ${{ env.SPIKE_DIR }}
+        run: |
+          set -o pipefail
+          bash tools/rss-check.sh 2>&1 | tee "$RUNNER_TEMP/out/rss.log"
 
       - name: AddressSanitizer + UBSan build, tests, corpus
         shell: bash
@@ -191,6 +215,8 @@ jobs:
           set -o pipefail
           ASAN_OPTIONS=detect_leaks=0 swift test --sanitize=thread --build-path .build-tsan --filter concurrent 2>&1 | tee "$RUNNER_TEMP/out/tsan-test.log"
           if grep -q "WARNING: ThreadSanitizer" "$RUNNER_TEMP/out/tsan-test.log"; then echo "::error::ThreadSanitizer report"; exit 1; fi
+          # A renamed test would make --filter run 0 tests and pass: require exactly the 2 concurrency tests.
+          grep -q "Test run with 2 tests in 1 suite passed" "$RUNNER_TEMP/out/tsan-test.log" || { echo "::error::TSan filter did not run exactly 2 tests"; exit 1; }
 
       - name: Write fuzz seeds from the corpus
         shell: bash
