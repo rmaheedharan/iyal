@@ -105,3 +105,51 @@ approved_by = "human product owner"
 date = "2026-12-06"
 summary = "pbxproj/xcscheme controlled by a gate check for dangerous settings, not CODEOWNERS."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-EXC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Xcode gate state exceptions stay valid while the exact setting in the exact target/configuration is unchanged; must cite an ACCEPTED decision."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "PKG-APPR-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Package manifest approval only for risky changes (dependencies, plugins/macros, unsafeFlags, binary targets, linker settings, any Package.resolved change); unclear cases fail closed."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "C18-QUIT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Quit while a network save hangs: cancel the quit, non-modal banner, Quit Anyway after the second budget."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "C18-QUIT-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Logout/restart/shutdown: no sheet, save within ~5 s, durable recovery copies, Review Changes at next launch."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K8-PARSER-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Parser: upstream cmark-gfm 0.29.0.gfm.14 vendored, provisional."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K8-PARSER-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Parser stays provisional until the slow input is explained, the full wrapper passes the corpus, and reviews of the vendored code and lock."
+source = "project/DECISION_LOG.md"

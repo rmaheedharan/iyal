@@ -32,6 +32,21 @@ All answered with the question-with-choices method (DEC-METHOD-001); all chose t
 
 **Rule for every session:** ask owner-reserved decisions as a question with choices, recommended choice first (DEC-METHOD-001).
 
+## Session 4 status (2026-12-06, in progress — update at close)
+
+Owner rules added: AUTO-RUN-001 (team keeps working; ask owner only with a question with choices), NEW-SESSION-001 (if a new session is needed, Arul gives the exact prompt). Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001. Team decision: M0-17-Q1B.
+
+Branches:
+- `m0/quality-gate` 0da082f: + decisions.toml entries, Kaviya's AC-PRI-001 priorities and REQGAP-003/004 links (baseline 134 → 29), Iniya's m0/gate-tests-2 (S-WF-016 placement, DECISION_LOG row rule, Swift known-issue tests). Gate commit: ALLOW_LOCAL_DEFERRED, known gaps 29.
+- `m0/gate-od-001` 1ce10c6 + UNCOMMITTED Task D (GATE-APPR-001) and Task E (GOV prefix, GATE-LINK-001) in /home/user/iyal-karthik-gate. Reviews of 1ce10c6: Vignesh and Yazhini CHANGES REQUIRED (`implementation/audit/M0-09-GATE-OD-001-REVIEW-*.md`). Karthik is fixing; Iniya's 79 ready tests in scratchpad `pending-tests.patch`.
+- `m0/gate-macos-profile` 818c472: gate macOS profile (stage_xcode reads xcresult) — xcresult layout unverified; Aravind testing on `m0/xcode-ci-f`.
+- `m0/xcode-project` e91208b: Xcode project + quality.yml; macos-build-and-test and macos-tsan pass (run 47663783451); g8 fails until M0-10; quality-gate job waits for the macOS profile.
+- `m0/ac-new` (Iniya): 5 new ACs (AC-WORK-016, AC-TERM-016/017/018, AC-PORT-001), baseline 29 → 24.
+- `spike/md-01` 75c81fe: parser audit, C18 answers, ADR7-C5 (Vignesh APPROVED WITH NOTES; Karthik fixing notes).
+- Private notes: `rmaheedharan/iyal-security` `m0/security-notes` ca70414.
+
+Next owner questions (when ready): parser choice DR-K8; C18 quit/logout behaviour (Nila + Karthik options); M0-10 ruleset after the gate job passes in CI.
+
 ## Not finished (next session, in order)
 
 1. Iniya: add tests for S-WF-016 (local action outside `.github/actions/`; `..` escape; reusable workflow under `.github/workflows/` is currently also flagged — decide whether to allow it). Karthik: add Mac correctness to ADR7-C5.
