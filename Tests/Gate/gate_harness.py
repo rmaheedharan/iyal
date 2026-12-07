@@ -181,14 +181,19 @@ class Sandbox:
         self.write(rel, t.replace(old, new, 1))
 
     # ---- running ----
-    def run(self, args, env=None):
+    def run(self, args, env=None, drop=()):
+        """Runs the gate. By default the child is forced to the linux-portable profile (IYAL_GATE_FORCE_PROFILE), so
+        the self-tests behave the same on every OS. Tests of the macOS profile pass drop=("IYAL_GATE_FORCE_PROFILE",)."""
         self.nrun += 1
         rdir = self.tmp / f"reports{self.nrun}"
         e = scrubbed_env("CI", "RUNNER_OS", "GITHUB_ACTIONS", "RUNNER_TEMP", "IYAL_GATE_NESTED")
         e.update(HOME=str(self.home), XDG_CACHE_HOME=str(self.cache), GIT_CONFIG_GLOBAL="/dev/null",
                  GIT_CONFIG_SYSTEM="/dev/null", TMPDIR=str(self.tmp), IYAL_GATE_REPORT_DIR=str(rdir),
                  PYTHONDONTWRITEBYTECODE="1")
+        e["IYAL_GATE_FORCE_PROFILE"] = "linux-portable"
         e.update(env or {})
+        for k in drop:
+            e.pop(k, None)
         p = subprocess.run([str(self.repo / "scripts" / "quality-gate"), *args], cwd=self.repo, env=e,
                            capture_output=True, text=True, timeout=TIMEOUT)
         p.report = None
