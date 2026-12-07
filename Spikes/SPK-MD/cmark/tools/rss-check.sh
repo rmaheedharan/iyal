@@ -23,7 +23,7 @@ if [ "$(uname)" = "Darwin" ]; then plat=macos; else plat=linux; fi
 shapes=("tbl-A" "tbl-B" "rep !" "rep ]" "html blocks" "refbomb unused defs")
 status=0
 for s in "${shapes[@]}"; do
-  out=$("$HARNESS" scale --shape "$s" --sizes 2097152 --runs 1 2>&1) || { echo "::warning::rss monitor: harness failed or has no shape matching '$s' (renamed or removed?)"; echo "$out" | tail -5; status=1; continue; }
+  out=$("$HARNESS" scale --shape "$s" --sizes 2097152 --runs 1 2>&1) || { echo "::error::rss monitor: harness failed or has no shape matching '$s' (renamed or removed?)"; echo "$out" | tail -5; status=1; continue; }
   # A shape that was renamed or removed makes the harness exit non-zero (no matching shape), reported by the line above.
   # Also require the shape's own row in the output, so a substring that matches nothing useful cannot pass silently.
   if ! echo "$out" | grep -q "^$s "; then echo "::warning::rss monitor: no row for shape '$s' in the harness output (shape renamed or removed?); the monitor is blind for it. Monitoring only."; fi
