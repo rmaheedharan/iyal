@@ -144,7 +144,7 @@ or reject the file:
   conditional keys) is change-detected: a new, changed or removed value is an S-XC-001 change finding, in the
   project file and in an xcconfig. This list of settings is an allowlist by name only; a setting that does not
   contain `FLAGS` but names a tool is only covered when it is in `WATCH_CHANGE` or carries a dangerous word.
-- **Dangerous words.** A value is split into words (at white space and commas) and a word is dangerous when it
+- **Dangerous words** (superseded by Round 5). A value is split into words (at white space and commas) and a word is dangerous when it
   starts with `-load-plugin`, `-Xfrontend`, `-fplugin`, `-Xclang`, `-fpass-plugin`, `-plugin`, `-fuse-ld`,
   `--ld-path`, `-tools-directory`, `-lto_library`, `--prefix` or `-B`, or is `-load` / `-load=...` (for `-mllvm`).
   Matching whole words means text that merely contains such a name (a bundle id) is not a finding. A dangerous
@@ -157,10 +157,12 @@ or reject the file:
   also rejects a bare `$NAME`.
 - **What this does not cover.** The check reads the text of the setting. How Xcode expands variables, quotes and
   response files is not tested here; the rules above reject the forms where that matters instead of modelling them.
-  Settings outside the checked keys can hold anything that is not a dangerous word. Which other settings name a
-  tool path is to be confirmed on a Mac.
-- **xcconfig order.** The ordered list of `#include` lines and of checked-setting names (not values) is compared with
-  the base: moving an include or swapping two includes is an S-XC-003 change finding.
+  Settings outside the checked keys can hold anything that is not a dangerous word.
+- **xcconfig order.** With an `#include` present, the ordered list of `#include` lines and of checked-setting names
+  (not values) is compared with the base: moving or swapping includes is an S-XC-003 change finding. With or
+  without includes, the ordered list of checked and flag lines (with values) is compared too, for the lines that
+  exist on both sides: swapping or duplicating lines is an S-XC-003 change finding. New or removed lines have their
+  own findings.
 - **Package manifests.** At the top level only `import PackageDescription` and the exact binding
   `let package = Package(...)` are inside the vocabulary; any other top-level token counts as outside it (so a
   helper variable makes any later code change a finding). Inside a risky entry an identifier must be a member
@@ -169,13 +171,45 @@ or reject the file:
 - **Deleted files.** Deleting a `Package@swift-*.swift` file is an S-XC-001 change finding (Package.swift itself is not).
 - **Base configuration path.** The xcconfig path of `baseConfigurationReference` is resolved through the parent
   groups; a path outside the repository, or in another source tree, is S-XC-000.
-- **Decision log Status.** Negative or conditional words (not, no, pending, awaiting, proposed, draft, expired,
+- **Decision log Status** (superseded by Round 5). Negative or conditional words (not, no, pending, awaiting, proposed, draft, expired,
   expires, deprecated, on hold, suspended, `?`) in the note or the trailing text void an acceptance. One existing
   tail ("no Xcode 27-only features") is allowlisted. A later table without a Status column that lists the same ID
   counts as not accepted (fails closed).
 - **Approval output.** Besides the `approval line:`, the gate prints a TOML snippet with quoted values to paste into
   `spec/approvals.toml` (add `id`, `approved_by` and `decision_log_ref`).
 - **CODEOWNERS.** `/project/DECISION_LOG.md` is code-owned and in the gate's protected list (CODEOWNERS-003).
+
+## Round 5 rules (re-review of 8c56393)
+
+- **Response and config files.** In a checked value, a word or a comma-separated part (`-Wl,@file`) that starts with
+  `@`, and any word or part starting with `--config` (clang config-file options, including `--config-system-dir=`
+  and `--config-user-dir=`), is S-XC-000. Exception: `@rpath/`, `@executable_path/`, `@loader_path/` directly after
+  `-rpath`, `-install_name` or `-dylib_install_name` in a comma list.
+- **Tool and toolchain settings.** Every setting whose name ends in `_EXEC`, `_TOOL` or `ALTERNATE_LINKER`, and
+  `TOOLCHAINS`, `LINKER_DRIVER`, `SWIFT_RESOURCE_DIR`, `YACC`, `LEX`, `DEVELOPER_DIR`, `PATH`, is change-detected
+  (S-XC-001) and checked like a flag setting (S-XC-000 for foreign variables, `@`, quotes). `DT_TOOLCHAIN_DIR` and
+  `SDKROOT` are change-detected only. In an xcconfig these are state findings like the other watched keys.
+  `SRCROOT` and `PROJECT_DIR` are the allowed variables; setting either is S-XC-000.
+- **Per-file compiler flags.** Any key with `flags` in its name outside `buildSettings` (`COMPILER_FLAGS` in the
+  `settings` of a `PBXBuildFile` or any other object, every value of `additionalCompilerFlagsByRelativePath` of a
+  `PBXFileSystemSynchronizedBuildFileExceptionSet`) is judged like a flag setting: new or changed is an S-XC-001
+  change finding per object, and the value rules above apply (S-XC-000). Other per-object dictionaries in the model
+  (`ATTRIBUTES`, `attributesByRelativePath`, `membershipExceptions`, `platformFiltersByRelativePath`, header lists)
+  carry no flags; they are not compared.
+- **Dangerous words.** Each word (split at white space and commas) is lower-cased and stripped of quote characters.
+  It is dangerous when it starts with `-` and contains `plugin`, `-load`, `ld-path`, `use-ld`, `fuse-ld`,
+  `lto_library`, `install-dir`, `tools-directory`, `--prefix`, `-xfrontend` or `-xclang`, or starts with `-B`.
+  Words that do not start with `-` (a bundle id such as `org.x.app-plugins`) never match.
+- **Decision log Status.** After `ACCEPTED` (optional `WITH CONDITIONS`, note, `, provisional`) only an exact tail
+  from a fixed list counts (the tails the logs use today); any other text voids the acceptance. A non-ASCII
+  character (other than the em dash in a listed tail) voids it. The note must hold no negative word.
+- **Base configuration path.** A path part starting with `/` or `~`, also below a group, is S-XC-000.
+- **Log text.** Non-printable characters in finding messages are written as escapes. A file name with a lone
+  surrogate gets no TOML snippet (no valid TOML form).
+- **CODEOWNERS.** `**/*.pbxproj` is code-owned and in the protected list (CODEOWNERS-004); the checks stay.
+- **To confirm on the GitHub-hosted macOS runner.** The checks above read text. That Xcode honours these settings
+  (tool and linker settings, `TOOLCHAINS`, `DEVELOPER_DIR`, per-file flags, `@file` and `--config` handling in
+  `-Wl,`) is to be confirmed with an `xcodebuild -dry-run` on the runner; the settings are checked here.
 
 ## Limits and notes
 

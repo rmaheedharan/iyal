@@ -75,7 +75,7 @@ PROTECTED_GLOBS = (
     "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
     "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md", "project/DECISION_LOG.md",
     "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".mcp.json",
-    "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig",
+    "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig", "**/*.pbxproj",
     # SEC-R4 security-critical modules
     "Packages/AIOrchestration/**", "Packages/TerminalEngine/**", "Packages/WorkspaceAccess/**",
     "Packages/DiagramEngine/Sources/SVGSanitizer/**", "*Sanitiz*", "*Keychain*", "*Credential*",

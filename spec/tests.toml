@@ -870,3 +870,64 @@ owner = "iniya"
 expected_runtime_s = 120
 evidence = "junit"
 timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-007"
+name = "test_neg_xcode_round5.py"
+path = "Tests/Gate/test_neg_xcode_round5.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestBaseConfigurationPath.test_a_plain_relative_path_is_not_S_XC_000",
+  "TestBaseConfigurationPath.test_absolute_or_home_parts_are_S_XC_000",
+  "TestCodeOwnership.test_decision_log_is_code_owned_and_in_the_protected_list",
+  "TestCodeOwnership.test_decisions_toml_records_codeowners_004",
+  "TestCodeOwnership.test_gate_and_harness_lists_agree_on_pbxproj",
+  "TestCodeOwnership.test_pbxproj_is_code_owned_and_in_the_protected_list",
+  "TestDangerousWordsInOtherKeys.test_dangerous_words_in_a_non_flag_setting_are_found",
+  "TestEscapingAndToml.test_a_lone_surrogate_cannot_be_quoted_as_toml",
+  "TestEscapingAndToml.test_control_characters_in_a_value_do_not_reach_the_log",
+  "TestEscapingAndToml.test_printable_escapes_controls_bidi_and_surrogates",
+  "TestEscapingAndToml.test_resolve_path_builds_the_parent_map_once",
+  "TestOptionMatching.test_plain_values_and_bundle_ids_are_not",
+  "TestOptionMatching.test_tool_and_plugin_options_are_dangerous",
+  "TestPerFileCompilerFlags.test_a_second_flag_in_an_already_flagged_object_is_a_finding",
+  "TestPerFileCompilerFlags.test_allowed_variables_are_findings_not_failures",
+  "TestPerFileCompilerFlags.test_attributes_alone_are_not_flags",
+  "TestPerFileCompilerFlags.test_build_file_flags_with_variable_response_file_or_quote_are_S_XC_000",
+  "TestPerFileCompilerFlags.test_changed_build_file_flags_are_a_finding",
+  "TestPerFileCompilerFlags.test_every_value_of_an_exception_set_is_judged",
+  "TestPerFileCompilerFlags.test_exception_set_flags_new_changed_unchanged",
+  "TestPerFileCompilerFlags.test_new_build_file_flags_are_an_S_XC_001_change_finding",
+  "TestPerFileCompilerFlags.test_unchanged_build_file_flags_are_clean",
+  "TestResponseAndConfigFiles.test_at_parts_and_config_options_are_S_XC_000_in_both_file_types",
+  "TestResponseAndConfigFiles.test_mach_o_path_tokens_after_rpath_are_not_response_files",
+  "TestStatusAllowList.test_a_negative_note_still_voids",
+  "TestStatusAllowList.test_every_tail_of_the_real_logs_still_counts",
+  "TestStatusAllowList.test_non_ascii_look_alikes_void_the_acceptance",
+  "TestStatusAllowList.test_other_tails_void_the_acceptance",
+  "TestStatusAllowList.test_the_real_log_of_this_branch_accepts_the_same_set",
+  "TestToolAndToolchainSettings.test_a_changed_value_is_a_finding",
+  "TestToolAndToolchainSettings.test_a_foreign_variable_is_S_XC_000",
+  "TestToolAndToolchainSettings.test_a_new_value_is_an_S_XC_001_change_finding_in_both_file_types",
+  "TestToolAndToolchainSettings.test_an_unchanged_value_is_not_a_finding_in_the_project_file",
+  "TestToolAndToolchainSettings.test_conditional_keys_are_covered",
+  "TestToolAndToolchainSettings.test_response_file_and_quote_are_S_XC_000",
+  "TestToolAndToolchainSettings.test_setting_srcroot_or_project_dir_is_S_XC_000",
+  "TestToolAndToolchainSettings.test_the_allowed_variables_still_work_in_flag_values",
+  "TestXcconfigLineOrder.test_a_duplicated_line_is_a_finding",
+  "TestXcconfigLineOrder.test_a_new_line_is_not_an_order_finding",
+  "TestXcconfigLineOrder.test_swapping_a_flag_line_with_a_dangerous_line_is_a_finding",
+  "TestXcconfigLineOrder.test_swapping_hardened_runtime_lines_is_a_finding",
+  "TestXcconfigLineOrder.test_swapping_two_lines_of_the_same_flag_key_is_a_finding",
+  "TestXcconfigLineOrder.test_unchanged_lines_and_other_settings_are_not_an_order_finding",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "junit"
+timeout_s = 600

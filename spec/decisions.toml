@@ -169,3 +169,11 @@ approved_by = "human product owner"
 date = "2026-12-07"
 summary = "Add /project/DECISION_LOG.md to .github/CODEOWNERS (owner review), because the gate trusts the base copy of the log."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-004"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add **/*.pbxproj to .github/CODEOWNERS (owner review on PRs to main) and to the gate's PROTECTED_GLOBS. The gate's Xcode checks stay as well."
+source = "project/DECISION_LOG.md"

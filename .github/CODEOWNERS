@@ -43,6 +43,7 @@ CLAUDE.md @rmaheedharan
 Info.plist @rmaheedharan
 PrivacyInfo.xcprivacy @rmaheedharan
 *.xcconfig @rmaheedharan
+**/*.pbxproj @rmaheedharan
 
 # Major dependency choices
 Package.swift @rmaheedharan

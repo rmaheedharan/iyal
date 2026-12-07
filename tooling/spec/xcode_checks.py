@@ -81,10 +81,18 @@ WATCH_CHANGE = {
 BASE_CONFIG_KEY = "baseConfigurationReference"  # an attribute of XCBuildConfiguration, not a build setting
 # Every setting whose name contains FLAGS (OTHER_*, WARNING_*, PER_ARCH_*, *_normal ...) is change-detected and
 # its value is checked word by word (see checked_problems). Tool and plugin options are findings.
-FLAG_DANGEROUS = ("-load-plugin", "-xfrontend", "-fplugin", "-xclang", "-fpass-plugin", "-plugin-path", "-plugin",
-                  "-fuse-ld", "--ld-path", "-tools-directory", "-lto_library", "--prefix")
-_LOAD_OPT = re.compile(r"-load(?:=|\Z)")  # -mllvm -load=<lib>
+# Tool and plugin options: a lower-cased word that starts with "-" and contains one of these is dangerous.
+FLAG_DANGEROUS = ("plugin", "-load", "ld-path", "use-ld", "fuse-ld", "lto_library", "install-dir",
+                  "tools-directory", "--prefix", "-xfrontend", "-xclang")
+# Settings that name a tool, toolchain or search root (round 5): change-detected, and checked like flag settings.
+TOOL_SUFFIXES = ("_EXEC", "_TOOL", "ALTERNATE_LINKER")
+TOOL_NAMES = ("TOOLCHAINS", "LINKER_DRIVER", "SWIFT_RESOURCE_DIR", "YACC", "LEX", "DEVELOPER_DIR", "PATH")
+CHANGE_ONLY_NAMES = ("DT_TOOLCHAIN_DIR", "SDKROOT")  # change-detected; values are not otherwise restricted
+NO_SET_NAMES = ("SRCROOT", "PROJECT_DIR")  # the allowed variables: setting them is S-XC-000
 ALLOWED_VARS = ("inherited", "SRCROOT", "PROJECT_DIR")  # the only variable references allowed in checked values
+# Mach-O path tokens that are fine after a linker option in a comma list (-Wl,-rpath,@loader_path/x).
+_MACHO_OPTS = ("-rpath", "-install_name", "-dylib_install_name")
+_MACHO_TOKEN = re.compile(r"@(?:rpath|executable_path|loader_path)/")
 _VAR_REF = re.compile(r"\$[({]\s*([^)}]*)")
 _BARE_VAR = re.compile(r"\$(?![({])([A-Za-z0-9_]*)")  # $NAME, $$ or a lone $
 _QUOTE_CHARS = re.compile(r"[\"'`\\]")
@@ -103,10 +111,14 @@ def flag_words(val: str) -> list[str]:
 
 
 def dangerous_flag(val: str) -> bool:
-    """True when a word of the value is a compiler/linker option that loads a plugin or picks a tool. Whole words
-    are matched (a bundle id that merely contains the text is not a flag)."""
+    """True when a word of the value is a compiler/linker option that loads a plugin or picks a tool. Quote
+    characters are removed from each word first; only words that start with "-" count (a bundle id that merely
+    contains the text is not a flag)."""
     for w in flag_words(val):
-        if w.lower().startswith(FLAG_DANGEROUS) or w.startswith("-B") or _LOAD_OPT.match(w):
+        w = _QUOTE_CHARS.sub("", w)
+        if not w.startswith("-"):
+            continue
+        if w.startswith("-B") or any(d in w.lower() for d in FLAG_DANGEROUS):
             return True
     return False
 
@@ -122,11 +134,33 @@ def is_flag_key(base_key: str) -> bool:
     return "FLAGS" in base_key.upper()
 
 
+def is_tool_key(base_key: str) -> bool:
+    """Settings that name a tool, linker, toolchain or developer directory (round 5)."""
+    u = base_key.upper()
+    return u.endswith(TOOL_SUFFIXES) or u in TOOL_NAMES
+
+
+def watch_code(base_key: str) -> str | None:
+    """Code of a change-detected build setting (by name, flag settings excluded), or None."""
+    if base_key in WATCH_CHANGE:
+        return WATCH_CHANGE[base_key]
+    if is_tool_key(base_key) or base_key.upper() in CHANGE_ONLY_NAMES:
+        return "S-XC-001"
+    return None
+
+
 def is_checked_key(base_key: str) -> bool:
     """Keys whose values must be plain text the gate can judge: tool paths and signing settings, flag settings,
     and the settings the state checks read."""
-    return (base_key in WATCH_CHANGE or is_flag_key(base_key) or base_key in STATE_KEYS
+    return (base_key in WATCH_CHANGE or is_flag_key(base_key) or is_tool_key(base_key) or base_key in STATE_KEYS
             or base_key.startswith("RUNTIME_EXCEPTION_"))
+
+
+def no_set_problem(base_key: str) -> str | None:
+    """SRCROOT and PROJECT_DIR are the allowed variables, so a project must not set them (they could carry flags)."""
+    if base_key.upper() in NO_SET_NAMES:
+        return f"{base_key} is an allowed variable and must not be set (fail closed)"
+    return None
 
 
 def _flat(v) -> str:
@@ -165,6 +199,15 @@ def checked_problems(base_key: str, v) -> list[str]:
                 out.append(f"word {w[:40]!r} starts with '@' (response file)")
             elif _QUOTE_CHARS.search(w):
                 out.append(f"word {w[:40]!r} holds a quote or backslash")
+            elif w.lower().startswith("--config"):
+                out.append(f"word {w[:40]!r} is a clang config-file option")
+            else:
+                subs = w.split(",")
+                for n, sub in enumerate(subs[1:], 1):
+                    if sub.startswith("@") and not (subs[n - 1] in _MACHO_OPTS and _MACHO_TOKEN.match(sub)):
+                        out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' (response file)")
+                    elif sub.lower().startswith("--config"):
+                        out.append(f"part {sub[:40]!r} of word {w[:40]!r} is a clang config-file option")
     return out
 
 
@@ -453,6 +496,13 @@ class Model:
             if len(set(lists)) > 1:
                 self.problems.append(f"configuration {cid} is in more than one configuration list "
                                      f"({', '.join(sorted(set(lists)))})")
+        self._parents: dict[str, list[str]] = {}  # object id -> groups that list it (built once)
+        for oid, o in self.objs.items():
+            if _s(o.get("isa")) in ("PBXGroup", "PBXVariantGroup", "XCVersionGroup"):
+                kids = o.get("children")
+                for k in (kids if isinstance(kids, list) else []):
+                    self._parents.setdefault(_s(k), []).append(oid)
+        self.abs_part: set[str] = set()  # references whose path has a part starting with "/" or "~"
         self._brc: dict[str, str] = {}
         for cid in self.cfg:
             ref = _s(self.cfg[cid][2].get("baseConfigurationReference"))
@@ -482,12 +532,7 @@ class Model:
         """Project-relative path of a file reference: its own path joined with the paths of its parent groups
         (a group's path is part of its children's path). A source tree other than <group> / SOURCE_ROOT is kept as
         a prefix, so the path is not mistaken for a repository path. Falls back to the id when there is no path."""
-        parents: dict[str, list[str]] = {}
-        for oid, o in self.objs.items():
-            if _s(o.get("isa")) in ("PBXGroup", "PBXVariantGroup", "XCVersionGroup"):
-                kids = o.get("children")
-                for k in (kids if isinstance(kids, list) else []):
-                    parents.setdefault(_s(k), []).append(oid)
+        parents = self._parents
         parts: list[str] = []
         cur, seen, prefix = ref, set(), ""
         while cur and cur not in seen:
@@ -505,6 +550,8 @@ class Model:
             if len(ps) > 1:
                 self.problems.append(f"file reference {cur} is in more than one group ({', '.join(ps)})")
             cur = ps[0] if ps else ""
+        if any(x.startswith(("/", "~")) for x in parts):
+            self.abs_part.add(ref)
         return (prefix + "/".join(reversed(parts))) if parts else ref
 
     def link_records(self) -> dict[str, tuple[str, str]]:
@@ -539,6 +586,39 @@ class Model:
                 out[oid] = (kind, H("S-XC-001", kind, oid, canon))
         return out
 
+    def file_flags(self) -> dict[str, dict[str, object]]:
+        """Per-file compiler flags kept outside buildSettings: object id -> {key path: value}. Any key whose name
+        contains FLAGS inside any object (PBXBuildFile `settings`, `additionalCompilerFlagsByRelativePath` of a
+        PBXFileSystemSynchronizedBuildFileExceptionSet, and anything else of that shape) is collected."""
+        out: dict[str, dict[str, object]] = {}
+
+        def walk(oid: str, node, trail: str, depth: int) -> None:
+            if depth > 8 or not isinstance(node, dict):
+                return
+            for k, v in node.items():
+                if "flags" in str(k).lower():
+                    if isinstance(v, dict):
+                        for sub, sv in v.items():
+                            out.setdefault(oid, {})[f"{trail}{k}[{sub}]"] = sv
+                    else:
+                        out.setdefault(oid, {})[f"{trail}{k}"] = v
+                elif isinstance(v, dict):
+                    walk(oid, v, f"{trail}{k}.", depth + 1)
+
+        for oid, o in self.objs.items():
+            for k, v in o.items():
+                if k == "buildSettings":
+                    continue  # per-configuration settings have their own rules
+                if "flags" in str(k).lower():
+                    if isinstance(v, dict):
+                        for sub, sv in v.items():
+                            out.setdefault(oid, {})[f"{k}[{sub}]"] = sv
+                    else:
+                        out.setdefault(oid, {})[k] = v
+                elif isinstance(v, dict):
+                    walk(oid, v, f"{k}.", 1)
+        return out
+
     def watched(self) -> dict[str, dict[str, str]]:
         """Change-detected build settings: config oid -> {setting key (with condition): value text}."""
         out: dict[str, dict[str, str]] = {}
@@ -546,7 +626,7 @@ class Model:
             d: dict[str, str] = {}
             for k, v in bs.items():
                 b = _base_key(k)
-                if b in WATCH_CHANGE or is_flag_key(b):
+                if watch_code(b) or is_flag_key(b):
                     d[k] = _val(v)
                 elif dangerous_flag(_flat(v)):  # any setting, so a flag cannot be moved into another key
                     d[k] = _val(v)
@@ -560,7 +640,7 @@ class Model:
 def _code_for(key: str) -> str:
     if key == BASE_CONFIG_KEY:
         return "S-XC-003"
-    return WATCH_CHANGE.get(_base_key(key), "S-XC-001")
+    return watch_code(_base_key(key)) or "S-XC-001"
 
 
 def _exec_type(ptype: str) -> bool | None:
@@ -592,14 +672,26 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding
     # 0. ambiguity that cannot be approved (fail closed)
     for msg in model.problems:
         out.append(XFinding("S-XC-000", path, f"{path}: {msg} (a configuration must belong to exactly one owner)"))
+    for oid, kv in sorted(model.file_flags().items()):
+        for k, v in sorted(kv.items()):
+            for why in checked_problems("COMPILER_FLAGS", v):
+                out.append(XFinding("S-XC-000", path, f"{path}: per-file flags {k} of object {oid}: {why} "
+                                                      "(fail closed)"))
     for cid, (name, bs, _o) in sorted(model.cfg.items()):
         for k, v in bs.items():
             b = _base_key(k)
             for why in (checked_problems(b, v) if is_checked_key(b) else []):
                 out.append(XFinding("S-XC-000", path, f"{path}: setting {k} in configuration {name!r} ({cid}): "
                                                       f"{why} (fail closed)"))
+            if no_set_problem(b):
+                out.append(XFinding("S-XC-000", path, f"{path}: setting {k} in configuration {name!r} ({cid}): "
+                                                      f"{no_set_problem(b)}"))
         ref = model.base_config_ref(cid)
-        if ref and not ref.lower().endswith(".xcconfig"):
+        raw_ref = _s(model.cfg[cid][2].get("baseConfigurationReference"))
+        if raw_ref in model.abs_part:
+            out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
+                                                  f"({cid}) has a path part that starts with '/' or '~': {ref}"))
+        elif ref and not ref.lower().endswith(".xcconfig"):
             out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
                                                   f"({cid}) must be a .xcconfig file the gate can scan: {ref}"))
         elif ref and (re.match(r"[<>A-Za-z_]+:", ref) or ref.startswith(("/", "~"))
@@ -619,6 +711,17 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding
         if oid not in base_rec or base_rec[oid][1] != digest:
             out.append(XFinding("S-XC-001", path, _msg("S-XC-001", path, f"new or changed {kind} (object {oid})", digest),
                                 [digest]))
+    # 1b. per-file compiler flags (build-file settings, synchronized-folder exception sets): new or changed
+    base_ff = base_model.file_flags() if base_model else {}
+    for oid, kv in sorted(model.file_flags().items()):
+        prev = base_ff.get(oid, {})
+        lines = [_line(k, _val(kv[k]) if k in kv else "<removed>") for k in sorted(set(kv) | set(prev))
+                 if kv.get(k) != prev.get(k)]
+        if lines:
+            digest = H("S-XC-001", "file flags", oid, *lines)
+            out.append(XFinding("S-XC-001", path, _msg(
+                "S-XC-001", path, f"new or changed per-file compiler flags (object {oid}): {' '.join(lines)}",
+                digest), [digest]))
     # 2. change-detected build settings, grouped per configuration and code
     base_watch = base_model.watched() if base_model else {}
     for cid, cur in sorted(model.watched().items()):
@@ -855,12 +958,22 @@ def _xcc_sequence(text: str) -> list[str]:
     return out
 
 
+def _xcc_value_lines(text: str) -> list[str]:
+    """Ordered normalised lines (key, condition, value) of checked settings and of settings with a dangerous word."""
+    out = []
+    for l in text.splitlines():
+        m = _XCC_SETTING.match(l.split("//", 1)[0])
+        if m and (is_checked_key(m.group(1)) or dangerous_flag(m.group(3))):
+            out.append(f"{m.group(1)}{re.sub(chr(32), '', m.group(2))} = {m.group(3)};")
+    return out
+
+
 def _xcc_flag_lines(text: str) -> set[str]:
     """Normalised non-dangerous settings of flag keys (those are change-detected, not state findings)."""
     out = set()
     for l in text.splitlines():
         m = _XCC_SETTING.match(l.split("//", 1)[0])
-        if m and is_flag_key(m.group(1)) and m.group(1) not in WATCH_CHANGE and not dangerous_flag(m.group(3)):
+        if m and is_flag_key(m.group(1)) and not watch_code(m.group(1)) and not dangerous_flag(m.group(3)):
             out.add(f"{m.group(1)}{re.sub(chr(32), '', m.group(2))} = {m.group(3)};")
     return out
 
@@ -897,6 +1010,9 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: cannot parse xcconfig line (fail closed)"))
             continue
         key, cond, val = m.group(1), m.group(2), m.group(3)
+        if no_set_problem(key):
+            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {no_set_problem(key)}"))
+            continue
         if is_checked_key(key):
             why = checked_problems(key, val)
             if why:
@@ -907,8 +1023,8 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
             continue
         if key == HR_KEY:
             code = "S-XC-003"
-        elif key in WATCH_CHANGE:
-            code = WATCH_CHANGE[key]
+        elif watch_code(key):
+            code = watch_code(key)
         elif key.startswith("RUNTIME_EXCEPTION_") or key == "ENABLE_APP_SANDBOX":
             code = "S-XC-004"
         elif dangerous_flag(val):  # any key: a flag can be moved into another key
@@ -944,6 +1060,16 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
         what = " ".join(["+" + x for x in added] + ["-" + x for x in removed]) or "(order or position changed)"
         out.append(XFinding("S-XC-003", path, _msg(
             "S-XC-003", path, f"new, changed, removed or moved xcconfig directive line(s): {what}", digest), [digest]))
+    else:
+        # Same lines, other order or count (swap, duplicate): the last assignment wins, so it is a change. Lines
+        # that exist on one side only have their own findings above and are left out of this comparison.
+        hv, bv = _xcc_value_lines(text), _xcc_value_lines(base_text)
+        hv, bv = [x for x in hv if x in set(bv)], [x for x in bv if x in set(hv)]
+        if hv != bv:
+            digest = H("S-XC-003", path, "order", *hv)
+            out.append(XFinding("S-XC-003", path, _msg(
+                "S-XC-003", path, "xcconfig setting lines reordered or duplicated (the last assignment wins)",
+                digest), [digest]))
     return out
 
 

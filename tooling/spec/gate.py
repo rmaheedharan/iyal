@@ -170,10 +170,20 @@ def run_bounded(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int
         return None, out or "", err or ""
 
 
+def _printable(text: str) -> str:
+    """Text for logs: every non-printable character (controls, bidi marks, lone surrogates) as an escape."""
+    return "".join(ch if ch.isprintable() else (f"\\x{ord(ch):02x}" if ord(ch) < 0x100 else
+                                                 f"\\u{ord(ch):04x}" if ord(ch) < 0x10000 else f"\\U{ord(ch):08x}")
+                   for ch in text)
+
+
 def _toml_quote(text: str) -> str:
-    """A TOML basic string: quote and backslash escaped, control and non-ASCII characters as \\UXXXXXXXX."""
+    """A TOML basic string: quote and backslash escaped, control and non-ASCII characters as \\UXXXXXXXX.
+    Raises ValueError for a lone surrogate (no valid TOML form)."""
     out = []
     for ch in text:
+        if 0xD800 <= ord(ch) <= 0xDFFF:
+            raise ValueError("lone surrogate in the text; it cannot be written as valid TOML")
         if ch in '"\\':
             out.append("\\" + ch)
         elif ch.isascii() and ch.isprintable():
@@ -184,32 +194,43 @@ def _toml_quote(text: str) -> str:
 
 
 _WITHDRAW = r"(?i)\b(?:superseded|supersedes|revoked|rejected|withdrawn|retracted|replaced|cancell?ed|void|obsolete|reverted)\b"
-# Closed rule (round 3): ACCEPTED, optionally WITH CONDITIONS, optionally ONE parenthesised note, optionally
-# ", provisional", then either the end of the cell, "as confirmed existing requirement", or a separator
-# (em/en dash, ";", ":", " - ") followed by free text. Anything else (e.g. "ACCEPTED?") is not accepted.
+# Closed rule: ACCEPTED, optionally WITH CONDITIONS, optionally ONE parenthesised note, optionally ", provisional",
+# then a tail that is EXACTLY one of _STATUS_TAILS (round 5: an allow-list of the tails the logs already use; any
+# other text after ACCEPTED voids the acceptance). The em dash is the only non-ASCII character allowed.
 _STATUS_RE = re.compile(r"ACCEPTED(?: WITH CONDITIONS)?(?: \((?P<note>[^()]*)\))?(?:, provisional)?"
-                        r"(?P<tail>\s*(?:$|(?:—|–|;|:|-)\s.*|as confirmed existing requirement\s*))\Z", re.S)
-
-
-# Negative or conditional words in the note or the trailing text void an acceptance ("ACCEPTED - pending ...").
+                        r"(?P<tail>.*)\Z", re.S)
+_STATUS_TAILS = frozenset({
+    "",
+    "\u2014 Kaviya's option",
+    "\u2014 audit first",
+    "\u2014 team adds the paths to CODEOWNERS",
+    "\u2014 temporary; list may only shrink; Kaviya proposes priorities for owner approval",
+    "\u2014 reviews say CHANGES REQUIRED before merge to main / M0-10",
+    "\u2014 conditions open",
+    "; minimum OS = working assumption, confirm at SPK-TOOL-01",
+    ": CI uses Xcode 26.6 on macos-26, minimum macOS 26; no Xcode 27-only features until GitHub ships Xcode 27",
+    "as confirmed existing requirement",
+    "\u2014 as confirmed existing requirement",
+})
+# Negative or conditional words in the parenthesised note void an acceptance ("ACCEPTED (not approved)").
 _STATUS_NEG = (r"(?i)\b(?:not|no|pending|awaiting|proposed|draft|expired|expires|deprecated|on hold|suspended)\b|\?")
-# Existing tails of ACCEPTED rows that hold a negative word and are still acceptances (checked against the logs).
-_STATUS_TAIL_OK: tuple[str, ...] = ("no Xcode 27-only features",)
 
 
 def _status_accepted(cell: str) -> bool:
-    """True when the Status cell is ACCEPTED in one of the closed forms the log uses (see _STATUS_RE) and neither
-    the parenthesised note nor the trailing text holds a withdrawing word (superseded, revoked, rejected,
-    withdrawn, replaced, ...). Free text such as "no Xcode 27-only features" does not withdraw anything."""
+    """True when the Status cell is ACCEPTED in one of the closed forms the log uses: an optional ASCII note
+    without negative or withdrawing words, then a tail from _STATUS_TAILS (exact). Non-ASCII look-alikes void it."""
     c = re.sub(r"[*_`]", "", cell).strip()
+    if not c.replace("\u2014", "").isascii():
+        return False
     m = _STATUS_RE.match(c)
     if not m:
         return False
     note = m.group("note") or ""
-    tail = m.group("tail") or ""
-    for ok in _STATUS_TAIL_OK:
-        tail = tail.replace(ok, " ")
-    return not (_re_search(note) or _re_search(tail) or re.search(_STATUS_NEG, note) or re.search(_STATUS_NEG, tail))
+    raw_tail = m.group("tail") or ""
+    tail = raw_tail.strip()
+    if tail and tail[0] not in ";:" and not raw_tail[0].isspace():
+        return False  # "ACCEPTEDas confirmed ..."
+    return tail in _STATUS_TAILS and not (_re_search(note) or re.search(_STATUS_NEG, note))
 
 
 def _re_search(t: str | None) -> bool:
@@ -741,10 +762,10 @@ class Run:
         for f in found:
             aid = None if f.code == "S-XC-000" else validate.xcode_approved(cat, base_cat, f.code, f.file, f.shas, accepted=accepted, state=f.state)
             if aid:
-                approved.append(f"{f.code} {f.file}: approved by owner approval {aid}")
+                approved.append(f"{f.code} {_printable(f.file)}: approved by owner approval {aid}")
             else:
                 failed.append(f)
-                self.finding("static", f.code, f.message, f.file)
+                self.finding("static", f.code, _printable(f.message), _printable(f.file))
                 if f.code != "S-XC-000" and f.shas:
                     # Print the exact approval line unredacted (a hash is not a secret, and a secret filter
                     # must not hide what the owner has to copy).
@@ -752,12 +773,18 @@ class Run:
                     print(f"  approval line: type=xcode_setting code={f.code} file={safe} sha256={f.shas[0]}"
                           f"{' (state approval: stays valid while the setting is unchanged)' if f.state else ''}",
                           file=sys.stderr)
+                    try:
+                        quoted = _toml_quote(f.file)
+                    except ValueError as exc:
+                        print(f"  no approval snippet: the file name holds a character that cannot be written as "
+                              f"TOML ({exc}); rename the file", file=sys.stderr)
+                        continue
                     print("  paste into spec/approvals.toml (add id, approved_by and decision_log_ref):",
                           file=sys.stderr)
                     print("    [[approval]]\n"
                           '    type = "xcode_setting"\n'
                           f'    code = "{f.code}"\n'
-                          f"    file = {_toml_quote(f.file)}\n"
+                          f"    file = {quoted}\n"
                           f'    sha256 = "{f.shas[0]}"',
                           file=sys.stderr)
         self.result("S-XC", "static", "FAIL" if failed else "PASS",
