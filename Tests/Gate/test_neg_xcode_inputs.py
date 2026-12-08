@@ -114,7 +114,14 @@ class TestProjectParser(InputCase):
                 self.expect(self._hr("YES" + opener), "S-XC-000")
 
     def test_comment_opener_inside_a_quoted_value_is_data(self):
-        self.clean(pbx(project_settings=(("SDKROOT", "macosx"), ("PRODUCT_NAME", '"a//b /* c */"'))))
+        # Round 7: PRODUCT_NAME has a value shape (no slash), so `a//b /* c */` is no longer a clean value there. The
+        # point of the test (a quoted comment opener is data, the file still parses) is kept with a setting that is
+        # not allow-listed: it is read as a new-setting finding that shows the whole text, never as a parse failure.
+        sb, base = self.project()
+        p = self.change(sb, base, PBX, pbx(project_settings=(("SDKROOT", "macosx"), ("SOME_NOTE", '"a//b /* c */"'))))
+        self.assertNotIn("S-XC-000", p.codes, p.stderr)
+        self.assertIn("S-XC-001", p.codes)
+        self.assertIn("a//b /* c */", p.stderr)
 
     def test_short_unicode_escape_in_a_value_is_refused(self):
         t = swap(pbx(scripts=[(SCRIPT_ID, script_obj())]), "isa = PBXShellScriptBuildPhase;",

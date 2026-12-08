@@ -29,7 +29,9 @@ import copy
 import hashlib
 import json
 import plistlib
+import posixpath
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
@@ -74,6 +76,7 @@ ENT_SANDBOX = "com.apple.security.app-sandbox"
 # Any other setting that is not on ALLOWED_SETTINGS is S-XC-001 when new or changed (owner decision XC-ALLOW-001).
 WATCH_CHANGE = {
     "OTHER_CODE_SIGN_FLAGS": "S-XC-003", "CODE_SIGN_IDENTITY": "S-XC-003", "CODE_SIGN_STYLE": "S-XC-003",
+    "DEVELOPMENT_TEAM": "S-XC-003", "PROVISIONING_PROFILE_SPECIFIER": "S-XC-003",  # round 7: off the allow-list
     "CODE_SIGN_ENTITLEMENTS": "S-XC-004", "CODE_SIGN_INJECT_BASE_ENTITLEMENTS": "S-XC-004",
     "CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION": "S-XC-004",
     "ENABLE_USER_SCRIPT_SANDBOXING": "S-XC-001",
@@ -84,6 +87,8 @@ _WATCH_UP = {k.upper(): v for k, v in WATCH_CHANGE.items()}
 BASE_CONFIG_KEY = "baseConfigurationReference"  # an attribute of XCBuildConfiguration, not a build setting
 ANCHOR_KEY, ANCHOR_REL_KEY = "baseConfigurationReferenceAnchor", "baseConfigurationReferenceRelativePath"
 XCB_KEYS = ("isa", "name", "buildSettings", BASE_CONFIG_KEY, ANCHOR_KEY, ANCHOR_REL_KEY)  # any other key: S-XC-000
+MAX_GROUP_DEPTH = 64  # longest group chain the base-configuration resolution follows (S-XC-000 beyond it)
+_SETTING_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^\]\n]*\])*")  # a pbxproj build-setting key (round 7)
 PROJECT_ROOT_KEYS = ("projectDirPath", "projectRoot", "projectRoots")  # non-empty: S-XC-000 (they move SRCROOT)
 # Largest pbxproj / xcconfig the gate reads (S-XC-000 above it). Real project files are 10 KB to a few MB; 8 MiB is
 # far above them, and the pure-Python parser still finishes in seconds there (see the timing test), so a hostile
@@ -118,7 +123,7 @@ _GCC_WARN = (
 ALLOWED_SETTINGS = frozenset(n.upper() for n in (
     # Names, identity and versions of the product (plain text, no path).
     "PRODUCT_NAME", "PRODUCT_MODULE_NAME", "PRODUCT_BUNDLE_IDENTIFIER", "MARKETING_VERSION", "CURRENT_PROJECT_VERSION",
-    "TEST_TARGET_NAME", "DEVELOPMENT_TEAM", "PROVISIONING_PROFILE_SPECIFIER",
+    "TEST_TARGET_NAME",
     # Generated Info.plist values (names and text only). CODE_SIGN_STYLE / CODE_SIGN_IDENTITY / entitlement
     # settings are NOT here: they keep their own findings (WATCH_CHANGE).
     "GENERATE_INFOPLIST_FILE", "INFOPLIST_KEY_CFBundleDisplayName", "INFOPLIST_KEY_LSApplicationCategoryType",
@@ -148,6 +153,80 @@ ALLOWED_SETTINGS = frozenset(n.upper() for n in (
     "RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY",
     "RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION", "RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION",
 ))
+
+# ---------------------------------------------------------------------------------------------------------------
+# VALUE SHAPES (round 7, XC-ALLOW-001). EVERY name on ALLOWED_SETTINGS has a value rule here. A value that does not
+# match its shape makes the setting NOT allow-listed (S-XC-001, approvable); if the setting reaches a command line
+# (cmd=True) and the value could be an option or a path (a word starting with - @ ~ / \ , or holding / \ or ..) it is
+# S-XC-000 (fail closed). Variable forms: `$(inherited)` everywhere; for the name-like shapes (names=True) also
+# `$(TARGET_NAME)`, `$(PRODUCT_NAME)`, `$(PRODUCT_NAME:c99extidentifier)`, `$(PRODUCT_NAME:rfc1034identifier)`.
+# Any other variable reference makes the value fail its shape. The shape is checked on the value with one pair of
+# outer double quotes removed (a list value: every element).
+# ---------------------------------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Shape:
+    kind: str  # "enum" (fixed tokens) | "rx" (full match) | "idlist" (space separated identifiers) | "text"
+    arg: object = None
+    names: bool = False  # may use the PRODUCT_NAME / TARGET_NAME variable forms
+    cmd: bool = True  # the value can reach a command line or a path
+    apos: bool = False  # text: an apostrophe is plain text (Info.plist display strings)
+    desc: str = ""
+
+
+_ENUM_YN = Shape("enum", ("YES", "NO"), desc="YES or NO")
+_ENUM_WARN = Shape("enum", ("YES", "NO", "YES_ERROR", "YES_AGGRESSIVE"), desc="YES NO YES_ERROR YES_AGGRESSIVE")
+_VER = lambda n: Shape("rx", r"\d+(?:\.\d+){0,%d}" % n, desc=f"digits and dots (at most {n + 1} numbers)")
+_ASSET = r"(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]*"
+VALUE_SHAPES: dict[str, Shape] = {
+    "PRODUCT_NAME": Shape("text", names=True, desc="plain text, no / \\ .. $ @ quote, no word starting with -"),
+    "TEST_TARGET_NAME": Shape("text", names=True, desc="plain text, no / \\ .. $ @ quote, no word starting with -"),
+    "PRODUCT_MODULE_NAME": Shape("rx", r"[A-Za-z_][A-Za-z0-9_]*", names=True, desc="identifier [A-Za-z_][A-Za-z0-9_]*"),
+    "PRODUCT_BUNDLE_IDENTIFIER": Shape("rx", r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", names=True,
+                                       desc="reverse-DNS name (letters, digits, hyphen; at least two parts)"),
+    "MARKETING_VERSION": _VER(3),
+    "CURRENT_PROJECT_VERSION": _VER(3),
+    "MACOSX_DEPLOYMENT_TARGET": _VER(2),
+    "SWIFT_VERSION": _VER(1),
+    "INFOPLIST_KEY_CFBundleDisplayName": Shape("text", names=True, cmd=False, apos=True,
+                                              desc="plain text; apostrophe allowed"),
+    "INFOPLIST_KEY_NSHumanReadableCopyright": Shape("text", names=True, cmd=False, apos=True,
+                                                   desc="plain text; apostrophe allowed"),
+    "INFOPLIST_KEY_LSApplicationCategoryType": Shape("rx", r"public\.app-category\.[a-z0-9-]+", cmd=False,
+                                                    desc="public.app-category.<name>"),
+    "INFOPLIST_KEY_NSPrincipalClass": Shape("rx", r"[A-Za-z_][A-Za-z0-9_]*", cmd=False, desc="identifier"),
+    "ASSETCATALOG_COMPILER_APPICON_NAME": Shape("rx", _ASSET, desc="asset name [A-Za-z0-9][A-Za-z0-9_.-]*, no .."),
+    "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": Shape("rx", _ASSET,
+                                                           desc="asset name [A-Za-z0-9][A-Za-z0-9_.-]*, no .."),
+    "SWIFT_STRICT_CONCURRENCY": Shape("enum", ("minimal", "targeted", "complete"), desc="minimal targeted complete"),
+    "SWIFT_DEFAULT_ACTOR_ISOLATION": Shape("enum", ("MainActor", "nonisolated"), desc="MainActor nonisolated"),
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS": Shape("idlist", desc="space separated identifiers"),
+    "CLANG_CXX_LANGUAGE_STANDARD": Shape(
+        "rx", r"(?:gnu|c)\+\+(?:98|03|11|14|17|20|23|26|0x|1y|1z|2a|2b)|compiler-default",
+        desc="gnu++NN, c++NN or compiler-default"),
+    "GCC_C_LANGUAGE_STANDARD": Shape("rx", r"ansi|(?:c|gnu)(?:89|99|11|17|23)|compiler-default",
+                                     desc="ansi, cNN, gnuNN or compiler-default"),
+    "SWIFT_OPTIMIZATION_LEVEL": Shape("enum", ("-Onone", "-O", "-Osize", "-Owholemodule"),
+                                      desc="-Onone -O -Osize -Owholemodule"),
+    "SWIFT_COMPILATION_MODE": Shape("enum", ("singlefile", "wholemodule", "incremental"),
+                                    desc="singlefile wholemodule incremental"),
+    "GCC_OPTIMIZATION_LEVEL": Shape("enum", ("0", "1", "2", "3", "s", "fast", "z"), desc="0 1 2 3 s fast z"),
+    "DEBUG_INFORMATION_FORMAT": Shape("enum", ("dwarf", "dwarf-with-dsym"), desc="dwarf dwarf-with-dsym"),
+    "MTL_ENABLE_DEBUG_INFO": Shape("enum", ("YES", "NO", "INCLUDE_SOURCE"), desc="YES NO INCLUDE_SOURCE"),
+}
+VALUE_SHAPES = {k.upper(): v for k, v in VALUE_SHAPES.items()}
+for _n in sorted(ALLOWED_SETTINGS - set(VALUE_SHAPES)):  # every other name is a switch (warnings: with _ERROR forms)
+    VALUE_SHAPES[_n] = _ENUM_WARN if _n.startswith(("CLANG_WARN_", "GCC_WARN_", "CLANG_ANALYZER_")) else _ENUM_YN
+assert set(VALUE_SHAPES) == set(ALLOWED_SETTINGS), sorted(set(VALUE_SHAPES) ^ set(ALLOWED_SETTINGS))
+# Text names: the quote rule leaves an apostrophe to the shape (plain text for the Info.plist strings; for PRODUCT_NAME
+# and TEST_TARGET_NAME it fails the shape, so it is S-XC-001 and approvable, not S-XC-000).
+APOS_NAMES = frozenset(k for k, v in VALUE_SHAPES.items() if v.kind == "text")
+# Mach-O path tokens (@rpath/...) are allowed only in these settings (everywhere else an @ word is S-XC-000).
+MACHO_SETTINGS = frozenset({"LD_RUNPATH_SEARCH_PATHS", "LD_DYLIB_INSTALL_NAME", "DYLIB_INSTALL_NAME_BASE",
+                            "OTHER_LDFLAGS"})
+_NAME_VARS = re.compile(r"\$\((?:PRODUCT_NAME(?::c99extidentifier|:rfc1034identifier)?|TARGET_NAME)\)")
+_TEXT_PUNCT = frozenset(".,:!?+-_&()'’©®™#%= ")
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
 # Names allowed inside a build file's own `settings` dictionary (PBXBuildFile): attribute and tag names only.
 ALLOWED_FILE_SETTINGS = frozenset({"ATTRIBUTES", "ASSET_TAGS"})
 # SDKROOT with a plain SDK name needs no finding; any other value does.
@@ -171,8 +250,11 @@ _MACHO_OPTS = ("-rpath", "-install_name", "-dylib_install_name")
 _MACHO_TOKEN = re.compile(r"@(?:rpath|executable_path|loader_path)/")
 MACHO_DIRS = ("rpath", "executable_path", "loader_path")
 _VAR_REF = re.compile(r"\$[({]\s*([^)}]*)")
+_REF_INNER = re.compile(r"\$[({]([^$(){}]*)[)}]")  # an innermost reference: no $ ( ) { } inside
+NORMAL_OPS = ("PRODUCT_NAME:c99extidentifier", "PRODUCT_NAME:rfc1034identifier")  # the only normal operator forms
 _BARE_VAR = re.compile(r"\$(?![({])([A-Za-z0-9_]*)")  # $NAME, $$ or a lone $
 _QUOTE_CHARS = re.compile(r"[\"'`\\]")
+_QUOTE_NO_APOS = re.compile(r"[\"`\\]")  # Info.plist text names: an apostrophe is plain text
 # Keys whose values the state checks read (hardened runtime, sandbox, runtime exceptions) are checked too.
 STATE_KEYS = ("ENABLE_HARDENED_RUNTIME", "ENABLE_APP_SANDBOX")
 # Characters that end a line for some readers but not for others: rejected in pbxproj and xcconfig files
@@ -233,9 +315,10 @@ def sdkroot_plain(base_key: str, v) -> bool:
 
 
 def needs_change(base_key: str, v) -> bool:
-    """XC-ALLOW-001: True when a new or changed setting must be reported: its name is not on the allow-list (and it
-    is not a plain SDKROOT), or its value holds a dangerous tool/plugin option."""
-    if not (is_allowed_name(base_key) or sdkroot_plain(base_key, v)):
+    """XC-ALLOW-001: True when a new or changed setting must be reported: its name is not on the allow-list or its
+    value does not match the value shape of the name (round 7), and it is not a plain SDKROOT; or its value holds a
+    dangerous tool/plugin option."""
+    if not allowed_ok(base_key, v):
         return True
     return dangerous_flag(_flat(v))
 
@@ -259,7 +342,7 @@ def is_checked_key(base_key: str) -> bool:
     """Keys whose values must also hold no variable other than the allowed ones: tool paths and signing settings,
     flag settings, and the settings the state checks read. (The word rules apply to EVERY setting.)"""
     return (base_key.upper() in _WATCH_UP or is_flag_key(base_key) or is_tool_key(base_key)
-            or base_key in STATE_KEYS or base_key.startswith("RUNTIME_EXCEPTION_"))
+            or base_key.upper() in STATE_KEYS or base_key.upper().startswith("RUNTIME_EXCEPTION_"))
 
 
 def no_set_problem(base_key: str) -> str | None:
@@ -279,85 +362,209 @@ def _flat(v) -> str:
 
 
 def macho_dir_present(paths) -> bool:
-    """True when any path has a DIRECTORY segment named rpath, executable_path or loader_path (case-insensitive)."""
+    """True when ANY path segment, the last one (a file or a symlink) included, is named rpath, executable_path or
+    loader_path (case-insensitive). Git stores a symlink as a leaf path, so a leaf counts (round 7: a symlink named
+    rpath could point at a directory with a response file, and `@rpath/x` would open it)."""
     for p in paths:
-        if any(seg in MACHO_DIRS for seg in p.lower().split("/")[:-1]):
+        if any(seg in MACHO_DIRS for seg in p.lower().split("/")):
             return True
     return False
 
 
-def _at_ok(w: str, blocked: bool) -> bool:
-    """A word or comma part that starts with @ is allowed only as one of the three Mach-O tokens, and only when the
-    snapshot has no directory of that name."""
-    return not blocked and _MACHO_TOKEN.match(w) is not None
+def strip_refs(t: str) -> tuple[str, list[str], bool]:
+    """Remove every variable reference as if it expanded to nothing (innermost first, so nested references go too).
+    Returns (text without references, operator forms found, True when a `$(` or `${` is left that cannot be read as
+    a reference). An operator form is a reference whose text holds ":" (`$(X:default=...)`, `$(X:identifier)`,
+    ...); only the two forms `$(PRODUCT_NAME:c99extidentifier)` and `$(PRODUCT_NAME:rfc1034identifier)` are normal.
+    A bare `$NAME`, `$$` or lone `$` is removed too."""
+    ops: list[str] = []
+
+    def sub(m):
+        c = m.group(1).strip()
+        if ":" in c and c not in NORMAL_OPS:
+            ops.append(c)
+        return ""
+
+    while True:
+        n = _REF_INNER.sub(sub, t)
+        if n == t:
+            break
+        t = n
+    odd = "$(" in t or "${" in t
+    return _BARE_VAR.sub("", t).replace("$", ""), ops, odd
 
 
-def _word_problems(w: str, prev_opt: bool, blocked: bool) -> list[str]:
-    """Problems of one white-space separated word. prev_opt: the word before it starts with '-'."""
+def _token_ok(p: str, allow_macho: bool, blocked: bool) -> bool:
+    """A part that starts with @ is a Mach-O path token: one of the three tokens, only in a setting that needs them
+    (MACHO_SETTINGS), only when no path of the snapshot has a segment of that name, and no second @."""
+    return allow_macho and not blocked and p.count("@") == 1 and _MACHO_TOKEN.match(p) is not None
+
+
+def _word_problems(w: str, prev_opt: bool, allow_macho: bool, blocked: bool, apos_ok: bool = False) -> list[str]:
+    """Problems of one white-space separated word (variable references already removed). prev_opt: the word before
+    it starts with '-'. An @ is allowed only as the first character of a Mach-O token: at the start of a word that
+    does not follow an option word, or as the value of -rpath / -install_name / -dylib_install_name in a -Wl,...
+    list. Any other @ (inside a word, in a later comma part, in a setting without tokens) is a finding."""
     out: list[str] = []
-    if w.startswith("@"):
-        if prev_opt or not _at_ok(w, blocked):
-            out.append(f"word {w[:40]!r} starts with '@' (response file)")
-    elif _QUOTE_CHARS.search(w):
-        out.append(f"word {w[:40]!r} holds a quote or backslash")
-    elif w.lower().startswith("--config"):
-        out.append(f"word {w[:40]!r} is a clang config-file option")
-    subs = w.split(",")
-    if len(subs) > 1 and not w.startswith("@"):
-        wl = subs[0] == "-Wl"
-        expect = ""  # the Mach-O option whose value comes next
-        for n, sub in enumerate(subs[1:], 1):
-            if expect:
-                opt, expect = expect, ""
-                if sub.startswith("-"):
-                    out.append(f"part {sub[:40]!r} of word {w[:40]!r} is an option used as the value of {opt}")
-                elif sub.startswith("@") and not _at_ok(sub, blocked):
-                    out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' (response file)")
-                continue
-            if sub.startswith("@"):
-                out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' (response file)")
-            elif sub.lower().startswith("--config"):
-                out.append(f"part {sub[:40]!r} of word {w[:40]!r} is a clang config-file option")
-            elif wl and sub in _MACHO_OPTS:
-                expect = sub
-    elif len(subs) > 1:  # the word itself is a token: its later parts get the same position rules
-        for sub in subs[1:]:
-            if sub.startswith("@") or sub.lower().startswith("--config"):
-                out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' or is a config-file option")
+    qre = _QUOTE_NO_APOS if apos_ok else _QUOTE_CHARS
+    parts = w.split(",")
+    wl = parts[0] == "-Wl"
+    expect = ""  # the Mach-O option whose value is the next part
+    for n, p in enumerate(parts):
+        valuepos, opt = bool(expect), expect
+        expect = ""
+        what = "part" if n else "word"
+        if qre.search(p):
+            out.append(f"{what} {p[:40]!r} holds a quote or backslash")
+        if p.lower().startswith("--config"):
+            out.append(f"{what} {p[:40]!r} is a clang config-file option")
+        if valuepos and p.startswith("-"):
+            out.append(f"part {p[:40]!r} of word {w[:40]!r} is an option used as the value of {opt}")
+        if "@" in p:
+            lead_ok = (valuepos if n else not prev_opt) and p.startswith("@") and _token_ok(p, allow_macho, blocked)
+            if not lead_ok:
+                out.append(f"{what} {p[:40]!r} holds '@' where a response file could be read (only a Mach-O "
+                           "token in LD_RUNPATH_SEARCH_PATHS, LD_DYLIB_INSTALL_NAME, DYLIB_INSTALL_NAME_BASE or "
+                           "OTHER_LDFLAGS is allowed)")
+        if wl and n and not valuepos and p in _MACHO_OPTS:
+            expect = p
     return out
+
+
+def _text_ok(s: str, sh: Shape) -> bool:
+    """Plain text: letters, marks and digits of any script, a space and a few punctuation marks. No / \\ $ @ quote,
+    no control character. A command-line text (cmd) also has no `..`, does not start with `.` or a symbol and has no
+    word that starts with '-'."""
+    if not s:
+        return not sh.cmd  # an empty Info.plist string is what the new-project template writes
+    for ch in s:
+        if ch == "'" and not sh.apos:
+            return False
+        if not (unicodedata.category(ch)[0] in "LMN" or ch in _TEXT_PUNCT):
+            return False
+    if sh.cmd:
+        if ".." in s or not (unicodedata.category(s[0])[0] in "LN" or s[0] == "_"):
+            return False
+        if any(w.startswith("-") for w in s.split(" ")):
+            return False
+    return True
+
+
+def _shape_str_ok(sh: Shape, s: str) -> bool:
+    if s == "$(inherited)":
+        return True
+    if sh.kind == "idlist":
+        words = s.split(" ")
+        return bool(words) and all(w == "$(inherited)" or _IDENT.fullmatch(w) for w in words)
+    if sh.names:
+        s = _NAME_VARS.sub("X", s)
+    if "$" in s:
+        return False
+    if sh.kind == "enum":
+        return s in sh.arg
+    if sh.kind == "rx":
+        return re.fullmatch(sh.arg, s) is not None
+    return _text_ok(s, sh)
+
+
+def _unquote(t: str) -> str:
+    if len(t) >= 2 and t[0] == t[-1] == '"' and not re.search(r'["\\]', t[1:-1]):
+        return t[1:-1]
+    return t
+
+
+def shape_ok(base_key: str, v) -> bool:
+    """True when the value of an allow-listed name matches its value shape (VALUE_SHAPES). A list value: every
+    element must match. Names without a shape never match."""
+    sh = VALUE_SHAPES.get(base_key.upper())
+    if sh is None:
+        return False
+    if isinstance(v, str):
+        return _shape_str_ok(sh, _unquote(v))
+    if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
+        return all(_shape_str_ok(sh, _unquote(x)) for x in v)
+    return False
+
+
+def _state_covered(base_key: str) -> bool:
+    """Names read by their own state checks (hardened runtime, sandbox, runtime exceptions). Every value outside
+    the YES/NO shape is already a state finding there (anything but YES, or anything but NO, or $(inherited)), so a
+    shape failure needs no second finding; the S-XC-000 value rules still apply."""
+    u = base_key.upper()
+    return u in STATE_KEYS or u.startswith("RUNTIME_EXCEPTION_")
+
+
+def allowed_ok(base_key: str, v) -> bool:
+    """True when the setting needs no finding when new or changed: an allow-listed name with a value of the right
+    shape, or a plain SDKROOT."""
+    if is_allowed_name(base_key) and (shape_ok(base_key, v) or _state_covered(base_key)):
+        return True
+    return sdkroot_plain(base_key, v)
+
+
+def _looks_like_option_or_path(w: str) -> bool:
+    return w.startswith(("-", "@", "~", "/", "\\")) or "/" in w or "\\" in w or ".." in w
+
+
+def shape_danger(base_key: str, v) -> str | None:
+    """S-XC-000 reason: an allow-listed name that reaches a command line (cmd) holds a value that does not match
+    its shape and could be an option or a path. (A shape failure alone is only S-XC-001.)"""
+    sh = VALUE_SHAPES.get(base_key.upper())
+    if sh is None or not sh.cmd or shape_ok(base_key, v):
+        return None
+    texts = [v] if isinstance(v, str) else list(v) if isinstance(v, list) and all(isinstance(x, str) for x in v) else []
+    for t in texts:
+        t = _unquote(t.strip())
+        for text in (t, strip_refs(t)[0]):
+            for w in text.split():
+                if _looks_like_option_or_path(w):
+                    return (f"the value of {base_key} does not match its shape ({sh.desc}) and word {w[:40]!r} "
+                            "could be a command-line option or a path")
+    return None
 
 
 def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]:
     """Why a value cannot be judged (fail closed, S-XC-000). Empty list = fine. Applies to EVERY setting.
-    Rejected: a word, list element or comma part starting with @ (response file), except the three Mach-O tokens
-    (@rpath/, @executable_path/, @loader_path/) when macho_blocked is False, as a word that does not follow an
-    option word or as the value of -rpath / -install_name / -dylib_install_name in a -Wl list; a quote, backquote or
-    backslash inside a word; a clang config-file option. For the keys of is_checked_key also a variable reference
-    other than the allowed ones (including bare $NAME). One pair of double quotes around the whole value is removed
-    first. CODE_SIGN_IDENTITY is free text, so only the variable rule applies to it."""
+    Variable references are first taken out as if each expanded to nothing (strip_refs), then the words are checked:
+    a variable operator form (`$(X:default=..)` and any other `:op` form; except the two PRODUCT_NAME identifier
+    forms) is rejected; an @ that is not the first character of an allowed Mach-O token (see _word_problems), a
+    quote, backquote or backslash inside a word (an apostrophe is plain text in the Info.plist text names), and a
+    clang config-file option are rejected. For the keys of is_checked_key also a variable reference other than the
+    allowed ones (including bare $NAME). One pair of double quotes around the whole value is removed first.
+    CODE_SIGN_IDENTITY is free text, so only the operator and variable rules apply to it. For an allow-listed name
+    that reaches a command line, a value that fails its shape and could be an option or a path is rejected too."""
     if isinstance(v, str):
         parts = [v]
     elif isinstance(v, list) and all(isinstance(x, str) for x in v):
         parts = list(v)
     else:
         return ["the value is not a string or a list of strings"]
+    up = base_key.upper()
     var_rule = is_checked_key(base_key)
+    allow_macho, apos_ok = up in MACHO_SETTINGS, up in APOS_NAMES
     out: list[str] = []
     prev_opt = False
     for part in parts:
-        t = part.strip()
-        if len(t) >= 2 and t[0] == t[-1] == '"' and not re.search(r'["\\]', t[1:-1]):
-            t = t[1:-1]
+        t = _unquote(part.strip())
         if var_rule:
             fv = foreign_vars(t)
             if fv:
                 out.append("refers to variable(s) " + ", ".join(sorted(set(fv))) +
                            "; only $(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed")
-        if base_key.upper() == "CODE_SIGN_IDENTITY":
+        stripped, ops, odd = strip_refs(t)
+        for op in sorted(set(ops)):
+            out.append(f"uses the variable operator form $({op[:40]}) (it can produce any text)")
+        if odd:
+            out.append("holds a '$(' or '${' that is not a plain variable reference")
+        if up == "CODE_SIGN_IDENTITY":
             continue
-        for w in t.split():
-            out += _word_problems(w, prev_opt, macho_blocked)
+        for w in stripped.split():
+            out += _word_problems(w, prev_opt, allow_macho, macho_blocked, apos_ok)
             prev_opt = w.startswith("-")
+    if is_allowed_name(base_key):
+        d = shape_danger(base_key, v)
+        if d:
+            out.append(d)
     return out
 
 
@@ -603,20 +810,32 @@ def _val(v) -> str:
 class Model:
     """Facts read from one parsed project."""
 
-    def __init__(self, root: dict):
+    def __init__(self, root: dict, tracked=None, proj_dir: str = ""):
+        """tracked: the set of tracked paths in lower case (None: not known, the tracked-file check is skipped);
+        proj_dir: the repository path of the directory that holds the .xcodeproj (SRCROOT)."""
         self.objs = _objects(root)
+        self._tracked, self._proj_dir = tracked, proj_dir
+        self._rp_cache: dict[tuple[str, bool], str] = {}  # resolve_path results (round 7: one walk per object)
+        self._rp_bad: dict[tuple[str, bool], str] = {}  # why a resolved path cannot be accepted
+        self.cross_refs: dict[str, str] = {}  # project reference object id -> resolved path
+        self.keybad: list[str] = []  # S-XC-000: build setting keys that are not NAME or NAME[condition]
         self.cfg: dict[str, tuple[str, dict, dict]] = {}  # config oid -> (name, buildSettings, object)
         for oid, o in self.objs.items():
             if _s(o.get("isa")) == "XCBuildConfiguration":
                 bs = o.get("buildSettings", {})
                 if not isinstance(bs, dict):
                     raise ParseError(f"buildSettings of {oid} is not a dictionary")
+                for k in bs:
+                    if not _SETTING_KEY.fullmatch(str(k)):
+                        raise_key = f"build setting key {str(k)[:60]!r} in {oid} is not NAME or NAME[condition]"
+                        self.keybad.append(raise_key)
                 self.cfg[oid] = (_s(o.get("name")), bs, o)
         # scope of each configuration: ("project"|"target", name, productType or "", owner object id)
         self.scope: dict[str, tuple[str, str, str, str]] = {}
         self.native_no_type: set[str] = set()  # configs of a PBXNativeTarget that has no productType
         self.problems: list[str] = []  # ambiguity: shared configurations or lists (S-XC-000)
         self.hard: list[str] = []  # other S-XC-000 reasons (complete messages)
+        self.hard.extend(self.keybad)
         self.file_shape: list[str] = []  # S-XC-000: unexpected shape inside per-file settings
         for oid, o in self.objs.items():
             isa = _s(o.get("isa"))
@@ -633,6 +852,16 @@ class Model:
                     if not all(isinstance(x, str) for x in items) or any(x != "" for x in items):
                         self.hard.append(f"{k} of the project {oid} is not empty; it would change what SRCROOT and "
                                          "PROJECT_DIR mean")
+                prefs = o.get("projectReferences")
+                if prefs is not None:
+                    if not isinstance(prefs, list):
+                        self.hard.append(f"projectReferences of the project {oid} is not a list")
+                    for e in (prefs if isinstance(prefs, list) else []):
+                        rid = e.get("ProjectRef") if isinstance(e, dict) else None
+                        if not isinstance(rid, str) or rid not in self.objs:
+                            self.hard.append(f"a project reference of {oid} has no readable ProjectRef object")
+                            continue
+                        self.cross_refs[rid] = ""
         list_owner: dict[str, list[str]] = {}
         cfg_list: dict[str, list[str]] = {}
         self.owners: dict[str, list[str]] = {}
@@ -674,11 +903,20 @@ class Model:
         self._brc_problem: dict[str, str] = {}  # config id -> why its base configuration cannot be accepted
         for cid in self.cfg:
             self._brc[cid] = self._resolve_base_config(cid)
+        for rid in sorted(self.cross_refs):
+            path = self.resolve_path(rid)
+            self.cross_refs[rid] = path
+            bad = self._rp_bad.get((rid, False), "")
+            if not bad and (path.startswith(("/", "~")) or ".." in path.replace("\\", "/").split("/")):
+                bad = "the path leaves the repository or is absolute"
+            if bad:
+                self.hard.append(f"cross-project reference {rid} ({path[:80]}) cannot be accepted: {bad}")
         for cid, (kind, _, _, _) in self.scope.items():
             if kind == "project" and cid in self.cfg:
                 name, bs, _o = self.cfg[cid]
-                if HR_KEY in bs:
-                    self.project_cfg[name] = _val(bs[HR_KEY])
+                hv = _hr_value(bs)
+                if hv is not None:
+                    self.project_cfg[name] = _val(hv)
 
     def _config_ids(self, list_id: str) -> list[str]:
         lst = self.objs.get(list_id)
@@ -701,7 +939,10 @@ class Model:
     def _resolve_base_config(self, cid: str) -> str:
         """Project-relative path of the base configuration file, from baseConfigurationReference or from the pair
         baseConfigurationReferenceAnchor + baseConfigurationReferenceRelativePath. The reason a path cannot be
-        accepted (absolute or ~, outside the repository, not .xcconfig, odd shape) goes to _brc_problem."""
+        accepted goes to _brc_problem (S-XC-000): an odd shape, a source tree other than <group> / SOURCE_ROOT on the
+        resolution chain, a `$` in any path part, an absolute or ~ part, `..`, a group chain deeper than
+        MAX_GROUP_DEPTH, a file that is not a .xcconfig, and (when the tracked paths are known) a file that is not a
+        tracked path of this snapshot."""
         o = self.cfg[cid][2]
         name = self.cfg[cid][0]
         who = f"configuration {name!r} ({cid})"
@@ -718,6 +959,7 @@ class Model:
         if has_ref and has_anchor:
             self._brc_problem[cid] = f"{who} has both {BASE_CONFIG_KEY} and {ANCHOR_KEY} (ambiguous)"
             return ""
+        bad = ""
         if has_anchor:
             if anchor not in self.objs:
                 self._brc_problem[cid] = f"{ANCHOR_KEY} of {who} names an object that does not exist: {anchor}"
@@ -725,29 +967,46 @@ class Model:
             head = self.resolve_path(anchor, empty_ok=True)
             path = (head + "/" + rel) if head else rel
             label = f"{ANCHOR_KEY}/{ANCHOR_REL_KEY}"
-            bad_abs = anchor in self.abs_part or rel.startswith(("/", "~"))
+            bad = self._rp_bad.get((anchor, True), "")
+            if not bad and ("$" in rel or rel.startswith(("/", "~"))):
+                bad = "the relative path holds '$' or starts with '/' or '~'"
         elif has_ref and ref:
             path = self.resolve_path(ref)
             label = BASE_CONFIG_KEY
-            bad_abs = ref in self.abs_part
+            bad = self._rp_bad.get((ref, False), "")
         else:
             return ""
-        if bad_abs:
-            self._brc_problem[cid] = f"{label} of {who} has a path part that starts with '/' or '~': {path}"
+        if bad:
+            self._brc_problem[cid] = f"{label} of {who} cannot be accepted: {bad}: {path[:120]}"
         elif not path.lower().endswith(".xcconfig"):
             self._brc_problem[cid] = f"{label} of {who} must be a .xcconfig file the gate can scan: {path}"
-        elif re.match(r"[<>A-Za-z_]+:", path) or path.startswith(("/", "~")) or ".." in path.replace("\\", "/").split("/"):
+        elif path.startswith(("/", "~")) or ".." in path.replace("\\", "/").split("/"):
             self._brc_problem[cid] = f"{label} of {who} must be a path inside the repository: {path}"
+        elif self._tracked is not None:
+            full = posixpath.normpath((self._proj_dir + "/" if self._proj_dir else "") + path)
+            if full.lower() not in self._tracked:
+                self._brc_problem[cid] = (f"{label} of {who} is not a tracked .xcconfig file of this snapshot "
+                                          f"({full[:120]})")
         return path
 
     def resolve_path(self, ref: str, empty_ok: bool = False) -> str:
         """Project-relative path of a file reference: its own path joined with the paths of its parent groups
-        (a group's path is part of its children's path). A source tree other than <group> / SOURCE_ROOT is kept as
-        a prefix, so the path is not mistaken for a repository path. Falls back to the id when there is no path."""
+        (a group's path is part of its children's path). Falls back to the id when there is no path. Cached per
+        object. Only the source trees <group> and SOURCE_ROOT are followed; any other source tree, a `$` in a path
+        part, an absolute or ~ part, or a chain deeper than MAX_GROUP_DEPTH is recorded in _rp_bad (the caller turns
+        it into S-XC-000); a source tree other than those is also kept as a prefix of the returned path."""
+        key = (ref, empty_ok)
+        if key in self._rp_cache:
+            return self._rp_cache[key]
         parents = self._parents
         parts: list[str] = []
-        cur, seen, prefix = ref, set(), ""
+        bad: list[str] = []
+        cur, seen, prefix, steps = ref, set(), "", 0
         while cur and cur not in seen:
+            steps += 1
+            if steps > MAX_GROUP_DEPTH:
+                bad.append(f"the group chain is deeper than {MAX_GROUP_DEPTH}")
+                break
             seen.add(cur)
             o = self.objs.get(cur, {})
             tree = _s(o.get("sourceTree")) or "<group>"
@@ -755,6 +1014,7 @@ class Model:
                 parts.append(_s(o.get("path")))
             if tree not in ("<group>", "SOURCE_ROOT"):
                 prefix = f"{tree}:"
+                bad.append(f"source tree {tree[:40]!r} is not <group> or SOURCE_ROOT")
                 break
             if tree == "SOURCE_ROOT":
                 break
@@ -762,11 +1022,19 @@ class Model:
             if len(ps) > 1:
                 self.problems.append(f"file reference {cur} is in more than one group ({', '.join(ps)})")
             cur = ps[0] if ps else ""
+        if any("$" in x for x in parts):
+            bad.append("a path part holds '$' (a variable)")
         if any(x.startswith(("/", "~")) for x in parts):
             self.abs_part.add(ref)
+            bad.append("a path part starts with '/' or '~'")
         if not parts:
-            return prefix.rstrip("/") if empty_ok else ref
-        return prefix + "/".join(reversed(parts))
+            res = prefix.rstrip("/") if empty_ok else ref
+        else:
+            res = prefix + "/".join(reversed(parts))
+        self._rp_cache[key] = res
+        if bad:
+            self._rp_bad[key] = "; ".join(bad)
+        return res
 
     def link_records(self) -> dict[str, tuple[str, str]]:
         """Facts that decide which settings apply to which target: object id -> (label, digest). A change to
@@ -795,8 +1063,13 @@ class Model:
                 kind = "legacy target tool"
             elif isa in PKG_ISAS:
                 kind = "Swift package reference"
+            elif oid in self.cross_refs:
+                kind = "cross-project reference"  # round 7: another .xcodeproj brings its own targets and scripts
             if kind:
-                canon = _canon({"id": oid, "owners": sorted(self.owners.get(oid, [])), "object": o})
+                body = {"id": oid, "owners": sorted(self.owners.get(oid, [])), "object": o}
+                if oid in self.cross_refs:
+                    body["path"] = self.cross_refs[oid]  # only for this kind: the other digests stay as approved
+                canon = _canon(body)
                 out[oid] = (kind, H("S-XC-001", kind, oid, canon))
         return out
 
@@ -881,6 +1154,15 @@ class Model:
         return out
 
 
+def _hr_value(bs: dict):
+    """Value of ENABLE_HARDENED_RUNTIME (no condition) in a build-settings dictionary, name compared
+    case-insensitively like the xcconfig checks; None when it is not set."""
+    for k in sorted(bs):
+        if k.upper() == HR_KEY:
+            return bs[k]
+    return None
+
+
 def _code_for(key: str) -> str:
     if key == BASE_CONFIG_KEY:
         return "S-XC-003"
@@ -908,7 +1190,15 @@ def _too_big(path: str, raw: bytes, what: str) -> XFinding | None:
     return None
 
 
-def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: bool = False) -> list[XFinding]:
+def _proj_dir(path: str) -> str:
+    """Repository path of the directory that holds the .xcodeproj (what SRCROOT means) for a project file path."""
+    segs = path.split("/")
+    return "/".join(segs[:-2] if len(segs) >= 2 and segs[-2].lower().endswith(".xcodeproj") else segs[:-1])
+
+
+def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: bool = False,
+                 tracked=None) -> list[XFinding]:
+    """tracked: every tracked path (any case); when given, a base configuration must be one of them."""
     out: list[XFinding] = []
     big = _too_big(path, raw, "project file")
     if big:
@@ -916,7 +1206,8 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
     if base_raw is not None and len(base_raw) > MAX_INPUT_BYTES:
         base_raw = None  # too large to read: counts as "nothing was there"
     try:
-        model = Model(parse_pbxproj(raw))
+        low_tracked = None if tracked is None else {t.lower() for t in tracked}
+        model = Model(parse_pbxproj(raw), low_tracked, _proj_dir(path))
     except ParseError as exc:
         return [XFinding("S-XC-000", path, f"{path}: cannot parse project file: {exc}")]
     base_model = None
@@ -993,7 +1284,7 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
     flagged: set[str] = set()
     for cid, (name, bs, _o) in sorted(model.cfg.items()):
         for k, v in bs.items():
-            if _base_key(k) == HR_KEY and _val(v) not in INHERITED and v != "YES":
+            if _base_key(k).upper() == HR_KEY and _val(v) not in INHERITED and v != "YES":
                 ln = _line(k, _val(v))
                 digest = H("S-XC-003", model.scope_text(cid), name, cid, ln)
                 flagged.add(cid)
@@ -1009,7 +1300,7 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
             need = None  # a native target without a product type cannot be classified (fail closed)
         if need is False:
             continue
-        v = bs.get(HR_KEY)
+        v = _hr_value(bs)
         value = model.project_cfg.get(name) if (v is None or _val(v) in INHERITED) else _val(v)
         if need is None:
             ln = _line("productType", ptype)
@@ -1027,7 +1318,7 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
     # 4. state findings: settings that create entitlements, and the entitlements file name
     for cid, (name, bs, _o) in sorted(model.cfg.items()):
         for k, v in bs.items():
-            b = _base_key(k)
+            b = _base_key(k).upper()  # round 7: case-insensitive like the xcconfig checks
             val = _val(v)
             bad = False
             if b.startswith("RUNTIME_EXCEPTION_"):
@@ -1214,7 +1505,7 @@ def _xcc_tracked(key: str, val: str) -> bool:
     """True for a setting that has a finding when it changes (state finding, or not on the allow-list)."""
     if _xcc_state_code(key, val):
         return True
-    return not (is_allowed_name(key) or sdkroot_plain(key, val.strip('"')))
+    return not allowed_ok(key, val)
 
 
 def _xcc_sequence(text: str) -> list[str]:
@@ -1299,7 +1590,7 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_bl
         if why:
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {'; '.join(why)} (fail closed)"))
             continue
-        if key == ENT_FILE_KEY and ent_path_problem(val.strip('"')):
+        if key.upper() == ENT_FILE_KEY and ent_path_problem(val.strip('"')):
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {ENT_FILE_KEY} {ent_path_problem(val.strip(chr(34)))}"))
             continue
         code = _xcc_state_code(key, val)
@@ -1696,14 +1987,15 @@ def scan(files: dict[str, bytes | None], base_files: dict[str, bytes | None],
     """files: head content per path (None = unreadable, fail closed). base_files: content at the base.
     all_paths: every tracked path (for the case-collision check); gitlinks: submodule paths."""
     out: list[XFinding] = path_findings(all_paths, gitlinks) + deleted_findings(deleted)
-    blocked = macho_dir_present(list(all_paths) + list(files))  # a directory named like a Mach-O token
+    blocked = macho_dir_present(list(all_paths) + list(files))  # any path segment named like a Mach-O token
+    tracked = set(all_paths) | set(files)
     for path in sorted(files):
         raw = files[path]
         low = path.rsplit("/", 1)[-1].lower()
         if raw is None:
             out.append(XFinding("S-XC-000", path, f"{path}: content unreadable (fail closed)"))
         elif low.endswith(".pbxproj"):
-            out += scan_pbxproj(path, raw, base_files.get(path), blocked)
+            out += scan_pbxproj(path, raw, base_files.get(path), blocked, tracked)
         elif low.endswith(".xcscheme"):
             out += scan_scheme(path, raw, base_files.get(path))
         elif low.endswith(".entitlements"):

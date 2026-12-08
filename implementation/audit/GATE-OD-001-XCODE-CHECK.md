@@ -228,7 +228,8 @@ Owner decision XC-ALLOW-001 (ACCEPTED, 2026-12-08) replaces the round-5 hunt for
   S-XC-004). A dangerous word in the value of any setting, also an allow-listed one, is still S-XC-001. Groups on
   the list, and nothing else:
   - names, identity and versions (`PRODUCT_NAME`, `PRODUCT_BUNDLE_IDENTIFIER`, `MARKETING_VERSION`,
-    `CURRENT_PROJECT_VERSION`, `DEVELOPMENT_TEAM`, `PROVISIONING_PROFILE_SPECIFIER`, `TEST_TARGET_NAME`);
+    `CURRENT_PROJECT_VERSION`, `TEST_TARGET_NAME`; `DEVELOPMENT_TEAM` and `PROVISIONING_PROFILE_SPECIFIER` left the
+    list in Round 7);
   - generated Info.plist values (`GENERATE_INFOPLIST_FILE` and four `INFOPLIST_KEY_*` names);
   - asset catalog names (app icon, accent colour);
   - deployment target and language versions or modes (`MACOSX_DEPLOYMENT_TARGET`, `SWIFT_VERSION`, strict
@@ -291,8 +292,113 @@ Owner decision XC-ALLOW-001 (ACCEPTED, 2026-12-08) replaces the round-5 hunt for
      Xcode versions write them, how they resolve (relative to which group), and whether a configuration can
      use both forms.
   4. What `projectDirPath` and `projectRoot` change in Xcode 26.
-  5. That the allow-listed names hold only plain values in Xcode 26 (compare with the Xcode build-setting
-     specifications) and that no other name is needed by a standard new project.
+  5. (Corrected in Round 7.) That the allow-listed names hold only SHAPED values (the value-shape table below),
+     not "plain values": two of them (module name, Swift optimization level) reach the swift driver as a whole
+     argument, and the driver expands `@file` in any position. Compare each shape with the Xcode 26 build-setting
+     specifications (`.xcspec`) and confirm that no other name is needed by a standard new project.
+
+## Round 7 rules (re-review of 5505c3f)
+
+Round 6 reviews (Vignesh, Yazhini): CHANGES REQUIRED. The allow-list judged only the NAME; a value could still carry a
+response file, and a symlink hid the token directory. Round 7 gives every allowed name a value rule and closes the
+reference, token, base-configuration and signing gaps. Code: `tooling/spec/xcode_checks.py`; tests:
+`Tests/Gate/test_neg_xcode_round7.py` (GATE-NEG-XCODE-009).
+
+- **Value shapes (items R6-1b/c, R6-4, R6-5).** `VALUE_SHAPES` holds one rule per name of `ALLOWED_SETTINGS` (126
+  names; a test checks that both have the same names). A value that does not match is NOT allow-listed: S-XC-001
+  (approvable). If the name reaches a command line (`cmd`) and a word of the value could be an option or a path (it
+  starts with `-`, `@`, `~`, `/` or `\`, or holds `/`, `\` or `..`), it is S-XC-000. One pair of outer double quotes
+  is removed first; a list value is checked element by element. Allowed variable forms: `$(inherited)` everywhere; in
+  the name-like shapes also `$(TARGET_NAME)`, `$(PRODUCT_NAME)`, `$(PRODUCT_NAME:c99extidentifier)` and
+  `$(PRODUCT_NAME:rfc1034identifier)`. Any other reference makes the value miss its shape. Decisions: names do not
+  accept `/` or `..`; Info.plist text names do not accept `/` either (a copyright line with a slash is S-XC-001);
+  an apostrophe is plain text in the two Info.plist strings and misses the shape (S-XC-001, not S-XC-000) in
+  `PRODUCT_NAME` and `TEST_TARGET_NAME`; an empty Info.plist string is normal (the template writes one). The state
+  names (`ENABLE_HARDENED_RUNTIME`, `ENABLE_APP_SANDBOX`, `RUNTIME_EXCEPTION_*`) are YES/NO; a value outside the shape
+  is not a second finding there, because their state checks already flag every value outside YES / NO /
+  `$(inherited)` (the S-XC-000 rules still apply).
+
+  | Name(s) | Rule |
+  |---|---|
+  | `PRODUCT_NAME`, `TEST_TARGET_NAME` | plain text (letters, marks, digits of any script, space, `. , : ! ? + - _ & ( ) # % =`); no `/` `\` `$` `@` quote, no `..`, first character a letter, digit or `_`, no word starting with `-`; name variable forms |
+  | `PRODUCT_MODULE_NAME` | identifier `[A-Za-z_][A-Za-z0-9_]*`; name variable forms |
+  | `PRODUCT_BUNDLE_IDENTIFIER` | reverse-DNS: two or more parts of `[A-Za-z0-9-]+` joined by dots; name variable forms |
+  | `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` | digits and dots, at most four numbers |
+  | `MACOSX_DEPLOYMENT_TARGET` | digits and dots, at most three numbers |
+  | `SWIFT_VERSION` | `N` or `N.N` |
+  | `INFOPLIST_KEY_CFBundleDisplayName`, `INFOPLIST_KEY_NSHumanReadableCopyright` | plain text as above but `'` and the empty string allowed, `..` allowed, no `/`; name variable forms; does not reach a command line |
+  | `INFOPLIST_KEY_LSApplicationCategoryType` | `public.app-category.<lower-case-and-hyphen>` |
+  | `INFOPLIST_KEY_NSPrincipalClass` | identifier |
+  | `ASSETCATALOG_COMPILER_APPICON_NAME`, `..._GLOBAL_ACCENT_COLOR_NAME` | `[A-Za-z0-9][A-Za-z0-9_.-]*`, no `..` |
+  | `SWIFT_OPTIMIZATION_LEVEL` | exactly `-Onone`, `-O`, `-Osize`, `-Owholemodule` |
+  | `GCC_OPTIMIZATION_LEVEL` | exactly `0 1 2 3 s fast z` |
+  | `DEBUG_INFORMATION_FORMAT` | exactly `dwarf`, `dwarf-with-dsym` |
+  | `SWIFT_COMPILATION_MODE` | `singlefile`, `wholemodule`, `incremental` |
+  | `SWIFT_STRICT_CONCURRENCY` | `minimal`, `targeted`, `complete` |
+  | `SWIFT_DEFAULT_ACTOR_ISOLATION` | `MainActor`, `nonisolated` |
+  | `SWIFT_ACTIVE_COMPILATION_CONDITIONS` | space separated identifiers (and `$(inherited)`) |
+  | `CLANG_CXX_LANGUAGE_STANDARD` | `gnu++NN`, `c++NN` (98 03 11 14 17 20 23 26 0x 1y 1z 2a 2b) or `compiler-default` |
+  | `GCC_C_LANGUAGE_STANDARD` | `ansi`, `c`/`gnu` + 89 99 11 17 23, or `compiler-default` |
+  | `MTL_ENABLE_DEBUG_INFO` | `YES`, `NO`, `INCLUDE_SOURCE` |
+  | `CLANG_WARN_*`, `GCC_WARN_*`, `CLANG_ANALYZER_*` | `YES`, `NO`, `YES_ERROR`, `YES_AGGRESSIVE` |
+  | every other allowed name (switches) | `YES` or `NO` |
+
+- **Variable references in every setting (R6-1a).** Before the word rules every reference (`$(...)`, `${...}`, `$()`,
+  nested, bare `$NAME`, `$$`) is removed as if it expanded to nothing; the words are checked after that. Any operator
+  form (`:default=` and every other `:op` / `:op=`) is S-XC-000 in every setting, except the two normal forms
+  `$(PRODUCT_NAME:c99extidentifier)` and `$(PRODUCT_NAME:rfc1034identifier)`. A `$(` or `${` that cannot be read as a
+  reference is S-XC-000. `$(inherited)`, `$(SRCROOT)/x`, `$(BUILT_PRODUCTS_DIR)/...` still work.
+- **`@` words (R6-1a, R6-2).** An `@` is allowed only as the first character of a Mach-O token, and only in
+  `LD_RUNPATH_SEARCH_PATHS`, `LD_DYLIB_INSTALL_NAME`, `DYLIB_INSTALL_NAME_BASE` and `OTHER_LDFLAGS`, with the position
+  rules of Round 6 (a word that does not follow an option word; the value of `-rpath` / `-install_name` /
+  `-dylib_install_name` in a `-Wl,` list). An `@` anywhere else is S-XC-000: in any other setting, inside a word
+  (`a@b`, `-Xlinker=@x`), in a later comma part. A bare token without a slash (`@rpath`) is still S-XC-000
+  (`DYLIB_INSTALL_NAME_BASE = @rpath`, which framework targets use, therefore needs an owner decision; the app
+  project has none).
+- **Token directories (R6-2).** The check counts EVERY path segment, the last one (a file or a symlink) included,
+  case-insensitively. Git stores a symlink as a leaf, so a symlink named `rpath` now blocks the tokens (S-XC-000).
+  The check runs on every scan of the project file and xcconfigs, not only when the value changes. The Round 6 test
+  that asserted a top-level path `rpath` is False was the bug and now asserts True.
+- **Base configuration (Yazhini R6-3), both reference forms.** On the resolution chain only the source trees
+  `<group>` and `SOURCE_ROOT` are accepted; any other (`TREE2`, `$(HOME)`, `BUILT_PRODUCTS_DIR`, `<absolute>` ...) is
+  S-XC-000. A `$` in any path part (group path, file path, relative path) is S-XC-000. The resolved path must be a
+  tracked `.xcconfig` of the snapshot (compared with the directory of the `.xcodeproj` as SRCROOT, case-insensitive),
+  otherwise S-XC-000. A group chain deeper than 64 is S-XC-000.
+- **Run time (R6-5).** `resolve_path` is cached per object and the chain is limited to 64, so the Round 6 review's
+  shape (16,000 chained groups and 16,000 configurations, 3.4 MB; 284 s) scans in under a second.
+- **Signing selection (R6-3, R6-4).** `DEVELOPMENT_TEAM` and `PROVISIONING_PROFILE_SPECIFIER` are off the allow-list
+  and are change-watched with S-XC-003 like `CODE_SIGN_IDENTITY` and `CODE_SIGN_STYLE` (in an xcconfig a state finding).
+- **Hardening (R6-6).** A pbxproj setting key must match `^[A-Za-z_][A-Za-z0-9_]*(\[[^\]\n]*\])*$`, otherwise
+  S-XC-000 (a key with text after a condition, a space before `[`, a newline in the condition). The pbxproj state
+  checks for `RUNTIME_EXCEPTION_*`, `ENABLE_APP_SANDBOX`, `ENABLE_HARDENED_RUNTIME` and `CODE_SIGN_ENTITLEMENTS` read
+  names without regard to case, like the xcconfig checks.
+- **Cross-project references.** A `PBXProject.projectReferences` entry is a build-time-code object (another project
+  brings its own targets and scripts): a new or changed one is S-XC-001. A path that is absolute, uses `~` or `..`,
+  a variable or a source tree other than `<group>` / `SOURCE_ROOT`, a missing `ProjectRef` object or a malformed list
+  is S-XC-000.
+- **Status note date (R6-6, not changed).** A note `owner, YYYY-MM-DD` with a real date in the future is still
+  accepted. A check against today's date would make the gate depend on the wall clock (not deterministic). A
+  deterministic check would compare with the commit date of the base commit, which is a new input of
+  `decision_log_accepted` and a Git call in every mode (staged, working tree and push); it was not added this round.
+  Documented limit: the owner reads the date when he accepts the row. Candidate for a later round.
+- **Measured on the real project** (`Apps/macOS/IYAL.xcodeproj` from `origin/m0/xcode-ci-f`, project, scheme and
+  entitlements): against an empty base 14 findings, all approvable (4 S-XC-001, 8 S-XC-003, 2 S-XC-004), no
+  S-XC-000, nothing for an allow-listed setting; against itself 0 (same as Round 6). The new-project template's
+  allow-listed lines give no finding (a test holds 48 of them).
+- **Iniya (M1).** The note list of the decision-log Status rule is closed. When a new note form is needed, or when a
+  new shape or token setting is needed by M1 (framework targets with `DYLIB_INSTALL_NAME_BASE = @rpath`, a new setting
+  name), the gate must change first; the acceptance tests then follow.
+- **To confirm on the GitHub-hosted macOS runner (Round 7 additions).**
+  1. swift-driver `@file` expansion of a whole argument that comes from a build setting: which allow-listed names
+     reach `swiftc`, `clang`, `actool`, `ld` or `codesign` as a standalone argument, and whether any of them
+     expands `@file` (module name, optimization level, asset names, bundle identifier).
+  2. Base-configuration resolution with custom source trees (`sourceTree` values other than `<group>` and
+     `SOURCE_ROOT`, group-relative `path` with variables): that Xcode resolves nothing the gate rejects and nothing
+     outside the repository.
+  3. That `$(PRODUCT_NAME:c99extidentifier)` and `$(PRODUCT_NAME:rfc1034identifier)` are the only operator forms a
+     standard project needs, and that `$(DYLIB_INSTALL_NAME_BASE:standardizepath)` is not written into a project.
+  4. That the `.xcspec` default of every allow-listed name matches its shape (for example `MTL_ENABLE_DEBUG_INFO`,
+     `SWIFT_COMPILATION_MODE`, `GCC_C_LANGUAGE_STANDARD` values written by Xcode 26).
 
 ## Limits and notes
 

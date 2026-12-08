@@ -957,6 +957,7 @@ cases = [
   "TestAnchorBaseConfiguration.test_the_known_keys_are_not_S_XC_000",
   "TestAnchorBaseConfiguration.test_unknown_keys_of_a_build_configuration_are_S_XC_000",
   "TestAtWordsEverywhere.test_a_runpath_list_element_after_an_option_element_is_rejected",
+  "TestAtWordsEverywhere.test_at_signs_inside_a_word_are_S_XC_000_since_round_7",
   "TestAtWordsEverywhere.test_at_words_in_other_names_in_both_file_types",
   "TestAtWordsEverywhere.test_forms_that_are_always_rejected_in_both_file_types",
   "TestAtWordsEverywhere.test_forms_that_are_not_response_file_words_are_not_S_XC_000",
@@ -986,5 +987,73 @@ required = true
 profiles = ["commit"]
 owner = "iniya"
 expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-009"
+name = "test_neg_xcode_round7.py"
+path = "Tests/Gate/test_neg_xcode_round7.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestBaseConfiguration.test_a_deep_chain_with_many_configurations_is_scanned_in_a_few_seconds",
+  "TestBaseConfiguration.test_a_dollar_in_any_path_part_is_S_XC_000_in_both_forms",
+  "TestBaseConfiguration.test_a_group_chain_deeper_than_the_limit_is_S_XC_000",
+  "TestBaseConfiguration.test_an_xcconfig_that_is_not_tracked_is_S_XC_000_in_both_forms",
+  "TestBaseConfiguration.test_normal_references_in_both_forms_are_S_XC_003_when_the_xcconfig_is_tracked",
+  "TestBaseConfiguration.test_other_source_trees_on_the_chain_are_S_XC_000_in_both_forms",
+  "TestBaseConfiguration.test_resolve_path_is_cached_per_object",
+  "TestBaseConfiguration.test_source_root_is_accepted_on_the_chain",
+  "TestCrossProjectReferences.test_a_changed_path_is_a_change_and_removal_is_not_a_finding",
+  "TestCrossProjectReferences.test_a_new_reference_to_a_project_inside_the_repository_is_S_XC_001",
+  "TestCrossProjectReferences.test_a_project_reference_without_a_readable_object_is_S_XC_000",
+  "TestCrossProjectReferences.test_absolute_outside_and_variable_paths_are_S_XC_000",
+  "TestMachOTokens.test_a_bare_token_without_a_slash_stays_S_XC_000_everywhere",
+  "TestMachOTokens.test_a_leaf_named_like_a_token_blocks_the_tokens_in_both_file_types",
+  "TestMachOTokens.test_a_symlink_in_the_git_tree_blocks_an_unchanged_template_value_through_the_whole_gate",
+  "TestMachOTokens.test_a_symlink_named_rpath_blocks_the_token_in_an_xcconfig_through_the_whole_gate",
+  "TestMachOTokens.test_the_segment_check_counts_the_leaf",
+  "TestMachOTokens.test_the_tokens_are_allowed_only_in_four_settings",
+  "TestRealProjectAndTemplateStayClean.test_template_settings_in_both_file_types",
+  "TestRealProjectAndTemplateStayClean.test_the_real_project_gives_the_same_findings_and_nothing_for_allowed_lines",
+  "TestRealProjectAndTemplateStayClean.test_the_template_runpath_stays_a_finding_not_a_hard_error",
+  "TestReviewedForms.test_a_symlink_named_like_a_token_with_the_unchanged_runpath_value",
+  "TestReviewedForms.test_decision_log_status_forms_from_the_review_stay_not_accepted",
+  "TestReviewedForms.test_each_form_is_S_XC_000_through_the_scan_in_both_file_types",
+  "TestReviewedForms.test_the_condition_form_and_a_later_line_in_the_whole_gate",
+  "TestSettingKeysAndCase.test_normal_keys_stay_clean",
+  "TestSettingKeysAndCase.test_odd_keys_are_S_XC_000",
+  "TestSettingKeysAndCase.test_runtime_exception_and_sandbox_names_are_read_without_case_in_the_project_file",
+  "TestSettingKeysAndCase.test_state_names_with_an_odd_value_get_the_state_finding_only",
+  "TestSettingKeysAndCase.test_the_hardened_runtime_and_entitlement_file_names_are_read_without_case",
+  "TestSigningSelection.test_new_changed_and_removed_are_S_XC_003_in_both_file_types",
+  "TestSigningSelection.test_not_on_the_allow_list",
+  "TestValueShapes.test_a_normal_value_of_every_name_is_clean_in_both_file_types",
+  "TestValueShapes.test_a_setting_that_goes_from_a_bad_shape_to_a_good_one_is_a_change",
+  "TestValueShapes.test_an_apostrophe_is_plain_text_in_the_info_plist_strings_and_a_finding_in_product_name",
+  "TestValueShapes.test_conditions_and_other_case_keep_the_shape_rules",
+  "TestValueShapes.test_every_allow_listed_name_has_a_shape_and_nothing_else_does",
+  "TestValueShapes.test_exact_optimization_levels_and_the_other_enumerations",
+  "TestValueShapes.test_list_values_are_checked_element_by_element",
+  "TestValueShapes.test_names_do_not_accept_slashes_or_dot_dot_parts",
+  "TestValueShapes.test_no_shape_accepts_a_path_a_variable_a_quote_or_an_option_like_value",
+  "TestValueShapes.test_option_and_search_path_values_on_names_that_reach_a_command_line_are_S_XC_000",
+  "TestValueShapes.test_text_names_accept_any_script_and_an_empty_info_plist_string",
+  "TestValueShapes.test_values_that_miss_the_shape_but_cannot_be_an_option_or_a_path_are_S_XC_001_only",
+  "TestValueShapes.test_variable_forms_in_the_name_settings",
+  "TestVariableReferences.test_an_at_inside_a_word_is_S_XC_000_in_every_setting",
+  "TestVariableReferences.test_every_operator_form_is_S_XC_000",
+  "TestVariableReferences.test_references_that_expand_to_nothing_cannot_hide_a_dangerous_word",
+  "TestVariableReferences.test_references_with_a_condition_and_a_later_duplicate_line",
+  "TestVariableReferences.test_the_two_identifier_forms_and_the_normal_forms_still_work",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
 evidence = "junit"
 timeout_s = 600

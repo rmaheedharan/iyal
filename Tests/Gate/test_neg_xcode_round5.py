@@ -338,7 +338,8 @@ class TestBaseConfigurationPath(R4Case):
 
     def test_a_plain_relative_path_is_not_S_XC_000(self):
         head, plain = self._with_ref("Config", "App.xcconfig")
-        self.assertLacks(self.probe(head, base_text=plain), "S-XC-000")
+        # Round 7: the file must be tracked in the snapshot (SRCROOT is App/); only then is the path accepted.
+        self.assertLacks(self.probe(head, base_text=plain, extra={"App/Config/App.xcconfig": "\n"}), "S-XC-000")
 
 
 # ---------------------------------------------------------------------------------------------------------

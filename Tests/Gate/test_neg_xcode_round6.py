@@ -59,7 +59,14 @@ class TestAllowList(unittest.TestCase):
                ("MACOSX_DEPLOYMENT_TARGET", "26.0"), ("CLANG_WARN_COMMA", "YES"), ("GCC_WARN_SHADOW", "YES_ERROR"),
                ("SWIFT_OPTIMIZATION_LEVEL", "-Onone"), ("DEBUG_INFORMATION_FORMAT", "dwarf"),
                ("CURRENT_PROJECT_VERSION", "7"), ("PRODUCT_BUNDLE_IDENTIFIER", "io.example.demo"),
-               ("SWIFT_TREAT_WARNINGS_AS_ERRORS", "YES"), ("DEVELOPMENT_TEAM", "ABCDE12345"))
+               ("SWIFT_TREAT_WARNINGS_AS_ERRORS", "YES"))
+    # Round 7: DEVELOPMENT_TEAM left this list (signing selection, S-XC-003; see test_neg_xcode_round7). The base value
+    # of the "changed" test must now be a valid value of the same name (an invalid one is not allow-listed).
+    ALTERNATE = {"PRODUCT_NAME": "Other", "MARKETING_VERSION": "9.9", "SWIFT_VERSION": "5.0",
+                 "MACOSX_DEPLOYMENT_TARGET": "14.0", "CLANG_WARN_COMMA": "NO", "GCC_WARN_SHADOW": "NO",
+                 "SWIFT_OPTIMIZATION_LEVEL": "-O", "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
+                 "CURRENT_PROJECT_VERSION": "8", "PRODUCT_BUNDLE_IDENTIFIER": "io.example.other",
+                 "SWIFT_TREAT_WARNINGS_AS_ERRORS": "NO"}
     NOT_ON_LIST = ("C_COMPILER_LAUNCHER", "CLANG_EXPLICIT_MODULES_LIBCLANG_PATH", "COMPILATION_CACHE_PLUGIN_PATH",
                    "COMPILATION_CACHE_ENABLE_PLUGIN", "INDEX_STORE_LIBRARY_PATH", "DEVELOPER_BIN_DIR",
                    "PLATFORM_DEVELOPER_BIN_DIR", "TOOLCHAIN_DIR", "SWIFTC_RESOURCE_DIR",
@@ -80,9 +87,10 @@ class TestAllowList(unittest.TestCase):
             for k in (key, key + "[sdk=macosx*]", key.lower()):
                 with self.subTest(key=k):
                     head = app((pbx_key(k), f'"{value}"'))
-                    base = app((pbx_key(k), '"other"'))
+                    alt = self.ALTERNATE[key]
+                    base = app((pbx_key(k), f'"{alt}"'))
                     self.assertEqual(pbx_codes(head, base)[0], set())
-                    self.assertEqual(cfg_codes(f"{k} = {value}\n", f"{k} = other\n")[0], set())
+                    self.assertEqual(cfg_codes(f"{k} = {value}\n", f"{k} = {alt}\n")[0], set())
 
     def test_names_not_on_the_list_are_S_XC_001_new_changed_and_removed(self):
         val = "$(SRCROOT)/tools/x"
@@ -121,8 +129,12 @@ class TestAllowList(unittest.TestCase):
         for key in ("PRODUCT_NAME", "SWIFT_VERSION"):
             with self.subTest(key=key):
                 p, q = both_codes(key, "-fuse-ld=/tmp/x")
+                # Round 7: the name reaches a command line and the value is an option, so it is S-XC-000 (stricter
+                # than the S-XC-001 of round 6); in a project file the change finding is reported as well.
                 self.assertIn("S-XC-001", p)
-                self.assertIn("S-XC-001", q)
+                self.assertTrue({"S-XC-000", "S-XC-001"} & q, q)
+                self.assertIn("S-XC-000", p)
+                self.assertIn("S-XC-000", q)
 
     def test_plain_sdkroot_is_clean_and_other_values_are_findings(self):
         for val in ("macosx", "macosx26.0", "macosx15", '"macosx"'):
@@ -191,7 +203,7 @@ class TestNewProjectTemplate(unittest.TestCase):
               ("MARKETING_VERSION", "1.0"), ("PRODUCT_BUNDLE_IDENTIFIER", "io.example.demo"),
               ("PRODUCT_NAME", '"$(TARGET_NAME)"'), ("SWIFT_EMIT_LOC_STRINGS", "YES"), ("SWIFT_VERSION", "6.0"))
     EXPECTED = ("ALWAYS_SEARCH_USER_PATHS", "GCC_PREPROCESSOR_DEFINITIONS", "CODE_SIGN_STYLE", "ENABLE_USER_SELECTED_FILES",
-                "LD_RUNPATH_SEARCH_PATHS")
+                "LD_RUNPATH_SEARCH_PATHS", "DEVELOPMENT_TEAM")  # round 7: the team is change-watched (S-XC-003)
 
     def test_only_the_expected_settings_are_reported(self):
         head = pbx(app_settings=self.TARGET, project_settings=self.PROJECT)
@@ -226,7 +238,12 @@ class TestAtWordsEverywhere(unittest.TestCase):
     TOKEN_FORMS = ("-Wl,-rpath,@loader_path/x.rsp", "-Wl,-rpath,@rpath/x", "-Wl,-install_name,@rpath/x",
                    "-Wl,-rpath,@loader_path/x,-rpath,@loader_path/y", "-Wl,-rpath,@rpath/../../x",
                    "-Wl,-rpath,@executable_path/../Frameworks", "-Wl,-dylib_install_name,@rpath/libx.dylib")
-    NOT_RESPONSE = ("＠x", "-Xlinker=@x", "-Wl,-rpath=@x", "a@b", "-Wl,a@b")
+    # Round 7 (owner instruction, item 2): an @ anywhere in a word other than the first character of an allowed
+    # Mach-O token is S-XC-000, so "-Xlinker=@x", "-Wl,-rpath=@x", "a@b" and "-Wl,a@b" moved from this list to
+    # MOVED_TO_REJECTED below (they are still tested, now with the opposite result). Only the full-width look-alike
+    # stays here: it is not an ASCII @.
+    NOT_RESPONSE = ("＠x",)
+    MOVED_TO_REJECTED = ("-Xlinker=@x", "-Wl,-rpath=@x", "a@b", "-Wl,a@b")
     DIRS = ("App/rpath/x", "App/loader_path/x.rsp", "App/executable_path/evil.rsp", "Loader_Path/y", "x/RPATH/z")
     KEYS = ("OTHER_LDFLAGS", "OTHER_CFLAGS", "PRODUCT_NAME", "SOME_NEW_SETTING_X", "LD_RUNPATH_SEARCH_PATHS",
             "EXPORTED_SYMBOLS_FILE", "LD_DYLIB_INSTALL_NAME")
@@ -250,7 +267,9 @@ class TestAtWordsEverywhere(unittest.TestCase):
     def test_token_forms_are_not_S_XC_000_without_such_a_directory(self):
         for val in self.TOKEN_FORMS:
             with self.subTest(value=val):
-                p, q = both_codes("OTHER_LDFLAGS", val, paths=["App/rpathology/x", "rpath", "a/b/loader_path"])
+                # Round 7: a LEAF named like a token blocks the tokens now (a symlink is a leaf in Git), so the
+                # near-miss names here are names that are not exactly a token ("rpaths", "loader_paths").
+                p, q = both_codes("OTHER_LDFLAGS", val, paths=["App/rpathology/x", "rpaths", "a/b/loader_paths"])
                 self.assertNotIn("S-XC-000", p)
                 self.assertNotIn("S-XC-000", q)
 
@@ -279,6 +298,13 @@ class TestAtWordsEverywhere(unittest.TestCase):
         p, _ = pbx_codes(app(("LD_RUNPATH_SEARCH_PATHS", '("$(inherited)", "@executable_path/../Frameworks")')))
         self.assertNotIn("S-XC-000", p)
 
+    def test_at_signs_inside_a_word_are_S_XC_000_since_round_7(self):
+        for val in self.MOVED_TO_REJECTED:
+            with self.subTest(value=val):
+                p, q = both_codes("OTHER_LDFLAGS", val)
+                self.assertIn("S-XC-000", p)
+                self.assertIn("S-XC-000", q)
+
     def test_forms_that_are_not_response_file_words_are_not_S_XC_000(self):
         for val in self.NOT_RESPONSE:
             with self.subTest(value=val):
@@ -304,8 +330,10 @@ class TestAtWordsEverywhere(unittest.TestCase):
         self.assertTrue(f(["A/Rpath/b.txt"]))
         self.assertTrue(f(["x/EXECUTABLE_PATH/y"]))
         self.assertTrue(f(["loader_path/y"]))
-        self.assertFalse(f(["rpath"]))
-        self.assertFalse(f(["a/b/rpath"]))
+        # Round 7: these two were asserted False in round 6. That was the bug: Git stores a symlink as a leaf path, so
+        # a symlink named rpath hid its target directory from the check. Every segment, the leaf included, counts.
+        self.assertTrue(f(["rpath"]))
+        self.assertTrue(f(["a/b/rpath"]))
         self.assertFalse(f(["a/rpath.txt/b"]))
         self.assertFalse(f([]))
 
@@ -338,8 +366,11 @@ def anchored(rel, group_path="Config"):
 
 
 class TestAnchorBaseConfiguration(unittest.TestCase):
+    # Round 7: a base configuration must be a tracked file; SRCROOT is App/, the anchor group is Config.
+    TRACKED = ("App/Config/App.xcconfig", "App/Config/Other.xcconfig")
+
     def codes(self, head, plain):
-        return pbx_codes(head, plain)[0]
+        return pbx_codes(head, plain, self.TRACKED)[0]
 
     def test_bad_relative_paths_are_S_XC_000(self):
         for rel in ("Debug.txt", "../../../../tmp/x.xcconfig", "/etc/x.xcconfig", "~/x.xcconfig", "~x.xcconfig",

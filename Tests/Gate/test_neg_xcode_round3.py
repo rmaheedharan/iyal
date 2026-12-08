@@ -135,7 +135,9 @@ class TestIncludes(R3Case):
         self.assertNoXC(p)
         plain = insert_objects(pbx(), self.REF % "Config/App.XCCONFIG")
         with_ref = add_config_attr(plain, "C101", f"baseConfigurationReference = {oid('R001')};")
-        self.assertLacks(self.probe(with_ref, base_text=with_ref + "\n"), "S-XC-000")
+        # Round 7: a base configuration must be a tracked file (SRCROOT is App/), so the file is committed too.
+        self.assertLacks(self.probe(with_ref, base_text=with_ref + "\n", extra={"App/Config/App.XCCONFIG": "\n"}),
+                         "S-XC-000")
 
     def test_new_include_line_is_a_change_finding_and_can_be_approved_once(self):
         tests_cfg = "Config/Tests.xcconfig"
