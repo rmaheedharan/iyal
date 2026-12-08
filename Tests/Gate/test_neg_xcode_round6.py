@@ -19,7 +19,7 @@ from test_neg_xcode import PBX, oid, pbx
 from test_neg_xcode_inputs import add_config_attr, insert_objects, swap
 from test_neg_xcode_round3 import CFG
 from test_neg_xcode_round4 import R4Case, app, pbx_key
-from test_neg_xcode_round5 import REPO, _import, build_file
+from test_neg_xcode_round5 import ACCEPTED_BASELINE, REPO, _import, build_file, simple_accepted_ids
 
 xc = _import("xcode_checks")
 CFG2 = "Config/Other.xcconfig"
@@ -517,7 +517,10 @@ class TestStatusNotes(unittest.TestCase):
 
     def test_the_logs_keep_their_accepted_counts(self):
         log = REPO / "project" / "DECISION_LOG.md"
-        self.assertEqual(len(self.gate.decision_log_accepted(REPO, log.read_text(encoding="utf-8"))), 60)
+        text = log.read_text(encoding="utf-8")
+        got = self.gate.decision_log_accepted(REPO, text)
+        self.assertEqual(ACCEPTED_BASELINE - got, set())  # no accepted decision of 2026-12-08 is dropped
+        self.assertEqual(got, simple_accepted_ids(text))  # same set as a simpler, stricter reading; no pinned count
         # The other branches' logs are read through Git when this runs in a real clone (not in the gate's export).
         for ref, minimum in (("origin/m0/xcode-ci-f", 35), ("origin/m0/readiness-audit", 69)):
             r = subprocess.run(["git", "-C", str(REPO), "show", f"{ref}:project/DECISION_LOG.md"],

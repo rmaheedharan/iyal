@@ -10,6 +10,7 @@ paths use the `.invalid` TLD or `/tmp`.
 # covers: ENG-BOOT-004
 # covers: ENG-BOOT-007
 """
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -21,6 +22,55 @@ from test_neg_xcode_round3 import CFG
 from test_neg_xcode_round4 import R4Case, app, pbx_key
 
 REPO = Path(__file__).resolve().parents[2]
+
+
+# The 60 decision IDs accepted in project/DECISION_LOG.md on 2026-12-08, before the later owner decisions.
+# A fixed floor, not a count: later acceptances are fine, a drop of one of these is a bug.
+ACCEPTED_BASELINE = frozenset("""
+AC-NEW-001 AC-NEW-002 AC-PRI-001 ADR-007 APPROVERS-001 AUTO-RUN-001 BASELINE-001 BOT-VERIFY-001 BRANCH-001
+BRAND-001 C18-QUIT-001 C18-QUIT-002 CODEOWNERS-001 CONTRACT-V0 CONTRIB-001 D-01 D-02 D-03 D-04 D-05 D-06 D-07
+D-08 D-10 DEC-METHOD-001 DOC-EXC-001 DOC-SEC-001 DR-K8 DR-K8-PARSER-001 DR-K8-PARSER-002 ENV-001 GATE-001
+GATE-CLAR-001 GATE-FIX-002 GATE-OD-001 GATE-REVIEW-001 GATE-REVIEW-002 LEAD-004 NEW-SESSION-001 PKG-APPR-001
+REQGAP-001 REQGAP-002 REQGAP-003 REQGAP-004 REQGAP-005 REVIEW-001 SEC-CTRL-002 SEC-NOTES-001 SEC-R4 SWF-RW-001
+TD-019 TEAM-001 TEAM-002 TEAM-003 TEAM-004 TEAM-005 TEAM-006 TOOL-001 UX-P-2 XC-EXC-001
+""".split())
+
+_VOIDING_WORDS = ("not ", "pending", "supersed", "?", "reject", "revers", "rescind", "overrul", "tentative",
+                  "conditional", "tbd", "veto", "denied", "unapproved", "maybe")
+
+
+def simple_accepted_ids(text):
+    """Independent, deliberately plain reading of the decision log (not the gate's code).
+
+    A table row counts when its first cell is one ID (capital letters, digits, dashes, ending in a digit), the cell
+    under the table's `Status` header starts with ACCEPTED (bold marks ignored) and holds none of the voiding words
+    above anywhere. The last row for an ID wins. Rows in HTML comments or code fences are skipped. It is stricter than
+    the gate about words, so a difference means one of the two is wrong.
+    """
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    last, col, fence = {}, None, False
+    for line in text.splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+            continue
+        if fence or not line.strip():
+            continue  # a blank line does not end a table here
+        if not line.lstrip().startswith("|"):
+            col = None  # other text ends the table
+            continue
+        flat = re.sub(r"`[^`]*`", lambda m: m.group(0).replace("|", "/"), line.strip()).replace("\\|", "/")
+        cells = [c.strip() for c in flat.strip("|").split("|")]
+        if cells[0].strip("*_` ").lower() == "id":
+            names = [c.strip("*_` ").lower() for c in cells]
+            col = names.index("status") if "status" in names else None
+            continue
+        m = re.fullmatch(r"[*_` ]*([A-Z][A-Z0-9-]*[0-9])[*_` ]*", cells[0])
+        if not m:
+            continue
+        status = cells[col].replace("**", "").strip() if col is not None and col < len(cells) else ""
+        low = status.lower()
+        last[m.group(1)] = status.startswith("ACCEPTED") and not any(w in low for w in _VOIDING_WORDS)
+    return {i for i, ok in last.items() if ok}
 DQ = '"'
 ESC = chr(27)
 BS_Q = chr(92) + DQ  # a backslash and a quote
@@ -319,7 +369,11 @@ class TestStatusAllowList(unittest.TestCase):
     def test_the_real_log_of_this_branch_accepts_the_same_set(self):
         log = (REPO / "project" / "DECISION_LOG.md")
         if log.is_file():
-            self.assertEqual(len(self.gate.decision_log_accepted(REPO)), 60)
+            got = self.gate.decision_log_accepted(REPO)
+            # (a) nothing accepted on 2026-12-08 may be dropped. New owner decisions only add to the set.
+            self.assertEqual(ACCEPTED_BASELINE - got, set())
+            # (b) the gate agrees with a simpler, stricter reading of the table rows (no pinned count).
+            self.assertEqual(got, simple_accepted_ids(log.read_text(encoding="utf-8")))
 
 
 # ---------------------------------------------------------------------------------------------------------
