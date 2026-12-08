@@ -591,8 +591,9 @@ def target_name_danger(s) -> str | None:
     the text has none of: a control character, `@`, `/`, `\\`, `..`, a quote, `$`, or a word starting with `-`."""
     if not isinstance(s, str):
         return "is not a string"
-    if any(unicodedata.category(c) == "Cc" for c in s):
-        return "holds a control character"
+    # round 10: Zl and Zp too (has_odd_char); TAB, LF and CR stay dangerous in a name (they are Cc)
+    if has_odd_char(s) or any(unicodedata.category(c) == "Cc" for c in s):
+        return "holds a control, line or paragraph separator character"
     if "@" in s:
         return "holds '@' (a response file could be read)"
     if "/" in s or "\\" in s:
@@ -613,19 +614,36 @@ def target_name_danger(s) -> str | None:
 NAME_SETTINGS = ("TARGET_NAME", "EXECUTABLE_NAME", "WRAPPER_NAME", "FULL_PRODUCT_NAME", "EXECUTABLE_PREFIX",
                  "EXECUTABLE_SUFFIX", "WRAPPER_EXTENSION", "PROJECT_NAME")
 _REF_WHOLE = re.compile(r"\$\([^$(){}]*\)|\$\{[^$(){}]*\}")
+_REF_NEVER_EMPTY = re.compile(r"\$\((?:PRODUCT_NAME|TARGET_NAME)\)|\$\{(?:PRODUCT_NAME|TARGET_NAME)\}")
 
 
 def name_value_danger(t: str) -> list[str]:
     """Round 9: why the value of a NAME_SETTINGS setting could be an option, a path or a response file. Each
     variable reference is first replaced by a plain letter (the references themselves are judged by the other
     rules). Same rule as target_name_danger, except that a reference is not a danger of its own."""
+    original = t
     for _ in range(MAX_REF_DEPTH + 2):
         u = _REF_WHOLE.sub("X", t)
         if u == t:
             break
         t = u
     why = target_name_danger(t)
-    return [why] if why else []
+    out = [why] if why else []
+    # Round 10: the form where each reference expands to nothing. Only the leading rule applies (a word that starts
+    # with '-' or '@'; not '..'). PRODUCT_NAME and TARGET_NAME are never empty (checked on their own), so they count
+    # as a letter.
+    u = original
+    for _ in range(MAX_REF_DEPTH + 2):
+        v = _REF_NEVER_EMPTY.sub("X", u)
+        v = _REF_WHOLE.sub("", v)
+        if v == u:
+            break
+        u = v
+    for w in u.split():
+        if w.startswith(("-", "@")):
+            out.append("has a word that starts with '-' or '@' when a variable reference expands to nothing")
+            break
+    return out
 
 
 def target_name_ok(s) -> bool:
@@ -977,9 +995,14 @@ class Model:
                 early.append(f"object {oid} has no string isa")
             elif "buildSettings" in o and o["isa"] != "XCBuildConfiguration":
                 early.append(f"object {oid} ({o['isa'][:40]}) holds buildSettings but is not an XCBuildConfiguration")
+        ro = root.get("rootObject")  # round 10: the root object must be a PBXProject
+        if not (isinstance(ro, str) and isinstance(self.objs.get(ro), dict) and self.objs[ro].get("isa") == "PBXProject"):
+            early.append("the rootObject is not a PBXProject object")
         for oid, o in self.objs.items():
             if o.get("isa") == "PBXProject":
                 tl = o.get("targets")
+                if "targets" in o and not isinstance(tl, list):
+                    early.append(f"targets of the project {oid} is not a list")
                 for tid in (tl if isinstance(tl, list) else []):
                     k = self.objs.get(tid).get("isa") if isinstance(tid, str) and isinstance(self.objs.get(tid), dict) else None
                     if k not in TARGET_ISAS:

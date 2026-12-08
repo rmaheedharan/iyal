@@ -524,6 +524,38 @@ Small round: one missing test and the fixes both round-8 reviewers asked for bef
   3. Do the scheme names (`BuildableName`, `BlueprintName`), the product reference path, scheme command-line
      arguments or `customLLDBInitFile` reach a tool command line as text?
 
+## Round 10 rules (re-review of bbb1c2a)
+
+Round 9 was accepted by Iniya (792 OK), Vignesh and Yazhini. Only the pre-merge items below were changed.
+
+1. **Leading reference in a name setting (R9-1, both reviewers).** `name_value_danger` also checks the form where each
+   variable reference expands to nothing. Only the leading rule applies to that form: a word that starts with `-` or
+   `@` is S-XC-000 (the `..` rule is not applied, so `$(PRODUCT_NAME).$(X).app` stays clean). `$(PRODUCT_NAME)` and
+   `$(TARGET_NAME)` (also with braces) are never empty and are checked on their own, so in this form they count as a
+   letter and `$(PRODUCT_NAME)-helper` stays clean. Any other leading reference (`$(X)-Xfoo`, `$(A)$(B)-Xfoo`,
+   `X $(A)-Xfoo`) is S-XC-000 in both file types for all 8 name settings.
+2. **Separators in target names (Vignesh R9-2, Yazhini R9-4b).** `target_name_danger` uses `has_odd_char` (Cc, Zl and Zp,
+   as the value rule does). U+2028 and U+2029 in a target `name` or `productName` are S-XC-000 on every run, not a
+   one-time S-XC-001.
+3. **Shape of the project (Yazhini R9-2).** A PBXProject whose `targets` is present but not a list, and a `rootObject`
+   that is missing or does not point to a PBXProject object, are S-XC-000.
+
+**Changed old expectations.** None of the existing tests changed. `test_meta`: the number of catalogued gate test files
+is 21 (GATE-NEG-XCODE-012, `Tests/Gate/test_neg_xcode_round10.py`).
+
+**Recorded for a later round (not done now).**
+- Vignesh R9-3: the target kind (`isa`) is not part of the link digest, so changing a target from native to aggregate
+  with the same id, name and product type gives no finding. Adding it invalidates existing link approvals, so the
+  owner decides when to do it.
+- Yazhini R9-3: configuration `name` values and `defaultConfigurationName` get no target-name danger rule.
+- Yazhini R9-4a: LF and CR stay allowed in settings that are not on a list (for example path settings). Later: S-XC-000
+  everywhere except named free-text settings.
+
+**To confirm on the GitHub-hosted macOS runner (Round 10 addition).**
+- Does a configuration object `name` ever become `$(CONFIGURATION)` as a whole command-line argument? In the specs it
+  only appears as a path part (`$(BUILD_DIR)/$(CONFIGURATION)`); if it can be a whole argument, the configuration-name
+  item above becomes pre-merge for the next milestone.
+
 ## Limits and notes
 
 - Settings are read from the project file and from `.xcconfig` files separately. An xcconfig cannot be
