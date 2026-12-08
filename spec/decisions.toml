@@ -185,3 +185,11 @@ approved_by = "human product owner"
 date = "2026-12-08"
 summary = "The GATE-OD-001 Xcode check uses an allow-list of build-setting names. Only settings on a fixed, reviewed list of known-safe names may be added or changed without a finding; any other new or changed setting, in a pbxproj or an xcconfig, with or without a condition, is an approvable finding. The S-XC-000 value rules stay."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K8-PARSER-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Parser accepted: upstream cmark-gfm 0.29.0.gfm.14 with the IYAL shim and PositionMapper (spike/md-01 585b936); M1 conditions 1-5 in Spikes/SPK-MD/PARSER-AUDIT.md."
+source = "project/DECISION_LOG.md"
