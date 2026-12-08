@@ -1097,7 +1097,7 @@ cases = [
   "TestTargetNames.test_a_control_character_in_a_name_is_S_XC_000",
   "TestTargetNames.test_a_hostile_name_is_S_XC_000_even_when_it_did_not_change",
   "TestTargetNames.test_a_hostile_target_name_is_S_XC_000_and_a_change_finding",
-  "TestTargetNames.test_a_name_that_misses_the_shape_is_S_XC_001_even_when_unchanged",
+  "TestTargetNames.test_a_name_that_misses_the_shape_is_S_XC_001_when_new_or_changed_only",
   "TestTargetNames.test_a_plain_rename_is_a_change_finding_only",
   "TestTargetNames.test_an_unchanged_name_gives_no_finding_and_a_new_target_is_reported",
   "TestTargetNames.test_shape_helpers",
@@ -1110,3 +1110,39 @@ owner = "iniya"
 expected_runtime_s = 120
 evidence = "junit"
 timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-011"
+name = "test_neg_xcode_round9.py"
+path = "Tests/Gate/test_neg_xcode_round9.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestBareEnumReference.test_bare_references_are_S_XC_000_in_both_file_types",
+  "TestBareEnumReference.test_inherited_and_a_plain_value_stay_clean",
+  "TestDataLiteralAndSeparators.test_a_hex_data_literal_in_a_project_value_is_S_XC_000",
+  "TestDataLiteralAndSeparators.test_a_quoted_string_that_looks_like_data_is_plain_text",
+  "TestDataLiteralAndSeparators.test_an_ordinary_value_is_not_affected",
+  "TestDataLiteralAndSeparators.test_every_control_line_or_paragraph_separator_in_a_decoded_value_is_S_XC_000",
+  "TestDataLiteralAndSeparators.test_helper",
+  "TestDataLiteralAndSeparators.test_the_same_characters_in_an_xcconfig_value_are_S_XC_000",
+  "TestLengthLimit.test_a_long_name_is_S_XC_001_with_no_base_and_the_helpers_agree",
+  "TestLengthLimit.test_a_single_value_setting_of_1024_is_clean_and_1025_is_S_XC_001",
+  "TestLengthLimit.test_a_target_name_at_the_limit_matches_the_shape_and_one_over_does_not",
+  "TestNameSettings.test_a_control_character_is_S_XC_000",
+  "TestNameSettings.test_a_dangerous_value_is_S_XC_000_in_both_file_types",
+  "TestNameSettings.test_a_double_quote_and_a_backslash_are_S_XC_000",
+  "TestNameSettings.test_a_plain_value_and_references_are_not_S_XC_000",
+  "TestNameSettings.test_the_helper",
+  "TestObjectKinds.test_a_configuration_list_id_that_is_not_a_configuration_is_S_XC_000",
+  "TestObjectKinds.test_a_configuration_with_an_odd_isa_is_S_XC_000",
+  "TestObjectKinds.test_a_normal_file_has_no_such_finding",
+  "TestObjectKinds.test_a_project_target_id_that_is_not_a_target_is_S_XC_000",
+  "TestObjectKinds.test_a_target_with_an_odd_or_missing_isa_is_S_XC_000",
+  "TestObjectKinds.test_an_object_that_holds_build_settings_but_is_not_a_configuration_is_S_XC_000",
+  "TestShapeMissIsApprovedOnce.test_a_danger_stays_S_XC_000_on_every_run",
+  "TestShapeMissIsApprovedOnce.test_the_whole_gate_with_an_approval_across_two_commits",
+  "TestShapeMissIsApprovedOnce.test_unchanged_miss_is_not_reported_again_but_a_change_or_a_new_target_is",
+]

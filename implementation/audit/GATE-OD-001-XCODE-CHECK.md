@@ -480,6 +480,50 @@ quality gate and every count in this document come from it. Other runners are no
   4. Does `rfc1034identifier` always turn `_` into `-` and never produce an empty part (the bundle id rule rests on
      it)?
 
+## Round 9 rules (re-review of c5bda6b)
+
+Small round: one missing test and the fixes both round-8 reviewers asked for before merge.
+
+1. **Length limit tests (Iniya).** A single-value setting of 1024 characters (PRODUCT_NAME, PRODUCT_MODULE_NAME) is clean
+   in both file types; 1025 is S-XC-001. A target name of 1024 characters matches the shape; 1025 is S-XC-001 with
+   "does not match". Each test fails if the length check is removed (checked by removing it).
+2. **A shape miss is approved once (Vignesh R8-1).** Chosen: report the miss only when the name is new or changed, not
+   a state finding. Reason: the approval digest already covers the name text, so a changed name always needs a new
+   approval, and an unchanged name was approved when it appeared. A state finding would need approval entries to
+   stay for ever and would report text that nobody changed. A hostile name is never approved: it stays S-XC-000 on
+   every run. A whole-gate test uses one approval across two later commits.
+3. **Object kinds (Yazhini R8-1).** S-XC-000 when an object has no string `isa`; a configuration-list entry is not an
+   XCBuildConfiguration (or is missing); a project `targets` entry is not a PBXNativeTarget, PBXAggregateTarget or
+   PBXLegacyTarget (or is missing); an object that holds `buildSettings` is not an XCBuildConfiguration.
+4. **Bare `$NAME` in an enum setting is S-XC-000 (Vignesh R8-2),** like `$(NAME)`.
+5. **Name settings (Vignesh R8-3, Yazhini R8-4).** TARGET_NAME, EXECUTABLE_NAME, WRAPPER_NAME, FULL_PRODUCT_NAME,
+   EXECUTABLE_PREFIX, EXECUTABLE_SUFFIX, WRAPPER_EXTENSION and PROJECT_NAME get the target-name danger rule when set
+   as build settings (a word starting with `-`, `@`, `/`, backslash, `..`, a quote, a control character). Each
+   variable reference is first replaced by a plain letter, so `$(PRODUCT_NAME).app` stays fine. Both file types.
+6. **Hex data literal `<...>` in a project file is S-XC-000** (parse error, fail closed). A quoted string that only
+   looks like data is plain text.
+7. **Control, line and paragraph separators.** Every Cc, Zl and Zp character in a decoded value (project file or
+   xcconfig) is S-XC-000. TAB, LF and CR stay allowed in a value, as before (a TAB is white space in an xcconfig value;
+   `\n` is how a project file writes a line end). In a target name every Cc was already S-XC-000.
+
+**Changed old expectations (no test was weakened or deleted).**
+- `test_neg_xcode_round8.TestTargetNames.test_a_name_that_misses_the_shape_is_S_XC_001_even_when_unchanged` is now
+  `..._when_new_or_changed_only`: an unchanged miss gives no finding; a changed or new one still gives S-XC-001 with
+  "does not match" (item 2). Reason: Vignesh R8-1.
+- `test_meta`: the number of catalogued gate test files is 20 (GATE-NEG-XCODE-011).
+
+**Recorded for a later round (not done now).**
+- Vignesh R8-4: a leading `_` in a name (rfc1034identifier turns it into `-`); invisible and bidi characters in finding
+  messages.
+- Yazhini R8-5: scheme `BuildableName` and `BlueprintName`, the product reference path, scheme command-line
+  arguments, `customLLDBInitFile`.
+
+- **To confirm on the GitHub-hosted macOS runner (Round 9 additions).**
+  1. Do any tools take a project-file object of an unknown or missing `isa` (Xcode should refuse it; not confirmed)?
+  2. Can a build setting override TARGET_NAME, and where does it reach a command line (`--target-name` of actool)?
+  3. Do the scheme names (`BuildableName`, `BlueprintName`), the product reference path, scheme command-line
+     arguments or `customLLDBInitFile` reach a tool command line as text?
+
 ## Limits and notes
 
 - Settings are read from the project file and from `.xcconfig` files separately. An xcconfig cannot be

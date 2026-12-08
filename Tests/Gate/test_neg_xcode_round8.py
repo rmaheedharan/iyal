@@ -76,12 +76,16 @@ class TestTargetNames(TargetCase):
         c, found = pbx_codes(base, "// !$*UTF8*$!\n{\n\tobjects = {\n\t};\n\trootObject = X;\n}\n")
         self.assertIn("S-XC-001", c, text_of(found))
 
-    def test_a_name_that_misses_the_shape_is_S_XC_001_even_when_unchanged(self):
+    def test_a_name_that_misses_the_shape_is_S_XC_001_when_new_or_changed_only(self):
+        # Round 9 (Vignesh R8-1): was "even when unchanged"; that blocked every commit after the approval.
         for odd in ('""', '".x"', '"a;b"'):
             head = renamed(self.plain(), odd)
             with self.subTest(name=odd):
-                c, found = pbx_codes(head, head)
+                c, found = pbx_codes(head, self.plain())  # changed
                 self.assertIn("S-XC-001", c, text_of(found))
+                self.assertIn("does not match", text_of(found))
+                self.assertEqual(pbx_codes(head, head)[0], set())  # unchanged: no second report
+                c, found = pbx_codes(head, "// !$*UTF8*$!\n{\n\tobjects = {\n\t};\n\trootObject = X;\n}\n")  # new
                 self.assertIn("does not match", text_of(found))
 
     def test_the_approval_digest_depends_on_the_name(self):

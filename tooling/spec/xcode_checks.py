@@ -286,6 +286,14 @@ STATE_KEYS = ("ENABLE_HARDENED_RUNTIME", "ENABLE_APP_SANDBOX")
 # Round 8: NUL and the other C0 control characters (all but TAB, LF and CR) and DEL are rejected in the same way.
 _LINE_ODD = re.compile("\r(?!\n)|[\v\f\x85\u2028\u2029\x00-\x08\x0e-\x1f\x7f]")
 _VALUE_CTRL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # in a decoded value (an escape can write one)
+
+
+def has_odd_char(t: str) -> bool:
+    """Round 9: True when a decoded value holds a control character (category Cc: C0, DEL, C1), a line separator
+    (Zl) or a paragraph separator (Zp). TAB, LF and CR stay allowed here, as before (a TAB is plain white space in
+    an xcconfig value and `\\n` is how a project file writes a line end)."""
+    return any(c not in "\t\n\r" and unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in t)
+TARGET_ISAS = ("PBXNativeTarget", "PBXAggregateTarget", "PBXLegacyTarget")
 PKG_ISAS = ("XCRemoteSwiftPackageReference", "XCLocalSwiftPackageReference", "XCSwiftPackageProductDependency")
 MAX_DEPTH = 200
 
@@ -600,6 +608,26 @@ def target_name_danger(s) -> str | None:
     return None
 
 
+# Round 9: built-in settings that hold a name derived from the target name. Set by hand, their value reaches
+# command lines like a target name does, so it gets the target-name danger rule.
+NAME_SETTINGS = ("TARGET_NAME", "EXECUTABLE_NAME", "WRAPPER_NAME", "FULL_PRODUCT_NAME", "EXECUTABLE_PREFIX",
+                 "EXECUTABLE_SUFFIX", "WRAPPER_EXTENSION", "PROJECT_NAME")
+_REF_WHOLE = re.compile(r"\$\([^$(){}]*\)|\$\{[^$(){}]*\}")
+
+
+def name_value_danger(t: str) -> list[str]:
+    """Round 9: why the value of a NAME_SETTINGS setting could be an option, a path or a response file. Each
+    variable reference is first replaced by a plain letter (the references themselves are judged by the other
+    rules). Same rule as target_name_danger, except that a reference is not a danger of its own."""
+    for _ in range(MAX_REF_DEPTH + 2):
+        u = _REF_WHOLE.sub("X", t)
+        if u == t:
+            break
+        t = u
+    why = target_name_danger(t)
+    return [why] if why else []
+
+
 def target_name_ok(s) -> bool:
     """A target name or product name matches the PRODUCT_NAME text shape (and is not absurdly long)."""
     return isinstance(s, str) and len(s) <= MAX_SHAPE_LEN and _text_ok(s, _TARGET_NAME_SHAPE)
@@ -619,7 +647,8 @@ def shape_danger(base_key: str, v) -> str | None:
     for t in texts:
         t = _unquote(t.strip())
         if sh.kind == "enum":
-            extra = sorted({b for b in parse_refs(t)[2] if b != "inherited"})
+            extra = sorted({b for b in parse_refs(t)[2] if b != "inherited"} |
+                           {m.group(0) for m in _BARE_VAR.finditer(t)})  # round 9: bare $NAME and $$ too
             if extra:
                 return (f"the value of {base_key} is a whole command-line argument from a fixed list of words and "
                         f"holds the variable reference(s) {', '.join(x[:30] for x in extra)}")
@@ -661,8 +690,11 @@ def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]
             if fv:
                 out.append("refers to variable(s) " + ", ".join(sorted(set(fv))) +
                            "; only $(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed")
-        if _VALUE_CTRL.search(t):
-            out.append("holds a NUL or another control character")
+        if has_odd_char(t):
+            out.append("holds a NUL, another control character or a line or paragraph separator")
+        if up in NAME_SETTINGS:
+            for why in name_value_danger(t):
+                out.append(f"the value {why}")
         stripped, ops, _bodies, problems = parse_refs(t)
         for op in sorted(set(ops)):
             out.append(f"uses the variable operator form $({op[:40]}) (it can produce any text)")
@@ -821,10 +853,7 @@ class _Plist:
             if j < 0:
                 self.err("unterminated data")
             body = s[self.i + 1:j]
-            if not re.fullmatch(r"[0-9A-Fa-f\s]*", body):
-                self.err("bad data literal")
-            self.i = j + 1
-            return "<" + body + ">"
+            self.err("data literal <...> is not accepted (Xcode does not write one; fail closed)")
         return self.string()
 
     def string(self) -> str:
@@ -942,12 +971,35 @@ class Model:
                         raise_key = f"build setting key {str(k)[:60]!r} in {oid} is not NAME or NAME[condition]"
                         self.keybad.append(raise_key)
                 self.cfg[oid] = (_s(o.get("name")), bs, o)
+        early: list[str] = []
+        for oid, o in self.objs.items():  # round 9: the kind of every object must be readable and fit its use
+            if not isinstance(o.get("isa"), str):
+                early.append(f"object {oid} has no string isa")
+            elif "buildSettings" in o and o["isa"] != "XCBuildConfiguration":
+                early.append(f"object {oid} ({o['isa'][:40]}) holds buildSettings but is not an XCBuildConfiguration")
+        for oid, o in self.objs.items():
+            if o.get("isa") == "PBXProject":
+                tl = o.get("targets")
+                for tid in (tl if isinstance(tl, list) else []):
+                    k = self.objs.get(tid).get("isa") if isinstance(tid, str) and isinstance(self.objs.get(tid), dict) else None
+                    if k not in TARGET_ISAS:
+                        early.append(f"targets of the project {oid} lists {str(tid)[:40]}, which is not a "
+                                         "PBXNativeTarget, PBXAggregateTarget or PBXLegacyTarget")
+            lid = o.get("buildConfigurationList")
+            lst = self.objs.get(lid) if isinstance(lid, str) else None
+            if lst is not None:
+                for cid in (lst.get("buildConfigurations") if isinstance(lst.get("buildConfigurations"), list) else []):
+                    c = self.objs.get(cid) if isinstance(cid, str) else None
+                    if c is None or c.get("isa") != "XCBuildConfiguration":
+                        early.append(f"configuration list {lid} of {oid} lists {str(cid)[:40]}, which is not an "
+                                         "XCBuildConfiguration")
         # scope of each configuration: ("project"|"target", name, productType or "", owner object id)
         self.scope: dict[str, tuple[str, str, str, str]] = {}
         self.native_no_type: set[str] = set()  # configs of a PBXNativeTarget that has no productType
         self.problems: list[str] = []  # ambiguity: shared configurations or lists (S-XC-000)
         self.hard: list[str] = []  # other S-XC-000 reasons (complete messages)
         self.hard.extend(self.keybad)
+        self.hard.extend(early)
         self.file_shape: list[str] = []  # S-XC-000: unexpected shape inside per-file settings
         for oid, o in self.objs.items():
             isa = _s(o.get("isa"))
@@ -1370,7 +1422,9 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
                 "S-XC-003", path, f"changed product type or configuration list of {label} (was {base_link[oid][0]})",
                 digest), [digest]))
     # 0c. round 8: target names reach command lines through $(TARGET_NAME) / $(PRODUCT_NAME). A hostile text is
-    # S-XC-000; a name that misses the PRODUCT_NAME text shape, or a new or changed name, needs approval (S-XC-001).
+    # S-XC-000 on every run; a new or changed name needs approval (S-XC-001), and the message says when it also misses
+    # the PRODUCT_NAME text shape. Round 9: a miss alone is not reported again once the name is unchanged, so one
+    # approval covers later commits (a danger is never approved: it stays S-XC-000).
     base_names = base_model.target_names() if base_model else {}
     for oid, names in model.target_names().items():
         miss = []
@@ -1380,7 +1434,7 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
                 out.append(XFinding("S-XC-000", path, f"{path}: target {oid} {k} {why} (fail closed)"))
             elif not target_name_ok(v):
                 miss.append(k)
-        if names != base_names.get(oid) or miss:
+        if names != base_names.get(oid):  # round 9: a shape miss alone is reported once, when new or changed
             lines = [_line(k, _val(names[k])) for k in sorted(names)]
             was = [_line(k, _val(v)) for k, v in sorted(base_names.get(oid, {}).items())]
             digest = H("S-XC-001", "target name", oid, *lines)
