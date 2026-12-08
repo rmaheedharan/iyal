@@ -153,16 +153,27 @@ class TestFlagSettings(R4Case):
                 self.both("MYF", value, "S-XC-001")  # also in a key the gate does not watch by name
 
     def test_text_that_merely_contains_a_flag_name_is_not_a_finding(self):
+        # XC-ALLOW-001 (round 6): MYSETTING is not on the allow-list, so a new MYSETTING is an approvable S-XC-001
+        # finding by its NAME. The text alone is still not judged as a flag (never S-XC-000, same as before).
         for key, value in (("PRODUCT_BUNDLE_IDENTIFIER", "com.example.my-plugins"),
                            ("PRODUCT_NAME", "Xclang-notes"), ("MYSETTING", "a-plugin b-Xclang")):
             with self.subTest(key=key):
+                named = key == "MYSETTING"
                 p = self.probe(app((key, f'"{value}"')))
-                self.assertAllow(p)
-                self.assertNoXC(p)
+                if named:
+                    self.assertHas(p, "S-XC-001")
+                    self.assertLacks(p, "S-XC-000")
+                else:
+                    self.assertAllow(p)
+                    self.assertNoXC(p)
                 sb, base = self.project()
                 p = self.change(sb, base, CFG, f"{key} = {value}\n")
-                self.assertAllow(p)
-                self.assertNoXC(p)
+                if named:
+                    self.assertHas(p, "S-XC-001")
+                    self.assertLacks(p, "S-XC-000")
+                else:
+                    self.assertAllow(p)
+                    self.assertNoXC(p)
 
     # ---- entitlements path ----
     def test_a_bare_variable_in_the_entitlements_path_is_S_XC_000(self):

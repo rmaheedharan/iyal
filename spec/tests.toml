@@ -931,3 +931,60 @@ owner = "iniya"
 expected_runtime_s = 120
 evidence = "junit"
 timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-008"
+name = "test_neg_xcode_round6.py"
+path = "Tests/Gate/test_neg_xcode_round6.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestAllowList.test_an_unchanged_setting_that_is_not_on_the_list_is_clean",
+  "TestAllowList.test_dangerous_words_in_an_allowed_setting_are_still_a_finding",
+  "TestAllowList.test_named_signing_and_tool_settings_keep_their_own_codes",
+  "TestAllowList.test_names_not_on_the_list_are_S_XC_001_new_changed_and_removed",
+  "TestAllowList.test_names_on_the_list_are_clean_when_changed_and_with_conditions_and_other_case",
+  "TestAllowList.test_names_on_the_list_are_clean_when_new_in_both_file_types",
+  "TestAllowList.test_plain_sdkroot_is_clean_and_other_values_are_findings",
+  "TestAllowList.test_the_allow_list_is_defined_in_one_place",
+  "TestAllowList.test_the_list_holds_no_name_for_a_path_a_tool_a_library_a_plugin_a_script_flags_or_a_search_path",
+  "TestAnchorBaseConfiguration.test_a_plain_relative_path_is_S_XC_003_when_new_or_changed",
+  "TestAnchorBaseConfiguration.test_an_anchor_with_an_absolute_group_path_is_S_XC_000",
+  "TestAnchorBaseConfiguration.test_bad_relative_paths_are_S_XC_000",
+  "TestAnchorBaseConfiguration.test_incomplete_missing_or_doubled_attributes_are_S_XC_000",
+  "TestAnchorBaseConfiguration.test_the_known_keys_are_not_S_XC_000",
+  "TestAnchorBaseConfiguration.test_unknown_keys_of_a_build_configuration_are_S_XC_000",
+  "TestAtWordsEverywhere.test_a_runpath_list_element_after_an_option_element_is_rejected",
+  "TestAtWordsEverywhere.test_at_words_in_other_names_in_both_file_types",
+  "TestAtWordsEverywhere.test_forms_that_are_always_rejected_in_both_file_types",
+  "TestAtWordsEverywhere.test_forms_that_are_not_response_file_words_are_not_S_XC_000",
+  "TestAtWordsEverywhere.test_runpath_and_install_name_settings_with_a_token_follow_the_directory_rule",
+  "TestAtWordsEverywhere.test_the_directory_check_looks_at_directory_segments_only_and_ignores_case",
+  "TestAtWordsEverywhere.test_token_forms_are_not_S_XC_000_without_such_a_directory",
+  "TestAtWordsEverywhere.test_token_forms_are_rejected_when_a_directory_of_that_name_exists",
+  "TestAtWordsWholeGate.test_the_directory_rule_works_through_the_whole_gate",
+  "TestDecisionsRecorded.test_codeowners_004_and_xc_allow_001_are_accepted_in_decisions_toml",
+  "TestNewProjectTemplate.test_a_project_scanned_against_itself_is_clean",
+  "TestNewProjectTemplate.test_only_the_expected_settings_are_reported",
+  "TestPerFileSettingsShape.test_deep_nesting_and_unknown_shapes_are_S_XC_000",
+  "TestPerFileSettingsShape.test_names_in_build_file_settings_follow_the_allow_list",
+  "TestPerFileSettingsShape.test_the_settings_value_itself_must_be_a_dictionary",
+  "TestPerFileSettingsShape.test_unchanged_settings_are_clean",
+  "TestProjectRootKeys.test_empty_values_are_clean",
+  "TestProjectRootKeys.test_non_empty_values_are_S_XC_000",
+  "TestSizeLimitAndRunTime.test_a_file_above_the_limit_is_S_XC_000_and_one_at_the_limit_is_read",
+  "TestSizeLimitAndRunTime.test_a_forty_thousand_line_xcconfig_is_scanned_in_a_few_seconds",
+  "TestSizeLimitAndRunTime.test_the_largest_accepted_pbxproj_size_is_far_above_the_real_project",
+  "TestStatusNotes.test_other_notes_are_not_accepted",
+  "TestStatusNotes.test_the_logs_keep_their_accepted_counts",
+  "TestStatusNotes.test_the_note_forms_in_use_are_accepted",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600

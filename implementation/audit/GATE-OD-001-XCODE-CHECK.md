@@ -181,16 +181,19 @@ or reject the file:
 
 ## Round 5 rules (re-review of 8c56393)
 
-- **Response and config files.** In a checked value, a word or a comma-separated part (`-Wl,@file`) that starts with
+- **Response and config files** (superseded by Round 6: the rule now applies to every setting, and the Mach-O
+  exception is narrower). In a checked value, a word or a comma-separated part (`-Wl,@file`) that starts with
   `@`, and any word or part starting with `--config` (clang config-file options, including `--config-system-dir=`
   and `--config-user-dir=`), is S-XC-000. Exception: `@rpath/`, `@executable_path/`, `@loader_path/` directly after
   `-rpath`, `-install_name` or `-dylib_install_name` in a comma list.
-- **Tool and toolchain settings.** Every setting whose name ends in `_EXEC`, `_TOOL` or `ALTERNATE_LINKER`, and
+- **Tool and toolchain settings** (superseded by Round 6: replaced by the allow-list of names, XC-ALLOW-001; the
+  xcconfig state findings for these names stay). Every setting whose name ends in `_EXEC`, `_TOOL` or `ALTERNATE_LINKER`, and
   `TOOLCHAINS`, `LINKER_DRIVER`, `SWIFT_RESOURCE_DIR`, `YACC`, `LEX`, `DEVELOPER_DIR`, `PATH`, is change-detected
   (S-XC-001) and checked like a flag setting (S-XC-000 for foreign variables, `@`, quotes). `DT_TOOLCHAIN_DIR` and
   `SDKROOT` are change-detected only. In an xcconfig these are state findings like the other watched keys.
   `SRCROOT` and `PROJECT_DIR` are the allowed variables; setting either is S-XC-000.
-- **Per-file compiler flags.** Any key with `flags` in its name outside `buildSettings` (`COMPILER_FLAGS` in the
+- **Per-file compiler flags** (extended by Round 6: nesting and shape are checked, other names follow the
+  allow-list). Any key with `flags` in its name outside `buildSettings` (`COMPILER_FLAGS` in the
   `settings` of a `PBXBuildFile` or any other object, every value of `additionalCompilerFlagsByRelativePath` of a
   `PBXFileSystemSynchronizedBuildFileExceptionSet`) is judged like a flag setting: new or changed is an S-XC-001
   change finding per object, and the value rules above apply (S-XC-000). Other per-object dictionaries in the model
@@ -200,9 +203,10 @@ or reject the file:
   It is dangerous when it starts with `-` and contains `plugin`, `-load`, `ld-path`, `use-ld`, `fuse-ld`,
   `lto_library`, `install-dir`, `tools-directory`, `--prefix`, `-xfrontend` or `-xclang`, or starts with `-B`.
   Words that do not start with `-` (a bundle id such as `org.x.app-plugins`) never match.
-- **Decision log Status.** After `ACCEPTED` (optional `WITH CONDITIONS`, note, `, provisional`) only an exact tail
+- **Decision log Status** (note rule superseded by Round 6). After `ACCEPTED` (optional `WITH CONDITIONS`, note, `, provisional`) only an exact tail
   from a fixed list counts (the tails the logs use today); any other text voids the acceptance. A non-ASCII
-  character (other than the em dash in a listed tail) voids it. The note must hold no negative word.
+  character (other than the em dash in a listed tail) voids it. The note must hold no negative word (Round 6: the
+  note must be one of the listed forms).
 - **Base configuration path.** A path part starting with `/` or `~`, also below a group, is S-XC-000.
 - **Log text.** Non-printable characters in finding messages are written as escapes. A file name with a lone
   surrogate gets no TOML snippet (no valid TOML form).
@@ -210,6 +214,85 @@ or reject the file:
 - **To confirm on the GitHub-hosted macOS runner.** The checks above read text. That Xcode honours these settings
   (tool and linker settings, `TOOLCHAINS`, `DEVELOPER_DIR`, per-file flags, `@file` and `--config` handling in
   `-Wl,`) is to be confirmed with an `xcodebuild -dry-run` on the runner; the settings are checked here.
+
+## Round 6 rules (re-review of 522cc52)
+
+Owner decision XC-ALLOW-001 (ACCEPTED, 2026-12-08) replaces the round-5 hunt for tool and library setting names.
+
+- **Allow-list of setting names (XC-ALLOW-001).** `ALLOWED_SETTINGS` in `tooling/spec/xcode_checks.py` is the only
+  place. A setting whose base name (condition `[...]` removed, compared case-insensitively) is on the list may be
+  added, changed or removed without a finding. Any other setting that is new, changed or removed is S-XC-001
+  (approvable): in the `buildSettings` of the project file, in the `settings` of a build file, and in an xcconfig,
+  with or without a condition. Settings that have their own code keep it (`WATCH_CHANGE`: `CODE_SIGN_IDENTITY`,
+  `CODE_SIGN_STYLE`, `OTHER_CODE_SIGN_FLAGS` S-XC-003; `CODE_SIGN_ENTITLEMENTS` and the other entitlement settings
+  S-XC-004). A dangerous word in the value of any setting, also an allow-listed one, is still S-XC-001. Groups on
+  the list, and nothing else:
+  - names, identity and versions (`PRODUCT_NAME`, `PRODUCT_BUNDLE_IDENTIFIER`, `MARKETING_VERSION`,
+    `CURRENT_PROJECT_VERSION`, `DEVELOPMENT_TEAM`, `PROVISIONING_PROFILE_SPECIFIER`, `TEST_TARGET_NAME`);
+  - generated Info.plist values (`GENERATE_INFOPLIST_FILE` and four `INFOPLIST_KEY_*` names);
+  - asset catalog names (app icon, accent colour);
+  - deployment target and language versions or modes (`MACOSX_DEPLOYMENT_TARGET`, `SWIFT_VERSION`, strict
+    concurrency, language standards, module and ARC switches);
+  - optimization level and debug information (`SWIFT_OPTIMIZATION_LEVEL`, `GCC_OPTIMIZATION_LEVEL`,
+    `DEBUG_INFORMATION_FORMAT`, `ONLY_ACTIVE_ARCH`, `ENABLE_TESTABILITY` and similar switches);
+  - warnings and analyzer switches (`CLANG_WARN_*`, `GCC_WARN_*` as exact names, treat-warnings-as-errors,
+    analyzer switches);
+  - settings with their own state checks (`ENABLE_HARDENED_RUNTIME`, `ENABLE_APP_SANDBOX` and five
+    `RUNTIME_EXCEPTION_*` names);
+  - for a build file's own `settings`: `ATTRIBUTES` and `ASSET_TAGS`.
+  No name on the list holds a path, a tool, a library, a plugin, a script, flags or a search path (a test checks the
+  name parts). Not on the list on purpose: all `*FLAGS` settings, `CODE_SIGN_*`, `ARCHS`, `ALWAYS_SEARCH_USER_PATHS`
+  (its name holds PATHS), `GCC_PREPROCESSOR_DEFINITIONS`, `LD_RUNPATH_SEARCH_PATHS`, `LD_DYLIB_INSTALL_NAME`,
+  `TEST_HOST`, `BUNDLE_LOADER`, `ENABLE_USER_SELECTED_FILES` and the other entitlement-generating switches.
+- **SDKROOT.** A plain value (`macosx`, `macosx26.0`) is no finding; any other value is S-XC-001.
+- **Value rules for every setting.** S-XC-000 for a word, list element or comma part starting with `@` (below), a
+  quote, backquote or backslash inside a word, a `--config` option, and a value that is not a string or a list of
+  strings. The foreign-variable rule (only `$(inherited)`, `$(SRCROOT)`, `$(PROJECT_DIR)`) stays on the keys it had
+  (flag, signing, tool and state keys). It is not applied to every setting: a normal project holds
+  `TEST_HOST = $(BUILT_PRODUCTS_DIR)/...` and `PRODUCT_NAME = $(TARGET_NAME)`, and those would become findings
+  that nobody can approve. The settings that are not allow-listed show their value to the owner as S-XC-001.
+- **`@` words.** In every setting a word, list element or comma part starting with `@` is S-XC-000, except the
+  tokens `@rpath/`, `@executable_path/`, `@loader_path/` (exact case), and only (a) as a word that does not follow
+  a word starting with `-`, or (b) as the value of `-rpath`, `-install_name` or `-dylib_install_name` in a `-Wl,`
+  list. In a `-Wl,` list a value that itself starts with `-` (an option used as the value of the previous option)
+  is S-XC-000. The tokens are also S-XC-000 when any path of the snapshot (all tracked paths) has a directory
+  segment named exactly `rpath`, `executable_path` or `loader_path`, compared case-insensitively.
+- **Base configuration.** `baseConfigurationReferenceAnchor` + `baseConfigurationReferenceRelativePath` are resolved
+  like `baseConfigurationReference` (through the anchor's parent groups): a change is S-XC-003; absolute, `~`,
+  `..`, another source tree, not `.xcconfig`, a missing anchor object, only one of the two keys, or both forms
+  together is S-XC-000. Every `.xcconfig` in the repository is scanned. An `XCBuildConfiguration` may only have the keys `isa`,
+  `name`, `buildSettings`, `baseConfigurationReference` and the two anchor keys; any other key is S-XC-000.
+- **Project root.** A non-empty `projectDirPath`, `projectRoot` or `projectRoots` on `PBXProject` is S-XC-000.
+- **Size and run time.** A pbxproj or xcconfig larger than 8 MiB is S-XC-000 (real files are 10 KB to a few MB;
+  the parser stays in seconds at that size). An oversized base counts as "nothing was there". The xcconfig order
+  check builds its sets once (linear): a 40,000-line file takes about one second.
+- **Decision log Status note.** The parenthesised note must be one of the forms the three logs use today
+  (`owner, YYYY-MM-DD` with a real date, `team`, `team, technical`, `working assumption`, `verified`, `same`,
+  `partial`, `bootstrap`, `architecture`, `Arul, team-level design`, `human mandate, 2026-12-06 session prompt`, the
+  two longer team notes and the quoted owner note). Any other note leaves the row not accepted until the owner
+  adds the form. Accepted counts are unchanged (60 on this branch, 35 on `m0/xcode-ci-f`, 69 on
+  `m0/readiness-audit`).
+- **Per-file settings shape.** In a build file's `settings` every value must be a string or a list of strings, and
+  `settings` itself a dictionary; nesting or any other shape is S-XC-000. A key outside `ATTRIBUTES` /
+  `ASSET_TAGS` is an S-XC-001 change finding. Nesting deeper than 8 levels in other objects is S-XC-000 (it was
+  skipped silently).
+- **Measured on the real project** (`Apps/macOS/IYAL.xcodeproj` from `origin/m0/xcode-ci-f`, project, scheme and
+  entitlements together): against an empty base 14 findings, all approvable (4 S-XC-001, 8 S-XC-003, 2 S-XC-004),
+  no S-XC-000, nothing for the allow-listed settings; against itself 0. Round 5 gave 12 on the same files.
+- **Decision records.** `spec/decisions.toml` holds CODEOWNERS-004 and XC-ALLOW-001 (both ACCEPTED). The matching
+  `project/DECISION_LOG.md` rows live on `m0/readiness-audit`; until they are on the base, the gate cannot cite
+  them (fails closed).
+- **To confirm on the GitHub-hosted macOS runner.**
+  1. The clang driver expands `@file` arguments wherever they appear, so also after `-Xlinker` (not only in
+     `-Wl,` lists): plant a response file at the path a token would name and run `clang -###` or a real link step;
+     check the working directory of the link step.
+  2. Whether Apple `ld` itself expands `@file`.
+  3. The anchor attributes `baseConfigurationReferenceAnchor` and `baseConfigurationReferenceRelativePath`: which
+     Xcode versions write them, how they resolve (relative to which group), and whether a configuration can
+     use both forms.
+  4. What `projectDirPath` and `projectRoot` change in Xcode 26.
+  5. That the allow-listed names hold only plain values in Xcode 26 (compare with the Xcode build-setting
+     specifications) and that no other name is needed by a standard new project.
 
 ## Limits and notes
 

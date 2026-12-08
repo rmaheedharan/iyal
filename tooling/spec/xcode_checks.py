@@ -2,8 +2,9 @@
 
 Codes (all BLOCKING in every mode, unless the owner adds an `xcode_setting` approval):
   S-XC-000  a file cannot be parsed or is ambiguous (fail closed; cannot be approved)
-  S-XC-001  new or changed code that runs at build time (script phase, build rule, legacy target, tool
-            path settings, Swift package references, Package.swift/resolved, test plans, user-script sandbox)
+  S-XC-001  new or changed code that runs at build time (script phase, build rule, legacy target, Swift package
+            references, Package.swift/resolved, test plans, user-script sandbox) and (XC-ALLOW-001) any build setting
+            whose name is not on the reviewed allow-list ALLOWED_SETTINGS that is new or changed
   S-XC-002  new or changed scheme pre/post ExecutionAction, PathRunnable or DYLD_/LD_ environment variable
   S-XC-003  hardened runtime off or not on; changed signing settings (OTHER_CODE_SIGN_FLAGS, identity, style,
             xcconfig reference); any watched setting in an .xcconfig file
@@ -69,7 +70,8 @@ ENT_BAD = (
 ENT_BAD_PREFIX = ("com.apple.security.temporary-exception.",)  # any value
 ENT_SANDBOX = "com.apple.security.app-sandbox"
 
-# Build settings that are change-detected per configuration: key -> code.
+# Build settings that keep their own code when they change (signing, entitlements, tools): key -> code.
+# Any other setting that is not on ALLOWED_SETTINGS is S-XC-001 when new or changed (owner decision XC-ALLOW-001).
 WATCH_CHANGE = {
     "OTHER_CODE_SIGN_FLAGS": "S-XC-003", "CODE_SIGN_IDENTITY": "S-XC-003", "CODE_SIGN_STYLE": "S-XC-003",
     "CODE_SIGN_ENTITLEMENTS": "S-XC-004", "CODE_SIGN_INJECT_BASE_ENTITLEMENTS": "S-XC-004",
@@ -78,21 +80,96 @@ WATCH_CHANGE = {
     "CC": "S-XC-001", "CPLUSPLUS": "S-XC-001", "LD": "S-XC-001", "LDPLUSPLUS": "S-XC-001",
     "LIBTOOL": "S-XC-001", "SWIFT_EXEC": "S-XC-001",
 }
+_WATCH_UP = {k.upper(): v for k, v in WATCH_CHANGE.items()}
 BASE_CONFIG_KEY = "baseConfigurationReference"  # an attribute of XCBuildConfiguration, not a build setting
-# Every setting whose name contains FLAGS (OTHER_*, WARNING_*, PER_ARCH_*, *_normal ...) is change-detected and
-# its value is checked word by word (see checked_problems). Tool and plugin options are findings.
+ANCHOR_KEY, ANCHOR_REL_KEY = "baseConfigurationReferenceAnchor", "baseConfigurationReferenceRelativePath"
+XCB_KEYS = ("isa", "name", "buildSettings", BASE_CONFIG_KEY, ANCHOR_KEY, ANCHOR_REL_KEY)  # any other key: S-XC-000
+PROJECT_ROOT_KEYS = ("projectDirPath", "projectRoot", "projectRoots")  # non-empty: S-XC-000 (they move SRCROOT)
+# Largest pbxproj / xcconfig the gate reads (S-XC-000 above it). Real project files are 10 KB to a few MB; 8 MiB is
+# far above them, and the pure-Python parser still finishes in seconds there (see the timing test), so a hostile
+# giant file cannot stall a hook or a CI job.
+MAX_INPUT_BYTES = 8 * 1024 * 1024
+
+# ---------------------------------------------------------------------------------------------------------------
+# ALLOW-LIST OF BUILD-SETTING NAMES (owner decision XC-ALLOW-001).
+# A setting whose base name (condition "[...]" removed, compared case-insensitively) is in ALLOWED_SETTINGS may be
+# added or changed without a finding. EVERY other setting that is new or changed is S-XC-001 (approvable).
+# Only add a name here when its value can never be a path, a tool, a library, a plugin, a script, a list of flags or
+# a search path. S-XC-000 value rules and the dangerous-word check still apply to the value of every setting.
+# ---------------------------------------------------------------------------------------------------------------
+_CLANG_WARN = (
+    "ASSIGN_ENUM", "ATOMIC_IMPLICIT_SEQ_CST", "BLOCK_CAPTURE_AUTORELEASING", "BOOL_CONVERSION", "COMMA",
+    "CONSTANT_CONVERSION", "DEPRECATED_OBJC_IMPLEMENTATIONS", "DIRECT_OBJC_ISA_USAGE", "DOCUMENTATION_COMMENTS",
+    "EMPTY_BODY", "ENUM_CONVERSION", "FLOAT_CONVERSION", "IMPLICIT_FALLTHROUGH", "INFINITE_RECURSION",
+    "INT_CONVERSION", "NON_LITERAL_NULL_CONVERSION", "OBJC_IMPLICIT_ATOMIC_PROPERTIES", "OBJC_IMPLICIT_RETAIN_SELF",
+    "OBJC_INTERFACE_IVARS", "OBJC_LITERAL_CONVERSION", "OBJC_MISSING_PROPERTY_SYNTHESIS", "OBJC_REPEATED_USE_OF_WEAK",
+    "OBJC_ROOT_CLASS", "PRAGMA_PACK", "PRIVATE_MODULE", "QUOTED_INCLUDE_IN_FRAMEWORK_HEADER", "RANGE_LOOP_ANALYSIS",
+    "SEMICOLON_BEFORE_METHOD_BODY", "SHADOW", "SIGN_COMPARE", "STRICT_PROTOTYPES", "SUSPICIOUS_IMPLICIT_CONVERSION",
+    "SUSPICIOUS_MOVE", "UNGUARDED_AVAILABILITY", "UNREACHABLE_CODE", "UNUSED_FUNCTION", "UNUSED_LABEL",
+    "UNUSED_PARAMETER", "UNUSED_VARIABLE", "UNUSED_VALUE")
+_GCC_WARN = (
+    "64_TO_32_BIT_CONVERSION", "ABOUT_DEPRECATED_FUNCTIONS", "ABOUT_INVALID_OFFSETOF_MACRO", "ABOUT_MISSING_FIELD_INITIALIZERS",
+    "ABOUT_MISSING_NEWLINE", "ABOUT_MISSING_PROTOTYPES", "ABOUT_POINTER_SIGNEDNESS", "ABOUT_RETURN_TYPE",
+    "ALLOW_INCOMPLETE_PROTOCOL", "CHECK_SWITCH_STATEMENTS", "FOUR_CHARACTER_CONSTANTS", "HIDDEN_VIRTUAL_FUNCTIONS",
+    "INHIBIT_ALL_WARNINGS", "INITIALIZER_NOT_FULLY_BRACKETED", "MISSING_PARENTHESES", "NON_VIRTUAL_DESTRUCTOR",
+    "PEDANTIC", "SHADOW", "SIGN_COMPARE", "STRICT_SELECTOR_MATCH", "TYPECHECK_CALLS_TO_PRINTF", "UNDECLARED_SELECTOR",
+    "UNINITIALIZED_AUTOS", "UNKNOWN_PRAGMAS", "UNUSED_FUNCTION", "UNUSED_LABEL", "UNUSED_PARAMETER", "UNUSED_VALUE",
+    "UNUSED_VARIABLE")
+ALLOWED_SETTINGS = frozenset(n.upper() for n in (
+    # Names, identity and versions of the product (plain text, no path).
+    "PRODUCT_NAME", "PRODUCT_MODULE_NAME", "PRODUCT_BUNDLE_IDENTIFIER", "MARKETING_VERSION", "CURRENT_PROJECT_VERSION",
+    "TEST_TARGET_NAME", "DEVELOPMENT_TEAM", "PROVISIONING_PROFILE_SPECIFIER",
+    # Generated Info.plist values (names and text only). CODE_SIGN_STYLE / CODE_SIGN_IDENTITY / entitlement
+    # settings are NOT here: they keep their own findings (WATCH_CHANGE).
+    "GENERATE_INFOPLIST_FILE", "INFOPLIST_KEY_CFBundleDisplayName", "INFOPLIST_KEY_LSApplicationCategoryType",
+    "INFOPLIST_KEY_NSHumanReadableCopyright", "INFOPLIST_KEY_NSPrincipalClass",
+    # Asset catalog names (a name, not a path).
+    "ASSETCATALOG_COMPILER_APPICON_NAME", "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME",
+    # Deployment target and language versions or modes.
+    "MACOSX_DEPLOYMENT_TARGET", "SWIFT_VERSION", "SWIFT_STRICT_CONCURRENCY", "SWIFT_APPROACHABLE_CONCURRENCY",
+    "SWIFT_DEFAULT_ACTOR_ISOLATION", "SWIFT_ACTIVE_COMPILATION_CONDITIONS", "CLANG_CXX_LANGUAGE_STANDARD",
+    "GCC_C_LANGUAGE_STANDARD", "CLANG_ENABLE_MODULES", "CLANG_ENABLE_OBJC_ARC", "CLANG_ENABLE_OBJC_WEAK",
+    "GCC_NO_COMMON_BLOCKS", "GCC_DYNAMIC_NO_PIC", "ENABLE_STRICT_OBJC_MSGSEND",
+    # Optimization level and debug information.
+    "SWIFT_OPTIMIZATION_LEVEL", "SWIFT_COMPILATION_MODE", "GCC_OPTIMIZATION_LEVEL", "DEBUG_INFORMATION_FORMAT",
+    "ONLY_ACTIVE_ARCH", "ENABLE_TESTABILITY", "ENABLE_PREVIEWS", "MTL_ENABLE_DEBUG_INFO", "MTL_FAST_MATH",
+    "COPY_PHASE_STRIP", "VALIDATE_PRODUCT", "DEAD_CODE_STRIPPING", "ENABLE_NS_ASSERTIONS", "COMBINE_HIDPI_IMAGES",
+    # Localization and asset-symbol switches of the new-project template (YES or NO).
+    "LOCALIZATION_PREFERS_STRING_CATALOGS", "SWIFT_EMIT_LOC_STRINGS", "STRING_CATALOG_GENERATE_SYMBOLS",
+    "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS",
+    # Warnings and the static analyzer (switches only; WARNING_CFLAGS and other *FLAGS settings are NOT here).
+    "SWIFT_TREAT_WARNINGS_AS_ERRORS", "GCC_TREAT_WARNINGS_AS_ERRORS", "CLANG_ANALYZER_NONNULL",
+    "CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION", "CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED",
+    *("CLANG_WARN_" + w for w in _CLANG_WARN), *("GCC_WARN_" + w for w in _GCC_WARN),
+    # Read by their own state checks (hardened runtime, sandbox, runtime exceptions): a weakening value is a state
+    # finding there, so a change needs no second finding. Only these five names (RUNTIME_EXCEPTION_DEBUGGING_TOOL has a tool-like name and keeps its S-XC-001).
+    "ENABLE_HARDENED_RUNTIME", "ENABLE_APP_SANDBOX",
+    "RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES", "RUNTIME_EXCEPTION_ALLOW_JIT",
+    "RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY",
+    "RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION", "RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION",
+))
+# Names allowed inside a build file's own `settings` dictionary (PBXBuildFile): attribute and tag names only.
+ALLOWED_FILE_SETTINGS = frozenset({"ATTRIBUTES", "ASSET_TAGS"})
+# SDKROOT with a plain SDK name needs no finding; any other value does.
+_SDK_PLAIN = re.compile(r"macosx(?:[0-9]+(?:\.[0-9]+)?)?\Z")
+# Every setting whose name contains FLAGS (OTHER_*, WARNING_*, PER_ARCH_*, *_normal ...) is not on the allow-list,
+# so it is change-detected, and its value is checked word by word (see checked_problems).
 # Tool and plugin options: a lower-cased word that starts with "-" and contains one of these is dangerous.
 FLAG_DANGEROUS = ("plugin", "-load", "ld-path", "use-ld", "fuse-ld", "lto_library", "install-dir",
                   "tools-directory", "--prefix", "-xfrontend", "-xclang")
-# Settings that name a tool, toolchain or search root (round 5): change-detected, and checked like flag settings.
+# Round 5 tool/toolchain names: with the allow-list they are simply "not allowed", but the foreign-variable rule and
+# the xcconfig state findings still key on them, so they stay named here.
 TOOL_SUFFIXES = ("_EXEC", "_TOOL", "ALTERNATE_LINKER")
 TOOL_NAMES = ("TOOLCHAINS", "LINKER_DRIVER", "SWIFT_RESOURCE_DIR", "YACC", "LEX", "DEVELOPER_DIR", "PATH")
-CHANGE_ONLY_NAMES = ("DT_TOOLCHAIN_DIR", "SDKROOT")  # change-detected; values are not otherwise restricted
+CHANGE_ONLY_NAMES = ("DT_TOOLCHAIN_DIR", "SDKROOT")  # xcconfig state findings; values are not otherwise restricted
 NO_SET_NAMES = ("SRCROOT", "PROJECT_DIR")  # the allowed variables: setting them is S-XC-000
 ALLOWED_VARS = ("inherited", "SRCROOT", "PROJECT_DIR")  # the only variable references allowed in checked values
-# Mach-O path tokens that are fine after a linker option in a comma list (-Wl,-rpath,@loader_path/x).
+# Mach-O path tokens. A token is allowed (a) as a word of its own that does not follow an option word, and (b) as the
+# value of -rpath / -install_name / -dylib_install_name in a -Wl,... list. Not allowed when the snapshot holds a
+# directory named like the token (then `@rpath/x` could name a response file inside it).
 _MACHO_OPTS = ("-rpath", "-install_name", "-dylib_install_name")
 _MACHO_TOKEN = re.compile(r"@(?:rpath|executable_path|loader_path)/")
+MACHO_DIRS = ("rpath", "executable_path", "loader_path")
 _VAR_REF = re.compile(r"\$[({]\s*([^)}]*)")
 _BARE_VAR = re.compile(r"\$(?![({])([A-Za-z0-9_]*)")  # $NAME, $$ or a lone $
 _QUOTE_CHARS = re.compile(r"[\"'`\\]")
@@ -140,20 +217,49 @@ def is_tool_key(base_key: str) -> bool:
     return u.endswith(TOOL_SUFFIXES) or u in TOOL_NAMES
 
 
+def is_allowed_name(base_key: str) -> bool:
+    """True when the base name (condition already removed) is on the reviewed allow-list (case-insensitive)."""
+    return base_key.upper() in ALLOWED_SETTINGS
+
+
+def sdkroot_plain(base_key: str, v) -> bool:
+    """SDKROOT with a plain SDK name (macosx, macosx26.0): no finding. Any other SDKROOT value is a finding."""
+    if base_key.upper() != "SDKROOT" or not isinstance(v, str):
+        return False
+    t = v.strip()
+    if len(t) >= 2 and t[0] == t[-1] == '"':
+        t = t[1:-1]
+    return _SDK_PLAIN.match(t) is not None
+
+
+def needs_change(base_key: str, v) -> bool:
+    """XC-ALLOW-001: True when a new or changed setting must be reported: its name is not on the allow-list (and it
+    is not a plain SDKROOT), or its value holds a dangerous tool/plugin option."""
+    if not (is_allowed_name(base_key) or sdkroot_plain(base_key, v)):
+        return True
+    return dangerous_flag(_flat(v))
+
+
+def change_code(base_key: str) -> str:
+    """Code of a change finding for a setting name: its own code (signing, entitlements) or S-XC-001."""
+    return _WATCH_UP.get(base_key.upper()) or "S-XC-001"
+
+
 def watch_code(base_key: str) -> str | None:
-    """Code of a change-detected build setting (by name, flag settings excluded), or None."""
-    if base_key in WATCH_CHANGE:
-        return WATCH_CHANGE[base_key]
+    """Code of a setting that has a named rule (signing, entitlements, tools, toolchains), or None. Used for the
+    xcconfig state findings; the project-file change findings use needs_change / change_code."""
+    if base_key.upper() in _WATCH_UP:
+        return _WATCH_UP[base_key.upper()]
     if is_tool_key(base_key) or base_key.upper() in CHANGE_ONLY_NAMES:
         return "S-XC-001"
     return None
 
 
 def is_checked_key(base_key: str) -> bool:
-    """Keys whose values must be plain text the gate can judge: tool paths and signing settings, flag settings,
-    and the settings the state checks read."""
-    return (base_key in WATCH_CHANGE or is_flag_key(base_key) or is_tool_key(base_key) or base_key in STATE_KEYS
-            or base_key.startswith("RUNTIME_EXCEPTION_"))
+    """Keys whose values must also hold no variable other than the allowed ones: tool paths and signing settings,
+    flag settings, and the settings the state checks read. (The word rules apply to EVERY setting.)"""
+    return (base_key.upper() in _WATCH_UP or is_flag_key(base_key) or is_tool_key(base_key)
+            or base_key in STATE_KEYS or base_key.startswith("RUNTIME_EXCEPTION_"))
 
 
 def no_set_problem(base_key: str) -> str | None:
@@ -172,42 +278,86 @@ def _flat(v) -> str:
     return _canon(v)
 
 
-def checked_problems(base_key: str, v) -> list[str]:
-    """Why a value of a checked key cannot be judged (fail closed, S-XC-000). Empty list = fine.
-    Rejected: a variable reference other than the allowed ones (including bare $NAME); a word starting with @
-    (response file); a quote, backquote or backslash inside a word. One pair of double quotes around the whole
-    value is removed first. CODE_SIGN_IDENTITY is free text, so only the variable rule applies to it."""
+def macho_dir_present(paths) -> bool:
+    """True when any path has a DIRECTORY segment named rpath, executable_path or loader_path (case-insensitive)."""
+    for p in paths:
+        if any(seg in MACHO_DIRS for seg in p.lower().split("/")[:-1]):
+            return True
+    return False
+
+
+def _at_ok(w: str, blocked: bool) -> bool:
+    """A word or comma part that starts with @ is allowed only as one of the three Mach-O tokens, and only when the
+    snapshot has no directory of that name."""
+    return not blocked and _MACHO_TOKEN.match(w) is not None
+
+
+def _word_problems(w: str, prev_opt: bool, blocked: bool) -> list[str]:
+    """Problems of one white-space separated word. prev_opt: the word before it starts with '-'."""
+    out: list[str] = []
+    if w.startswith("@"):
+        if prev_opt or not _at_ok(w, blocked):
+            out.append(f"word {w[:40]!r} starts with '@' (response file)")
+    elif _QUOTE_CHARS.search(w):
+        out.append(f"word {w[:40]!r} holds a quote or backslash")
+    elif w.lower().startswith("--config"):
+        out.append(f"word {w[:40]!r} is a clang config-file option")
+    subs = w.split(",")
+    if len(subs) > 1 and not w.startswith("@"):
+        wl = subs[0] == "-Wl"
+        expect = ""  # the Mach-O option whose value comes next
+        for n, sub in enumerate(subs[1:], 1):
+            if expect:
+                opt, expect = expect, ""
+                if sub.startswith("-"):
+                    out.append(f"part {sub[:40]!r} of word {w[:40]!r} is an option used as the value of {opt}")
+                elif sub.startswith("@") and not _at_ok(sub, blocked):
+                    out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' (response file)")
+                continue
+            if sub.startswith("@"):
+                out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' (response file)")
+            elif sub.lower().startswith("--config"):
+                out.append(f"part {sub[:40]!r} of word {w[:40]!r} is a clang config-file option")
+            elif wl and sub in _MACHO_OPTS:
+                expect = sub
+    elif len(subs) > 1:  # the word itself is a token: its later parts get the same position rules
+        for sub in subs[1:]:
+            if sub.startswith("@") or sub.lower().startswith("--config"):
+                out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' or is a config-file option")
+    return out
+
+
+def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]:
+    """Why a value cannot be judged (fail closed, S-XC-000). Empty list = fine. Applies to EVERY setting.
+    Rejected: a word, list element or comma part starting with @ (response file), except the three Mach-O tokens
+    (@rpath/, @executable_path/, @loader_path/) when macho_blocked is False, as a word that does not follow an
+    option word or as the value of -rpath / -install_name / -dylib_install_name in a -Wl list; a quote, backquote or
+    backslash inside a word; a clang config-file option. For the keys of is_checked_key also a variable reference
+    other than the allowed ones (including bare $NAME). One pair of double quotes around the whole value is removed
+    first. CODE_SIGN_IDENTITY is free text, so only the variable rule applies to it."""
     if isinstance(v, str):
         parts = [v]
     elif isinstance(v, list) and all(isinstance(x, str) for x in v):
         parts = list(v)
     else:
         return ["the value is not a string or a list of strings"]
+    var_rule = is_checked_key(base_key)
     out: list[str] = []
+    prev_opt = False
     for part in parts:
         t = part.strip()
         if len(t) >= 2 and t[0] == t[-1] == '"' and not re.search(r'["\\]', t[1:-1]):
             t = t[1:-1]
-        fv = foreign_vars(t)
-        if fv:
-            out.append("refers to variable(s) " + ", ".join(sorted(set(fv))) +
-                       "; only $(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed")
-        if base_key == "CODE_SIGN_IDENTITY":
+        if var_rule:
+            fv = foreign_vars(t)
+            if fv:
+                out.append("refers to variable(s) " + ", ".join(sorted(set(fv))) +
+                           "; only $(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed")
+        if base_key.upper() == "CODE_SIGN_IDENTITY":
             continue
         for w in t.split():
-            if w.startswith("@"):
-                out.append(f"word {w[:40]!r} starts with '@' (response file)")
-            elif _QUOTE_CHARS.search(w):
-                out.append(f"word {w[:40]!r} holds a quote or backslash")
-            elif w.lower().startswith("--config"):
-                out.append(f"word {w[:40]!r} is a clang config-file option")
-            else:
-                subs = w.split(",")
-                for n, sub in enumerate(subs[1:], 1):
-                    if sub.startswith("@") and not (subs[n - 1] in _MACHO_OPTS and _MACHO_TOKEN.match(sub)):
-                        out.append(f"part {sub[:40]!r} of word {w[:40]!r} starts with '@' (response file)")
-                    elif sub.lower().startswith("--config"):
-                        out.append(f"part {sub[:40]!r} of word {w[:40]!r} is a clang config-file option")
+            out += _word_problems(w, prev_opt, macho_blocked)
+            prev_opt = w.startswith("-")
     return out
 
 
@@ -466,6 +616,23 @@ class Model:
         self.scope: dict[str, tuple[str, str, str, str]] = {}
         self.native_no_type: set[str] = set()  # configs of a PBXNativeTarget that has no productType
         self.problems: list[str] = []  # ambiguity: shared configurations or lists (S-XC-000)
+        self.hard: list[str] = []  # other S-XC-000 reasons (complete messages)
+        self.file_shape: list[str] = []  # S-XC-000: unexpected shape inside per-file settings
+        for oid, o in self.objs.items():
+            isa = _s(o.get("isa"))
+            if isa == "XCBuildConfiguration":
+                for k in sorted(set(o) - set(XCB_KEYS)):
+                    self.hard.append(f"build configuration {oid} has the key {k!r}, which the gate does not know "
+                                     f"(allowed: {', '.join(XCB_KEYS)})")
+            elif isa == "PBXProject":
+                for k in PROJECT_ROOT_KEYS:
+                    val = o.get(k)
+                    if val is None:
+                        continue
+                    items = val if isinstance(val, list) else [val]
+                    if not all(isinstance(x, str) for x in items) or any(x != "" for x in items):
+                        self.hard.append(f"{k} of the project {oid} is not empty; it would change what SRCROOT and "
+                                         "PROJECT_DIR mean")
         list_owner: dict[str, list[str]] = {}
         cfg_list: dict[str, list[str]] = {}
         self.owners: dict[str, list[str]] = {}
@@ -504,9 +671,9 @@ class Model:
                     self._parents.setdefault(_s(k), []).append(oid)
         self.abs_part: set[str] = set()  # references whose path has a part starting with "/" or "~"
         self._brc: dict[str, str] = {}
+        self._brc_problem: dict[str, str] = {}  # config id -> why its base configuration cannot be accepted
         for cid in self.cfg:
-            ref = _s(self.cfg[cid][2].get("baseConfigurationReference"))
-            self._brc[cid] = self.resolve_path(ref) if ref else ""
+            self._brc[cid] = self._resolve_base_config(cid)
         for cid, (kind, _, _, _) in self.scope.items():
             if kind == "project" and cid in self.cfg:
                 name, bs, _o = self.cfg[cid]
@@ -528,7 +695,52 @@ class Model:
     def base_config_ref(self, cid: str) -> str:
         return self._brc[cid]
 
-    def resolve_path(self, ref: str) -> str:
+    def base_config_problem(self, cid: str) -> str | None:
+        return self._brc_problem.get(cid)
+
+    def _resolve_base_config(self, cid: str) -> str:
+        """Project-relative path of the base configuration file, from baseConfigurationReference or from the pair
+        baseConfigurationReferenceAnchor + baseConfigurationReferenceRelativePath. The reason a path cannot be
+        accepted (absolute or ~, outside the repository, not .xcconfig, odd shape) goes to _brc_problem."""
+        o = self.cfg[cid][2]
+        name = self.cfg[cid][0]
+        who = f"configuration {name!r} ({cid})"
+        has_ref, has_anchor, has_rel = BASE_CONFIG_KEY in o, ANCHOR_KEY in o, ANCHOR_REL_KEY in o
+        ref, anchor, rel = o.get(BASE_CONFIG_KEY), o.get(ANCHOR_KEY), o.get(ANCHOR_REL_KEY)
+        if (has_ref and not isinstance(ref, str)) or (has_anchor and not isinstance(anchor, str)) or (
+                has_rel and not isinstance(rel, str)):
+            self._brc_problem[cid] = f"base configuration attributes of {who} are not plain strings"
+            return ""
+        if has_anchor != has_rel or (has_anchor and (not anchor or not rel)):
+            self._brc_problem[cid] = (f"{ANCHOR_KEY} and {ANCHOR_REL_KEY} of {who} must be given together and "
+                                      "not empty")
+            return ""
+        if has_ref and has_anchor:
+            self._brc_problem[cid] = f"{who} has both {BASE_CONFIG_KEY} and {ANCHOR_KEY} (ambiguous)"
+            return ""
+        if has_anchor:
+            if anchor not in self.objs:
+                self._brc_problem[cid] = f"{ANCHOR_KEY} of {who} names an object that does not exist: {anchor}"
+                return ""
+            head = self.resolve_path(anchor, empty_ok=True)
+            path = (head + "/" + rel) if head else rel
+            label = f"{ANCHOR_KEY}/{ANCHOR_REL_KEY}"
+            bad_abs = anchor in self.abs_part or rel.startswith(("/", "~"))
+        elif has_ref and ref:
+            path = self.resolve_path(ref)
+            label = BASE_CONFIG_KEY
+            bad_abs = ref in self.abs_part
+        else:
+            return ""
+        if bad_abs:
+            self._brc_problem[cid] = f"{label} of {who} has a path part that starts with '/' or '~': {path}"
+        elif not path.lower().endswith(".xcconfig"):
+            self._brc_problem[cid] = f"{label} of {who} must be a .xcconfig file the gate can scan: {path}"
+        elif re.match(r"[<>A-Za-z_]+:", path) or path.startswith(("/", "~")) or ".." in path.replace("\\", "/").split("/"):
+            self._brc_problem[cid] = f"{label} of {who} must be a path inside the repository: {path}"
+        return path
+
+    def resolve_path(self, ref: str, empty_ok: bool = False) -> str:
         """Project-relative path of a file reference: its own path joined with the paths of its parent groups
         (a group's path is part of its children's path). A source tree other than <group> / SOURCE_ROOT is kept as
         a prefix, so the path is not mistaken for a repository path. Falls back to the id when there is no path."""
@@ -552,7 +764,9 @@ class Model:
             cur = ps[0] if ps else ""
         if any(x.startswith(("/", "~")) for x in parts):
             self.abs_part.add(ref)
-        return (prefix + "/".join(reversed(parts))) if parts else ref
+        if not parts:
+            return prefix.rstrip("/") if empty_ok else ref
+        return prefix + "/".join(reversed(parts))
 
     def link_records(self) -> dict[str, tuple[str, str]]:
         """Facts that decide which settings apply to which target: object id -> (label, digest). A change to
@@ -587,37 +801,70 @@ class Model:
         return out
 
     def file_flags(self) -> dict[str, dict[str, object]]:
-        """Per-file compiler flags kept outside buildSettings: object id -> {key path: value}. Any key whose name
-        contains FLAGS inside any object (PBXBuildFile `settings`, `additionalCompilerFlagsByRelativePath` of a
-        PBXFileSystemSynchronizedBuildFileExceptionSet, and anything else of that shape) is collected."""
+        """Per-file settings kept outside buildSettings that need a finding when new or changed: object id ->
+        {key path: value}. Collected: every key of a PBXBuildFile `settings` dictionary whose name is not in
+        ALLOWED_FILE_SETTINGS (XC-ALLOW-001), a dangerous word in any of its values, and any key whose name contains
+        FLAGS inside any object (`additionalCompilerFlagsByRelativePath` of a
+        PBXFileSystemSynchronizedBuildFileExceptionSet, and anything else of that shape)."""
+        return self._file_items()[0]
+
+    def file_values(self) -> dict[str, dict[str, object]]:
+        """Every per-file setting value (allowed names too): the S-XC-000 value rules apply to all of them."""
+        return self._file_items()[1]
+
+    def _file_items(self):
+        if hasattr(self, "_fi"):
+            return self._fi
         out: dict[str, dict[str, object]] = {}
+        allv: dict[str, dict[str, object]] = {}
+
+        def add(oid: str, key: str, val, change: bool) -> None:
+            allv.setdefault(oid, {})[key] = val
+            if change:
+                out.setdefault(oid, {})[key] = val
+
+        def flags_entry(oid: str, trail: str, k, v) -> None:
+            if isinstance(v, dict):
+                for sub, sv in v.items():
+                    add(oid, f"{trail}{k}[{sub}]", sv, True)
+            else:
+                add(oid, f"{trail}{k}", v, True)
 
         def walk(oid: str, node, trail: str, depth: int) -> None:
-            if depth > 8 or not isinstance(node, dict):
+            if not isinstance(node, dict):
+                return
+            if depth > 8:
+                self.file_shape.append(f"object {oid}: nesting under {trail.rstrip('.')} is deeper than the gate reads")
                 return
             for k, v in node.items():
                 if "flags" in str(k).lower():
-                    if isinstance(v, dict):
-                        for sub, sv in v.items():
-                            out.setdefault(oid, {})[f"{trail}{k}[{sub}]"] = sv
-                    else:
-                        out.setdefault(oid, {})[f"{trail}{k}"] = v
+                    flags_entry(oid, trail, k, v)
                 elif isinstance(v, dict):
                     walk(oid, v, f"{trail}{k}.", depth + 1)
 
         for oid, o in self.objs.items():
+            isa = _s(o.get("isa"))
             for k, v in o.items():
                 if k == "buildSettings":
                     continue  # per-configuration settings have their own rules
-                if "flags" in str(k).lower():
-                    if isinstance(v, dict):
-                        for sub, sv in v.items():
-                            out.setdefault(oid, {})[f"{k}[{sub}]"] = sv
-                    else:
-                        out.setdefault(oid, {})[k] = v
+                if isa == "PBXBuildFile" and k == "settings":
+                    if not isinstance(v, dict):
+                        self.file_shape.append(f"build file {oid}: settings is not a dictionary")
+                        continue
+                    for sk, sv in v.items():
+                        if not (isinstance(sv, str) or (isinstance(sv, list) and all(isinstance(x, str) for x in sv))):
+                            self.file_shape.append(f"build file {oid}: setting {sk!r} is not a string or a list of "
+                                                   "strings (unknown shape)")
+                            continue
+                        quiet = str(sk).upper() in ALLOWED_FILE_SETTINGS and "flags" not in str(sk).lower() \
+                            and not dangerous_flag(_flat(sv))
+                        add(oid, f"settings.{sk}", sv, not quiet)
+                elif "flags" in str(k).lower():
+                    flags_entry(oid, "", k, v)
                 elif isinstance(v, dict):
                     walk(oid, v, f"{k}.", 1)
-        return out
+        self._fi = (out, allv)
+        return self._fi
 
     def watched(self) -> dict[str, dict[str, str]]:
         """Change-detected build settings: config oid -> {setting key (with condition): value text}."""
@@ -625,11 +872,8 @@ class Model:
         for cid, (_name, bs, _o) in self.cfg.items():
             d: dict[str, str] = {}
             for k, v in bs.items():
-                b = _base_key(k)
-                if watch_code(b) or is_flag_key(b):
-                    d[k] = _val(v)
-                elif dangerous_flag(_flat(v)):  # any setting, so a flag cannot be moved into another key
-                    d[k] = _val(v)
+                if needs_change(_base_key(k), v):  # XC-ALLOW-001: every name that is not allow-listed, or a
+                    d[k] = _val(v)                  # dangerous word in any setting (a flag cannot move to another key)
             ref = self.base_config_ref(cid)
             if ref:
                 d[BASE_CONFIG_KEY] = ref
@@ -640,7 +884,7 @@ class Model:
 def _code_for(key: str) -> str:
     if key == BASE_CONFIG_KEY:
         return "S-XC-003"
-    return watch_code(_base_key(key)) or "S-XC-001"
+    return change_code(_base_key(key))
 
 
 def _exec_type(ptype: str) -> bool | None:
@@ -657,8 +901,20 @@ def _exec_type(ptype: str) -> bool | None:
 
 
 # ---------------------------------------------------------------- per-file scans
-def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding]:
+def _too_big(path: str, raw: bytes, what: str) -> XFinding | None:
+    if len(raw) > MAX_INPUT_BYTES:
+        return XFinding("S-XC-000", path, f"{path}: {what} is {len(raw)} bytes; the gate reads at most "
+                                          f"{MAX_INPUT_BYTES} bytes (fail closed)")
+    return None
+
+
+def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: bool = False) -> list[XFinding]:
     out: list[XFinding] = []
+    big = _too_big(path, raw, "project file")
+    if big:
+        return [big]
+    if base_raw is not None and len(base_raw) > MAX_INPUT_BYTES:
+        base_raw = None  # too large to read: counts as "nothing was there"
     try:
         model = Model(parse_pbxproj(raw))
     except ParseError as exc:
@@ -672,32 +928,28 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None) -> list[XFinding
     # 0. ambiguity that cannot be approved (fail closed)
     for msg in model.problems:
         out.append(XFinding("S-XC-000", path, f"{path}: {msg} (a configuration must belong to exactly one owner)"))
-    for oid, kv in sorted(model.file_flags().items()):
+    for msg in model.hard:
+        out.append(XFinding("S-XC-000", path, f"{path}: {msg} (fail closed)"))
+    model.file_flags()  # fills file_shape
+    for msg in model.file_shape:
+        out.append(XFinding("S-XC-000", path, f"{path}: {msg} (fail closed)"))
+    for oid, kv in sorted(model.file_values().items()):
         for k, v in sorted(kv.items()):
-            for why in checked_problems("COMPILER_FLAGS", v):
+            for why in checked_problems("COMPILER_FLAGS", v, macho_blocked):
                 out.append(XFinding("S-XC-000", path, f"{path}: per-file flags {k} of object {oid}: {why} "
                                                       "(fail closed)"))
     for cid, (name, bs, _o) in sorted(model.cfg.items()):
         for k, v in bs.items():
             b = _base_key(k)
-            for why in (checked_problems(b, v) if is_checked_key(b) else []):
+            for why in checked_problems(b, v, macho_blocked):
                 out.append(XFinding("S-XC-000", path, f"{path}: setting {k} in configuration {name!r} ({cid}): "
                                                       f"{why} (fail closed)"))
             if no_set_problem(b):
                 out.append(XFinding("S-XC-000", path, f"{path}: setting {k} in configuration {name!r} ({cid}): "
                                                       f"{no_set_problem(b)}"))
-        ref = model.base_config_ref(cid)
-        raw_ref = _s(model.cfg[cid][2].get("baseConfigurationReference"))
-        if raw_ref in model.abs_part:
-            out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
-                                                  f"({cid}) has a path part that starts with '/' or '~': {ref}"))
-        elif ref and not ref.lower().endswith(".xcconfig"):
-            out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
-                                                  f"({cid}) must be a .xcconfig file the gate can scan: {ref}"))
-        elif ref and (re.match(r"[<>A-Za-z_]+:", ref) or ref.startswith(("/", "~"))
-                      or ".." in ref.replace("\\", "/").split("/")):
-            out.append(XFinding("S-XC-000", path, f"{path}: baseConfigurationReference of configuration {name!r} "
-                                                  f"({cid}) must be a path inside the repository: {ref}"))
+        why = model.base_config_problem(cid)
+        if why:
+            out.append(XFinding("S-XC-000", path, f"{path}: {why}"))
     # 0b. which target a configuration list and product type belong to: a change needs approval
     base_link = base_model.link_records() if base_model else {}
     for oid, (label, digest) in model.link_records().items():
@@ -942,10 +1194,33 @@ _XCC_SETTING = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*((?:\[[^\]]*\]\s*)*)=
 _XCC_INCLUDE = re.compile(r"^\s*#include\??\s+\"([^\"]*)\"")
 
 
+def _xcc_state_code(key: str, val: str) -> str | None:
+    """Code of a state finding for an xcconfig setting (it is raised on every run while the line exists), or None."""
+    u = key.upper()
+    if u == HR_KEY:
+        return "S-XC-003"
+    if sdkroot_plain(key, val.strip('"')):
+        return None
+    if watch_code(key):
+        return watch_code(key)
+    if u.startswith("RUNTIME_EXCEPTION_") or u == "ENABLE_APP_SANDBOX":
+        return "S-XC-004"
+    if dangerous_flag(val):  # any key: a flag can be moved into another key
+        return "S-XC-001"
+    return None
+
+
+def _xcc_tracked(key: str, val: str) -> bool:
+    """True for a setting that has a finding when it changes (state finding, or not on the allow-list)."""
+    if _xcc_state_code(key, val):
+        return True
+    return not (is_allowed_name(key) or sdkroot_plain(key, val.strip('"')))
+
+
 def _xcc_sequence(text: str) -> list[str]:
-    """Ordered list of the directive lines (#include ...) and, for each checked setting, its key and condition
+    """Ordered list of the directive lines (#include ...) and, for each tracked setting, its key and condition
     (not its value, which has its own finding). The order decides which setting wins, so a change of order or
-    of the position of an include relative to a checked setting is a change."""
+    of the position of an include relative to a tracked setting is a change."""
     out = []
     for l in text.splitlines():
         part = l.split("//", 1)[0].strip()
@@ -953,35 +1228,42 @@ def _xcc_sequence(text: str) -> list[str]:
             out.append(" ".join(part.split()))
             continue
         m = _XCC_SETTING.match(part)
-        if m and (is_checked_key(m.group(1)) or dangerous_flag(m.group(3))):
+        if m and _xcc_tracked(m.group(1), m.group(3)):
             out.append("set " + m.group(1) + re.sub(r"\s+", "", m.group(2)))
     return out
 
 
 def _xcc_value_lines(text: str) -> list[str]:
-    """Ordered normalised lines (key, condition, value) of checked settings and of settings with a dangerous word."""
+    """Ordered normalised lines (key, condition, value) of tracked settings."""
     out = []
     for l in text.splitlines():
         m = _XCC_SETTING.match(l.split("//", 1)[0])
-        if m and (is_checked_key(m.group(1)) or dangerous_flag(m.group(3))):
+        if m and _xcc_tracked(m.group(1), m.group(3)):
             out.append(f"{m.group(1)}{re.sub(chr(32), '', m.group(2))} = {m.group(3)};")
     return out
 
 
-def _xcc_flag_lines(text: str) -> set[str]:
-    """Normalised non-dangerous settings of flag keys (those are change-detected, not state findings)."""
+def _xcc_change_lines(text: str) -> set[str]:
+    """Normalised settings that are change-detected and have no state finding: any name not on the allow-list
+    (flag settings included)."""
     out = set()
     for l in text.splitlines():
         m = _XCC_SETTING.match(l.split("//", 1)[0])
-        if m and is_flag_key(m.group(1)) and not watch_code(m.group(1)) and not dangerous_flag(m.group(3)):
+        if m and _xcc_tracked(m.group(1), m.group(3)) and not _xcc_state_code(m.group(1), m.group(3)):
             out.add(f"{m.group(1)}{re.sub(chr(32), '', m.group(2))} = {m.group(3)};")
     return out
 
 
-def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[XFinding]:
+def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_blocked: bool = False) -> list[XFinding]:
     """Any xcconfig that sets a watched key is a state finding: an xcconfig can override the project file.
-    A new, changed or removed flag setting, and a new, changed, removed or moved directive line or checked
-    setting, are change findings (an #include can pull in another file's settings)."""
+    A new, changed or removed setting whose name is not on the allow-list (XC-ALLOW-001), and a new, changed,
+    removed or moved directive line or tracked setting, are change findings (an #include can pull in another
+    file's settings)."""
+    big = _too_big(path, raw, "xcconfig file")
+    if big:
+        return [big]
+    if base_raw is not None and len(base_raw) > MAX_INPUT_BYTES:
+        base_raw = None
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -1013,24 +1295,16 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
         if no_set_problem(key):
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {no_set_problem(key)}"))
             continue
-        if is_checked_key(key):
-            why = checked_problems(key, val)
-            if why:
-                out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {'; '.join(why)} (fail closed)"))
-                continue
+        why = checked_problems(key, val, macho_blocked)  # every setting
+        if why:
+            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {'; '.join(why)} (fail closed)"))
+            continue
         if key == ENT_FILE_KEY and ent_path_problem(val.strip('"')):
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {ENT_FILE_KEY} {ent_path_problem(val.strip(chr(34)))}"))
             continue
-        if key == HR_KEY:
-            code = "S-XC-003"
-        elif watch_code(key):
-            code = watch_code(key)
-        elif key.startswith("RUNTIME_EXCEPTION_") or key == "ENABLE_APP_SANDBOX":
-            code = "S-XC-004"
-        elif dangerous_flag(val):  # any key: a flag can be moved into another key
-            code = "S-XC-001"
-        else:
-            continue  # other flag settings: change findings below
+        code = _xcc_state_code(key, val)
+        if not code:
+            continue  # other settings: change findings below
         ln = f"{key}{cond.strip()} = {val};"
         digest = H(code, path, ln)
         out.append(XFinding(code, path, _msg(code, path, f"xcconfig sets a watched setting (line {n}): {ln}",
@@ -1041,20 +1315,21 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
             base_text = base_raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             base_text = ""
-    # flag settings: any new, changed or removed line needs approval (change finding)
-    head_f, base_f = _xcc_flag_lines(text), _xcc_flag_lines(base_text)
+    # settings that are not on the allow-list: any new, changed or removed line needs approval (change finding)
+    head_f, base_f = _xcc_change_lines(text), _xcc_change_lines(base_text)
     f_add, f_del = sorted(head_f - base_f), sorted(base_f - head_f)
     if f_add or f_del:
         digest = H("S-XC-001", path, "flags", *["+" + x for x in f_add], *["-" + x for x in f_del])
         out.append(XFinding("S-XC-001", path, _msg(
-            "S-XC-001", path, "new, changed or removed flag setting(s): "
-                              + " ".join(["+" + x for x in f_add] + ["-" + x for x in f_del]), digest), [digest]))
-    # directive lines and the position of checked settings: any change needs approval (change finding)
+            "S-XC-001", path, "new, changed or removed setting(s) that are not on the allow-list (flag settings "
+                              "included): " + " ".join(["+" + x for x in f_add] + ["-" + x for x in f_del]),
+            digest), [digest]))
+    # directive lines and the position of tracked settings: any change needs approval (change finding)
     head_seq, base_seq = _xcc_sequence(text), _xcc_sequence(base_text)
-    added = sorted(set(x for x in head_seq if x.startswith("#")) - set(x for x in base_seq if x.startswith("#")))
-    removed = sorted(set(x for x in base_seq if x.startswith("#")) - set(x for x in head_seq if x.startswith("#")))
-    if head_seq != base_seq and (added or removed or [x for x in head_seq if x.startswith("#")]
-                                 or [x for x in base_seq if x.startswith("#")]):
+    head_dir = set(x for x in head_seq if x.startswith("#"))
+    base_dir = set(x for x in base_seq if x.startswith("#"))
+    added, removed = sorted(head_dir - base_dir), sorted(base_dir - head_dir)
+    if head_seq != base_seq and (added or removed or head_dir or base_dir):
         digest = H("S-XC-003", path, "include", *["+" + x for x in added], *["-" + x for x in removed],
                    "order", *head_seq)
         what = " ".join(["+" + x for x in added] + ["-" + x for x in removed]) or "(order or position changed)"
@@ -1063,8 +1338,10 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None) -> list[
     else:
         # Same lines, other order or count (swap, duplicate): the last assignment wins, so it is a change. Lines
         # that exist on one side only have their own findings above and are left out of this comparison.
+        # Linear: each side is turned into a set once.
         hv, bv = _xcc_value_lines(text), _xcc_value_lines(base_text)
-        hv, bv = [x for x in hv if x in set(bv)], [x for x in bv if x in set(hv)]
+        hs, bs = set(hv), set(bv)
+        hv, bv = [x for x in hv if x in bs], [x for x in bv if x in hs]
         if hv != bv:
             digest = H("S-XC-003", path, "order", *hv)
             out.append(XFinding("S-XC-003", path, _msg(
@@ -1419,19 +1696,20 @@ def scan(files: dict[str, bytes | None], base_files: dict[str, bytes | None],
     """files: head content per path (None = unreadable, fail closed). base_files: content at the base.
     all_paths: every tracked path (for the case-collision check); gitlinks: submodule paths."""
     out: list[XFinding] = path_findings(all_paths, gitlinks) + deleted_findings(deleted)
+    blocked = macho_dir_present(list(all_paths) + list(files))  # a directory named like a Mach-O token
     for path in sorted(files):
         raw = files[path]
         low = path.rsplit("/", 1)[-1].lower()
         if raw is None:
             out.append(XFinding("S-XC-000", path, f"{path}: content unreadable (fail closed)"))
         elif low.endswith(".pbxproj"):
-            out += scan_pbxproj(path, raw, base_files.get(path))
+            out += scan_pbxproj(path, raw, base_files.get(path), blocked)
         elif low.endswith(".xcscheme"):
             out += scan_scheme(path, raw, base_files.get(path))
         elif low.endswith(".entitlements"):
             out += scan_entitlements(path, raw, base_files.get(path))
         elif low.endswith(".xcconfig"):
-            out += scan_xcconfig(path, raw, base_files.get(path))
+            out += scan_xcconfig(path, raw, base_files.get(path), blocked)
         elif low.endswith(".xctestplan") or low in XCODE_NAMES or low.startswith("package@swift-"):
             out += scan_content_change(path, raw, base_files.get(path))
     return out

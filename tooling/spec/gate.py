@@ -216,6 +216,32 @@ _STATUS_TAILS = frozenset({
 _STATUS_NEG = (r"(?i)\b(?:not|no|pending|awaiting|proposed|draft|expired|expires|deprecated|on hold|suspended)\b|\?")
 
 
+# Round 6: the parenthesised note is an allow-list too. These are the note forms the three decision logs use today;
+# any other note (even a harmless-looking one) leaves the row not accepted until the owner adds the form here.
+_STATUS_NOTES = frozenset({
+    "team", "team, technical", "working assumption", "verified", "same", "partial", "bootstrap", "architecture",
+    "Arul, team-level design", "human mandate, 2026-12-06 session prompt",
+    "team; stricter wording of an owner-accepted condition",
+    "scoped-review behaviour to be verified on first PRs",
+    'owner: "choose the best recommended path"',
+})
+_STATUS_NOTE_DATED = re.compile(r"owner, (\d{4})-(\d{2})-(\d{2})\Z")
+
+
+def _status_note_ok(note: str) -> bool:
+    """True for a note form the logs use: one of _STATUS_NOTES, or "owner, YYYY-MM-DD" (a real date)."""
+    if note in _STATUS_NOTES:
+        return True
+    m = _STATUS_NOTE_DATED.match(note)
+    if not m:
+        return False
+    try:
+        dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return False
+    return True
+
+
 def _status_accepted(cell: str) -> bool:
     """True when the Status cell is ACCEPTED in one of the closed forms the log uses: an optional ASCII note
     without negative or withdrawing words, then a tail from _STATUS_TAILS (exact). Non-ASCII look-alikes void it."""
@@ -225,7 +251,10 @@ def _status_accepted(cell: str) -> bool:
     m = _STATUS_RE.match(c)
     if not m:
         return False
-    note = m.group("note") or ""
+    note = m.group("note")
+    if note is not None and not _status_note_ok(note):
+        return False
+    note = note or ""
     raw_tail = m.group("tail") or ""
     tail = raw_tail.strip()
     if tail and tail[0] not in ";:" and not raw_tail[0].isspace():
