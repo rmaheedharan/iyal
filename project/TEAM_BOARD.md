@@ -140,7 +140,7 @@ The seven named teammates ran as background agents in this cloud session (Arul l
 | M0-24 | AC priority proposal (BASELINE-001 shrink) + N-1 product view | Kaviya | REVIEW (owner) | `m0/readiness-audit` | AC-PRI-001, N1-SAVE |
 | M0-25 | N-1 UX view | Nila | REVIEW (owner) | `m0/readiness-audit` | N1-SAVE |
 | ENV-003 | Setup script fixed: `apt-get update` before installing Swift build packages | Arul | DONE (saved; unproven until a fresh session) | — | apt failed with "Unable to locate package" |
-| GATE-OD-001 | Xcode project checks (pbxproj, xcconfig, scheme, entitlements); XC-ALLOW-001 allow-list | Karthik (code), Iniya (tests) | REVIEW round 12 (rounds 4–11 fixed; round 11 Iniya ACCEPT) | `m0/gate-od-001` 03d385d | 825 tests OK; reviews `implementation/audit/M0-09-GATE-OD-001-R*-REVIEW-*.md`; real project 17 approvable findings, 0 vs itself |
+| GATE-OD-001 | Xcode project checks (pbxproj, xcconfig, scheme, entitlements); XC-ALLOW-001 allow-list | Karthik (code), Iniya (tests) | DONE — merged into `m0/quality-gate` (round 12 approved by Vignesh, Yazhini, Iniya; test fix 3e23cae accepted by Iniya) | `m0/quality-gate` a6f7e21 (merges fee38d6, da0c5bd) | 825 tests OK; gate ALLOW_LOCAL_DEFERRED, known gaps 24; reviews `implementation/audit/M0-09-GATE-OD-001-R*-*.md`; later-round scope in `GATE-OD-001-XCODE-CHECK.md`; N12-1 / Yazhini N1–N3 non-blocking |
 | DR-K8 | Parser decision | Karthik | DONE — ACCEPTED (DR-K8-PARSER-003) with M1 conditions 1–5 | `spike/md-01` dd3efc3 | CI 47842153730 green; `Spikes/SPK-MD/PARSER-AUDIT.md` |
 
 **Waiting on the owner:** AC-PRI-001, N1-SAVE, CODEOWNERS-001 (incl. fixtures narrowing), GATE-OD-001 (pbxproj), ADR-007 status after Vignesh's review, hardened runtime (D-06/D-07b).
