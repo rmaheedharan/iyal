@@ -32,20 +32,20 @@ All answered with the question-with-choices method (DEC-METHOD-001); all chose t
 
 **Rule for every session:** ask owner-reserved decisions as a question with choices, recommended choice first (DEC-METHOD-001).
 
-## Session 4 status (2026-12-06, in progress — update at close)
+## Session 4 status (2026-12-07 → 2026-12-08, in progress — update at close)
 
-Owner rules added: AUTO-RUN-001 (team keeps working; ask owner only with a question with choices), NEW-SESSION-001 (if a new session is needed, Arul gives the exact prompt). Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001. Team decision: M0-17-Q1B.
+Owner rules: AUTO-RUN-001, NEW-SESSION-001. Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001, C18-QUIT-001/002/003, DR-K8-PARSER-001/002/003 (parser ACCEPTED with M1 conditions), PKG-APPR-001, CODEOWNERS-002/003/004, PARSER-MEM-001/002, M0-10-P1 (done), XC-ALLOW-001 (allow-list of Xcode setting names). Team: M0-17-Q1B, ADR7-C5-ORACLE.
 
 Branches:
-- `m0/quality-gate` 0da082f: + decisions.toml entries, Kaviya's AC-PRI-001 priorities and REQGAP-003/004 links (baseline 134 → 29), Iniya's m0/gate-tests-2 (S-WF-016 placement, DECISION_LOG row rule, Swift known-issue tests). Gate commit: ALLOW_LOCAL_DEFERRED, known gaps 29.
-- `m0/gate-od-001` 1ce10c6 + UNCOMMITTED Task D (GATE-APPR-001) and Task E (GOV prefix, GATE-LINK-001) in /home/user/iyal-karthik-gate. Reviews of 1ce10c6: Vignesh and Yazhini CHANGES REQUIRED (`implementation/audit/M0-09-GATE-OD-001-REVIEW-*.md`). Karthik is fixing; Iniya's 79 ready tests in scratchpad `pending-tests.patch`.
-- `m0/gate-macos-profile` 818c472: gate macOS profile (stage_xcode reads xcresult) — xcresult layout unverified; Aravind testing on `m0/xcode-ci-f`.
-- `m0/xcode-project` e91208b: Xcode project + quality.yml; macos-build-and-test and macos-tsan pass (run 47663783451); g8 fails until M0-10; quality-gate job waits for the macOS profile.
-- `m0/ac-new` (Iniya): 5 new ACs (AC-WORK-016, AC-TERM-016/017/018, AC-PORT-001), baseline 29 → 24.
-- `spike/md-01` 75c81fe: parser audit, C18 answers, ADR7-C5 (Vignesh APPROVED WITH NOTES; Karthik fixing notes).
-- Private notes: `rmaheedharan/iyal-security` `m0/security-notes` ca70414.
+- `m0/quality-gate` 2f02b22: gate ALLOW_LOCAL_DEFERRED, known gaps 24.
+- `m0/gate-od-001` 03d385d (round 12, 825 tests OK, gate ALLOW). Rounds 4–12 reviews in `implementation/audit/M0-09-GATE-OD-001-R*-REVIEW-*.md`; private parts in iyal-security `m0/security-notes`. Round 11: Iniya ACCEPT; Vignesh R11-1 and Yazhini R11-2 fixed in round 12. NEXT: round-12 checks by Iniya, Vignesh, Yazhini; when all three approve, merge `m0/readiness-audit` (decision-log rows) then `m0/gate-od-001` into `m0/quality-gate` (no file overlap), then Karthik adds DR-K8-PARSER-003 to `spec/decisions.toml`.
+- `spike/md-01` dd3efc3: parser spike final; DR-K8-PARSER-003 ACCEPTED; M1 conditions 1–5 in `Spikes/SPK-MD/PARSER-AUDIT.md`.
+- `m0/xcode-ci-f` fe0fec4 / `m0/xcode-project` e91208b: macOS build/test/TSan green.
+- Private notes: `rmaheedharan/iyal-security` `m0/security-notes`.
 
-Next owner questions (when ready): parser choice DR-K8; C18 quit/logout behaviour (Nila + Karthik options); M0-10 ruleset after the gate job passes in CI.
+Gate later-round scope (recorded in `implementation/audit/GATE-OD-001-XCODE-CHECK.md`): scheme fields (BuildableName, BlueprintName, CommandLineArgument, customLLDBInitFile), productReference, configuration names, target kind in the link digest (owner decides when; invalidates link approvals), LF/CR in non-listed settings, leading `_` in names, invisible characters, PRODUCT_NAME set to a reference whose value is an option word. Runner questions are listed there for Aravind's `xcodebuild -dry-run` job on the GitHub-hosted macOS runner.
+
+Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE for framework targets. Both reviewers recommend allowing exactly `@rpath` there only, still S-XC-001 on change.
 
 ## Not finished (next session, in order)
 
