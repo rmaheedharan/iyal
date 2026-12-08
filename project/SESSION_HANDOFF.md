@@ -32,18 +32,20 @@ All answered with the question-with-choices method (DEC-METHOD-001); all chose t
 
 **Rule for every session:** ask owner-reserved decisions as a question with choices, recommended choice first (DEC-METHOD-001).
 
-## Session 4 status (2026-12-07, in progress — update at close)
+## Session 4 status (2026-12-07 → 2026-12-08, in progress — update at close)
 
-Owner rules: AUTO-RUN-001, NEW-SESSION-001. Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001, C18-QUIT-001/002/003, DR-K8-PARSER-001/002 (provisional), PKG-APPR-001, CODEOWNERS-002, CODEOWNERS-003, PARSER-MEM-001/002, M0-10-P1. Team: M0-17-Q1B, ADR7-C5-ORACLE.
+Owner rules: AUTO-RUN-001, NEW-SESSION-001. Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001, C18-QUIT-001/002/003, DR-K8-PARSER-001/002/003 (parser ACCEPTED with M1 conditions), PKG-APPR-001, CODEOWNERS-002/003/004, PARSER-MEM-001/002, M0-10-P1 (done), XC-ALLOW-001 (allow-list of Xcode setting names). Team: M0-17-Q1B, ADR7-C5-ORACLE.
 
 Branches:
 - `m0/quality-gate` 2f02b22: gate ALLOW_LOCAL_DEFERRED, known gaps 24.
-- `m0/gate-od-001` 93ab356 (round 3: Karthik fixes + Iniya tests, 556 tests OK, gate ALLOW). Round-3 reviews: Vignesh and Yazhini CHANGES REQUIRED (`implementation/audit/M0-09-GATE-OD-001-R3-REVIEW-*.md`; private parts in iyal-security 1f06def). NEXT: Karthik round 4 (blocking: flag-setting allowlist, variable rule on hardened-runtime/sandbox keys, manifest top-level bindings, CODEOWNERS-003; minors C, E/2, F, G, 3b). Then both re-review, then merge into `m0/quality-gate`.
-- `spike/md-01` 585b936: all Vignesh/Yazhini parser findings fixed; CI 47750454264 green (macOS + Linux). NEXT: Vignesh final re-review, then owner question: parser PROVISIONAL → ACCEPTED (with Yazhini's M1 conditions 1–5).
-- `m0/xcode-ci-f` fe0fec4 / `m0/xcode-project` e91208b: macOS build/test/TSan green; G-8 fails until the owner finishes M0-10 Part 1.
-- Private notes: `rmaheedharan/iyal-security` `m0/security-notes` 1f06def.
+- `m0/gate-od-001` 03d385d (round 12, 825 tests OK, gate ALLOW). Rounds 4–12 reviews in `implementation/audit/M0-09-GATE-OD-001-R*-REVIEW-*.md`; private parts in iyal-security `m0/security-notes`. Round 11: Iniya ACCEPT; Vignesh R11-1 and Yazhini R11-2 fixed in round 12. NEXT: round-12 checks by Iniya, Vignesh, Yazhini; when all three approve, merge `m0/readiness-audit` (decision-log rows) then `m0/gate-od-001` into `m0/quality-gate` (no file overlap), then Karthik adds DR-K8-PARSER-003 to `spec/decisions.toml`.
+- `spike/md-01` dd3efc3: parser spike final; DR-K8-PARSER-003 ACCEPTED; M1 conditions 1–5 in `Spikes/SPK-MD/PARSER-AUDIT.md`.
+- `m0/xcode-ci-f` fe0fec4 / `m0/xcode-project` e91208b: macOS build/test/TSan green.
+- Private notes: `rmaheedharan/iyal-security` `m0/security-notes`.
 
-Waiting on owner: confirm M0-10 Part 1 is done (ruleset on `main`), then re-run G-8 in CI.
+Gate later-round scope (recorded in `implementation/audit/GATE-OD-001-XCODE-CHECK.md`): scheme fields (BuildableName, BlueprintName, CommandLineArgument, customLLDBInitFile), productReference, configuration names, target kind in the link digest (owner decides when; invalidates link approvals), LF/CR in non-listed settings, leading `_` in names, invisible characters, PRODUCT_NAME set to a reference whose value is an option word. Runner questions are listed there for Aravind's `xcodebuild -dry-run` job on the GitHub-hosted macOS runner.
+
+Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE for framework targets. Both reviewers recommend allowing exactly `@rpath` there only, still S-XC-001 on change.
 
 ## Not finished (next session, in order)
 
