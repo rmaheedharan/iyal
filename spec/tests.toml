@@ -1169,3 +1169,24 @@ cases = [
   "TestSeparatorsInTargetNames.test_the_helper_and_a_plain_name",
   "TestSeparatorsInTargetNames.test_with_a_dash_after_it",
 ]
+
+[[test]]
+test_id = "GATE-NEG-XCODE-013"
+name = "test_neg_xcode_round11.py"
+path = "Tests/Gate/test_neg_xcode_round11.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestNeverEmptyPremise.test_a_product_name_that_could_be_empty_is_S_XC_000_with_a_user",
+  "TestNeverEmptyPremise.test_a_target_name_that_could_be_empty_is_S_XC_000_with_a_user",
+  "TestNeverEmptyPremise.test_alone_and_with_lower_case_or_condition_keys",
+  "TestNeverEmptyPremise.test_names_that_cannot_be_empty_stay_clean",
+  "TestTargetNameEmpty.test_an_empty_or_blank_target_name_is_S_XC_000_on_every_run",
+  "TestTopLevelOnly.test_built_name_through_a_second_setting_is_S_XC_000",
+  "TestTopLevelOnly.test_nested_forms_are_S_XC_000_on_name_settings_in_both_file_types",
+  "TestTopLevelOnly.test_normal_values_stay_clean",
+  "TestTopLevelOnly.test_target_name_built_from_product_name_is_S_XC_000",
+  "TestTopLevelOnly.test_the_helper",
+]

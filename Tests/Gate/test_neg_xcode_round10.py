@@ -45,6 +45,9 @@ class TestLeadingReference(unittest.TestCase):
     def test_a_leading_never_empty_reference_stays_clean(self):
         for key in NAMES:
             for val in self.CLEAN:
+                # Round 11: a TARGET_NAME value built from references can be empty, so it is S-XC-000 (round 11 tests)
+                if key == "TARGET_NAME" and ("$(" in val or "${" in val) and val != "$(PRODUCT_NAME).app":
+                    continue
                 with self.subTest(key=key, value=val):
                     p, q = both_codes(key, val)
                     self.assertNotIn("S-XC-000", p, text_of(pbx_codes(app((key, f'"{val}"')))[1]))

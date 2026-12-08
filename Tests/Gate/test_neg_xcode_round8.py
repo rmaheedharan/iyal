@@ -78,7 +78,8 @@ class TestTargetNames(TargetCase):
 
     def test_a_name_that_misses_the_shape_is_S_XC_001_when_new_or_changed_only(self):
         # Round 9 (Vignesh R8-1): was "even when unchanged"; that blocked every commit after the approval.
-        for odd in ('""', '".x"', '"a;b"'):
+        # Round 11: the empty name '""' moved out of this loop; it is S-XC-000 now (test_neg_xcode_round11)
+        for odd in ('".x"', '"a;b"'):
             head = renamed(self.plain(), odd)
             with self.subTest(name=odd):
                 c, found = pbx_codes(head, self.plain())  # changed

@@ -617,10 +617,35 @@ _REF_WHOLE = re.compile(r"\$\([^$(){}]*\)|\$\{[^$(){}]*\}")
 _REF_NEVER_EMPTY = re.compile(r"\$\((?:PRODUCT_NAME|TARGET_NAME)\)|\$\{(?:PRODUCT_NAME|TARGET_NAME)\}")
 
 
-def name_value_danger(t: str) -> list[str]:
+def _sub_top_level_never_empty(t: str) -> str:
+    """Round 11: replace, once, each literal `$(PRODUCT_NAME)`, `${PRODUCT_NAME}`, `$(TARGET_NAME)`, `${TARGET_NAME}`
+    that stands at the top level of the text (not inside another reference) by a letter. Nothing else is replaced."""
+    out, depth, i = [], 0, 0
+    while i < len(t):
+        if depth == 0:
+            m = _REF_NEVER_EMPTY.match(t, i)
+            if m:
+                out.append("X")
+                i = m.end()
+                continue
+        if t.startswith(("$(", "${"), i):
+            depth += 1
+            out.append(t[i:i + 2])
+            i += 2
+            continue
+        if depth and t[i] in ")}":
+            depth -= 1
+        out.append(t[i])
+        i += 1
+    return "".join(out)
+
+
+def name_value_danger(t: str, key: str = "") -> list[str]:
     """Round 9: why the value of a NAME_SETTINGS setting could be an option, a path or a response file. Each
     variable reference is first replaced by a plain letter (the references themselves are judged by the other
-    rules). Same rule as target_name_danger, except that a reference is not a danger of its own."""
+    rules). Same rule as target_name_danger, except that a reference is not a danger of its own.
+    Round 11: for a TARGET_NAME value no reference is treated as never empty (PRODUCT_NAME defaults to
+    $(TARGET_NAME), so a TARGET_NAME built from it can be empty)."""
     original = t
     for _ in range(MAX_REF_DEPTH + 2):
         u = _REF_WHOLE.sub("X", t)
@@ -630,12 +655,12 @@ def name_value_danger(t: str) -> list[str]:
     why = target_name_danger(t)
     out = [why] if why else []
     # Round 10: the form where each reference expands to nothing. Only the leading rule applies (a word that starts
-    # with '-' or '@'; not '..'). PRODUCT_NAME and TARGET_NAME are never empty (checked on their own), so they count
-    # as a letter.
-    u = original
+    # with '-' or '@'; not '..'). Round 11: only a top-level literal PRODUCT_NAME / TARGET_NAME reference counts as
+    # a letter (never empty: a setting that could make them empty is S-XC-000, see name_setting_empty). It is
+    # replaced once, before the loop; inside the loop references are only removed.
+    u = original if key.upper() == "TARGET_NAME" else _sub_top_level_never_empty(original)
     for _ in range(MAX_REF_DEPTH + 2):
-        v = _REF_NEVER_EMPTY.sub("X", u)
-        v = _REF_WHOLE.sub("", v)
+        v = _REF_WHOLE.sub("", u)
         if v == u:
             break
         u = v
@@ -644,6 +669,29 @@ def name_value_danger(t: str) -> list[str]:
             out.append("has a word that starts with '-' or '@' when a variable reference expands to nothing")
             break
     return out
+
+
+_OK_INHERITED = re.compile(r"\$\(inherited\)|\$\{inherited\}")
+
+
+def name_setting_empty(key: str, t: str) -> str | None:
+    """Round 11 (S-XC-000): a PRODUCT_NAME or TARGET_NAME build setting whose value could be empty: empty, white
+    space only, or only references other than `$(inherited)` (and, for PRODUCT_NAME, exactly `$(TARGET_NAME)` /
+    `${TARGET_NAME}`). The never-empty rule of name_value_danger relies on this."""
+    up = key.upper()
+    if up not in ("PRODUCT_NAME", "TARGET_NAME"):
+        return None
+    w = _OK_INHERITED.sub("X", t)
+    if up == "PRODUCT_NAME":
+        w = re.sub(r"\$\(TARGET_NAME\)|\$\{TARGET_NAME\}", "X", w)
+    for _ in range(MAX_REF_DEPTH + 2):
+        v = _REF_WHOLE.sub("", w)
+        if v == w:
+            break
+        w = v
+    if not w.strip():
+        return f"the value of {key} could be empty (empty, blank or only variable references)"
+    return None
 
 
 def target_name_ok(s) -> bool:
@@ -711,8 +759,11 @@ def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]
         if has_odd_char(t):
             out.append("holds a NUL, another control character or a line or paragraph separator")
         if up in NAME_SETTINGS:
-            for why in name_value_danger(t):
+            for why in name_value_danger(t, up):
                 out.append(f"the value {why}")
+        why_empty = name_setting_empty(base_key, t)
+        if why_empty:
+            out.append(why_empty)
         stripped, ops, _bodies, problems = parse_refs(t)
         for op in sorted(set(ops)):
             out.append(f"uses the variable operator form $({op[:40]}) (it can produce any text)")
@@ -1453,6 +1504,8 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
         miss = []
         for k, v in sorted(names.items()):
             why = target_name_danger(v)
+            if not why and isinstance(v, str) and not v.strip():
+                why = "is empty or blank"  # round 11: PRODUCT_NAME and TARGET_NAME are never empty
             if why:
                 out.append(XFinding("S-XC-000", path, f"{path}: target {oid} {k} {why} (fail closed)"))
             elif not target_name_ok(v):

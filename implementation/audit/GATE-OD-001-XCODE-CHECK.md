@@ -531,8 +531,9 @@ Round 9 was accepted by Iniya (792 OK), Vignesh and Yazhini. Only the pre-merge 
 1. **Leading reference in a name setting (R9-1, both reviewers).** `name_value_danger` also checks the form where each
    variable reference expands to nothing. Only the leading rule applies to that form: a word that starts with `-` or
    `@` is S-XC-000 (the `..` rule is not applied, so `$(PRODUCT_NAME).$(X).app` stays clean). `$(PRODUCT_NAME)` and
-   `$(TARGET_NAME)` (also with braces) are never empty and are checked on their own, so in this form they count as a
-   letter and `$(PRODUCT_NAME)-helper` stays clean. Any other leading reference (`$(X)-Xfoo`, `$(A)$(B)-Xfoo`,
+   `$(TARGET_NAME)` (also with braces) were assumed never empty, so in this form they counted as a
+   letter and `$(PRODUCT_NAME)-helper` stays clean. **Correction (Round 11): that premise was not true** (nothing
+   checked that PRODUCT_NAME and TARGET_NAME cannot be empty, and nested forms matched too); see Round 11. Any other leading reference (`$(X)-Xfoo`, `$(A)$(B)-Xfoo`,
    `X $(A)-Xfoo`) is S-XC-000 in both file types for all 8 name settings.
 2. **Separators in target names (Vignesh R9-2, Yazhini R9-4b).** `target_name_danger` uses `has_odd_char` (Cc, Zl and Zp,
    as the value rule does). U+2028 and U+2029 in a target `name` or `productName` are S-XC-000 on every run, not a
@@ -555,6 +556,38 @@ is 21 (GATE-NEG-XCODE-012, `Tests/Gate/test_neg_xcode_round10.py`).
 - Does a configuration object `name` ever become `$(CONFIGURATION)` as a whole command-line argument? In the specs it
   only appears as a path part (`$(BUILD_DIR)/$(CONFIGURATION)`); if it can be a whole argument, the configuration-name
   item above becomes pre-merge for the next milestone.
+
+## Round 11 rules (re-review of 7079bce)
+
+Vignesh and Yazhini both found R10-1: the "never empty" allowance could be bypassed.
+
+1. **Only a top-level literal reference is never empty.** In `name_value_danger`, only `$(PRODUCT_NAME)`,
+   `${PRODUCT_NAME}`, `$(TARGET_NAME)` and `${TARGET_NAME}` in the original text, outside any other reference, exact
+   case, no operator, no spaces, count as a letter. They are replaced once, before the reference-removal loop; inside
+   the loop references are only removed. So `$(PRODUCT_NAME$(A))-Xfoo`, `$(PRODUCT_$(Y)NAME)-Xfoo`,
+   `$(PRODUCT_NAME:lower)-Xfoo` and `$($(PRODUCT_NAME))-Xfoo` are S-XC-000. For a TARGET_NAME value nothing counts as
+   never empty (PRODUCT_NAME defaults to `$(TARGET_NAME)`, so a TARGET_NAME built from it can be empty).
+2. **The premise is now checked.** A PRODUCT_NAME or TARGET_NAME build setting (project file or xcconfig, any
+   condition key, lower-case keys too) whose value could be empty is S-XC-000. Could be empty: empty, white space
+   only, or only references other than `$(inherited)` (and, for PRODUCT_NAME, exactly `$(TARGET_NAME)` /
+   `${TARGET_NAME}`). An empty or blank target `name` or `productName` is S-XC-000 on every run.
+3. Normal values stay clean: `$(PRODUCT_NAME)-helper`, `$(PRODUCT_NAME).app`, `lib$(PRODUCT_NAME).dylib`,
+   `$(PRODUCT_NAME)$(EXECUTABLE_SUFFIX)`, `PRODUCT_NAME = $(TARGET_NAME)`. The real-project fixture is unchanged
+   (17 findings against an empty base, 0 against itself).
+
+**Changed old expectations (2, both follow from the new rules).**
+- `test_neg_xcode_round8` `test_a_name_that_misses_the_shape_is_S_XC_001_when_new_or_changed_only`: the empty name
+  `""` was removed from its loop (an empty target name is now S-XC-000; covered in round 11 tests).
+- `test_neg_xcode_round10` `test_a_leading_never_empty_reference_stays_clean`: for the key TARGET_NAME the values built
+  from references (`$(PRODUCT_NAME)-helper`, `${TARGET_NAME}-helper`, `$(A)$(B)`) are no longer expected clean; a
+  TARGET_NAME built from references can be empty (R10-1). All other keys are unchanged.
+
+`test_meta`: 22 catalogued gate test files (GATE-NEG-XCODE-013,
+`Tests/Gate/test_neg_xcode_round11.py`).
+
+**Recorded for a later round (not done now).**
+- Vignesh (pre-existing, from the general design): `PRODUCT_NAME = $(Y)` with Y an option word, used by another name
+  setting, is only S-XC-001. Not changed in round 11.
 
 ## Limits and notes
 
