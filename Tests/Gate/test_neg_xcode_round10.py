@@ -46,7 +46,7 @@ class TestLeadingReference(unittest.TestCase):
         for key in NAMES:
             for val in self.CLEAN:
                 # Round 11: a TARGET_NAME value built from references can be empty, so it is S-XC-000 (round 11 tests)
-                if key == "TARGET_NAME" and ("$(" in val or "${" in val) and val != "$(PRODUCT_NAME).app":
+                if key == "TARGET_NAME" and val in ("$(PRODUCT_NAME)-helper", "${TARGET_NAME}-helper", "$(A)$(B)"):
                     continue
                 with self.subTest(key=key, value=val):
                     p, q = both_codes(key, val)

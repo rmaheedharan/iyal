@@ -1190,3 +1190,25 @@ cases = [
   "TestTopLevelOnly.test_target_name_built_from_product_name_is_S_XC_000",
   "TestTopLevelOnly.test_the_helper",
 ]
+
+[[test]]
+test_id = "GATE-NEG-XCODE-014"
+name = "test_neg_xcode_round12.py"
+path = "Tests/Gate/test_neg_xcode_round12.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestListNameValues.test_every_list_for_a_name_setting_is_S_XC_000",
+  "TestListNameValues.test_the_reviewer_strings",
+  "TestListNameValues.test_normal_string_names_stay_clean",
+  "TestListNameValues.test_a_list_for_other_settings_is_not_newly_blocked",
+  "TestTrailingSemicolon.test_the_reviewer_strings_are_S_XC_000",
+  "TestTrailingSemicolon.test_target_name",
+  "TestTrailingSemicolon.test_the_trailing_semicolon_is_removed_before_the_value_checks",
+  "TestTrailingSemicolon.test_only_one_semicolon_is_removed",
+  "TestTrailingSemicolon.test_normal_values_stay_clean",
+  "TestTrailingSemicolon.test_the_comment_is_removed_before_the_semicolon",
+  "TestTrailingSemicolon.test_approval_digests_do_not_change",
+]

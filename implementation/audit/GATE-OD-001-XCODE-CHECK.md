@@ -589,6 +589,42 @@ Vignesh and Yazhini both found R10-1: the "never empty" allowance could be bypas
 - Vignesh (pre-existing, from the general design): `PRODUCT_NAME = $(Y)` with Y an option word, used by another name
   setting, is only S-XC-001. Not changed in round 11.
 
+## Round 12 rules (re-review of bb5bb60)
+
+Vignesh found R11-1 and Yazhini confirmed it and found R11-2.
+
+1. **R11-1: a list for PRODUCT_NAME or TARGET_NAME is S-XC-000.** In a project file, any list value (including the
+   empty list `()`) for these two settings (any condition key, lower-case keys too) fails closed. Xcode templates
+   never use a list there, and an empty list expands to an empty string, which skipped the empty-value rule.
+2. **R11-2: one trailing `;` is removed in xcconfig.** Like Xcode's xcconfig parser (swift-build
+   `MacroConfigFileParser.swift`, `parseNonListAssignmentRHS`, "Trim any trailing semicolon"), exactly one trailing
+   `;` and the white space before it are removed from each setting value BEFORE all value checks (shapes,
+   empty-value, danger, entitlements path). A second `;` stays part of the value (`PRODUCT_NAME = ;;` is not
+   empty). The comment is cut first, then the `;`, as in Xcode (`PRODUCT_NAME = <TAB>; // c` is empty).
+3. **Approval digests are stable.** The digest of a watched xcconfig setting still uses the original value text
+   (with its `;`), so no existing approval changes. The state-code test looks at both the original and the trimmed
+   value. A value that ended in `;` and was judged on the original text before can now be judged differently
+   (for example `EXECUTABLE_NAME = -Xfoo;` and `CODE_SIGN_ENTITLEMENTS = x.entitlements;` are now read like Xcode
+   reads them).
+4. Normal values stay clean. The real-project fixture is unchanged (17 findings against an empty base, 0 against
+   itself).
+
+**Changed old expectations: one, test-only and narrower (Iniya).** `test_neg_xcode_round10`
+`test_a_leading_never_empty_reference_stays_clean`: the TARGET_NAME skip was every value with a reference; it now skips
+only the values that can be empty (`$(PRODUCT_NAME)-helper`, `${TARGET_NAME}-helper`, `$(A)$(B)`). So
+`$(PRODUCT_NAME).$(X).app` and `$(A)x-y` are checked as clean for TARGET_NAME again (no S-XC-000 in either file type).
+No other old expectation changed.
+
+`test_meta`: 23 catalogued gate test files (GATE-NEG-XCODE-014, `Tests/Gate/test_neg_xcode_round12.py`).
+
+**Runner question (macOS).** Confirm on a Mac that Xcode removes exactly one trailing `;` (and the white space
+before it) from an xcconfig value, and not a second one, for example with `xcodebuild -showBuildSettings` on a
+test project with `PRODUCT_NAME = Demo;;` and `PRODUCT_NAME = Demo ;`.
+
+**Recorded for a later round (not done now).**
+- Yazhini hardening note: invisible non-blank characters (for example U+200B) as a name value are not treated as
+  empty. Not exploitable (not white space to Xcode); possible hardening is to fail closed on them.
+
 ## Limits and notes
 
 - Settings are read from the project file and from `.xcconfig` files separately. An xcconfig cannot be

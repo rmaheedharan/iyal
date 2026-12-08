@@ -749,6 +749,9 @@ def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]
     allow_macho, apos_ok = up in MACHO_SETTINGS, up in APOS_NAMES
     out: list[str] = []
     prev_opt = False
+    if isinstance(v, list) and up in ("PRODUCT_NAME", "TARGET_NAME"):
+        # Round 12 (R11-1): Xcode templates never use a list here, and an empty list expands to an empty string.
+        out.append(f"the value of {base_key} is a list (even an empty list expands to nothing; fail closed)")
     for part in parts:
         t = _unquote(part.strip())
         if var_rule:
@@ -1858,14 +1861,17 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_bl
         if no_set_problem(key):
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {no_set_problem(key)}"))
             continue
-        why = checked_problems(key, val, macho_blocked)  # every setting
+        # Round 12 (R11-2): like Xcode's xcconfig parser, remove exactly one trailing ';' and the white space before it
+        # before every value check. The digest below keeps the original text, so old approvals stay valid.
+        tval = val[:-1].rstrip() if val.endswith(";") else val
+        why = checked_problems(key, tval, macho_blocked)  # every setting
         if why:
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {'; '.join(why)} (fail closed)"))
             continue
-        if key.upper() == ENT_FILE_KEY and ent_path_problem(val.strip('"')):
-            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {ENT_FILE_KEY} {ent_path_problem(val.strip(chr(34)))}"))
+        if key.upper() == ENT_FILE_KEY and ent_path_problem(tval.strip('"')):
+            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {ENT_FILE_KEY} {ent_path_problem(tval.strip(chr(34)))}"))
             continue
-        code = _xcc_state_code(key, val)
+        code = _xcc_state_code(key, val) or _xcc_state_code(key, tval)
         if not code:
             continue  # other settings: change findings below
         ln = f"{key}{cond.strip()} = {val};"
