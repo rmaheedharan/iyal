@@ -349,9 +349,11 @@ class TestEscapingAndToml(R4Case):
     def test_control_characters_in_a_value_do_not_reach_the_log(self):
         sb, base = self.project()
         p = self.change(sb, base, CFG, f"CODE_SIGN_IDENTITY = Apple {ESC}[2K{ESC}[1Gok\n")
-        self.assertHas(p, "S-XC-003")
+        # Round 8: a control character anywhere in an xcconfig is S-XC-000 (NUL and the other C0 controls). The log
+        # still must not carry the raw character.
+        self.assertHas(p, "S-XC-000")
         self.assertNotIn(ESC, p.stderr)
-        self.assertIn("\\x1b", p.stderr)
+        self.assertIn("U+001B", p.stderr)
         self.assertNotIn(ESC, "".join(f["message"] for f in p.report["findings"]))
 
     def test_printable_escapes_controls_bidi_and_surrogates(self):

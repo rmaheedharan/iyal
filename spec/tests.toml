@@ -1057,3 +1057,56 @@ owner = "iniya"
 expected_runtime_s = 120
 evidence = "junit"
 timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-010"
+name = "test_neg_xcode_round8.py"
+path = "Tests/Gate/test_neg_xcode_round8.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestHardening.test_a_bare_rpath_in_the_install_name_base_stays_S_XC_000_until_the_owner_decides",
+  "TestHardening.test_a_hidden_dangerous_word_without_an_at_or_a_slash",
+  "TestHardening.test_a_list_misses_the_shape_of_a_single_value_name",
+  "TestHardening.test_a_per_file_setting_with_a_hidden_dangerous_word_is_a_change",
+  "TestHardening.test_an_enum_name_with_a_reference_other_than_inherited_is_S_XC_000",
+  "TestHardening.test_an_unchanged_line_with_a_hidden_dangerous_word_is_still_a_finding",
+  "TestHardening.test_nul_and_other_c0_controls_are_S_XC_000_in_a_project_file",
+  "TestHardening.test_nul_and_other_c0_controls_are_S_XC_000_in_an_xcconfig",
+  "TestHardening.test_the_hidden_word_is_found_only_after_the_references_are_removed",
+  "TestNameReferencesMissTheShape.test_a_bundle_id_part_starts_with_a_letter_or_digit",
+  "TestNameReferencesMissTheShape.test_a_rename_with_a_module_name_line_is_caught_even_when_the_line_was_already_there",
+  "TestNameReferencesMissTheShape.test_adding_the_module_name_line_and_the_rename_together_is_caught",
+  "TestNameReferencesMissTheShape.test_the_bare_forms_in_the_module_name_and_bundle_id_are_S_XC_001_in_both_file_types",
+  "TestNameReferencesMissTheShape.test_the_bundle_id_must_not_start_with_a_reference_a_rename_could_turn_into_an_option",
+  "TestNameReferencesMissTheShape.test_the_normal_template_forms_stay_clean",
+  "TestRealProjectRenames.test_a_module_name_line_next_to_the_product_name_line",
+  "TestRealProjectRenames.test_a_plain_rename_is_a_change_finding_only",
+  "TestRealProjectRenames.test_counts_against_empty_and_against_itself",
+  "TestRealProjectRenames.test_each_hostile_rename_is_S_XC_000_against_the_project_itself",
+  "TestReferenceSyntax.test_a_double_quote_inside_a_reference_is_S_XC_000_in_both_file_types",
+  "TestReferenceSyntax.test_a_long_value_of_closers_and_of_plain_text_is_fast",
+  "TestReferenceSyntax.test_a_reference_with_odd_text_inside_is_S_XC_000_in_both_file_types_in_every_setting",
+  "TestReferenceSyntax.test_deep_nesting_in_a_project_file_is_fast",
+  "TestReferenceSyntax.test_deep_nesting_near_the_size_limit_finishes_in_a_few_seconds",
+  "TestReferenceSyntax.test_nesting_deeper_than_eight_and_more_than_256_references_are_S_XC_000",
+  "TestReferenceSyntax.test_parse_refs_directly",
+  "TestReferenceSyntax.test_plain_references_are_still_fine",
+  "TestTargetNames.test_a_control_character_in_a_name_is_S_XC_000",
+  "TestTargetNames.test_a_hostile_name_is_S_XC_000_even_when_it_did_not_change",
+  "TestTargetNames.test_a_hostile_target_name_is_S_XC_000_and_a_change_finding",
+  "TestTargetNames.test_a_name_that_misses_the_shape_is_S_XC_001_even_when_unchanged",
+  "TestTargetNames.test_a_plain_rename_is_a_change_finding_only",
+  "TestTargetNames.test_an_unchanged_name_gives_no_finding_and_a_new_target_is_reported",
+  "TestTargetNames.test_shape_helpers",
+  "TestTargetNames.test_the_approval_digest_depends_on_the_name",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "junit"
+timeout_s = 600

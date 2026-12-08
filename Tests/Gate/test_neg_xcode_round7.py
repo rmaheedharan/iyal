@@ -148,14 +148,15 @@ class TestValueShapes(unittest.TestCase):
         for name, v in (("PRODUCT_NAME", "$(TARGET_NAME)"), ("PRODUCT_NAME", "$(inherited)"),
                         ("PRODUCT_MODULE_NAME", "$(PRODUCT_NAME:c99extidentifier)"),
                         ("PRODUCT_BUNDLE_IDENTIFIER", "io.example.$(PRODUCT_NAME:rfc1034identifier)"),
-                        ("PRODUCT_BUNDLE_IDENTIFIER", "io.example.$(TARGET_NAME)"),
                         ("INFOPLIST_KEY_CFBundleDisplayName", "$(PRODUCT_NAME)"),
                         ("INFOPLIST_KEY_NSHumanReadableCopyright", "(c) $(PRODUCT_NAME)"),
                         ("SWIFT_OPTIMIZATION_LEVEL", "$(inherited)"), ("SWIFT_VERSION", "$(inherited)")):
             with self.subTest(name=name, value=v):
                 p, q = both_codes(name, v)
                 self.assertEqual((p, q), (set(), set()))
+        # Round 8: the bare target-name form moved here from the clean list above (bundle id).
         for name, v in (("SWIFT_VERSION", "$(TARGET_NAME)"), ("SWIFT_OPTIMIZATION_LEVEL", "$(PRODUCT_NAME)"),
+                        ("PRODUCT_BUNDLE_IDENTIFIER", "io.example.$(TARGET_NAME)"),
                         ("PRODUCT_NAME", "$(DEVELOPER_DIR)"), ("PRODUCT_MODULE_NAME", "$(SRCROOT)"),
                         ("PRODUCT_NAME", "$(FOO)"), ("MARKETING_VERSION", "${inherited}x")):
             with self.subTest(name=name, value=v, kind="not a shape"):
@@ -191,7 +192,8 @@ class TestValueShapes(unittest.TestCase):
         for lst in ('("-Onone", "-I/tmp/x", )', '("-Onone", "-Ounchecked", )'):
             with self.subTest(value=lst):
                 self.assertIn("S-XC-000", pbx_codes(app(("SWIFT_OPTIMIZATION_LEVEL", lst)))[0])
-        self.assertEqual(pbx_codes(app(("SWIFT_VERSION", '("5.0", "6.0", )')))[0], set())  # every element matches
+        # Round 8: a single-value name accepts a string only, so a list misses the shape even when every element fits.
+        self.assertEqual(pbx_codes(app(("SWIFT_VERSION", '("5.0", "6.0", )')))[0], {"S-XC-001"})
         self.assertIn("S-XC-001", pbx_codes(app(("SWIFT_VERSION", '("5.0", "six", )')))[0])
         self.assertIn("S-XC-001", pbx_codes(app(("SWIFT_VERSION", "()")))[0])
 
@@ -633,8 +635,9 @@ class TestRealProjectAndTemplateStayClean(unittest.TestCase):
         files = {p: (fx / n).read_bytes() for p, n in names.items()}
         paths = sorted(files) + ["README.md"]
         empty = xc.scan(files, {}, all_paths=paths)
-        self.assertEqual(len(empty), 14, text_of(empty))
-        self.assertEqual(sorted(x.code for x in empty), ["S-XC-001"] * 4 + ["S-XC-003"] * 8 + ["S-XC-004"] * 2)
+        # Round 8: three more S-XC-001 findings against an empty base (the three new target names, XC-ALLOW-001).
+        self.assertEqual(len(empty), 17, text_of(empty))
+        self.assertEqual(sorted(x.code for x in empty), ["S-XC-001"] * 7 + ["S-XC-003"] * 8 + ["S-XC-004"] * 2)
         self.assertEqual(xc.scan(files, files, all_paths=paths), [])
         names_text = " ".join(x.message for x in empty)
         for shape_name in ("MARKETING_VERSION", "SWIFT_VERSION", "PRODUCT_NAME", "MACOSX_DEPLOYMENT_TARGET",

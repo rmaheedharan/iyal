@@ -159,15 +159,21 @@ ALLOWED_SETTINGS = frozenset(n.upper() for n in (
 # match its shape makes the setting NOT allow-listed (S-XC-001, approvable); if the setting reaches a command line
 # (cmd=True) and the value could be an option or a path (a word starting with - @ ~ / \ , or holding / \ or ..) it is
 # S-XC-000 (fail closed). Variable forms: `$(inherited)` everywhere; for the name-like shapes (names=True) also
-# `$(TARGET_NAME)`, `$(PRODUCT_NAME)`, `$(PRODUCT_NAME:c99extidentifier)`, `$(PRODUCT_NAME:rfc1034identifier)`.
-# Any other variable reference makes the value fail its shape. The shape is checked on the value with one pair of
+# the references listed in the shape's `vars` (round 8: PRODUCT_NAME and TEST_TARGET_NAME `$(TARGET_NAME)`; the module
+# name only `$(PRODUCT_NAME:c99extidentifier)`; the bundle id only `$(PRODUCT_NAME:rfc1034identifier)` and never as
+# the first character; the two Info.plist texts `$(PRODUCT_NAME)` and `$(TARGET_NAME)`). A bare `$(TARGET_NAME)` or
+# `$(PRODUCT_NAME)` takes its text from the target object, so it never stands in a name that reaches a command line;
+# the target `name` and `productName` have their own checks (target_name_*). Any other reference makes the value fail
+# its shape. A single-value name accepts a string only (a list misses the shape); only the identifier list accepts
+# a list. Round 8: an enum name that reaches a command line with any reference other than `$(inherited)` is S-XC-000. The shape is checked on the value with one pair of
 # outer double quotes removed (a list value: every element).
 # ---------------------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Shape:
     kind: str  # "enum" (fixed tokens) | "rx" (full match) | "idlist" (space separated identifiers) | "text"
     arg: object = None
-    names: bool = False  # may use the PRODUCT_NAME / TARGET_NAME variable forms
+    vars: tuple = ()  # reference bodies (besides `inherited`) that stand for a name inside the value
+    start_ok: bool = True  # False: the value must not start with one of the references
     cmd: bool = True  # the value can reach a command line or a path
     apos: bool = False  # text: an apostrophe is plain text (Info.plist display strings)
     desc: str = ""
@@ -178,18 +184,23 @@ _ENUM_WARN = Shape("enum", ("YES", "NO", "YES_ERROR", "YES_AGGRESSIVE"), desc="Y
 _VER = lambda n: Shape("rx", r"\d+(?:\.\d+){0,%d}" % n, desc=f"digits and dots (at most {n + 1} numbers)")
 _ASSET = r"(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]*"
 VALUE_SHAPES: dict[str, Shape] = {
-    "PRODUCT_NAME": Shape("text", names=True, desc="plain text, no / \\ .. $ @ quote, no word starting with -"),
-    "TEST_TARGET_NAME": Shape("text", names=True, desc="plain text, no / \\ .. $ @ quote, no word starting with -"),
-    "PRODUCT_MODULE_NAME": Shape("rx", r"[A-Za-z_][A-Za-z0-9_]*", names=True, desc="identifier [A-Za-z_][A-Za-z0-9_]*"),
-    "PRODUCT_BUNDLE_IDENTIFIER": Shape("rx", r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", names=True,
-                                       desc="reverse-DNS name (letters, digits, hyphen; at least two parts)"),
+    "PRODUCT_NAME": Shape("text", vars=("TARGET_NAME",),
+                          desc="plain text, no / \\ .. $ @ quote, no word starting with -"),
+    "TEST_TARGET_NAME": Shape("text", vars=("TARGET_NAME",),
+                              desc="plain text, no / \\ .. $ @ quote, no word starting with -"),
+    "PRODUCT_MODULE_NAME": Shape("rx", r"[A-Za-z_][A-Za-z0-9_]*", vars=("PRODUCT_NAME:c99extidentifier",),
+                                 desc="identifier [A-Za-z_][A-Za-z0-9_]*"),
+    "PRODUCT_BUNDLE_IDENTIFIER": Shape("rx", r"[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9][A-Za-z0-9-]*)+",
+                                       vars=("PRODUCT_NAME:rfc1034identifier",), start_ok=False,
+                                       desc="reverse-DNS name (parts start with a letter or digit; letters, digits, "
+                                            "hyphen; at least two parts)"),
     "MARKETING_VERSION": _VER(3),
     "CURRENT_PROJECT_VERSION": _VER(3),
     "MACOSX_DEPLOYMENT_TARGET": _VER(2),
     "SWIFT_VERSION": _VER(1),
-    "INFOPLIST_KEY_CFBundleDisplayName": Shape("text", names=True, cmd=False, apos=True,
+    "INFOPLIST_KEY_CFBundleDisplayName": Shape("text", vars=("PRODUCT_NAME", "TARGET_NAME"), cmd=False, apos=True,
                                               desc="plain text; apostrophe allowed"),
-    "INFOPLIST_KEY_NSHumanReadableCopyright": Shape("text", names=True, cmd=False, apos=True,
+    "INFOPLIST_KEY_NSHumanReadableCopyright": Shape("text", vars=("PRODUCT_NAME", "TARGET_NAME"), cmd=False, apos=True,
                                                    desc="plain text; apostrophe allowed"),
     "INFOPLIST_KEY_LSApplicationCategoryType": Shape("rx", r"public\.app-category\.[a-z0-9-]+", cmd=False,
                                                     desc="public.app-category.<name>"),
@@ -223,7 +234,16 @@ APOS_NAMES = frozenset(k for k, v in VALUE_SHAPES.items() if v.kind == "text")
 # Mach-O path tokens (@rpath/...) are allowed only in these settings (everywhere else an @ word is S-XC-000).
 MACHO_SETTINGS = frozenset({"LD_RUNPATH_SEARCH_PATHS", "LD_DYLIB_INSTALL_NAME", "DYLIB_INSTALL_NAME_BASE",
                             "OTHER_LDFLAGS"})
-_NAME_VARS = re.compile(r"\$\((?:PRODUCT_NAME(?::c99extidentifier|:rfc1034identifier)?|TARGET_NAME)\)")
+_VARS_RX: dict = {}
+
+
+def _vars_rx(names: tuple):
+    """Regex for exactly the `$(NAME)` forms of a shape (round 8: no brace form, no other text inside)."""
+    if names not in _VARS_RX:
+        _VARS_RX[names] = re.compile(r"\$\((?:" + "|".join(re.escape(n) for n in names) + r")\)")
+    return _VARS_RX[names]
+
+
 _TEXT_PUNCT = frozenset(".,:!?+-_&()'’©®™#%= ")
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -249,8 +269,12 @@ ALLOWED_VARS = ("inherited", "SRCROOT", "PROJECT_DIR")  # the only variable refe
 _MACHO_OPTS = ("-rpath", "-install_name", "-dylib_install_name")
 _MACHO_TOKEN = re.compile(r"@(?:rpath|executable_path|loader_path)/")
 MACHO_DIRS = ("rpath", "executable_path", "loader_path")
-_VAR_REF = re.compile(r"\$[({]\s*([^)}]*)")
-_REF_INNER = re.compile(r"\$[({]([^$(){}]*)[)}]")  # an innermost reference: no $ ( ) { } inside
+_REF_OPEN = re.compile(r"\$[({]")  # the start of a reference
+_REF_EVENT = re.compile(r"\$[({]|[)}]")  # inside a reference: a nested start or a closer
+_REF_BODY = re.compile(r"[A-Za-z0-9_]+(?::[A-Za-z0-9_]+)?")  # NAME or NAME:op (plain words only), inner refs removed
+MAX_REF_DEPTH = 8  # a value nested deeper than this is S-XC-000
+MAX_REFS = 256  # a value with more references than this is S-XC-000
+MAX_SHAPE_LEN = 1024  # no allow-listed value is longer than this
 NORMAL_OPS = ("PRODUCT_NAME:c99extidentifier", "PRODUCT_NAME:rfc1034identifier")  # the only normal operator forms
 _BARE_VAR = re.compile(r"\$(?![({])([A-Za-z0-9_]*)")  # $NAME, $$ or a lone $
 _QUOTE_CHARS = re.compile(r"[\"'`\\]")
@@ -259,7 +283,9 @@ _QUOTE_NO_APOS = re.compile(r"[\"`\\]")  # Info.plist text names: an apostrophe 
 STATE_KEYS = ("ENABLE_HARDENED_RUNTIME", "ENABLE_APP_SANDBOX")
 # Characters that end a line for some readers but not for others: rejected in pbxproj and xcconfig files
 # (a lone CR, VT, FF, NEL, U+2028, U+2029), so the gate and Apple cannot disagree on where a comment ends.
-_LINE_ODD = re.compile("\r(?!\n)|[\v\f\x85\u2028\u2029]")
+# Round 8: NUL and the other C0 control characters (all but TAB, LF and CR) and DEL are rejected in the same way.
+_LINE_ODD = re.compile("\r(?!\n)|[\v\f\x85\u2028\u2029\x00-\x08\x0e-\x1f\x7f]")
+_VALUE_CTRL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # in a decoded value (an escape can write one)
 PKG_ISAS = ("XCRemoteSwiftPackageReference", "XCLocalSwiftPackageReference", "XCSwiftPackageProductDependency")
 MAX_DEPTH = 200
 
@@ -272,19 +298,22 @@ def flag_words(val: str) -> list[str]:
 def dangerous_flag(val: str) -> bool:
     """True when a word of the value is a compiler/linker option that loads a plugin or picks a tool. Quote
     characters are removed from each word first; only words that start with "-" count (a bundle id that merely
-    contains the text is not a flag)."""
-    for w in flag_words(val):
-        w = _QUOTE_CHARS.sub("", w)
-        if not w.startswith("-"):
-            continue
-        if w.startswith("-B") or any(d in w.lower() for d in FLAG_DANGEROUS):
-            return True
+    contains the text is not a flag). Round 8: also read with every variable reference removed, because a reference
+    that expands to nothing can hide the leading "-" (`$(X)-fuse-ld=lld` is `-fuse-ld=lld`), with no `@` and no
+    slash for any other rule to see."""
+    for text in ((val, parse_refs(val)[0]) if "$" in val else (val,)):
+        for w in flag_words(text):
+            w = _QUOTE_CHARS.sub("", w)
+            if not w.startswith("-"):
+                continue
+            if w.startswith("-B") or any(d in w.lower() for d in FLAG_DANGEROUS):
+                return True
     return False
 
 
 def foreign_vars(val: str) -> list[str]:
     """Variable references in a value other than the allowed ones; a bare $NAME counts."""
-    out = [m.group(1).strip() for m in _VAR_REF.finditer(val) if m.group(1).strip() not in ALLOWED_VARS]
+    out = [b for b in parse_refs(val)[2] if b not in ALLOWED_VARS]
     out += ["$" + m.group(1) for m in _BARE_VAR.finditer(val)]
     return out
 
@@ -371,27 +400,61 @@ def macho_dir_present(paths) -> bool:
     return False
 
 
-def strip_refs(t: str) -> tuple[str, list[str], bool]:
-    """Remove every variable reference as if it expanded to nothing (innermost first, so nested references go too).
-    Returns (text without references, operator forms found, True when a `$(` or `${` is left that cannot be read as
-    a reference). An operator form is a reference whose text holds ":" (`$(X:default=...)`, `$(X:identifier)`,
-    ...); only the two forms `$(PRODUCT_NAME:c99extidentifier)` and `$(PRODUCT_NAME:rfc1034identifier)` are normal.
-    A bare `$NAME`, `$$` or lone `$` is removed too."""
+def parse_refs(t: str) -> tuple[str, list[str], list[str], list[str]]:
+    """Single pass over the text with a stack (round 8; linear, no repeated rewriting). Every variable reference is
+    removed as if it expanded to nothing, nested ones too. Returns (text without references, operator forms found,
+    body of every reference, syntax problems). A reference body (inner references removed) must be `NAME` or
+    `NAME:op` with word characters only, the closer must match the opener, nesting is at most MAX_REF_DEPTH deep and
+    a value holds at most MAX_REFS references; anything else is a syntax problem (S-XC-000 in every setting). An
+    operator form is a body that holds ":"; only `PRODUCT_NAME:c99extidentifier` and `PRODUCT_NAME:rfc1034identifier`
+    are normal. A bare `$NAME`, `$$` or lone `$` is removed from the text too."""
     ops: list[str] = []
-
-    def sub(m):
-        c = m.group(1).strip()
-        if ":" in c and c not in NORMAL_OPS:
-            ops.append(c)
-        return ""
-
+    bodies: list[str] = []
+    problems: list[str] = []
+    if "$" not in t:
+        return t, ops, bodies, problems
+    out: list[str] = []
+    stack: list[list] = []  # [opener, body parts, True once a nested reference was closed inside]
+    pos, count = 0, 0
     while True:
-        n = _REF_INNER.sub(sub, t)
-        if n == t:
+        m = (_REF_EVENT if stack else _REF_OPEN).search(t, pos)
+        if not m:
+            if stack:
+                problems.append("holds a '$(' or '${' that is never closed")
+            else:
+                out.append(t[pos:])
             break
-        t = n
-    odd = "$(" in t or "${" in t
-    return _BARE_VAR.sub("", t).replace("$", ""), ops, odd
+        (stack[-1][1] if stack else out).append(t[pos:m.start()])
+        pos = m.end()
+        tok = m.group(0)
+        if len(tok) == 2:
+            count += 1
+            if count > MAX_REFS:
+                problems.append(f"holds more than {MAX_REFS} variable references")
+                break
+            if len(stack) >= MAX_REF_DEPTH:
+                problems.append(f"nests variable references deeper than {MAX_REF_DEPTH}")
+                break
+            stack.append([tok[1], [], False])
+            continue
+        opener, parts, nested = stack.pop()
+        if stack:
+            stack[-1][2] = True
+        if (opener == "(") != (tok == ")"):
+            problems.append(f"has a variable reference opened with {opener!r} and closed with {tok!r}")
+        body = "".join(parts)
+        bodies.append(body)
+        if ":" in body and (body not in NORMAL_OPS or nested):  # a nested reference may write the operator itself
+            ops.append(body)
+        if not _REF_BODY.fullmatch(body):
+            problems.append(f"holds a variable reference with text that is not a plain name or NAME:op: {body[:40]!r}")
+    return _BARE_VAR.sub("", "".join(out)).replace("$", ""), ops, bodies, problems
+
+
+def strip_refs(t: str) -> tuple[str, list[str], bool]:
+    """(text without references, operator forms found, True when a reference cannot be read); see parse_refs."""
+    stripped, ops, _bodies, problems = parse_refs(t)
+    return stripped, ops, bool(problems)
 
 
 def _token_ok(p: str, allow_macho: bool, blocked: bool) -> bool:
@@ -451,13 +514,19 @@ def _text_ok(s: str, sh: Shape) -> bool:
 
 
 def _shape_str_ok(sh: Shape, s: str) -> bool:
+    if len(s) > MAX_SHAPE_LEN:
+        return False
     if s == "$(inherited)":
         return True
     if sh.kind == "idlist":
         words = s.split(" ")
         return bool(words) and all(w == "$(inherited)" or _IDENT.fullmatch(w) for w in words)
-    if sh.names:
-        s = _NAME_VARS.sub("X", s)
+    if sh.vars:
+        rx = _vars_rx(sh.vars)
+        m = rx.match(s)
+        if m and not sh.start_ok:
+            s = "-" + s[m.end():]  # a reference at the very start could expand to an option: never matches
+        s = rx.sub("X", s)
     if "$" in s:
         return False
     if sh.kind == "enum":
@@ -481,6 +550,8 @@ def shape_ok(base_key: str, v) -> bool:
         return False
     if isinstance(v, str):
         return _shape_str_ok(sh, _unquote(v))
+    if sh.kind != "idlist":
+        return False  # round 8: a single-value name accepts a string only
     if isinstance(v, list) and v and all(isinstance(x, str) for x in v):
         return all(_shape_str_ok(sh, _unquote(x)) for x in v)
     return False
@@ -502,6 +573,38 @@ def allowed_ok(base_key: str, v) -> bool:
     return sdkroot_plain(base_key, v)
 
 
+_TARGET_NAME_QUOTES = re.compile(r"[\"'`]")
+_TARGET_NAME_SHAPE = Shape("text")  # the PRODUCT_NAME text shape: plain text, nothing that can be an option or a path
+
+
+def target_name_danger(s) -> str | None:
+    """Round 8 (S-XC-000): why a target `name` or `productName` could be an option, a path or a response file when
+    it reaches a command line through $(TARGET_NAME) or $(PRODUCT_NAME) (the tools take the text as is). None when
+    the text has none of: a control character, `@`, `/`, `\\`, `..`, a quote, `$`, or a word starting with `-`."""
+    if not isinstance(s, str):
+        return "is not a string"
+    if any(unicodedata.category(c) == "Cc" for c in s):
+        return "holds a control character"
+    if "@" in s:
+        return "holds '@' (a response file could be read)"
+    if "/" in s or "\\" in s:
+        return "holds '/' or a backslash (a path)"
+    if ".." in s:
+        return "holds '..'"
+    if _TARGET_NAME_QUOTES.search(s):
+        return "holds a quote"
+    if "$" in s:
+        return "holds '$' (a variable)"
+    if any(w.startswith("-") for w in s.split()):
+        return "has a word that starts with '-' (an option)"
+    return None
+
+
+def target_name_ok(s) -> bool:
+    """A target name or product name matches the PRODUCT_NAME text shape (and is not absurdly long)."""
+    return isinstance(s, str) and len(s) <= MAX_SHAPE_LEN and _text_ok(s, _TARGET_NAME_SHAPE)
+
+
 def _looks_like_option_or_path(w: str) -> bool:
     return w.startswith(("-", "@", "~", "/", "\\")) or "/" in w or "\\" in w or ".." in w
 
@@ -515,6 +618,13 @@ def shape_danger(base_key: str, v) -> str | None:
     texts = [v] if isinstance(v, str) else list(v) if isinstance(v, list) and all(isinstance(x, str) for x in v) else []
     for t in texts:
         t = _unquote(t.strip())
+        if sh.kind == "enum":
+            extra = sorted({b for b in parse_refs(t)[2] if b != "inherited"})
+            if extra:
+                return (f"the value of {base_key} is a whole command-line argument from a fixed list of words and "
+                        f"holds the variable reference(s) {', '.join(x[:30] for x in extra)}")
+        if sh.vars and not sh.start_ok and _REF_OPEN.match(t):
+            return (f"the value of {base_key} starts with a variable reference that could expand to an option")
         for text in (t, strip_refs(t)[0]):
             for w in text.split():
                 if _looks_like_option_or_path(w):
@@ -551,11 +661,13 @@ def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]
             if fv:
                 out.append("refers to variable(s) " + ", ".join(sorted(set(fv))) +
                            "; only $(inherited), $(SRCROOT) and $(PROJECT_DIR) are allowed")
-        stripped, ops, odd = strip_refs(t)
+        if _VALUE_CTRL.search(t):
+            out.append("holds a NUL or another control character")
+        stripped, ops, _bodies, problems = parse_refs(t)
         for op in sorted(set(ops)):
             out.append(f"uses the variable operator form $({op[:40]}) (it can produce any text)")
-        if odd:
-            out.append("holds a '$(' or '${' that is not a plain variable reference")
+        for pr in dict.fromkeys(problems):
+            out.append(pr)
         if up == "CODE_SIGN_IDENTITY":
             continue
         for w in stripped.split():
@@ -766,8 +878,8 @@ def parse_pbxproj(raw: bytes) -> dict:
         raise ParseError(f"not UTF-8: {exc}") from exc
     m = _LINE_ODD.search(text)
     if m:
-        raise ParseError(f"line-ending character U+{ord(m.group(0)):04X} that readers disagree on "
-                         f"(offset {m.start()}; only LF and CRLF are accepted)")
+        raise ParseError(f"character U+{ord(m.group(0)):04X} that readers disagree on (a line end, NUL or another "
+                         f"control character; offset {m.start()}; only LF, CRLF and TAB are accepted)")
     try:
         root = _Plist(text).parse()
     except RecursionError as exc:
@@ -1048,6 +1160,15 @@ class Model:
                 out[oid] = (f"{_s(o.get('name')) or oid}: {_canon(facts)}", H("S-XC-003", "link", oid, _canon(facts)))
         return out
 
+    def target_names(self) -> dict[str, dict[str, object]]:
+        """Round 8: object id -> {"name": ..., "productName": ...} of every target (an `isa` ending in Target). Only
+        keys that exist are listed. These two texts become $(TARGET_NAME) and $(PRODUCT_NAME) in the tools."""
+        out = {}
+        for oid, o in sorted(self.objs.items()):
+            if _s(o.get("isa")).endswith("Target"):
+                out[oid] = {k: o[k] for k in ("name", "productName") if k in o}
+        return out
+
     def build_records(self) -> dict[str, tuple[str, str]]:
         """Build-time code objects: oid -> (kind, digest). The digest covers the whole object, its id and
         the targets that own it (so copying a script into another target is a change)."""
@@ -1247,6 +1368,26 @@ def scan_pbxproj(path: str, raw: bytes, base_raw: bytes | None, macho_blocked: b
         if oid in base_link and base_link[oid][1] != digest:
             out.append(XFinding("S-XC-003", path, _msg(
                 "S-XC-003", path, f"changed product type or configuration list of {label} (was {base_link[oid][0]})",
+                digest), [digest]))
+    # 0c. round 8: target names reach command lines through $(TARGET_NAME) / $(PRODUCT_NAME). A hostile text is
+    # S-XC-000; a name that misses the PRODUCT_NAME text shape, or a new or changed name, needs approval (S-XC-001).
+    base_names = base_model.target_names() if base_model else {}
+    for oid, names in model.target_names().items():
+        miss = []
+        for k, v in sorted(names.items()):
+            why = target_name_danger(v)
+            if why:
+                out.append(XFinding("S-XC-000", path, f"{path}: target {oid} {k} {why} (fail closed)"))
+            elif not target_name_ok(v):
+                miss.append(k)
+        if names != base_names.get(oid) or miss:
+            lines = [_line(k, _val(names[k])) for k in sorted(names)]
+            was = [_line(k, _val(v)) for k, v in sorted(base_names.get(oid, {}).items())]
+            digest = H("S-XC-001", "target name", oid, *lines)
+            out.append(XFinding("S-XC-001", path, _msg(
+                "S-XC-001", path, f"new or changed target name or product name (object {oid}): {' '.join(lines)}"
+                                  + (f" (was {' '.join(was)})" if was else "")
+                                  + (f"; {', '.join(miss)} does not match the PRODUCT_NAME text shape" if miss else ""),
                 digest), [digest]))
     # 1. build-time code objects: new or changed (per object, including owners)
     base_rec = base_model.build_records() if base_model else {}
@@ -1561,8 +1702,9 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_bl
         return [XFinding("S-XC-000", path, f"{path}: cannot read xcconfig: not UTF-8: {exc}")]
     m0 = _LINE_ODD.search(text)
     if m0:
-        return [XFinding("S-XC-000", path, f"{path}: line-ending character U+{ord(m0.group(0)):04X} that readers "
-                                           "disagree on (only LF and CRLF are accepted)")]
+        return [XFinding("S-XC-000", path, f"{path}: character U+{ord(m0.group(0)):04X} that readers disagree on "
+                                           "(a line end, NUL or another control character; only LF, CRLF and TAB "
+                                           "are accepted)")]
     out = []
     for n, l in enumerate(text.splitlines(), 1):
         part = l.split("//", 1)[0]

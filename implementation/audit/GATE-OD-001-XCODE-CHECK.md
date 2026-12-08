@@ -400,6 +400,86 @@ reference, token, base-configuration and signing gaps. Code: `tooling/spec/xcode
   4. That the `.xcspec` default of every allow-listed name matches its shape (for example `MTL_ENABLE_DEBUG_INFO`,
      `SWIFT_COMPILATION_MODE`, `GCC_C_LANGUAGE_STANDARD` values written by Xcode 26).
 
+## Round 8 rules (re-review of 6141c2e)
+
+Round 7 reviews (Vignesh, Yazhini): CHANGES REQUIRED. Iniya: ACCEPT. A name variable such as `$(TARGET_NAME)` takes its
+text from the target object, which the gate did not check; the reference reader accepted any text inside a reference
+and was slow on deep nesting. Code: `tooling/spec/xcode_checks.py`; tests: `Tests/Gate/test_neg_xcode_round8.py`
+(GATE-NEG-XCODE-010). The exact reviewer strings are in the private notes (DOC-SEC-001); every one of them is a test in
+both file types, with neutral names.
+
+**Test runner.** `python3 -B -m unittest discover -s Tests/Gate` is the canonical runner (stdlib only, no pytest). The
+quality gate and every count in this document come from it. Other runners are not supported.
+
+1. **Target names (R7-1, both reviewers).**
+   - (a) The shapes of names that reach a command line no longer allow a bare `$(TARGET_NAME)` or `$(PRODUCT_NAME)`.
+     `PRODUCT_MODULE_NAME` allows an identifier or `$(PRODUCT_NAME:c99extidentifier)`. `PRODUCT_BUNDLE_IDENTIFIER`
+     allows reverse-DNS parts (each part starts with a letter or digit) where a part may be
+     `$(PRODUCT_NAME:rfc1034identifier)`; the value must not START with that reference (rfc1034identifier turns `_`
+     into `-`, so a product name `_Ifoo` would give the option `-Ifoo`), and a value that starts with it is S-XC-000.
+     `PRODUCT_NAME = $(TARGET_NAME)` (the normal template) and `TEST_TARGET_NAME = $(TARGET_NAME)` stay allowed; the
+     two Info.plist texts allow `$(PRODUCT_NAME)` and `$(TARGET_NAME)` (they do not reach a command line). A bare
+     `$(PRODUCT_NAME)` or `$(TARGET_NAME)` anywhere else misses the shape (S-XC-001; an enum name: S-XC-000, item 4).
+   - (b) Every target `name` and `productName` (every object whose `isa` ends in `Target`) is checked: S-XC-000 for a
+     non-string, a control character, `@`, `/`, `\`, `..`, a quote (`"`, `'`, backquote), `$`, or a word that starts
+     with `-`. (`$` is added to the list in the task: a variable in a target name would be expanded again.) A miss of
+     the PRODUCT_NAME text shape (empty, starts with `.` or a symbol, other punctuation, longer than 1024) is S-XC-001.
+   - A new or changed target name or productName is a CHANGE FINDING (S-XC-001, digest over the object id and both
+     names), not part of the link digest. Why: the link digest (S-XC-003) is about which configuration list and product
+     type a target has, and changing its inputs would invalidate approvals that exist; a rename is a different fact,
+     reviewed as a name, and the new finding also covers a new target. A hostile name is S-XC-000 whether or not it
+     changed (the base can already hold a module name line that reads it).
+   - Effect on the real project: against an empty base 17 findings (7 S-XC-001, 8 S-XC-003, 2 S-XC-004; the three new
+     ones are the three target names), no S-XC-000; against itself 0.
+2. **Reference syntax (R7-2).** One pass with a stack (`parse_refs`). After inner references are removed a body must be
+   `[A-Za-z0-9_]+` or `NAME:op` with a plain word as `op`; the closer must match the opener (`$(`...`)`, `${`...`}`);
+   a normal operator form with a nested reference inside is an operator form (the nested text may write the operator).
+   Anything else is S-XC-000 in every setting and both file types, including spaces, `@`, `/`, quotes, an empty body
+   and an unclosed reference.
+3. **Performance (Yazhini R7-3).** The reader is linear. More than 8 levels of nesting, or more than 256 references in
+   one value, is S-XC-000 and parsing stops there. `foreign_vars` reads the same parse (the old regex was quadratic on
+   an unclosed run). A value longer than 1024 characters misses every shape without being read character by
+   character. Timing test: a 8 MiB xcconfig of nested openers, of closers and of plain text each takes about 1.2 s on
+   the development machine (limit in the test: 15 s); a 120 KB project-file value is also checked.
+4. **Hardening.** Each bundle id part starts with a letter or digit (and the rfc1034identifier `_` to `-` case is
+   tested). A single-value name accepts a string only (a list misses the shape: S-XC-001); only the identifier list
+   (`SWIFT_ACTIVE_COMPILATION_CONDITIONS`) accepts a list. An enum name (optimization level and the other fixed word
+   lists, the YES/NO switches) with any reference other than `$(inherited)` is S-XC-000. NUL, the other C0 controls
+   (all but TAB, LF, CR) and DEL are S-XC-000 in a project file and in an xcconfig (whole file); a decoded value that
+   holds one (an escape like `\U0001`) is S-XC-000 too.
+5. **Hidden word (Iniya minor 1).** `dangerous_flag` now also reads the value with the references removed, so
+   `$(X)-fuse-ld=lld` (no `@`, no slash) is seen as the option it becomes. Tests: unchanged xcconfig lines in a
+   non-listed setting give the every-run S-XC-001 finding, a per-file setting gives the change finding, and each fails
+   if the stripping is taken out (checked by reverting it once). The unit test runner is stated above (Iniya minor 3).
+6. **Owner decision, open: `DYLIB_INSTALL_NAME_BASE = @rpath` (bare).** Stays S-XC-000 (as everywhere) until the owner
+   decides at M1, when a framework target needs it. Both reviewers recommend: allow exactly `@rpath` as the WHOLE value
+   of `DYLIB_INSTALL_NAME_BASE` only (exact case, no other text or reference), still under the token-directory rule,
+   and still S-XC-001 when new or changed (the setting is not allow-listed). No general bare-token rule. `@rpath/`
+   works today. A test holds the current behaviour; changing it needs the owner decision and a gate change first.
+7. **Not changed.** Round 7 limits stay (run-time resolution, a date after today in a decision cell, and so on).
+
+**Changed old expectations (reason for each; no test was weakened or deleted).**
+- `test_neg_xcode_round7.TestValueShapes.test_variable_forms_in_the_name_settings`: `PRODUCT_BUNDLE_IDENTIFIER =
+  io.example.$(TARGET_NAME)` moved from "clean" to "misses the shape (S-XC-001)" (item 1a).
+- `...TestValueShapes.test_list_values_are_checked_element_by_element`: `SWIFT_VERSION = ("5.0", "6.0")` was clean, now
+  S-XC-001 (item 4: single-value names accept a string only).
+- `...TestRealProjectAndTemplateStayClean.test_the_real_project_gives_the_same_findings_and_nothing_for_allowed_lines`:
+  14 findings against an empty base became 17 (+3 S-XC-001 for the three target names, item 1b). Against itself still 0.
+- `test_neg_xcode_round5.TestEscapingAndToml.test_control_characters_in_a_value_do_not_reach_the_log`: an ESC character
+  in an xcconfig value gave S-XC-003 and now gives S-XC-000 (item 4, C0 controls). It still checks that the raw
+  character is not in the log (and now looks for `U+001B` in the message instead of `\x1b`).
+
+- **To confirm on the GitHub-hosted macOS runner (Round 8 additions).**
+  1. Does Swift Build split a list setting into words BEFORE references are read (so that a reference that expands to
+     several words, or to nothing, changes the word boundaries)?
+  2. Does Swift Build reject a module name that is not an identifier before it reaches the swift driver
+     (`-module-name`)? Which tools take `$(PRODUCT_MODULE_NAME)` and `$(PRODUCT_BUNDLE_IDENTIFIER)` on a command line
+     as text (the `EXUtil` and `AppIntentsNLTraining` specs)?
+  3. Does the target name reach `actool` as `--target-name $(TARGET_NAME)` (asset catalog compiler spec), and does
+     `actool` or any other tool read `@file` or an option from it?
+  4. Does `rfc1034identifier` always turn `_` into `-` and never produce an empty part (the bundle id rule rests on
+     it)?
+
 ## Limits and notes
 
 - Settings are read from the project file and from `.xcconfig` files separately. An xcconfig cannot be
