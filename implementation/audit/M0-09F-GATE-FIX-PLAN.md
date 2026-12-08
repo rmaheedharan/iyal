@@ -35,6 +35,12 @@ Existing codes keep their meaning unless listed.
 | V-SKP-003 | Known issue / expected failure / disabled test counted, with no KNOWN_GAP or quarantine entry | SKIPPED, exit 14 | G-6 |
 | V-GATE-008 | A `DEFERRED_TO_CI` result in `pr` mode or when `GITHUB_ACTIONS=true` → **BLOCK** | BLOCK, exit 16 | G-7 |
 | (decision) | Locally (`commit`, other modes) with deferred results: decision `ALLOW_LOCAL_DEFERRED`, `complete: false`, exit 0 | — | G-7 |
+| S-XC-000 | An Xcode file (`*.pbxproj`, `*.xcscheme`, `*.entitlements`) cannot be parsed (fail closed) | exit 11, all modes | GATE-OD-001 |
+| S-XC-001 | New or changed build script (script phase, build rule script, legacy target tool) versus the base | exit 11, all modes | GATE-OD-001 |
+| S-XC-002 | New or changed scheme pre/post `ExecutionAction` versus the base | exit 11, all modes | GATE-OD-001 |
+| S-XC-003 | Hardened runtime off, or not `YES` for an app/tool target configuration | exit 11, all modes | GATE-OD-001, D-06/D-07b-HR |
+| S-XC-004 | Weakened sandbox/runtime entitlement, or changed `CODE_SIGN_ENTITLEMENTS` | exit 11, all modes | GATE-OD-001 |
+| S-WF-016 | Local `uses: ./...` outside `.github/actions/`, unless it is `./.github/workflows/<name>.yml` or `.yaml` (S-WF-016-RW) | exit 11 | S-WF-016-RW |
 | S-PP-002 | `CODEOWNERS` missing, or does not cover every protected glob. BLOCK in `pr` mode; FINDING (non-blocking) in `commit`. | exit 11 in `pr` | G-8, B4 |
 | V-FIX-002 | Fixture entry in `spec/fixtures.toml` without `sha256` | FAIL, exit 10 | G-9 |
 | V-FIX-003 | File under `Tests/Fixtures/**` not listed in `spec/fixtures.toml` | FAIL, exit 10 | G-9 |

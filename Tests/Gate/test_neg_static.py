@@ -681,6 +681,14 @@ class TestWorkflowLocalActionPlacement(GateCase):
         self.assertNoCode(p, "S-WF-016")
 
     # ---- S-WF-016-RW ----
+    def test_reusable_workflow_yml_directly_in_workflows_dir_is_allowed(self):
+        p = self._lint(self._job("./.github/workflows/other.yml"))
+        self.assertNoCode(p, "S-WF-016")
+
+    def test_reusable_workflow_yaml_directly_in_workflows_dir_is_allowed(self):
+        p = self._lint(self._job("./.github/workflows/other.yaml"))
+        self.assertNoCode(p, "S-WF-016")
+
     def test_reusable_workflow_in_subfolder_is_flagged(self):
         self.assertBlock(self._lint(self._job("./.github/workflows/sub/x.yml")), 11, "S-WF-016")
 
@@ -696,6 +704,49 @@ class TestWorkflowLocalActionPlacement(GateCase):
 
     def test_reusable_workflow_outside_workflows_dir_is_flagged(self):
         self.assertBlock(self._lint(self._job("./other/x.yml")), 11, "S-WF-016")
+
+    def test_reusable_workflow_with_a_ref_suffix_is_flagged(self):
+        self.assertBlock(self._lint(self._job("./.github/workflows/x.yml@ref")), 11, "S-WF-016")
+
+    def test_other_reusable_workflow_spellings_are_blocked(self):
+        # Not a "./" reference, so the gate may report S-WF-016 or an unpinned action (S-WF-004); never allow it.
+        for ref in ("sub/x.yml", "../x.yml", "x.txt"):
+            with self.subTest(ref=ref):
+                p = self._lint(self._job(ref))
+                self.assertBlock(p, 11)
+                self.assertTrue({"S-WF-016", "S-WF-004"} & p.codes, p.codes)
+
+    def test_reusable_workflow_with_a_non_workflow_extension_in_the_workflows_dir_is_flagged(self):
+        self.assertBlock(self._lint(self._job("./.github/workflows/x.txt")), 11, "S-WF-016")
+
+
+class TestWorkflowXcodebuildSkipFlags(GateCase):
+    """S-WF-017 (GATE-OD-001): xcodebuild must not skip Swift package plugin or macro validation."""
+
+    def _lint(self, run_step):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, wf(steps=BASE_STEPS + run_step))
+        sb.commit_all()
+        return sb.run(["static"])
+
+    def test_skip_package_plugin_validation_in_a_run_step_is_flagged(self):
+        p = self._lint("      - run: xcodebuild -scheme App -skipPackagePluginValidation build\n")
+        self.assertBlock(p, 11, "S-WF-017")
+
+    def test_skip_macro_validation_in_a_run_step_is_flagged(self):
+        self.assertBlock(self._lint("      - run: xcodebuild -scheme App -skipMacroValidation test\n"), 11, "S-WF-017")
+
+    def test_flag_inside_a_block_scalar_run_step_is_flagged(self):
+        step = "      - run: |\n          set -e\n          xcodebuild -scheme App \\\n            -skipMacroValidation build\n"
+        self.assertBlock(self._lint(step), 11, "S-WF-017")
+
+    def test_flag_only_in_a_comment_line_is_clean(self):
+        p = self._lint("      # do not add -skipPackagePluginValidation or -skipMacroValidation here\n"
+                       "      - run: xcodebuild -scheme App build\n")
+        self.assertNoCode(p, "S-WF-017")
+
+    def test_xcodebuild_without_the_flags_is_clean(self):
+        self.assertNoCode(self._lint("      - run: xcodebuild -scheme App build\n"), "S-WF-017")
 
 
 class TestSecretsGluedToWordCharacters(GateCase):

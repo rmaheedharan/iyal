@@ -104,8 +104,16 @@ class TestG5Catalogue(GateCase):
     def test_zero_tests_allowed_only_with_accepted_bootstrap_decision(self):
         sb = self.sandbox(tests_toml=BOOTSTRAP + "# no tests\n")
         sb.write("spec/decisions.toml", DECISIONS_ACCEPTED)
+        # N5: the log is read at the base, so the base commit also holds the ACCEPTED row.
+        sb.write("project/DECISION_LOG.md", self.LOG_HEAD + "| D-1 | zero tests | ACCEPTED | Human | n/a |\n")
         sb.drop_all_test_files()
         self.assertAllow(sb.run(["unit"]), not_codes=("V-TST-006",))
+
+    def test_zero_tests_bootstrap_with_accepted_toml_but_no_log_at_all_is_blocked(self):
+        sb = self.sandbox(tests_toml=BOOTSTRAP + "# no tests\n")
+        sb.write("spec/decisions.toml", DECISIONS_ACCEPTED)
+        sb.drop_all_test_files()
+        self.assertBlock(sb.run(["unit"]), 14, "V-TST-006")
 
     def test_zero_tests_bootstrap_with_unaccepted_decision_still_blocks(self):
         sb = self.sandbox(tests_toml=BOOTSTRAP + "# no tests\n")

@@ -34,6 +34,8 @@ sys.path.insert(0, str(HERE))
 import catalog  # noqa: E402
 import static_checks  # noqa: E402
 import validate  # noqa: E402
+import xcresult  # noqa: E402
+import xcode_checks  # noqa: E402
 
 SCHEMA_VERSION = "1.0"
 MODES = ("spec", "static", "unit", "acceptance", "impacted", "commit", "pr", "push", "release", "selftest")
@@ -111,6 +113,35 @@ def _tail(text: str, n: int) -> str:
     return _redact(text)[-n:]
 
 
+MAX_NAMED = 40        # most failing test names listed in one evidence line
+MAX_NAMES_CHARS = 1500  # cap for that line, so a huge failure list cannot flood the report
+
+
+def failing_names_evidence(outcomes) -> list[str]:
+    """Evidence line that always names the failing tests (kind "fail"; known issues listed apart), taken
+    from the structured runner, not from the log tail. Redacted. Empty list when nothing failed."""
+    out = []
+    for kinds, label in ((("fail", "error", "unexpected_success"), "failing tests"),
+                         (("known_issue", "expected_failure"), "known-issue tests")):
+        names = sorted({str(n) for n, k in outcomes or [] if k in kinds})
+        if not names:
+            continue
+        shown = names[:MAX_NAMED]
+        line = f"{label} ({len(names)}): " + ", ".join(shown)
+        if len(names) > len(shown):
+            line += f", ... and {len(names) - len(shown)} more"
+        line = _redact(line)
+        if len(line) > MAX_NAMES_CHARS:
+            line = line[:MAX_NAMES_CHARS] + " ...(truncated)"
+        out.append(line)
+    return out
+
+
+def failure_evidence(log: str, outcomes, n: int = 400) -> list[str]:
+    """Names of failing tests first (never cut away by the tail), then the redacted log tail."""
+    return failing_names_evidence(outcomes) + [log[-n:]]
+
+
 NESTED_ENV = "IYAL_GATE_NESTED_TOKEN"
 SCRUB_ENV_PREFIXES = ("GIT_", "IYAL_GATE")  # never leak the hook's git/gate state into sandboxes
 
@@ -139,17 +170,158 @@ def run_bounded(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int
         return None, out or "", err or ""
 
 
-def decision_log_accepted(root: Path) -> set[str] | None:
-    """IDs whose row in project/DECISION_LOG.md says ACCEPTED. None if the log is absent."""
-    log = root / "project" / "DECISION_LOG.md"
-    if not log.is_file():
-        return None
-    out = set()
-    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-        m = re.match(r"^\|\s*([A-Z][A-Z0-9-]*[0-9])\s*\|", line)
-        if m and re.search(r"\|\s*ACCEPTED\b", line):
-            out.add(m.group(1))
-    return out
+def _printable(text: str) -> str:
+    """Text for logs: every non-printable character (controls, bidi marks, lone surrogates) as an escape."""
+    return "".join(ch if ch.isprintable() else (f"\\x{ord(ch):02x}" if ord(ch) < 0x100 else
+                                                 f"\\u{ord(ch):04x}" if ord(ch) < 0x10000 else f"\\U{ord(ch):08x}")
+                   for ch in text)
+
+
+def _toml_quote(text: str) -> str:
+    """A TOML basic string: quote and backslash escaped, control and non-ASCII characters as \\UXXXXXXXX.
+    Raises ValueError for a lone surrogate (no valid TOML form)."""
+    out = []
+    for ch in text:
+        if 0xD800 <= ord(ch) <= 0xDFFF:
+            raise ValueError("lone surrogate in the text; it cannot be written as valid TOML")
+        if ch in '"\\':
+            out.append("\\" + ch)
+        elif ch.isascii() and ch.isprintable():
+            out.append(ch)
+        else:
+            out.append(f"\\U{ord(ch):08X}")
+    return '"' + "".join(out) + '"'
+
+
+_WITHDRAW = r"(?i)\b(?:superseded|supersedes|revoked|rejected|withdrawn|retracted|replaced|cancell?ed|void|obsolete|reverted)\b"
+# Closed rule: ACCEPTED, optionally WITH CONDITIONS, optionally ONE parenthesised note, optionally ", provisional",
+# then a tail that is EXACTLY one of _STATUS_TAILS (round 5: an allow-list of the tails the logs already use; any
+# other text after ACCEPTED voids the acceptance). The em dash is the only non-ASCII character allowed.
+_STATUS_RE = re.compile(r"ACCEPTED(?: WITH CONDITIONS)?(?: \((?P<note>[^()]*)\))?(?:, provisional)?"
+                        r"(?P<tail>.*)\Z", re.S)
+_STATUS_TAILS = frozenset({
+    "",
+    "\u2014 Kaviya's option",
+    "\u2014 audit first",
+    "\u2014 team adds the paths to CODEOWNERS",
+    "\u2014 temporary; list may only shrink; Kaviya proposes priorities for owner approval",
+    "\u2014 reviews say CHANGES REQUIRED before merge to main / M0-10",
+    "\u2014 conditions open",
+    "; minimum OS = working assumption, confirm at SPK-TOOL-01",
+    ": CI uses Xcode 26.6 on macos-26, minimum macOS 26; no Xcode 27-only features until GitHub ships Xcode 27",
+    "as confirmed existing requirement",
+    "\u2014 as confirmed existing requirement",
+})
+# Negative or conditional words in the parenthesised note void an acceptance ("ACCEPTED (not approved)").
+_STATUS_NEG = (r"(?i)\b(?:not|no|pending|awaiting|proposed|draft|expired|expires|deprecated|on hold|suspended)\b|\?")
+
+
+# Round 6: the parenthesised note is an allow-list too. These are the note forms the three decision logs use today;
+# any other note (even a harmless-looking one) leaves the row not accepted until the owner adds the form here.
+_STATUS_NOTES = frozenset({
+    "team", "team, technical", "working assumption", "verified", "same", "partial", "bootstrap", "architecture",
+    "Arul, team-level design", "human mandate, 2026-12-06 session prompt",
+    "team; stricter wording of an owner-accepted condition",
+    "scoped-review behaviour to be verified on first PRs",
+    'owner: "choose the best recommended path"',
+})
+_STATUS_NOTE_DATED = re.compile(r"owner, (\d{4})-(\d{2})-(\d{2})\Z")
+
+
+def _status_note_ok(note: str) -> bool:
+    """True for a note form the logs use: one of _STATUS_NOTES, or "owner, YYYY-MM-DD" (a real date)."""
+    if note in _STATUS_NOTES:
+        return True
+    m = _STATUS_NOTE_DATED.match(note)
+    if not m:
+        return False
+    try:
+        dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return False
+    return True
+
+
+def _status_accepted(cell: str) -> bool:
+    """True when the Status cell is ACCEPTED in one of the closed forms the log uses: an optional ASCII note
+    without negative or withdrawing words, then a tail from _STATUS_TAILS (exact). Non-ASCII look-alikes void it."""
+    c = re.sub(r"[*_`]", "", cell).strip()
+    if not c.replace("\u2014", "").isascii():
+        return False
+    m = _STATUS_RE.match(c)
+    if not m:
+        return False
+    note = m.group("note")
+    if note is not None and not _status_note_ok(note):
+        return False
+    note = note or ""
+    raw_tail = m.group("tail") or ""
+    tail = raw_tail.strip()
+    if tail and tail[0] not in ";:" and not raw_tail[0].isspace():
+        return False  # "ACCEPTEDas confirmed ..."
+    return tail in _STATUS_TAILS and not (_re_search(note) or re.search(_STATUS_NEG, note))
+
+
+def _re_search(t: str | None) -> bool:
+    return bool(t) and re.search(_WITHDRAW, t) is not None
+
+
+def decision_log_accepted(root: Path, text: str | None = None) -> set[str] | None:
+    """IDs whose Status column in project/DECISION_LOG.md says ACCEPTED. None if the log is absent.
+
+    `text` is the log content (the gate passes the file AT THE BASE, so a branch cannot edit its own
+    approval; N5). Without it the working-tree file is read.
+
+    The Status column is found from the header row of each table (a cell named Status) and is forgotten at
+    the end of the table. A row counts only when that cell matches the closed ACCEPTED form
+    (see _status_accepted; "ACCEPTED? no, REJECTED", "ACCEPTED (superseded ...)" and "ACCEPTED - pending ..." do
+    not count: negative or conditional words in the note or the trailing text void it).
+    A later table WITHOUT a Status column that holds a row for the same ID counts as a non-acceptance for that
+    ID (fails closed): the LAST row wins, and a row without a Status cell is never an acceptance.
+    Known limit: an ID must end in a digit, so rows such as D10-RES, D-07b and D-09(a) never match (old behaviour;
+    nothing in spec/decisions.toml refers to them).
+    Rows inside code blocks and HTML comments are ignored. The LAST row for an ID wins (the log records
+    AWAITING first and ACCEPTED later, and a later "superseded" row cancels an acceptance).
+    """
+    if text is None:
+        log = root / "project" / "DECISION_LOG.md"
+        if not log.is_file():
+            return None
+        text = log.read_text(encoding="utf-8", errors="replace")
+    text = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)
+    rows: dict[str, list[bool]] = {}
+    status_col = None
+    prev_low: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if re.match(r"\s*(```|~~~)", line):
+            in_fence = not in_fence
+            status_col, prev_low = None, []
+            continue
+        if in_fence:
+            continue
+        if not line.strip():
+            continue  # a blank line inside a table does not end it (the next heading or text does)
+        if not line.lstrip().startswith("|"):
+            status_col, prev_low = None, []  # the table ended
+            continue
+        if re.fullmatch(r"[-:| ]+", line.strip()):
+            # separator row: the row before it is the header of a NEW table; forget the old Status column
+            status_col = prev_low.index("status") if "status" in prev_low else None
+            continue
+        # a pipe inside a code span (`a|b`) or an escaped pipe (\\|) is not a cell separator
+        flat = re.sub(r"`[^`]*`", lambda m: m.group(0).replace("|", "\x00"), line.strip()).replace("\\|", "\x00")
+        cells = [c.strip() for c in flat.strip("|").split("|")]
+        low = [re.sub(r"[*_` ]", "", c).lower() for c in cells]
+        prev_low = low
+        if low[0] == "id":  # header row (the separator row after it sets the column)
+            continue
+        m = re.match(r"^[*_` ]*([A-Z][A-Z0-9-]*[0-9])[*_` ]*$", cells[0])
+        if m and status_col is not None and status_col < len(cells):
+            rows.setdefault(m.group(1), []).append(_status_accepted(cells[status_col]))
+        elif m:
+            rows.setdefault(m.group(1), []).append(False)
+    return {i for i, v in rows.items() if v and v[-1]}
 
 
 def nested_token_valid() -> bool:
@@ -229,6 +401,10 @@ def detect_environment() -> dict:
     elif system == "Darwin":
         profile = "macos-local"
     else:
+        profile = "linux-portable"
+    if os.environ.get("IYAL_GATE_FORCE_PROFILE") == "linux-portable":
+        # Only the stricter profile can be forced (deferred work is never a pass). Lets the gate
+        # self-tests behave the same on every OS. Any other value is ignored.
         profile = "linux-portable"
 
     def ver(cmd: list[str]) -> str | None:
@@ -411,7 +587,10 @@ class Run:
             return
         base = catalog.load_catalog_at_ref(self.repo, base_ref, self.git) if base_ref else None
         self.accepted = self._accepted_decisions(cat, base, base_ref)
-        res = validate.validate(self.root, cat, base)
+        res = validate.validate(self.root, cat, base, accepted=self.accepted)
+        if getattr(res, "approvers_introduced", False):
+            self.result("approvers-introduced", "spec", "PASS",
+                        evidence=["spec/approvers.toml is new versus the base: protected path, human review required"])
         self.counts.update(res.counts)
         self.coverage = res.coverage
         failing = self._apply_baseline(cat, res.findings, base_ref)
@@ -454,7 +633,15 @@ class Run:
                 self.result("decisions-introduced", "spec", "PASS",
                             evidence=[f"spec/decisions.toml is new versus {base_ref}: protected path, "
                                       "human review required"])
-        log = decision_log_accepted(self.root)
+        # N5: the log is read AT THE BASE (a branch cannot edit its own approval). If decisions.toml exists at the
+        # base the log must exist there too; otherwise nothing is accepted (fail closed).
+        if base_ref and base_has:
+            raw = self.git.show_bytes(base_ref, "project/DECISION_LOG.md")
+            if raw is None:
+                return set()
+            log = decision_log_accepted(self.root, raw.decode("utf-8", errors="replace"))
+        else:
+            log = decision_log_accepted(self.root)
         if log is not None:
             acc &= log
         return acc
@@ -530,6 +717,109 @@ class Run:
     # stage: static -----------------------------------------------------------
     SEC_CODES = {"secret-filename": "S-SEC-003", "file-too-large": "S-SEC-004"}
 
+    def xcode_check(self, staged_only: bool) -> bool:
+        """GATE-OD-001: dangerous Xcode settings (S-XC-*). Blocks in every mode. Returns True when it failed."""
+        head = self.git.head()
+        is_push = self.mode == "push"
+        head_ref = (self.args.head or "HEAD") if is_push else None
+        if is_push:
+            paths = self.git.paths("ls-tree", "-r", "--name-only", head_ref)
+        elif staged_only:
+            paths = self.git.paths("ls-files", "--cached")
+        else:
+            paths = self.git.paths("ls-files", "-co", "--exclude-standard")
+        all_paths = sorted(set(paths))
+        # Git submodules (gitlinks) are not scanned, so they are not allowed (S-XC-000).
+        if is_push:
+            tree = self.git.run("ls-tree", "-r", "-z", head_ref).stdout
+        else:
+            tree = self.git.run("ls-files", "-s", "-z").stdout
+        gitlinks = sorted({e.split(b"\t", 1)[1].decode("utf-8", errors="surrogateescape")
+                           for e in tree.split(b"\0") if e.startswith(b"160000 ") and b"\t" in e})
+        paths = sorted({p for p in all_paths if xcode_checks.is_xcode_file(p)})
+        files: dict = {}
+        deleted_wt: set = set()
+        for p in paths:
+            if is_push:
+                files[p] = self.git.show_bytes(head_ref, p)
+            elif staged_only:
+                files[p] = self.git.show_bytes(":0", p)
+            else:
+                fp = self.repo / p
+                if not fp.is_file() and not fp.is_symlink():
+                    deleted_wt.add(p)  # tracked but deleted in the working tree
+                    continue
+                try:
+                    files[p] = fp.read_bytes()
+                except OSError:
+                    files[p] = None
+        base_ref = (self.args.base or "HEAD") if head else None
+        base_files: dict = {}
+        base_cat = None
+        base_ok = bool(base_ref) and self.git.run("rev-parse", "--verify", "-q", f"{base_ref}^{{commit}}",
+                                                    check=False).returncode == 0
+        if base_ref and not base_ok:
+            # Not reachable through the CLI today: V-GATE-000 (exit 16) stops an unresolvable base earlier.
+            # Kept as defence in depth for other callers; exit behaviour is unchanged.
+            # An unresolvable base (for example an all-zero SHA) would make every approval look new and
+            # lose single use (Vignesh 14): fail closed.
+            raise EnvMissing(f"Xcode check: base {base_ref!r} cannot be resolved; fetch full history "
+                             "(CI: fetch-depth: 0) or pass a valid --base")
+        if base_ok:
+            base_files = {p: self.git.show_bytes(base_ref, p) for p in files}
+            base_cat = catalog.load_catalog_at_ref(self.repo, base_ref, self.git)
+        # Files at the base that are gone at head (deleted or moved): deleting a lock file, test plan or
+        # entitlements file is a change (Vignesh 6).
+        deleted = set()
+        if base_ok:
+            base_paths = set(self.git.paths("ls-tree", "-r", "--name-only", base_ref))
+            path_set = set(all_paths)
+            deleted = {p for p in base_paths if xcode_checks.is_xcode_file(p) and p not in path_set}
+            deleted |= {p for p in deleted_wt}
+        found = xcode_checks.scan(files, base_files, all_paths, gitlinks, deleted)
+        cat = None
+        if found:
+            try:
+                cat = (catalog.load_catalog_at_ref(self.repo, head_ref, self.git) if is_push
+                       else catalog.load_catalog(self.root))
+            except (catalog.MissingInput, catalog.CatalogError):
+                cat = None
+        failed, approved = [], []
+        accepted = getattr(self, "accepted", None)
+        if accepted is None and found:
+            accepted = self._accepted_decisions(cat, base_cat, base_ref if base_ok else None) if cat is not None else set()
+        for f in found:
+            aid = None if f.code == "S-XC-000" else validate.xcode_approved(cat, base_cat, f.code, f.file, f.shas, accepted=accepted, state=f.state)
+            if aid:
+                approved.append(f"{f.code} {_printable(f.file)}: approved by owner approval {aid}")
+            else:
+                failed.append(f)
+                self.finding("static", f.code, _printable(f.message), _printable(f.file))
+                if f.code != "S-XC-000" and f.shas:
+                    # Print the exact approval line unredacted (a hash is not a secret, and a secret filter
+                    # must not hide what the owner has to copy).
+                    safe = "".join(ch if ch.isprintable() else "?" for ch in f.file)
+                    print(f"  approval line: type=xcode_setting code={f.code} file={safe} sha256={f.shas[0]}"
+                          f"{' (state approval: stays valid while the setting is unchanged)' if f.state else ''}",
+                          file=sys.stderr)
+                    try:
+                        quoted = _toml_quote(f.file)
+                    except ValueError as exc:
+                        print(f"  no approval snippet: the file name holds a character that cannot be written as "
+                              f"TOML ({exc}); rename the file", file=sys.stderr)
+                        continue
+                    print("  paste into spec/approvals.toml (add id, approved_by and decision_log_ref):",
+                          file=sys.stderr)
+                    print("    [[approval]]\n"
+                          '    type = "xcode_setting"\n'
+                          f'    code = "{f.code}"\n'
+                          f"    file = {quoted}\n"
+                          f'    sha256 = "{f.shas[0]}"',
+                          file=sys.stderr)
+        self.result("S-XC", "static", "FAIL" if failed else "PASS",
+                    evidence=[f"checked {len(files)} Xcode file(s) against {base_ref or 'no base'}"] + approved)
+        return bool(failed)
+
     def stage_static(self, staged_only: bool) -> None:
         bad = False
         head = self.git.head()
@@ -548,7 +838,8 @@ class Run:
                                   "scope": f"history {self.args.base}..{self.args.head or 'HEAD'}",
                                   "hits": [{"path": p, "pattern": n, "commit": c} for c, p, n in history]}
             self.result("S-SEC", "static", "FAIL" if history else "PASS")
-            if history:
+            xc_bad = self.xcode_check(False)
+            if history or xc_bad:
                 self.fail_stage(EXIT["static"])
             return
         hits = static_checks.secret_scan(self.repo, self.git, staged_only)
@@ -579,6 +870,7 @@ class Run:
             self.finding("static", code, msg, ref)
         self.result("S-WF", "static", "FAIL" if wf else "PASS")
         bad |= bool(wf)
+        bad |= self.xcode_check(staged_only)
         outs = static_checks.tracked_build_outputs(self.git)
         for p in outs:
             self.finding("static", "S-OUT-001", f"build output is tracked: {p}", p)
@@ -787,6 +1079,20 @@ class Run:
                 if pkg not in swift_done:
                     swift_done[pkg] = self._run_swift_package(pkg, timeout)
                 status, log, outcomes = swift_done[pkg]
+            elif fw in ("swift-testing", "xctest") and env_req == "macos-hosted" and \
+                    self.env["profile"] != "linux-portable" and getattr(self.args, "xcresult", None):
+                if not cases:
+                    self.finding(stage, "V-TST-009", f"{tid}: a Swift test entry must list `cases` so its own "
+                                                     "tests can be found in the results", tid)
+                    self.result(tid, stage, "BLOCKED", [tid])
+                    bad = True
+                    continue
+                outcomes = self._xcresult_outcomes()
+                mine = [(n, k) for n, k in outcomes if any(xcresult.matches(c, n) for c in cases)] if cases else []
+                status, log, outcomes = classify_outcomes(mine), f"{len(mine)} matching xcresult test case(s)", mine
+                if cases and not mine:
+                    # None of the catalogued cases is in the xcresult: a missing case, not a skipped test.
+                    status = "FAIL"
             else:
                 self.result(tid, stage, "NOT_RUN", [tid], [f"no runner for framework {fw!r} in {self.env['profile']}"])
                 if required:
@@ -804,18 +1110,18 @@ class Run:
                 if missing:
                     self.finding(stage, "V-TST-009", f"test {tid}: catalogued case(s) not in the results: "
                                                      f"{', '.join(missing[:5])}", tid)
-                    self.result(tid, stage, "FAIL", [tid], [log[-400:]])
+                    self.result(tid, stage, "FAIL", [tid], failure_evidence(log, outcomes))
                     bad = True
                     continue
             if status == "KNOWN_ISSUE":
                 # Known issue / expected failure: SKIPPED unless a KNOWN_GAP or quarantine entry exists.
-                self.result(tid, stage, "SKIPPED", [tid], [log[-400:]])
+                self.result(tid, stage, "SKIPPED", [tid], failure_evidence(log, outcomes))
                 self.skipped.append(tid)
                 self.finding(stage, "V-SKP-003", f"test {tid} has a known issue or expected failure and no "
                                                  "quarantine entry", tid)
                 skip_bad = True
                 continue
-            self.result(tid, stage, status, [tid], [log[-400:]] if status != "PASS" else [])
+            self.result(tid, stage, status, [tid], failure_evidence(log, outcomes) if status != "PASS" else [])
             if status == "FAIL":
                 self.finding(stage, "T-FAIL", f"test {tid} failed", tid)
                 bad = True
@@ -866,7 +1172,7 @@ class Run:
             if not hasattr(self, "accepted"):
                 ref = self.args.base or ("HEAD" if self.git.head() else None)
                 base_cat = catalog.load_catalog_at_ref(self.repo, ref, self.git) if ref else None
-                self.accepted = self._accepted_decisions(self._cat, base_cat, None)
+                self.accepted = self._accepted_decisions(self._cat, base_cat, ref)
             if boot.get("zero_tests_allowed") is True and base_boot.get("zero_tests_allowed") is True and \
                     str(boot.get("decision_ref")) in self.accepted:
                 self.result("unit", "unit", "WAIVED",
@@ -920,7 +1226,7 @@ class Run:
         self.counts["selftest_tests"] = len(outcomes)
         mapped = {"TIMEOUT": "FAIL", "KNOWN_ISSUE": "SKIPPED"}
         rstatus = mapped.get(status, status)
-        self.result("selftest", "selftest", rstatus, evidence=[log[-1500:]])
+        self.result("selftest", "selftest", rstatus, evidence=failing_names_evidence(outcomes) + [log[-1500:]])
         if status == "TIMEOUT":
             self.finding("selftest", "V-TST-008", "gate self-tests exceeded their timeout")
         elif status == "KNOWN_ISSUE":
@@ -932,16 +1238,56 @@ class Run:
         if rstatus != "PASS":
             self.fail_stage(EXIT["unit"] if rstatus == "FAIL" else EXIT["skip"])
 
+    def _xcresult_outcomes(self) -> list[tuple[str, str]]:
+        """Structured results of the macOS build/test job. Missing, unreadable or stale input fails closed."""
+        if getattr(self, "_xc", None) is not None:
+            return self._xc
+        path = getattr(self.args, "xcresult", None)
+        try:
+            if not path:
+                raise xcresult.XcresultError("no --xcresult input: the macOS profile needs the build/test job's results")
+            outcomes, stamp_dir = xcresult.load(Path(path), self.env["os"] == "Darwin")
+            stamp = (stamp_dir / xcresult.COMMIT_NAME) if stamp_dir else None
+            head = self.git.head()
+            if stamp is not None and stamp.is_file():
+                if stamp.read_text(encoding="utf-8").strip() != head:
+                    raise xcresult.XcresultError(f"xcresult is for commit {stamp.read_text().strip()[:12]}, "
+                                                 f"not {str(head)[:12]}")
+            elif self.env["ci"]:
+                raise xcresult.XcresultError(f"{xcresult.COMMIT_NAME} is missing: cannot tie the results to this commit")
+        except xcresult.XcresultError as exc:
+            self.finding("xcode", "V-GATE-009", f"xcresult input unusable: {exc}")
+            self.result("xcodebuild-test", "unit", "BLOCKED", evidence=[str(exc)])
+            raise EnvMissing(f"xcresult input unusable: {exc}") from exc
+        self._xc = outcomes
+        return outcomes
+
     def stage_xcode(self) -> None:
         if self.env["profile"] == "linux-portable":
             for d in ("xcodebuild-test", "xcuitest"):
                 self.result(d, "unit", "DEFERRED_TO_CI")
                 self.deferred.append(d)
             return
-        projects = list(self.root.glob("*.xcodeproj")) + list(self.root.glob("Apps/*/*.xcodeproj"))
-        if not projects:
-            raise EnvMissing("no Xcode project found; the macOS profile cannot run (M0-17 not done)")
-        raise EnvMissing("xcodebuild stage not implemented yet (M0-17/M0-10); failing closed")
+        outcomes = self._xcresult_outcomes()
+        kinds = [k for _, k in outcomes]
+        counts = {k: kinds.count(k) for k in sorted(set(kinds))}
+        self.counts["xcresult_tests"] = len(outcomes)
+        status = classify_outcomes(outcomes)
+        if status == "NOT_RUN":
+            self.finding("xcode", "V-TST-006", "the xcresult holds zero test cases")
+            self.result("xcodebuild-test", "unit", "NOT_RUN", evidence=["zero test cases"])
+            self.fail_stage(EXIT["skip"])
+        elif status == "FAIL":
+            self.finding("xcode", "T-FAIL", f"xcresult has failing test cases: {counts}")
+            self.result("xcodebuild-test", "unit", "FAIL", evidence=[str(counts)])
+            self.fail_stage(EXIT["unit"])
+        elif status in ("KNOWN_ISSUE", "SKIPPED"):
+            self.finding("xcode", "V-SKP-003" if status == "KNOWN_ISSUE" else "V-SKP-002",
+                         f"xcresult has skipped or known-issue test cases: {counts}")
+            self.result("xcodebuild-test", "unit", "SKIPPED", evidence=[str(counts)])
+            self.fail_stage(EXIT["skip"])
+        else:
+            self.result("xcodebuild-test", "unit", "PASS", evidence=[str(counts)])
 
 
 # --------------------------------------------------------------------------- report
@@ -1023,6 +1369,8 @@ def parse(argv: list[str]):
     p.add_argument("mode", choices=MODES)
     p.add_argument("--base")
     p.add_argument("--ids")
+    p.add_argument("--xcresult", help="macOS profile: xcresult-tests.json, a .xcresult bundle, or the downloaded "
+                                      "artifact directory of the macOS build/test job")
     p.add_argument("--head", help="push mode: the commit being pushed (default HEAD)")
     try:
         args = p.parse_args(argv)

@@ -69,13 +69,13 @@ PROTECTED_GLOBS = (
     # requirements, acceptance, governance (7069514 list, design section 5)
     "product/**", "acceptance/**", "qa/**", "team/**", "automation/**", "architecture/**",
     "**/*.entitlements", "**/Info.plist", "**/PrivacyInfo.xcprivacy", "**/Package.swift",
-    "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
+    "**/Package@swift-*.swift", "**/Package.resolved", "**/package.json", "**/package-lock.json", "**/Vendor/**",
     "LICENSE*", "NOTICE*", "SECURITY.md",
     # gate, hooks, CI, tests of the gate (M0-09F)
     "spec/**", "scripts/**", "tooling/**", ".githooks/**", ".github/**", "Tests/Gate/**",
-    "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md",
+    "Tests/Fixtures/Spec/**", "implementation/QUALITY_GATE_DESIGN.md", "project/DECISION_LOG.md",
     "CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS", ".mcp.json",
-    "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig",
+    "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig", "**/*.pbxproj",
     # SEC-R4 security-critical modules
     "Packages/AIOrchestration/**", "Packages/TerminalEngine/**", "Packages/WorkspaceAccess/**",
     "Packages/DiagramEngine/Sources/SVGSanitizer/**", "*Sanitiz*", "*Keychain*", "*Credential*",
@@ -311,6 +311,7 @@ def history_secret_scan(git, base: str, head: str) -> list[tuple[str, str, str]]
     return findings
 
 
+LOCAL_WORKFLOW_RE = re.compile(r"^\.github/workflows/[A-Za-z0-9._-]+\.ya?ml$")
 USES_RE = re.compile(r"""^\s*-?\s*uses:\s*['"]?([^'"\s#]+)""")
 SHA_PIN_RE = re.compile(r"@[0-9a-f]{40}$")
 DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}")
@@ -500,7 +501,10 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             ref = m.group(1)
             if ref.startswith("./"):
                 norm = posixpath.normpath(ref)
-                if not norm.startswith(".github/actions/"):
+                # S-WF-016-RW: a reusable workflow directly in .github/workflows/ is allowed (that folder is
+                # code-owned). Any ".." segment, or a deeper/other path, stays blocked.
+                is_rw = (".." not in ref.split("/") and bool(LOCAL_WORKFLOW_RE.match(norm)))
+                if not norm.startswith(".github/actions/") and not is_rw:
                     out.append(("S-WF-016", f"{rel}:{n}", f"local action outside .github/actions/ (not linted, not code-owned): {ref}"))
                 continue
             if ref.startswith("docker://"):
@@ -564,6 +568,11 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             if _ANCHOR_RE.search(l) or fm:
                 out.append(("S-WF-015", f"{rel}:{n}", "flow-style mapping or YAML anchor/alias in a workflow; "
                                                        "not allowed (cannot be linted safely)"))
+        # S-WF-017 (GATE-OD-001, Yazhini 5): xcodebuild must not skip Swift package plugin / macro validation
+        for n, l in code:
+            if re.search(r"-skip(?:PackagePlugin|Macro)Validation\b", l):
+                out.append(("S-WF-017", f"{rel}:{n}", "xcodebuild -skipPackagePluginValidation / "
+                                                      "-skipMacroValidation is not allowed (plugins and macros must be validated)"))
         # S-WF-010 (docker): with: values of a docker:// step are command arguments
         for i, l in enumerate(lines):
             if not re.match(r"^\s*(?:-\s+)?uses\s*:\s*['\"]?docker://", l):

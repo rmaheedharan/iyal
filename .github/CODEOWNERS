@@ -17,6 +17,7 @@
 /Tests/Fixtures/Spec/ @rmaheedharan
 /Tests/Security/ @rmaheedharan
 /implementation/QUALITY_GATE_DESIGN.md @rmaheedharan
+/project/DECISION_LOG.md @rmaheedharan
 
 # CI, secrets boundary, ruleset inputs, this file
 /.github/ @rmaheedharan
@@ -42,9 +43,11 @@ CLAUDE.md @rmaheedharan
 Info.plist @rmaheedharan
 PrivacyInfo.xcprivacy @rmaheedharan
 *.xcconfig @rmaheedharan
+**/*.pbxproj @rmaheedharan
 
 # Major dependency choices
 Package.swift @rmaheedharan
+**/Package@swift-*.swift @rmaheedharan
 Package.resolved @rmaheedharan
 package.json @rmaheedharan
 package-lock.json @rmaheedharan

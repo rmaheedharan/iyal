@@ -153,3 +153,35 @@ approved_by = "human product owner"
 date = "2026-12-06"
 summary = "Parser stays provisional until the slow input is explained, the full wrapper passes the corpus, and reviews of the vendored code and lock."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add **/Package@swift-*.swift to .github/CODEOWNERS (owner review) and to the gate's PROTECTED_GLOBS, same as Package.swift."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add /project/DECISION_LOG.md to .github/CODEOWNERS (owner review), because the gate trusts the base copy of the log."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-004"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add **/*.pbxproj to .github/CODEOWNERS (owner review on PRs to main) and to the gate's PROTECTED_GLOBS. The gate's Xcode checks stay as well."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-ALLOW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-08"
+summary = "The GATE-OD-001 Xcode check uses an allow-list of build-setting names. Only settings on a fixed, reviewed list of known-safe names may be added or changed without a finding; any other new or changed setting, in a pbxproj or an xcconfig, with or without a condition, is an approvable finding. The S-XC-000 value rules stay."
+source = "project/DECISION_LOG.md"

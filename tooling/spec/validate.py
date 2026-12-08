@@ -48,6 +48,7 @@ class SpecResult:
     findings: list[Finding] = field(default_factory=list)
     counts: dict = field(default_factory=dict)
     coverage: dict = field(default_factory=dict)
+    approvers_introduced: bool = False
 
     def add(self, code: str, message: str, ref: str = "") -> None:
         self.findings.append(Finding(code, message, ref))
@@ -85,7 +86,8 @@ def value_digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def _approved(cat: Catalog, target: str, change_type: str, old, new, approvers: set[str]) -> bool:
+def _approved(cat: Catalog, target: str, change_type: str, old, new, approvers: set[str],
+              accepted: set | None) -> bool:
     """True only for an approval of exactly this old -> new change (M0-09R G-3).
 
     An approval without both values never matches; it is reported as V-SPC-004.
@@ -105,22 +107,93 @@ def _approved(cat: Catalog, target: str, change_type: str, old, new, approvers: 
             continue
         if a_old != old_s or a_new != new_s:
             continue
-        if a.get("approved_by") in approvers and a.get("decision_log_ref"):
+        if a.get("approved_by") in approvers and _decision_ok(a, accepted):
             return True
     return False
 
 
+def _link_text(ids) -> str:
+    """Canonical text of a requirement_ids list for approvals: sorted, comma-joined, no spaces."""
+    return ",".join(sorted(str(i) for i in (ids or [])))
+
+
+def _decision_ok(a: dict, accepted: set | None) -> bool:
+    """GATE-APPR-001: decision_log_ref must be an accepted decision (ACCEPTED at base and in the log)."""
+    ref = a.get("decision_log_ref")
+    if not ref:
+        return False
+    return accepted is None or str(ref) in accepted  # None: decisions not checked (direct callers only)
+
+
 _USED_APPROVAL_IDS: set = set()
+
+
+def xcode_approved(cat: Catalog | None, base: Catalog | None, code: str, file: str, shas,
+                   accepted: set | None = None, owners=None, state: bool = False) -> str | None:
+    """GATE-OD-001: id of an owner approval {type=xcode_setting, code, file, sha256} for this finding, or None.
+
+    Rules: approved_by is a human approver read from the BASE catalogue (GATE-APPR-001) and decision_log_ref
+    an accepted decision. A finding about a change is single use: an approval already present at the base
+    cannot approve a new change (M0-09F G-3). A state finding (state=True: the flagged setting exists on every
+    run) keeps its approval while the exact setting is unchanged (owner decision XC-EXC-001); the hash covers
+    target, configuration, object id and the setting line, so any change needs a new approval.
+    No shared state: the used-id set is local.
+    """
+    if cat is None:
+        return None
+    used = set() if state or not base else {a.get("id") for a in base.entries("approvals.toml", "approval")
+                                              if a.get("id")}
+    approvers, agents, _, _ = effective_approvers(cat, base, owners)
+    want = set(shas)
+    for a in cat.entries("approvals.toml", "approval"):
+        if a.get("type") != "xcode_setting" or a.get("code") != code or a.get("file") != file:
+            continue
+        if not a.get("id") or a.get("id") in used or str(a.get("sha256", "")).lower() not in want:
+            continue
+        by = str(a.get("approved_by", ""))
+        if by in approvers and by.lower() not in agents and _decision_ok(a, accepted):
+            return str(a["id"])
+    return None
+
+
 STATE_APPROVAL_TYPES = {"priority_below_requirement"}
 
 
 def _human_approvers(cat: Catalog) -> set[str]:
     out = set()
     for a in cat.entries("approvers.toml", "approver"):
-        if a.get("kind", "human") == "human" and not a.get("agent", False):
+        # GATE-APPR-001: kind = "human" must be explicit.
+        if a.get("kind") == "human" and not a.get("agent", False):
             out.add(a.get("id") or a.get("github") or a.get("name"))
     out.discard(None)
     return out
+
+
+def _owner_names(owners=None) -> set[str]:
+    if owners is None:
+        import static_checks
+        owners = static_checks.DEFAULT_HUMAN_OWNERS - static_checks.BOT_OWNERS
+    return {str(o).lstrip("@") for o in owners}
+
+
+def effective_approvers(cat: Catalog, base: Catalog | None, owners=None):
+    """GATE-APPR-001: who may approve. Returns (approvers, agents, introduced, problems).
+
+    Approvers are read from the BASE catalogue, so a branch cannot add its own approver. When the base has no
+    approvers.toml (first introduction, or no base), the head list counts only if every id is a human owner
+    from CODEOWNERS; this is a protected path and needs human review (introduced = True).
+    """
+    agents = _agents(cat) | (_agents(base) if base is not None else set())
+    if base is not None and "approvers.toml" in base.data:
+        return _human_approvers(base), agents, False, []
+    head_ids = {a.get("id") or a.get("github") or a.get("name") for a in cat.entries("approvers.toml", "approver")}
+    head_ids.discard(None)
+    if not head_ids:
+        return set(), agents, False, []
+    ok = _owner_names(owners)
+    bad = sorted(str(i) for i in head_ids if str(i).lstrip("@") not in ok)
+    problems = [f"approver {i!r} is not a human CODEOWNERS owner and the base has no approvers.toml" for i in bad]
+    return ({i for i in _human_approvers(cat) if str(i).lstrip("@") in ok}), agents, True, problems
 
 
 def _agents(cat: Catalog) -> set[str]:
@@ -133,19 +206,31 @@ def _agents(cat: Catalog) -> set[str]:
     return {r.lower() for r in roster if r}
 
 
-def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | None = None) -> SpecResult:
+def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | None = None,
+             accepted: set | None = None, owners=None) -> SpecResult:
     today = today or dt.date.today()
     r = SpecResult()
     reqs, crits, tests = cat.requirements, cat.criteria, cat.tests
-    approvers = _human_approvers(cat)
-    agents = _agents(cat)
+    approvers, agents, introduced, appr_problems = effective_approvers(cat, base, owners)
+
+    def _appr(*args):
+        return _approved(*args, accepted=accepted)
+
+    r.approvers_introduced = introduced
+    for msg in appr_problems:
+        r.add("V-SPC-003", msg, "approvers.toml")
     # Approvals are single-use (M0-09F round 1, G-3): only approvals added since the base can approve.
     _USED_APPROVAL_IDS.clear()
     if base is not None:
         _USED_APPROVAL_IDS.update(a.get("id") for a in base.entries("approvals.toml", "approval") if a.get("id"))
+    seen_ids: set = set()
     for a in cat.entries("approvals.toml", "approval"):
         if not a.get("id"):
             r.add("V-SPC-004", "approval entry without an id cannot be tracked as single-use", "")
+        elif a["id"] in seen_ids:
+            r.add("V-SPC-004", f"duplicate approval id {a['id']}", str(a["id"]))
+        else:
+            seen_ids.add(a["id"])
 
     # ---------- V-ID ----------
     seen: dict[str, str] = {}
@@ -220,7 +305,7 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
                 r.add("V-ID-002", f"{kind} {i}: bad source anchor ({exc})", i)
                 continue
             recorded = e.get("text_sha256")
-            if recorded != actual and not _approved(cat, i, "wording", recorded, actual, approvers):
+            if recorded != actual and not _appr(cat, i, "wording", recorded, actual, approvers):
                 r.add("V-SPC-001",
                       f"{kind} {i}: approved text hash {str(recorded)[:12]}… does not match "
                       f"{s['file']}:{s['line']} ({actual[:12]}…) and no approval entry exists", i)
@@ -269,7 +354,7 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
             continue
         linked_p = [req_by_id[x].get("priority") for x in c.get("requirement_ids") or [] if x in req_by_id]
         linked_p = [x for x in linked_p if x in rank]
-        if linked_p and rank[p] > min(rank[x] for x in linked_p) and not _approved(
+        if linked_p and rank[p] > min(rank[x] for x in linked_p) and not _appr(
                 cat, c.get("id"), "priority_below_requirement", PRIORITIES[min(rank[x] for x in linked_p)], p,
                 approvers):
             # Never baselineable: a distinct code from "no valid priority" (M0-09R G-2).
@@ -283,22 +368,27 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
             b = base_c.get(c.get("id"))
             if not b:
                 continue
-            if b.get("priority") != c.get("priority") and not _approved(
+            if b.get("priority") != c.get("priority") and not _appr(
                     cat, c.get("id"), "priority", b.get("priority"), c.get("priority"), approvers):
                 r.add("V-SPC-002", f"{c.get('id')} priority changed {b.get('priority')}→{c.get('priority')} without approval",
                       c.get("id", ""))
-            if b.get("status") == "active" and c.get("status") in ("planned", "retired") and not _approved(
+            if b.get("status") == "active" and c.get("status") in ("planned", "retired") and not _appr(
                     cat, c.get("id"), "retire" if c.get("status") == "retired" else "status", b.get("status"),
                     c.get("status"), approvers):
                 r.add("V-SPC-002", f"{c.get('id')} status lowered active→{c.get('status')} without approval",
                       c.get("id", ""))
-            if b.get("thresholds") != c.get("thresholds") and not _approved(
+            if b.get("thresholds") != c.get("thresholds") and not _appr(
                     cat, c.get("id"), "threshold", value_digest(b.get("thresholds")),
                     value_digest(c.get("thresholds")), approvers):
                 r.add("V-SPC-002", f"{c.get('id')} thresholds changed without approval", c.get("id", ""))
-            if b.get("text_sha256") != c.get("text_sha256") and not _approved(
+            if b.get("text_sha256") != c.get("text_sha256") and not _appr(
                     cat, c.get("id"), "wording", b.get("text_sha256"), c.get("text_sha256"), approvers):
                 r.add("V-SPC-001", f"{c.get('id')} text_sha256 changed versus base without approval", c.get("id", ""))
+            # GATE-LINK-001: crosswalk links. Approval old/new = sorted ids joined by "," ("" for none).
+            old_l, new_l = _link_text(b.get("requirement_ids")), _link_text(c.get("requirement_ids"))
+            if old_l != new_l and not _appr(cat, c.get("id"), "requirement_ids", old_l, new_l, approvers):
+                r.add("V-SPC-002", f"{c.get('id')} requirement_ids changed [{old_l}]→[{new_l}] without approval "
+                                   "(change_type requirement_ids)", c.get("id", ""))
 
     # ---------- V-TST ----------
     known = set(crit_by_id)
@@ -392,8 +482,17 @@ def validate(repo: Path, cat: Catalog, base: Catalog | None, today: dt.date | No
     for a in cat.entries("approvals.toml", "approval"):
         by = str(a.get("approved_by", ""))
         if by not in approvers or by.lower() in agents:
-            r.add("V-SPC-003", f"approval {a.get('id', '?')} approved_by {by!r} is not a listed human approver",
+            r.add("V-SPC-003", f"approval {a.get('id', '?')} approved_by {by!r} is not a human approver listed at the base",
                   a.get("id", ""))
+        if not _decision_ok(a, accepted):
+            r.add("V-SPC-003", f"approval {a.get('id', '?')} decision_log_ref {a.get('decision_log_ref')!r} is not an "
+                               "accepted decision (ACCEPTED at the base and in project/DECISION_LOG.md)", a.get("id", ""))
+        if a.get("type") == "xcode_setting":
+            # GATE-OD-001: names code, file and sha256 of the flagged object instead of old/new values.
+            if not (a.get("code") and a.get("file") and a.get("sha256")):
+                r.add("V-SPC-004", f"approval {a.get('id', '?')} (xcode_setting) needs code, file and sha256; "
+                                   "it approves nothing", a.get("id", ""))
+            continue
         a_old, a_new = _approval_values(a)
         if a_old is None or a_new is None:
             r.add("V-SPC-004", f"approval {a.get('id', '?')} does not name the exact old and new values "

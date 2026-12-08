@@ -263,6 +263,13 @@ class TestMoreContract(GateCase):
 
     def test_baselined_gap_is_known_gap_not_pass_and_does_not_block(self):
         sb = self.sandbox("ok-known-gap-V-PRI-001")
+        # The decision log is read at the base: put the ACCEPTED row into the base commit.
+        (sb.repo / "project").mkdir(exist_ok=True)
+        (sb.repo / "project/DECISION_LOG.md").write_text(
+            "# Team Decision Log\n\n| ID | Decision | Status | Owner | Evidence / Notes |\n|---|---|---|---|---|\n"
+            "| D-97 | decision | ACCEPTED | Human | test |\n", encoding="utf-8")
+        sb.git("add", "-A")
+        sb.git("commit", "-q", "--amend", "--no-edit")
         p = sb.run()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         hits = [f for f in findings(sb) if f.get("code") == "V-PRI-001"]
