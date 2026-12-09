@@ -193,3 +193,11 @@ approved_by = "human product owner"
 date = "2026-12-07"
 summary = "Parser accepted: upstream cmark-gfm 0.29.0.gfm.14 with the IYAL shim and PositionMapper (spike/md-01 585b936); M1 conditions 1-5 in Spikes/SPK-MD/PARSER-AUDIT.md."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-REAL-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-09"
+summary = "Owner approves the 17 GATE-OD-001 findings of the real Xcode project (7 S-XC-001, 8 S-XC-003, 2 S-XC-004; sandbox ON for now, ad-hoc signing with hardened runtime). Any change needs a new approval (XC-EXC-001)."
+source = "project/DECISION_LOG.md"
