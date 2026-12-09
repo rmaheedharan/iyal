@@ -334,6 +334,42 @@ expected_runtime_s = 60
 evidence = "junit"
 timeout_s = 600
 
+# M0-17 (Aravind): shell smoke tests of the minimal Xcode project. Proposed mapping to ENG-BOOT-001
+# (clean checkout builds in CI). Iniya reviews and may remap. They run on macos-hosted only.
+[[test]]
+test_id = "APP-SHELL-001"
+name = "IYALTests.swift"
+path = "Apps/macOS/IYALTests/IYALTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["ENG-BOOT-001"]
+cases = ["IYALTests.testBundleIdentifier"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-SHELL-002"
+name = "IYALUITests.swift"
+path = "Apps/macOS/IYALUITests/IYALUITests.swift"
+framework = "xctest"
+kind = "ui"
+environment = "macos-hosted"
+covers = ["ENG-BOOT-001"]
+cases = ["IYALUITests.testLaunchShowsWindow"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "GATE-NEG-SWIFT-001"
 name = "test_neg_swift.py"

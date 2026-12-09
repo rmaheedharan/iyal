@@ -1,0 +1,303 @@
+# Quality workflow for IYAL. Routine checks only: no secrets, no signing identity, no AI keys.
+# Lint rules: tooling/spec/static_checks.py (S-WF-*). Plan: implementation/audit/M0-17-XCODE-PROJECT-AND-CI-PLAN.md
+name: quality
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+      - "m0/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    name: quality-gate
+    # Q1 option b (M0-17): the gate runs on macos-26 so Xcode-dependent checks can run.
+    runs-on: macos-26
+    timeout-minutes: 30
+    # The gate reads the xcresult of macos-build-and-test. It runs even if that job failed and then fails closed.
+    needs: macos-build-and-test
+    if: ${{ !cancelled() }}
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_REF: ${{ github.base_ref }}
+      PUSH_BEFORE: ${{ github.event.before }}
+    steps:
+      # actions/checkout v6.1.0 (git ls-remote 2026-12-06). Full history: the secret scan fails closed on shallow clones.
+      - name: Check out exact commit with full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # actions/download-artifact v8.0.2 (git ls-remote 2026-12-06). Path is outside the checkout.
+      - name: Download xcresult artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: iyal-xcresult-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/xcresult
+
+      - name: List xcresult artifact
+        shell: bash
+        run: |
+          python3 --version
+          ls -la "$RUNNER_TEMP/xcresult" | head -40
+          cat "$RUNNER_TEMP/xcresult/xcresult-commit.txt"; echo; git rev-parse HEAD
+
+      - name: Run gate in pr mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          zeros="0000000000000000000000000000000000000000"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+            BASE=$(git merge-base "origin/${BASE_REF}" HEAD)
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "$zeros" ] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            BASE="$PUSH_BEFORE"
+          else
+            # New branch or unknown previous commit: compare with main.
+            git fetch --no-tags origin "+refs/heads/main:refs/remotes/origin/main"
+            BASE=$(git merge-base origin/main HEAD)
+          fi
+          echo "base: ${BASE}"
+          ./scripts/quality-gate pr --base "${BASE}" --xcresult "${RUNNER_TEMP}/xcresult"
+
+      - name: Show gate report on failure
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in "$RUNNER_TEMP"/iyal-quality/*/quality-report.json; do
+            echo "== $f"
+            cat "$f"
+          done
+
+      - name: Assert checkout is clean (including ignored files)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(git status --porcelain --ignored)
+          if [ -n "$out" ]; then
+            echo "::error::working tree not clean after gate"
+            echo "$out"
+            exit 1
+          fi
+
+  macos-build-and-test:
+    name: macos-build-and-test
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+      PROJECT: Apps/macOS/IYAL.xcodeproj
+      SCHEME: IYAL
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Write commit stamp for the gate
+        shell: bash
+        run: git rev-parse HEAD > "$RUNNER_TEMP/xcresult-commit.txt"
+
+      - name: Select Xcode and record environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          sw_vers
+          uname -m
+          swift --version
+          xcodebuild -list -project "$PROJECT"
+
+      - name: Swift package tests (core modules)
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for pkg in Packages/*/; do
+            [ -f "${pkg}Package.swift" ] || continue
+            echo "== ${pkg}"
+            swift test --package-path "${pkg}" -Xswiftc -warnings-as-errors
+          done
+
+      - name: Build and test app (ad-hoc signed, hardened runtime, sandbox)
+        shell: bash
+        run: |
+          set -o pipefail
+          START=$(date +%s)
+          xcodebuild build test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/IYAL-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.xcresult" \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+          echo "elapsed_seconds=$(( $(date +%s) - START ))" | tee "$RUNNER_TEMP/timing.txt"
+
+      - name: Verify signature, hardened runtime and entitlements of the built app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug/IYAL.app"
+          codesign -dvv "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+          codesign -d --entitlements - "$APP" 2>&1 | tee "$RUNNER_TEMP/entitlements.txt"
+          grep -E "flags=.*runtime" "$RUNNER_TEMP/codesign.txt" || { echo "::error::hardened runtime flag missing"; exit 1; }
+
+      - name: Summarise xcresult and fail on skipped or zero tests
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          found=0
+          for b in "$RUNNER_TEMP"/*.xcresult; do
+            found=1
+            xcrun xcresulttool get test-results summary --path "$b" > "$RUNNER_TEMP/xcresult-summary.json"
+            xcrun xcresulttool get test-results tests --path "$b" > "$RUNNER_TEMP/xcresult-tests.json"
+            cat "$RUNNER_TEMP/xcresult-summary.json"
+            echo "== xcresult-tests.json"
+            cat "$RUNNER_TEMP/xcresult-tests.json"
+            python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); p=s.get("passedTests",0); k=s.get("skippedTests",0); f=s.get("failedTests",0); print("passed=%d skipped=%d failed=%d" % (p,k,f)); sys.exit(0 if (p>0 and k==0 and f==0) else "xcresult counts not acceptable")' "$RUNNER_TEMP/xcresult-summary.json"
+          done
+          [ "$found" = 1 ] || { echo "::error::no xcresult produced"; exit 1; }
+
+      - name: Assert checkout is clean (including ignored files)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(git status --porcelain --ignored)
+          if [ -n "$out" ]; then
+            echo "::error::working tree not clean after build/test"
+            echo "$out"
+            exit 1
+          fi
+
+      # actions/upload-artifact v7.0.2 (git ls-remote 2026-12-06)
+      - name: Upload xcresult and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iyal-xcresult-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/*.xcresult
+            ${{ runner.temp }}/xcodebuild.log
+            ${{ runner.temp }}/timing.txt
+            ${{ runner.temp }}/codesign.txt
+            ${{ runner.temp }}/entitlements.txt
+            ${{ runner.temp }}/xcresult-summary.json
+            ${{ runner.temp }}/xcresult-tests.json
+            ${{ runner.temp }}/xcresult-commit.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  # G-8 server side: read-only check that the ruleset of main requires Code Owner review.
+  # Not a required check yet (see M0-17 report). Fails if it cannot confirm.
+  g8-code-owner-review:
+    name: g8-code-owner-review-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check that main requires Code Owner review
+        shell: bash
+        run: |
+          set -uo pipefail
+          if ! rules=$(gh api "repos/${REPO}/rules/branches/main" 2>&1); then
+            echo "G-8 UNVERIFIED: cannot read the rules of main with the default token"
+            echo "$rules"
+            echo "::error::G-8 UNVERIFIED (API read failed)"
+            exit 1
+          fi
+          echo "$rules" | jq -c '[.[] | {type, ruleset_source, parameters}]'
+          n=$(echo "$rules" | jq '[.[] | select(.type == "pull_request") | select(.parameters.require_code_owner_review == true) | select(.parameters.required_approving_review_count >= 1)] | length')
+          if [ "$n" -ge 1 ]; then
+            echo "G-8 VERIFIED: main requires Code Owner review (pull_request rule, at least 1 approval)"
+            exit 0
+          fi
+          echo "::error::G-8 FAIL: no active rule on main requires Code Owner review"
+          exit 1
+
+  # O-3: ThreadSanitizer job. NOT a required check. Unit tests first; UI tests are tried in a
+  # separate step that may fail without failing the job, so we learn whether XCUITest works under TSan.
+  macos-tsan:
+    name: macos-tsan
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+      PROJECT: Apps/macOS/IYAL.xcodeproj
+      SCHEME: IYAL
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; exit 1; }
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Unit tests under ThreadSanitizer
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild build test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataTsan" \
+            -resultBundlePath "$RUNNER_TEMP/IYAL-tsan-unit.xcresult" \
+            -enableThreadSanitizer YES \
+            -only-testing:IYALTests \
+            2>&1 | tee "$RUNNER_TEMP/tsan-unit.log"
+
+      - name: UI tests under ThreadSanitizer (experiment, may fail)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataTsan" \
+            -resultBundlePath "$RUNNER_TEMP/IYAL-tsan-ui.xcresult" \
+            -enableThreadSanitizer YES \
+            -only-testing:IYALUITests \
+            2>&1 | tee "$RUNNER_TEMP/tsan-ui.log"
+
+      - name: Upload TSan logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iyal-tsan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tsan-unit.log
+            ${{ runner.temp }}/tsan-ui.log
+            ${{ runner.temp }}/*.xcresult
+          if-no-files-found: error
+          retention-days: 14
