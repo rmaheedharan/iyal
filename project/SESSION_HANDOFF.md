@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-08
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
@@ -37,8 +37,8 @@ All answered with the question-with-choices method (DEC-METHOD-001); all chose t
 Owner rules: AUTO-RUN-001, NEW-SESSION-001. Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001, C18-QUIT-001/002/003, DR-K8-PARSER-001/002/003 (parser ACCEPTED with M1 conditions), PKG-APPR-001, CODEOWNERS-002/003/004, PARSER-MEM-001/002, M0-10-P1 (done), XC-ALLOW-001 (allow-list of Xcode setting names). Team: M0-17-Q1B, ADR7-C5-ORACLE.
 
 Branches:
-- `m0/quality-gate` 2f02b22: gate ALLOW_LOCAL_DEFERRED, known gaps 24.
-- `m0/gate-od-001` 03d385d (round 12, 825 tests OK, gate ALLOW). Rounds 4–12 reviews in `implementation/audit/M0-09-GATE-OD-001-R*-REVIEW-*.md`; private parts in iyal-security `m0/security-notes`. Round 11: Iniya ACCEPT; Vignesh R11-1 and Yazhini R11-2 fixed in round 12. NEXT: round-12 checks by Iniya, Vignesh, Yazhini; when all three approve, merge `m0/readiness-audit` (decision-log rows) then `m0/gate-od-001` into `m0/quality-gate` (no file overlap), then Karthik adds DR-K8-PARSER-003 to `spec/decisions.toml`.
+- `m0/quality-gate` a6f7e21: GATE-OD-001 merged. fee38d6 merges `m0/readiness-audit`; da0c5bd merges `m0/gate-od-001` (3e23cae); a6f7e21 records DR-K8-PARSER-003 in `spec/decisions.toml`. 825 tests OK; gate ALLOW_LOCAL_DEFERRED, known gaps 24. Every merge and commit went through the hooks.
+- `m0/gate-od-001` 3e23cae: round 12 approved by Vignesh, Yazhini and Iniya. The first merge try was blocked by the hook: two round-5/6 tests pinned 60 accepted log rows, and the merged log has 69 real ones. Karthik's fix 3e23cae (a fixed baseline set plus an independent reader) was accepted by Iniya with mutation evidence (`M0-09-GATE-OD-001-R13-TESTFIX-CHECK-INIYA.md`). Private parts are in iyal-security `m0/security-notes`. Non-blocking: Vignesh N12-1 (fix the `;` trim wording, or use the trimmed value for the shape and plain-SDK checks); Yazhini N1 (Unicode space), N2 (`SDKROOT = macosx;` false positive, same fix as N12-1 b), N3 (`\` continuation; runner question).
 - `spike/md-01` dd3efc3: parser spike final; DR-K8-PARSER-003 ACCEPTED; M1 conditions 1–5 in `Spikes/SPK-MD/PARSER-AUDIT.md`.
 - `m0/xcode-ci-f` fe0fec4 / `m0/xcode-project` e91208b: macOS build/test/TSan green.
 - Private notes: `rmaheedharan/iyal-security` `m0/security-notes`.
@@ -47,14 +47,14 @@ Gate later-round scope (recorded in `implementation/audit/GATE-OD-001-XCODE-CHEC
 
 Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE for framework targets. Both reviewers recommend allowing exactly `@rpath` there only, still S-XC-001 on change.
 
-## Not finished (next session, in order)
+## Not finished (in order; session 4 list, replaces the session-3 list)
 
-1. Iniya: add tests for S-WF-016 (local action outside `.github/actions/`; `..` escape; reusable workflow under `.github/workflows/` is currently also flagged — decide whether to allow it). Karthik: add Mac correctness to ADR7-C5.
-2. Kaviya + Iniya: apply AC-PRI-001 to `spec/acceptance.toml` (with approval entries) and shrink `spec/baseline.toml`. Karthik: parser audit (DR-K8); gate check for pbxproj/xcscheme (GATE-OD-001).
-3. **M0-17 (Aravind):** hardened runtime ON, ad-hoc signed; Xcode project + `.github/workflows/quality.yml` from the plan; gate job on `macos-26` (M0-17-Q1); `fetch-depth: 0`; a read-only CI check that "Require review from Code Owners" is ON (G-8 server side).
-4. **M0-10:** owner sets the ruleset; CODEOWNERS on `main` first; required checks `quality-gate`, `macos-build-and-test`.
-5. Karthik: answer Aravind's C18 objections O-1 (timeouts) and O-4 (UI types in the isolation table); INV-5 label table; structural intents.
-6. Iniya: Swift known-issue test (cold `swift test` ~26 s, needs a budget decision); DECISION_LOG row rule test.
+1. **Aravind (in progress):** integrate `m0/quality-gate` a6f7e21 with `m0/xcode-ci-f` fe0fec4 on a new branch `m0/xcode-ci-g` (only `spec/tests.toml` overlaps), push, and get the `quality` workflow green on the GitHub-hosted `macos-26` runner with the GATE-OD-001 checks on the real project. Then a non-required runner-question job (`xcodebuild -showBuildSettings` / `-dry-run`, `plutil`, `codesign -d`) for the questions in `implementation/audit/GATE-OD-001-XCODE-CHECK.md`.
+2. **Owner, before the first PR to `main`:** S-XC-004 approval of the real project's entitlements/sandbox state; M0-10 Part 2 (required checks `quality-gate`, `macos-build-and-test`).
+3. **Owner, M1:** bare `@rpath` in DYLIB_INSTALL_NAME_BASE (both reviewers recommend allowing exactly `@rpath` there, still S-XC-001 on change).
+4. Karthik: N12-1 / Yazhini N2 (use the trimmed value for the allow-list shape and plain-SDK checks; keep the original for digests); gate later-round scope (Session 4 status above).
+5. C18-QUIT-003 macOS logout-signal test; N4 per-target Package.swift regions; signed-artifact codesign CI check; workflow_call S-WF rules; CODEOWNERS case sensitivity; GOV-TEAM-001 and ENG-TEAM links.
+6. Parser M1 conditions 1–5 (`Spikes/SPK-MD/PARSER-AUDIT.md`).
 7. SEC-CTRL-002 user-level agent-control files; D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
 
 ## Notes
