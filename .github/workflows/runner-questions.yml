@@ -63,7 +63,11 @@ jobs:
           # R7-1 swift driver: module name given as @file
           echo 'let x = 1' > "$T/m.swift"
           echo '-DSWIFT_RSP_MARK' > "$T/srsp.txt"
-          echo "RQ-SWIFT-MODULE $(swiftc -typecheck "$T/m.swift" -module-name @"$T/srsp.txt" 2>&1 | head -3 | cut -c1-300 | tr '\n' ' ')"
+          swiftc -typecheck "$T/m.swift" -module-name @"$T/srsp.txt" > "$T/sw.txt" 2>&1
+          echo "RQ-SWIFT-MODULE exit=$? out=[$(head -3 "$T/sw.txt" | cut -c1-300 | tr '\n' ' ')]"
+          echo "RQ-SWIFT-MODULE-PLAN $(swiftc -### -emit-module "$T/m.swift" -module-name @"$T/srsp.txt" 2>&1 | grep -oE -- '-module-name "?[^ ]+' | sort -u | tr '\n' ' ')"
+          swiftc -typecheck "$T/m.swift" -module-name 'bad-name' > "$T/sw2.txt" 2>&1
+          echo "RQ-SWIFT-MODULE-BADNAME exit=$? out=[$(head -2 "$T/sw2.txt" | cut -c1-200 | tr '\n' ' ')]"
 
           # R8-1 word splitting, R8-4 rfc1034identifier, R7-3 operator forms
           printf 'PRODUCT_NAME = a_b__c\nQA = p q\nQB = $(QA)r $(NOPE)s\nQRFC = $(PRODUCT_NAME:rfc1034identifier)\nQC99 = $(PRODUCT_NAME:c99extidentifier)\nQEMPTY = $(NOPE)\nQEMPTY2 = $(NOPE:rfc1034identifier)\nQLEAD = $(NOPE)-Xzz\n' > "$T/words.xcconfig"
@@ -72,8 +76,10 @@ jobs:
           # R9-2 TARGET_NAME override, R8-2/R8-3 module name, tool command lines (dry run)
           printf 'PRODUCT_MODULE_NAME = Mod_x\nTARGET_NAME = TargetZed\n' > "$T/names.xcconfig"
           echo "RQ-TARGETNAME $(bs -xcconfig "$T/names.xcconfig" | grep -E '^ +(TARGET_NAME|PRODUCT_MODULE_NAME) = ' | tr '\n' ';')"
-          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -derivedDataPath "$T/dd2" -xcconfig "$T/names.xcconfig" CODE_SIGNING_ALLOWED=NO build -dry-run > "$T/dry.txt" 2>&1
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -derivedDataPath "$T/dd2" -xcconfig "$T/names.xcconfig" CODE_SIGNING_ALLOWED=NO -dry-run build > "$T/dry.txt" 2>&1
           echo "RQ-DRY exit=$? lines=$(wc -l < "$T/dry.txt")"
+          grep -vE '^\s*$' "$T/dry.txt" | head -14 | cut -c1-260 | sed 's/^/RQ-DRY-OUT /'
+          grep -vE '^\s*$' "$T/dry.txt" | tail -6 | cut -c1-260 | sed 's/^/RQ-DRY-TAIL /'
           echo "RQ-DRY-MODULE $(grep -oE -- '-module-name [^ ]+' "$T/dry.txt" | sort -u | tr '\n' ' ')"
           echo "RQ-DRY-TARGETNAME $(grep -oE -- '--target-name [^ ]+' "$T/dry.txt" | sort -u | tr '\n' ' ')"
           # R10 configuration name as a whole argument
@@ -109,7 +115,7 @@ jobs:
           printf '{ a = "x\\Uzzzz"; b = "q\\"r"; c = "t\\tz"; d = "bs\\\\"; e = "\\101"; f = "nl\\nx"; g = "u\\U0041"; h = "bad\\qq"; }\n' > "$T/old.plist"
           echo "RQ-PLIST-SRC $(cat "$T/old.plist")"
           plutil -convert json -o - "$T/old.plist" 2>&1 | head -5 | tr '\n' ' ' | sed 's/^/RQ-PLIST-JSON /'; echo
-          for k in 'a = "x\\Uzzzz"' 'e = "\\101"' 'g = "u\\U0041"' 'h = "bad\\qq"'; do
+          for k in 'a = "x\Uzzzz"' 'e = "\101"' 'g = "u\U0041"' 'h = "bad\qq"' 'i = "x\U00"'; do
             printf '{ %s; }\n' "$k" > "$T/one.plist"
             echo "RQ-PLIST-ONE $(cat "$T/one.plist") -> $(plutil -convert json -o - "$T/one.plist" 2>&1 | head -2 | tr '\n' ' ')"
           done
@@ -125,6 +131,6 @@ jobs:
           echo "RQ-CODESIGN-ENT $(codesign -d --entitlements :- "$T/signed" 2>&1 | tr '\n' ' ' | cut -c1-500)"
           echo "RQ-CODESIGN-FLAGS $(codesign -dv --verbose=4 "$T/signed" 2>&1 | grep -E 'flags|Signature' | tr '\n' ' ')"
           # R7: does ENABLE_APP_SANDBOX become an entitlement at signing time (dry run, ad-hoc)
-          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -derivedDataPath "$T/dd3" ENABLE_APP_SANDBOX=YES ENABLE_USER_SELECTED_FILES=readonly CODE_SIGN_IDENTITY=- build -dry-run > "$T/dry3.txt" 2>&1
-          echo "RQ-DRY-SANDBOX exit=$? entitlement lines: $(grep -iE 'app-sandbox|entitlements' "$T/dry3.txt" | cut -c1-240 | head -4 | tr '\n' '|')"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -derivedDataPath "$T/dd3" ENABLE_APP_SANDBOX=YES ENABLE_USER_SELECTED_FILES=readonly CODE_SIGN_IDENTITY=- -dry-run build > "$T/dry3.txt" 2>&1
+          echo "RQ-DRY-SANDBOX exit=$? head=[$(head -c 300 "$T/dry3.txt" | tr '\n' ' ')] entitlement lines: $(grep -iE 'app-sandbox|entitlements' "$T/dry3.txt" | cut -c1-240 | head -4 | tr '\n' '|')"
           echo "RQ-DONE"
