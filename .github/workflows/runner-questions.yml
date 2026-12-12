@@ -1,5 +1,6 @@
 # Runner questions for GATE-OD-001 (implementation/audit/GATE-OD-001-XCODE-CHECK.md).
-# NOT a required check. Read-only, no secrets, harmless stand-in values, scratch files only in the runner temp dir.
+# NOT a required check. Read-only, no secrets, harmless stand-in values, probe inputs and build output in the runner temp dir.
+# Temporary: remove this workflow (or its push trigger) before the branch merges to main.
 name: runner-questions
 
 on:
@@ -10,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: runner-questions-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   runner-questions:
@@ -56,7 +61,7 @@ jobs:
           echo '-bogus_flag_zzz' > "$T/rsp.txt"
           echo "RQ-CLANG-XLINKER $(clang -### "$T/t.c" -o "$T/a.out" -Xlinker @"$T/rsp.txt" 2>&1 | grep -c bogus_flag_zzz) lines mention the expanded flag"
           echo "RQ-CLANG-XLINKER-DETAIL $(clang -### "$T/t.c" -o "$T/a.out" -Xlinker @"$T/rsp.txt" 2>&1 | grep -E 'ld"|bogus_flag_zzz|rsp.txt' | cut -c1-400 | tail -2)"
-          echo "RQ-CLANG-WL $(clang -### "$T/t.c" -o "$T/a.out" -Wl,@"$T/rsp.txt" 2>&1 | grep -E 'bogus_flag_zzz|rsp.txt' | cut -c1-300 | tail -1)"
+          echo "RQ-CLANG-WL $(clang -### "$T/t.c" -o "$T/a.out" -Wl,@"$T/rsp.txt" 2>&1 | grep -c bogus_flag_zzz) lines mention the expanded flag"
           clang -c "$T/t.c" -o "$T/t.o"
           echo "RQ-LD $(ld -r "$T/t.o" @"$T/rsp.txt" -o "$T/o.o" 2>&1 | head -2 | tr '\n' ' ')"
 
