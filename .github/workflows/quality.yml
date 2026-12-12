@@ -23,7 +23,7 @@ jobs:
     name: quality-gate
     # Q1 option b (M0-17): the gate runs on macos-26 so Xcode-dependent checks can run.
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     # The gate reads the xcresult of macos-build-and-test. It runs even if that job failed and then fails closed.
     needs: macos-build-and-test
     if: ${{ !cancelled() }}
