@@ -1,10 +1,14 @@
 # GATE-OD-001 runner answers
 
 Source: workflow `runner-questions` (`.github/workflows/runner-questions.yml`), not a required check. Runs on `macos-26`,
-Xcode 26.6 (build 17F113), `permissions: contents: read`, no secrets, scratch files in the runner temp dir only.
+Xcode 26.6 (build 17F113), `permissions: contents: read`, no secrets, probe inputs and build output in the runner temp dir.
 Run 48979073852 on commit 90aa03b (earlier runs 48976486058 and 48977767329 gave the same results for the probes that
 did not change). Raw lines carry the prefix `RQ-` in the job log. One line per question:
 question | command | observed output | answer.
+R6-1b was re-run in run 48984131528 (commit 384f073).
+
+Removal note: `runner-questions.yml` is a temporary probe workflow. It, or at least its `push` trigger, must be removed before
+branch m0/xcode-ci-g merges to main, so no dormant macOS job stays (decision: Kaviya/Arul).
 
 Result words: ANSWERED, PARTLY (observed, but not a full proof), NOT TESTED (no command on the runner can show it; reason given).
 
@@ -12,7 +16,7 @@ Result words: ANSWERED, PARTLY (observed, but not a full proof), NOT TESTED (no 
 
 - R6-0 Does Xcode honour tool and linker settings, `@file` and `--config` in `-Wl,`? | `xcodebuild -showBuildSettings` and a real scratch build with `-xcconfig` | the settings are read and expanded as text; `-dry-run` is gone (see "Plan item" below) | PARTLY: use a real scratch build, not `-dry-run`.
 - R6-1a Does the clang driver expand `@file` after `-Xlinker`? | `clang -### t.c -o a.out -Xlinker @rsp.txt` (rsp.txt holds `-bogus_flag_zzz`) | the `ld` command line contains `-bogus_flag_zzz` (RQ-CLANG-XLINKER: 1 line) | ANSWERED: yes, the clang driver expands `@file` after `-Xlinker`.
-- R6-1b Same inside `-Wl,`? | `clang -### t.c -o a.out -Wl,@rsp.txt` | the `ld` line contains the expanded flag (RQ-CLANG-WL) | ANSWERED: yes.
+- R6-1b Same inside `-Wl,`? | `clang -### t.c -o a.out -Wl,@rsp.txt` | the `ld` line contains the expanded flag (RQ-CLANG-WL: 0 lines, run 48984131528, 384f073) | ANSWERED: no. The clang driver does not expand `@file` inside `-Wl,`; it passes `@rsp.txt` on to `ld`, and `ld` expands it itself (R6-2). The earlier log line was cut off and showed no marker, so it is not used. The gate must still reject `@` there.
 - R6-2 Does Apple `ld` itself expand `@file`? | `ld -r t.o @rsp.txt -o o.o` | `ld: unknown options: -bogus_flag_zzz` (RQ-LD) | ANSWERED: yes, `ld` reads the response file.
 - R6-3 Anchor attributes `baseConfigurationReferenceAnchor` and `baseConfigurationReferenceRelativePath`: Xcode versions, resolution | none | not run | NOT TESTED: needs projects written by several Xcode versions; one runner has one Xcode (26.6).
 - R6-4 What do `projectDirPath` and `projectRoot` change in Xcode 26? | none | not run | NOT TESTED: needs a hand-built project with different values; no stand-in was made.
@@ -20,7 +24,7 @@ Result words: ANSWERED, PARTLY (observed, but not a full proof), NOT TESTED (no 
 
 ## Round 7 list
 
-- R7-1 Which allow-listed names reach swiftc as a whole argument and does swiftc expand `@file`? | `swiftc -typecheck m.swift -module-name @srsp.txt`; `swiftc -emit-module ... -module-name bad-name` | `@srsp.txt` as module name: exit 0, no message (RQ-SWIFT-MODULE). `bad-name`: exit 1, `module name "bad-name" is not a valid identifier` (RQ-SWIFT-MODULE-BADNAME). | PARTLY: the `@file` argument was not rejected as a bad identifier while a plain bad name was, so the driver expanded it first (inferred; `-###` printed no plan to confirm). Same for clang/ld above. Not tested for actool and codesign.
+- R7-1 Which allow-listed names reach swiftc as a whole argument and does swiftc expand `@file`? | `swiftc -typecheck m.swift -module-name @srsp.txt`; `swiftc -emit-module ... -module-name bad-name` | `@srsp.txt` as module name: exit 0, no message (RQ-SWIFT-MODULE). `bad-name`: exit 1, `module name "bad-name" is not a valid identifier` (RQ-SWIFT-MODULE-BADNAME). | PARTLY: the `@file` argument was not rejected as a bad identifier while a plain bad name was, The two probes used different modes (`-typecheck` and `-emit-module`), so this does not show whether swiftc expanded the `@file`; not proven. For clang and ld see R6-1 and R6-2. Not tested for actool and codesign.
 - R7-2 Base-configuration resolution with custom source trees | none | not run | NOT TESTED: needs a hand-built project.
 - R7-3 Are `rfc1034identifier` and `c99extidentifier` the only operator forms needed? | `-showBuildSettings -xcconfig` with `PRODUCT_NAME = a_b__c` | `$(PRODUCT_NAME:rfc1034identifier)` = `a-b--c`; `$(PRODUCT_NAME:c99extidentifier)` = `a_b__c` | PARTLY: both operators work as written; whether a standard new project needs others is not shown.
 - R7-4 Does the `.xcspec` default of each allow-listed name match its shape? | none | not run | NOT TESTED: reading task.
@@ -47,8 +51,8 @@ Result words: ANSWERED, PARTLY (observed, but not a full proof), NOT TESTED (no 
 
 - P-1 Escape rules of the Apple old-style plist reader | `plutil -convert json` on `{ a = "x\Uzzzz"; b = "q\"r"; c = "t\tz"; d = "bs\\"; e = "\101"; f = "nl\nx"; g = "u\U0041"; h = "bad\qq"; i = "x\U00"; }` | `a` -> `x\u0000zzzz` (bad `\U` gives NUL, the digits stay); `b` -> `q"r`; `c` -> tab; `d` -> `bs\`; `e` -> `A` (octal `\101`); `f` -> newline; `g` -> `uA` (`\U0041`); `h` -> `badqq` (unknown escape: the backslash is dropped); `i` -> `x\u0000` (RQ-PLIST-JSON, RQ-PLIST-ONE) | ANSWERED: `\U`+4 hex and `\NNN` octal are decoded, `\n \t \" \\` are decoded, an unknown escape drops the backslash, a malformed `\U` becomes NUL. A scanner that treats `\` + any char as inert text is therefore wrong for `\U`, octal and unknown escapes.
 - P-2 `codesign -d --entitlements` on a signed stand-in | `codesign -s - -f -o runtime --entitlements e.entitlements signed` then `codesign -d --entitlements :- signed` | prints the XML plist with `com.apple.security.app-sandbox` = true; flags `0x10002(adhoc,runtime)`; a warning that `:` in the path is deprecated (RQ-CODESIGN-ENT, RQ-CODESIGN-FLAGS) | ANSWERED: works; use `--entitlements -` (without the colon) in the CI step to avoid the deprecation warning. The `runtime` flag is shown by `codesign -dv --verbose=4`.
-- P-3 Do `ENABLE_APP_SANDBOX` and `ENABLE_USER_SELECTED_FILES` become entitlements at signing time? | scratch build with `ENABLE_APP_SANDBOX=YES ENABLE_USER_SELECTED_FILES=readonly CODE_SIGN_IDENTITY=-`, then `codesign -d --entitlements -` on the product | the signed app has `app-sandbox` = true, `files.user-selected.read-only` = true, `files.user-selected.read-write` = true, `get-task-allow` = true; Xcode wrote `DerivedSources/Entitlements.plist` (RQ-BUILD-SANDBOX-ENT) | ANSWERED: yes, build settings become entitlements. Note: `read-write` appeared although the command line said `readonly` (the project's own entitlements file or default is merged; not separated here). `get-task-allow` is present in a Release build signed ad hoc, so the distribution check must reject it explicitly.
+- P-3 Do `ENABLE_APP_SANDBOX` and `ENABLE_USER_SELECTED_FILES` become entitlements at signing time? | scratch build with `ENABLE_APP_SANDBOX=YES ENABLE_USER_SELECTED_FILES=readonly CODE_SIGN_IDENTITY=-`, then `codesign -d --entitlements -` on the product | the signed app has `app-sandbox` = true, `files.user-selected.read-only` = true, `files.user-selected.read-write` = true, `get-task-allow` = true; Xcode wrote `DerivedSources/Entitlements.plist` (RQ-BUILD-SANDBOX-ENT) | ANSWERED: yes, build settings become entitlements. Note: `read-write` appeared although the command line said `readonly`. It comes from the project's own entitlements file `Apps/macOS/IYAL/IYAL.entitlements:7`, set as CODE_SIGN_ENTITLEMENTS (`project.pbxproj:317`, `:334`); it is owner-approved under XC-REAL-001. `get-task-allow` is present in a Release build signed ad hoc, so the distribution check must reject it explicitly.
 
 ## Plan item (not a numbered question)
 
-- X-1 `xcodebuild -dry-run` | `xcodebuild ... -dry-run build` | `error: option '-dry-run' is no longer supported`, exit 64 | ANSWERED: do not rely on `-dry-run` in Xcode 26.6; the check document items that name it should say "scratch build" instead.
+- X-1 `xcodebuild -dry-run` | `xcodebuild ... -dry-run build` | `error: option '-dry-run' is no longer supported`, exit 64 | ANSWERED (run 48977767329, 62109c8): do not rely on `-dry-run` in Xcode 26.6; the check document items that name it should say "scratch build" instead.
