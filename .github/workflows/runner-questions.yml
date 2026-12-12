@@ -1,0 +1,130 @@
+# Runner questions for GATE-OD-001 (implementation/audit/GATE-OD-001-XCODE-CHECK.md).
+# NOT a required check. Read-only, no secrets, harmless stand-in values, scratch files only in the runner temp dir.
+name: runner-questions
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - m0/xcode-ci-g
+
+permissions:
+  contents: read
+
+jobs:
+  runner-questions:
+    name: runner-questions
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+      PROJECT: Apps/macOS/IYAL.xcodeproj
+      SCHEME: IYAL
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          sw_vers
+
+      - name: Probes
+        shell: bash
+        run: |
+          set +e
+          T="$RUNNER_TEMP/rq"
+          mkdir -p "$T"
+          cd "$GITHUB_WORKSPACE"
+          bs() { xcodebuild -project "$PROJECT" -scheme "$SCHEME" -derivedDataPath "$T/dd" "$@" -showBuildSettings 2>&1; }
+          echo "RQ-XC-ENV xcode: $(xcodebuild -version | tr '\n' ' ')"
+
+          # R9/R10 trailing semicolon in an xcconfig value
+          printf 'PRODUCT_NAME = Demo;;\n' > "$T/semi2.xcconfig"
+          printf 'PRODUCT_NAME = Demo ;\n' > "$T/semi1.xcconfig"
+          printf 'PRODUCT_NAME = Demo;\n' > "$T/semi0.xcconfig"
+          for f in semi0 semi1 semi2; do
+            echo "RQ-SEMI $f -> [$(bs -xcconfig "$T/$f.xcconfig" | grep -E '^ +PRODUCT_NAME = ' | head -1)]"
+          done
+
+          # R5/R7 @file expansion: clang driver after -Xlinker and in -Wl, ; ld itself
+          echo 'int main(void){return 0;}' > "$T/t.c"
+          echo '-bogus_flag_zzz' > "$T/rsp.txt"
+          echo "RQ-CLANG-XLINKER $(clang -### "$T/t.c" -o "$T/a.out" -Xlinker @"$T/rsp.txt" 2>&1 | grep -c bogus_flag_zzz) lines mention the expanded flag"
+          echo "RQ-CLANG-XLINKER-DETAIL $(clang -### "$T/t.c" -o "$T/a.out" -Xlinker @"$T/rsp.txt" 2>&1 | grep -E 'ld"|bogus_flag_zzz|rsp.txt' | cut -c1-400 | tail -2)"
+          echo "RQ-CLANG-WL $(clang -### "$T/t.c" -o "$T/a.out" -Wl,@"$T/rsp.txt" 2>&1 | grep -E 'bogus_flag_zzz|rsp.txt' | cut -c1-300 | tail -1)"
+          clang -c "$T/t.c" -o "$T/t.o"
+          echo "RQ-LD $(ld -r "$T/t.o" @"$T/rsp.txt" -o "$T/o.o" 2>&1 | head -2 | tr '\n' ' ')"
+
+          # R7-1 swift driver: module name given as @file
+          echo 'let x = 1' > "$T/m.swift"
+          echo '-DSWIFT_RSP_MARK' > "$T/srsp.txt"
+          echo "RQ-SWIFT-MODULE $(swiftc -typecheck "$T/m.swift" -module-name @"$T/srsp.txt" 2>&1 | head -3 | cut -c1-300 | tr '\n' ' ')"
+
+          # R8-1 word splitting, R8-4 rfc1034identifier, R7-3 operator forms
+          printf 'PRODUCT_NAME = a_b__c\nQA = p q\nQB = $(QA)r $(NOPE)s\nQRFC = $(PRODUCT_NAME:rfc1034identifier)\nQC99 = $(PRODUCT_NAME:c99extidentifier)\nQEMPTY = $(NOPE)\nQEMPTY2 = $(NOPE:rfc1034identifier)\nQLEAD = $(NOPE)-Xzz\n' > "$T/words.xcconfig"
+          bs -xcconfig "$T/words.xcconfig" | grep -E '^ +(QA|QB|QRFC|QC99|QEMPTY|QEMPTY2|QLEAD) = ' | sed 's/^ */RQ-WORDS /' | sed 's/$/ ;/'
+
+          # R9-2 TARGET_NAME override, R8-2/R8-3 module name, tool command lines (dry run)
+          printf 'PRODUCT_MODULE_NAME = Mod_x\nTARGET_NAME = TargetZed\n' > "$T/names.xcconfig"
+          echo "RQ-TARGETNAME $(bs -xcconfig "$T/names.xcconfig" | grep -E '^ +(TARGET_NAME|PRODUCT_MODULE_NAME) = ' | tr '\n' ';')"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -derivedDataPath "$T/dd2" -xcconfig "$T/names.xcconfig" CODE_SIGNING_ALLOWED=NO build -dry-run > "$T/dry.txt" 2>&1
+          echo "RQ-DRY exit=$? lines=$(wc -l < "$T/dry.txt")"
+          echo "RQ-DRY-MODULE $(grep -oE -- '-module-name [^ ]+' "$T/dry.txt" | sort -u | tr '\n' ' ')"
+          echo "RQ-DRY-TARGETNAME $(grep -oE -- '--target-name [^ ]+' "$T/dry.txt" | sort -u | tr '\n' ' ')"
+          # R10 configuration name as a whole argument
+          echo "RQ-DRY-CONFIG-WHOLE-ARG $(grep -cE '(^| )Release( |$)' "$T/dry.txt") command lines have Release as a whole word"
+          echo "RQ-DRY-CONFIG-SAMPLE $(grep -E '(^| )Release( |$)' "$T/dry.txt" | cut -c1-200 | head -3 | tr '\n' '|')"
+          # R9-3 scheme and bundle names in tool command lines
+          echo "RQ-DRY-SCHEME-NAMES $(grep -cE 'IYAL\.app|IYALTests\.xctest' "$T/dry.txt") lines contain product reference names; sample: $(grep -E 'IYAL\.xctest|IYAL\.app' "$T/dry.txt" | cut -c1-160 | head -2 | tr '\n' '|')"
+          echo "RQ-DRY-ENTITLEMENTS $(grep -ciE 'entitlements' "$T/dry.txt") lines mention entitlements"
+
+          # R9-1 unknown isa in a copied project
+          mkdir -p "$T/pcopy"
+          cp -R "$PROJECT" "$T/pcopy/IYAL.xcodeproj"
+          python3 - "$T/pcopy/IYAL.xcodeproj/project.pbxproj" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, encoding="utf-8").read()
+          s = s.replace("isa = PBXFileReference;", "isa = PBXUnknownThing;", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          xcodebuild -project "$T/pcopy/IYAL.xcodeproj" -scheme "$SCHEME" -showBuildSettings > "$T/isa.txt" 2>&1
+          echo "RQ-ISA-UNKNOWN exit=$? first: $(head -c 400 "$T/isa.txt" | tr '\n' ' ')"
+          python3 - "$T/pcopy/IYAL.xcodeproj/project.pbxproj" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, encoding="utf-8").read()
+          s = s.replace("isa = PBXUnknownThing;", "", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          xcodebuild -project "$T/pcopy/IYAL.xcodeproj" -scheme "$SCHEME" -showBuildSettings > "$T/isa2.txt" 2>&1
+          echo "RQ-ISA-MISSING exit=$? first: $(head -c 400 "$T/isa2.txt" | tr '\n' ' ')"
+
+          # Plist escape rules: old-style plist read by plutil
+          printf '{ a = "x\\Uzzzz"; b = "q\\"r"; c = "t\\tz"; d = "bs\\\\"; e = "\\101"; f = "nl\\nx"; g = "u\\U0041"; h = "bad\\qq"; }\n' > "$T/old.plist"
+          echo "RQ-PLIST-SRC $(cat "$T/old.plist")"
+          plutil -convert json -o - "$T/old.plist" 2>&1 | head -5 | tr '\n' ' ' | sed 's/^/RQ-PLIST-JSON /'; echo
+          for k in 'a = "x\\Uzzzz"' 'e = "\\101"' 'g = "u\\U0041"' 'h = "bad\\qq"'; do
+            printf '{ %s; }\n' "$k" > "$T/one.plist"
+            echo "RQ-PLIST-ONE $(cat "$T/one.plist") -> $(plutil -convert json -o - "$T/one.plist" 2>&1 | head -2 | tr '\n' ' ')"
+          done
+
+          # Entitlements: ad-hoc sign a stand-in binary and read them back
+          cat > "$T/e.entitlements" <<'EPL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/></dict></plist>
+          EPL
+          clang "$T/t.c" -o "$T/signed"
+          codesign -s - -f -o runtime --entitlements "$T/e.entitlements" "$T/signed" 2>&1 | head -2
+          echo "RQ-CODESIGN-ENT $(codesign -d --entitlements :- "$T/signed" 2>&1 | tr '\n' ' ' | cut -c1-500)"
+          echo "RQ-CODESIGN-FLAGS $(codesign -dv --verbose=4 "$T/signed" 2>&1 | grep -E 'flags|Signature' | tr '\n' ' ')"
+          # R7: does ENABLE_APP_SANDBOX become an entitlement at signing time (dry run, ad-hoc)
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -derivedDataPath "$T/dd3" ENABLE_APP_SANDBOX=YES ENABLE_USER_SELECTED_FILES=readonly CODE_SIGN_IDENTITY=- build -dry-run > "$T/dry3.txt" 2>&1
+          echo "RQ-DRY-SANDBOX exit=$? entitlement lines: $(grep -iE 'app-sandbox|entitlements' "$T/dry3.txt" | cut -c1-240 | head -4 | tr '\n' '|')"
+          echo "RQ-DONE"
