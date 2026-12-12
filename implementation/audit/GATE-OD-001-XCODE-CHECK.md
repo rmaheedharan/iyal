@@ -625,6 +625,20 @@ test project with `PRODUCT_NAME = Demo;;` and `PRODUCT_NAME = Demo ;`.
 - Yazhini hardening note: invisible non-blank characters (for example U+200B) as a name value are not treated as
   empty. Not exploitable (not white space to Xcode); possible hardening is to fail closed on them.
 
+## GATE-OD-002 (after the runner answers)
+
+- R11-1 is answered on a runner: Xcode removes exactly one trailing `;` and the space or tab before it (`Demo;` and
+  `Demo ;` give `Demo`, `Demo;;` gives `Demo;`). The gate's `xcc_trim()` does the same, and it removes only space and
+  tab. A value that still ends in another Unicode space character after the trim is S-XC-000 (fail closed).
+- The allow-list shape check and the plain-SDK check read the trimmed value. Whether a line is tracked (change sets
+  and the order sequence) also uses the trimmed value. The line text and the digests keep the original value.
+  Change-set and order digests of an xcconfig can therefore differ from earlier versions; they fail closed, and no
+  xcconfig approval exists today.
+- A binary (`bplist00`) entitlements file is S-XC-000. Xcode writes XML, and the binary reader has none of the XML
+  checks.
+- The gate prints per-stage elapsed times (`gate-stage-time`) and adds `stage_timings` to the reports. No decision
+  uses them.
+
 ## Limits and notes
 
 - Settings are read from the project file and from `.xcconfig` files separately. An xcconfig cannot be
@@ -647,7 +661,7 @@ test project with `PRODUCT_NAME = Demo;;` and `PRODUCT_NAME = Demo ;`.
 Before `main`, required:
 
 1. A required macOS CI check on the built and signed artifact: `codesign -dv --verbose=4` shows the runtime
-   flag on every executable in the bundle; `codesign -d --entitlements -` (no `:`, which is deprecated) contains nothing forbidden for the
+   flag on every executable in the bundle; `codesign -d --entitlements - --xml <path>` (no `:`, which is deprecated; `--xml` is needed for plist output; read stdout only, because the `Executable=` line goes to stderr; an unparseable result fails closed) contains nothing forbidden for the
    configuration being checked (Debug may have `get-task-allow`; the distribution artifact must never be a
    Debug build). Owner: Aravind with Yazhini. Add a rule so the `-o runtime` option and this signature-check
    step cannot be removed from the workflow without a finding.

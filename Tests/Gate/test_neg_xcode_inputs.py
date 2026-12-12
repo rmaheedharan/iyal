@@ -473,11 +473,12 @@ class TestEntitlementFiles(InputCase):
         sb.commit_all("c")
         self.assertXC(sb.run(["static", "--base", base]), "S-XC-000")
 
-    def test_binary_plist_with_a_weakening_entitlement_is_raised(self):
+    def test_binary_plist_entitlements_file_is_refused(self):
+        # GATE-OD-002 OD2-1: was "raised as S-XC-004"; a binary entitlements file is now S-XC-000 (still blocking).
         sb, base = self.project()
         sb.write(ENT, plistlib.dumps({SB_KEY: True, TASK: True}, fmt=plistlib.FMT_BINARY), binary=True)
         sb.commit_all("c")
-        self.assertXC(sb.run(["static", "--base", base]), "S-XC-004")
+        self.assertXC(sb.run(["static", "--base", base]), "S-XC-000")
 
 
 # ---------------------------------------------------------------- xcconfig files

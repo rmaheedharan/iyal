@@ -1704,7 +1704,9 @@ def _plist_keys_unique(text: str) -> None:
 
 def _ent_dict(raw: bytes) -> dict:
     if raw.lstrip()[:8] == b"bplist00":
-        d = plistlib.loads(raw)
+        # GATE-OD-002: Xcode writes XML, and the binary reader has none of the XML path's checks (duplicate keys,
+        # odd characters). A binary entitlements file is refused (fail closed).
+        raise ParseError("binary (bplist00) entitlements files are not accepted; Xcode writes XML")
     else:
         text = _xml_text(raw)
         if "<!--" in text:
@@ -1755,7 +1757,7 @@ def scan_entitlements(path: str, raw: bytes, base_raw: bytes | None = None) -> l
     return out
 
 
-_XCC_SETTING = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*((?:\[[^\]]*\]\s*)*)=\s*(.*?)\s*$")
+_XCC_SETTING = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*((?:\[[^\]]*\]\s*)*)=\s*(.*?)[ \t]*$")
 _XCC_INCLUDE = re.compile(r"^\s*#include\??\s+\"([^\"]*)\"")
 
 
@@ -1763,7 +1765,7 @@ def xcc_trim(val: str) -> str:
     """Xcode removes exactly one trailing ';' and the white space before it (runner probe R11-1: `Demo;` and `Demo ;`
     give `Demo`, `Demo;;` gives `Demo;`). GATE-OD-002: the allow-list shape and the plain-SDK check read this value;
     digests and change sets keep the original text."""
-    return val[:-1].rstrip() if val.endswith(";") else val
+    return val[:-1].rstrip(" \t") if val.endswith(";") else val
 
 
 def _xcc_state_code(key: str, val: str) -> str | None:
@@ -1871,6 +1873,11 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_bl
         # Round 12 (R11-2): like Xcode's xcconfig parser, remove exactly one trailing ';' and the white space before it
         # before every value check. The digest below keeps the original text, so old approvals stay valid.
         tval = xcc_trim(val)
+        if tval and (ord(tval[-1]) > 127 and (tval[-1].isspace() or unicodedata.category(tval[-1]) in ("Zs", "Zl", "Zp"))):
+            # Xcode trims only space and tab; another Unicode space at the end would be read differently (fail closed)
+            out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} ends with a Unicode space character that is not "
+                                                  "space or tab (fail closed)"))
+            continue
         why = checked_problems(key, tval, macho_blocked)  # every setting
         if why:
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {'; '.join(why)} (fail closed)"))

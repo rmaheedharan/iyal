@@ -8,6 +8,8 @@ Calls the scan functions directly (fast). Nothing is ever run: the gate only rea
 # covers: ENG-BOOT-004
 # covers: ENG-BOOT-007
 """
+import plistlib
+import struct
 import unittest
 
 from test_neg_xcode_round4 import app
@@ -224,6 +226,110 @@ class TestLeadingOptionBehindEmptyReference(unittest.TestCase):
         for val in ("$(NOPE)Xzz", "$(NOPE)a-b", "Demo-App"):
             with self.subTest(value=val):
                 self.assertNotIn("S-XC-000", cfg([f"EXECUTABLE_NAME = {val}"]))
+
+
+def _bplist(key_refs, objs):
+    """Hand-made binary plist: object 0 is a dictionary; `objs` are the other objects (str or bool), numbered from
+    1. `key_refs` is a list of (key object number, value object number) pairs, so a key object can be used twice."""
+    def enc(o):
+        if o is True:
+            return b"\x09"
+        if o is False:
+            return b"\x08"
+        b = o.encode("ascii")
+        return bytes([0x50 | len(b)]) + b if len(b) < 15 else b"\x5f\x10" + bytes([len(b)]) + b
+    n = len(key_refs)
+    top = bytes([0xD0 | n]) + bytes(k for k, _ in key_refs) + bytes(v for _, v in key_refs)
+    body, offsets = b"bplist00", []
+    for blob in [top] + [enc(o) for o in objs]:
+        offsets.append(len(body))
+        body += blob
+    table_at = len(body)
+    body += bytes(offsets)
+    return body + b"\x00" * 6 + struct.pack(">BBQQQ", 1, 1, len(offsets), 0, table_at)
+
+
+class TestBinaryEntitlementsAreRefused(unittest.TestCase):
+    """GATE-OD-002 OD2-1: Xcode writes XML, so a binary entitlements file is S-XC-000, whatever it holds."""
+    NAME = "test.example.entitlement-one"
+
+    def _codes(self, raw):
+        return [x.code for x in xc.scan_entitlements("App/App.entitlements", raw)]
+
+    def test_hand_made_files_are_valid_binary_plists_and_are_refused(self):
+        cases = {
+            "one key true": _bplist([(1, 2)], [self.NAME, True]),
+            "one key false": _bplist([(1, 2)], [self.NAME, False]),
+            "same key twice, true then false": _bplist([(1, 2), (1, 3)], [self.NAME, True, False]),
+            "same key twice, false then true": _bplist([(1, 2), (1, 3)], [self.NAME, False, True]),
+            "key with a NUL": _bplist([(1, 2)], [self.NAME + "\x00", True]),
+            "key with a trailing space": _bplist([(1, 2)], [self.NAME + " ", True]),
+        }
+        for label, raw in cases.items():
+            with self.subTest(label):
+                self.assertIsInstance(plistlib.loads(raw), dict)  # the bytes are a real binary plist
+                self.assertEqual(self._codes(raw), ["S-XC-000"])
+                self.assertEqual(self._codes(b"\n  " + raw), ["S-XC-000"])  # also with leading white space
+
+    def test_the_refusal_is_the_only_finding_even_for_a_weakening_key(self):
+        raw = _bplist([(1, 2)], ["com.apple.security.get-task-allow", True])
+        self.assertEqual(self._codes(raw), ["S-XC-000"])
+
+    def test_an_xml_file_with_the_same_content_is_still_read(self):
+        xml = plistlib.dumps({self.NAME: True}, fmt=plistlib.FMT_XML)
+        self.assertEqual(self._codes(xml), [])
+
+
+# GATE-OD-002 round 2.
+NBSP, IDEO = "\u00a0", "\u3000"
+
+
+class TestUnicodeSpaceBeforeSemicolon(unittest.TestCase):
+    def test_a_unicode_space_at_the_end_of_a_value_is_S_XC_000(self):
+        for line in (f"SDKROOT = macosx{NBSP};", f"PRODUCT_NAME = Demo{IDEO};", f"SWIFT_VERSION = 5.0{NBSP}",
+                     f"PRODUCT_NAME = Demo{NBSP} ;", f"PRODUCT_NAME = Demo{chr(0x2003)};"):
+            with self.subTest(line=line):
+                self.assertIn("S-XC-000", cfg([line]))
+
+    def test_the_trim_removes_only_space_and_tab(self):
+        self.assertEqual(xc.xcc_trim("a \t;"), "a")
+        self.assertEqual(xc.xcc_trim(f"a{NBSP};"), f"a{NBSP}")
+        self.assertEqual(xc.xcc_trim(f"a{IDEO};"), f"a{IDEO}")
+
+    def test_a_unicode_space_inside_a_value_is_not_blocked_by_this_rule(self):
+        self.assertNotIn("S-XC-000", cfg([f"SOME_NOTE = a{NBSP}b"]))
+
+
+class TestChangeSetKeepsOriginalText(unittest.TestCase):
+    def test_the_change_finding_and_digest_hold_the_value_as_written(self):
+        # Base `X_UNKNOWN = a`, head `X_UNKNOWN = a;`: a change finding, whose text shows the line with its own `;`.
+        _, f1 = cfg_codes("X_UNKNOWN = a;\n", "X_UNKNOWN = a\n")
+        _, f2 = cfg_codes("X_UNKNOWN = a\n", "X_UNKNOWN = a\n")
+        _, f3 = cfg_codes("X_UNKNOWN = a;\n", "X_UNKNOWN = a;\n")
+        self.assertTrue(f1 and not f2 and not f3)
+        self.assertTrue(any("X_UNKNOWN = a;;" in x.message for x in f1), [x.message for x in f1])
+        digests = {d for x in f1 for d in x.shas}
+        _, f4 = cfg_codes("X_UNKNOWN = a;;\n", "X_UNKNOWN = a\n")
+        self.assertTrue(digests and digests.isdisjoint({d for x in f4 for d in x.shas}))
+
+
+class TestNameSettingsAllReaders(unittest.TestCase):
+    def test_the_dash_and_no_dash_cases_for_every_name_setting_and_reader(self):
+        for key in ("EXECUTABLE_NAME", "WRAPPER_NAME", "PRODUCT_NAME", "TARGET_NAME"):
+            for val, blocked in (("$(NOPE)-Xzz", True), ("${NOPE}-Xzz", True), ("$(NOPE)Xzz", False)):
+                for reader, codes in (("xcconfig", cfg([f"{key} = {val}"])), ("project", pbx_raw((key, f'"{val}"')))):
+                    with self.subTest(key=key, value=val, reader=reader):
+                        self.assertEqual("S-XC-000" in codes, blocked, codes)
+
+
+class TestProjectFileSurrogateEscapes(unittest.TestCase):
+    def test_surrogate_escapes_never_pass_clean_and_never_crash(self):
+        for label, esc in (("lone high", BS + "UD800"), ("lone low", BS + "UDC00"),
+                           ("pair", BS + "UD83D" + BS + "UDE00")):
+            for where, pairs in (("value", (("PRODUCT_NAME", f'"x{esc}y"'),)), ("key", ((f'"A{esc}Z"', '"v"'),))):
+                with self.subTest(label=label, where=where):
+                    codes = pbx_raw(*pairs)
+                    self.assertTrue({"S-XC-000", "S-XC-001"} & codes, codes)
 
 
 if __name__ == "__main__":
