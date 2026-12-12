@@ -12,6 +12,7 @@ exit 11 with the named code, or a clean result for the "must stay allowed" cases
 """
 import plistlib
 import re
+import subprocess
 import unittest
 
 from test_neg_xcode import (ENT, GOOD_ENT, PBX, SB_KEY, SCHEME, SCRIPT_ID, XcodeCase, H, app_scope,
@@ -205,12 +206,21 @@ class TestFileNamesAndSubmodules(InputCase):
 
     def test_two_paths_that_differ_only_by_case_are_refused(self):
         sb, base = self.project()
-        sb.write("App/a.txt", "one\n")
-        sb.write("App/A.txt", "two\n")
-        sb.commit_all("c")
+        # Built in the Git index, not the working tree: a case-insensitive file system (the default on macOS) would
+        # make the second write replace the first and hide the very commit that a Linux machine can create.
+        for name, body in (("App/a.txt", "one\n"), ("App/A.txt", "two\n")):
+            blob = self._blob(sb, body)
+            sb.git_raw("update-index", "--add", "--cacheinfo", f"100644,{blob},{name}")
+        sb.git_raw("-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "c")
         p = sb.run(["static", "--base", base])
         self.assertXC(p, "S-XC-000")
         self.assertIn("differs only by case", p.stderr)
+
+    @staticmethod
+    def _blob(sb, body):
+        r = subprocess.run(["git", "-C", str(sb.repo), "hash-object", "-w", "--stdin"], input=body, text=True,
+                           capture_output=True, env=sb.genv(), check=True, timeout=60)
+        return r.stdout.strip()
 
     def _submodule(self, sb):
         sha = sb.git("rev-parse", "HEAD").strip()
