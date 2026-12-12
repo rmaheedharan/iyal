@@ -204,6 +204,49 @@ class Sandbox:
         p.all_text = p.stdout + "\n" + p.stderr
         return p
 
+    def run_static_xcode_fast(self, base):
+        """GATE-OD-003 speed-up. Runs only the Xcode check of `static --base BASE` (the gate's own Run.xcode_check, in
+        this process, on this sandbox) and returns a process-like result when that check FAILS (exit 11, the
+        same S-XC-* codes and the same stderr lines). Returns None when the check passes or anything unexpected
+        happens: the caller then runs the real gate, so every clean/ALLOW result still comes from the full path.
+        os.environ is swapped for the sandbox environment while it runs, so no GIT_* variable of a surrounding
+        hook can reach the sandbox's git."""
+        import contextlib
+        import io
+        import argparse
+        import sys as _sys
+        tooling = str(GATE_ROOT / "tooling" / "spec")
+        if tooling not in _sys.path:
+            _sys.path.insert(0, tooling)
+        import gate as gate_mod
+        err = io.StringIO()
+        saved_env, saved_cwd = dict(os.environ), os.getcwd()
+        try:
+            env = scrubbed_env("CI", "RUNNER_OS", "GITHUB_ACTIONS", "RUNNER_TEMP", "IYAL_GATE_NESTED")
+            env.update(HOME=str(self.home), XDG_CACHE_HOME=str(self.cache), GIT_CONFIG_GLOBAL="/dev/null",
+                       GIT_CONFIG_SYSTEM="/dev/null", TMPDIR=str(self.tmp), IYAL_GATE_FORCE_PROFILE="linux-portable")
+            os.environ.clear()
+            os.environ.update(env)
+            os.chdir(self.repo)
+            args = argparse.Namespace(mode="static", base=base, ids=None, head=None)
+            run = gate_mod.Run("static", args, self.repo, gate_mod.Git(self.repo), {"profile": "linux-portable", "ci": False})
+            with contextlib.redirect_stderr(err):
+                failed = run.xcode_check(False)
+        except BaseException:  # noqa: BLE001 - any surprise: use the real gate
+            return None
+        finally:
+            os.chdir(saved_cwd)
+            os.environ.clear()
+            os.environ.update(saved_env)
+        if not failed:
+            return None
+        p = subprocess.CompletedProcess([], 11, "", err.getvalue())
+        p.report = {"findings": list(run.findings)}
+        p.codes = {f["code"] for f in run.findings}
+        p.all_text = p.stdout + "\n" + p.stderr
+        p.fast = True
+        return p
+
     def drop_all_test_files(self):
         """Remove every sandbox test file (used with an empty tests.toml) and commit."""
         shutil.rmtree(self.repo / "Tests" / "Sample")

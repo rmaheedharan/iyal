@@ -72,6 +72,16 @@ WF_CASES = [
 ]
 
 
+def _workflow_lint(repo):
+    import sys
+    from gate_harness import GATE_ROOT
+    tooling = str(GATE_ROOT / "tooling" / "spec")
+    if tooling not in sys.path:
+        sys.path.insert(0, tooling)
+    import static_checks
+    return static_checks.workflow_lint(repo)
+
+
 def write_wf(sb, text, name="ci.yml"):
     sb.write(f".github/workflows/{name}", text)
 
@@ -265,8 +275,14 @@ class TestWorkflowRules(GateCase):
                 sb = self.sandbox(commit=False)
                 write_wf(sb, bad)
                 sb.commit_all()
-                p = sb.run(["static"])
-                self.assertBlock(p, 11, code)
+                if i == 0:
+                    p = sb.run(["static"])  # the full gate path: exit 11 and the code on stderr
+                    self.assertBlock(p, 11, code)
+                else:
+                    # GATE-OD-003: the same lint the static stage calls (stage_static -> workflow_lint(repo)), called
+                    # directly. Any lint finding makes the static stage exit 11 (bad |= bool(wf)); the full path for
+                    # a blocked workflow stays covered by case 0 here and by test_commit_mode_lints_staged_workflow.
+                    self.assertIn(code, {c for c, _ref, _msg in _workflow_lint(sb.repo)})
                 if good:
                     sb2 = self.sandbox(commit=False)
                     write_wf(sb2, good)

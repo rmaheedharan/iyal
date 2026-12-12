@@ -9,9 +9,12 @@ Calls the scan functions directly (fast). Nothing is ever run: the gate only rea
 # covers: ENG-BOOT-007
 """
 import plistlib
+import re
 import struct
 import unittest
 
+from test_neg_xcode import PBX, XcodeCase
+from test_neg_xcode_round3 import CFG
 from test_neg_xcode_round4 import app
 from test_neg_xcode_round5 import _import
 from test_neg_xcode_round6 import cfg_codes, pbx_codes
@@ -298,6 +301,79 @@ class TestUnicodeSpaceBeforeSemicolon(unittest.TestCase):
 
     def test_a_unicode_space_inside_a_value_is_not_blocked_by_this_rule(self):
         self.assertNotIn("S-XC-000", cfg([f"SOME_NOTE = a{NBSP}b"]))
+
+
+# GATE-OD-003 (N2-1 / R2-1): outside a value only space and tab are white space.
+class TestUnicodeSpaceOutsideValue(unittest.TestCase):
+    ZS = (NBSP, IDEO, chr(0x2003), chr(0x1680), chr(0x202F))
+
+    def test_the_three_reviewer_forms_are_S_XC_000(self):
+        for line in (f"SDKROOT = {NBSP}macosx", f"PRODUCT_NAME{NBSP}= Demo", f"{NBSP}SDKROOT = macosx"):
+            with self.subTest(line=line):
+                self.assertEqual(cfg([line]), {"S-XC-000"})
+
+    def test_every_position_and_space_kind_is_S_XC_000(self):
+        for sp in (NBSP, IDEO, chr(0x2003), chr(0x1680), chr(0x202F), chr(0x205F)):
+            for line in (f"{sp}SDKROOT = macosx", f"SDKROOT{sp}= macosx", f"SDKROOT ={sp}macosx",
+                         f"SDKROOT[sdk=*]{sp}= macosx", f"SDKROOT{sp}[sdk=*] = macosx", f"SDKROOT = macosx{sp}"):
+                with self.subTest(line=line):
+                    self.assertIn("S-XC-000", cfg([line]))
+
+    def test_a_line_of_only_a_unicode_space_and_an_indented_directive_are_S_XC_000(self):
+        self.assertIn("S-XC-000", cfg([NBSP]))
+        self.assertIn("S-XC-000", cfg([f"{NBSP}#include \"a.xcconfig\""]))
+
+    def test_space_and_tab_still_work_in_every_position(self):
+        for line in ("SDKROOT = macosx", " \tSDKROOT \t= \tmacosx", "SDKROOT[sdk=*] \t= macosx", "SDKROOT = macosx \t"):
+            with self.subTest(line=line):
+                self.assertNotIn("S-XC-000", cfg([line]))
+
+    def test_the_regex_does_not_match_a_unicode_space_outside_a_value(self):
+        for line in (f"{NBSP}A = b", f"A{NBSP}= b", f"A ={NBSP}b", f"A[x]{NBSP}= b"):
+            with self.subTest(line=line):
+                self.assertIsNone(xc._XCC_SETTING.match(line))
+        self.assertIsNotNone(xc._XCC_SETTING.match(f"A = b{NBSP}c"))
+
+
+# GATE-OD-003: the in-process Xcode check that the Xcode test helpers use for BLOCKED results must give what the full
+# gate (`quality-gate static --base BASE`, a real subprocess) gives.
+class TestFastPathMatchesFullGate(XcodeCase):
+    XC = ("S-XC-000", "S-XC-001", "S-XC-002", "S-XC-003", "S-XC-004")
+
+    def _both(self, path, text):
+        sb, base = self.project()
+        sb.write(path, text)
+        sb.commit_all("change")
+        fast = sb.run_static_xcode_fast(base)
+        full = sb.run(["static", "--base", base])
+        return fast, full
+
+    def _lines(self, p):
+        return sorted(l for l in p.stderr.splitlines() if l.startswith(self.XC) or l.startswith("  approval line"))
+
+    def test_blocked_results_are_the_same_as_the_full_gate(self):
+        for label, path, text in (
+                ("flag setting in a project file", PBX, app(("OTHER_LDFLAGS", '"-O"'))),
+                ("response file in a project file", PBX, app(("OTHER_LDFLAGS", '"-Wl,@Config/x.rsp"'))),
+                ("flag in an xcconfig", CFG, "OTHER_CFLAGS = -O\n"),
+                ("hardened runtime off in an xcconfig", CFG, "ENABLE_HARDENED_RUNTIME = NO\n"),
+                ("unparsable xcconfig line", CFG, f"{NBSP}SDKROOT = macosx\n"),
+                ("sandbox off in an xcconfig", CFG, "ENABLE_APP_SANDBOX = NO\n")):
+            with self.subTest(case=label):
+                fast, full = self._both(path, text)
+                self.assertIsNotNone(fast, "the in-process check must report this blocked case")
+                self.assertEqual(fast.returncode, full.returncode, full.stderr)
+                self.assertEqual(full.returncode, 11)
+                self.assertEqual({c for c in fast.codes if c in self.XC}, {c for c in full.codes if c in self.XC})
+                self.assertEqual(self._lines(fast), self._lines(full))
+                self.assertTrue(re.search(r"^S-XC-\d{3}: ", fast.stderr, re.M))
+
+    def test_a_clean_change_is_not_answered_in_process(self):
+        sb, base = self.project()
+        sb.write("README.md", "x\n")
+        sb.commit_all("change")
+        self.assertIsNone(sb.run_static_xcode_fast(base))  # the caller runs the full gate, which ALLOWs
+        self.assertAllow(sb.run(["static", "--base", base]))
 
 
 class TestChangeSetKeepsOriginalText(unittest.TestCase):

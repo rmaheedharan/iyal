@@ -1757,7 +1757,9 @@ def scan_entitlements(path: str, raw: bytes, base_raw: bytes | None = None) -> l
     return out
 
 
-_XCC_SETTING = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*((?:\[[^\]]*\]\s*)*)=\s*(.*?)[ \t]*$")
+# GATE-OD-003 (N2-1 / R2-1): only space and tab are white space outside a value, as in Xcode. Any other Unicode space
+# before the key, between key and '=', in a condition or after '=' does not match, so the line gets S-XC-000 (fail closed).
+_XCC_SETTING = re.compile(r"^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*((?:\[[^\]]*\][ \t]*)*)=(?![ \t]*[^\S \t])[ \t]*(.*?)[ \t]*$")
 _XCC_INCLUDE = re.compile(r"^\s*#include\??\s+\"([^\"]*)\"")
 
 
@@ -1797,7 +1799,7 @@ def _xcc_sequence(text: str) -> list[str]:
     of the position of an include relative to a tracked setting is a change."""
     out = []
     for l in text.splitlines():
-        part = l.split("//", 1)[0].strip()
+        part = l.split("//", 1)[0].strip(" \t")
         if part.startswith("#"):
             out.append(" ".join(part.split()))
             continue
@@ -1850,9 +1852,9 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_bl
     out = []
     for n, l in enumerate(text.splitlines(), 1):
         part = l.split("//", 1)[0]
-        if not part.strip():
+        if not part.strip(" \t"):
             continue
-        if part.lstrip().startswith("#"):
+        if part.lstrip(" \t").startswith("#"):
             m = _XCC_INCLUDE.match(part)
             inc = m.group(1) if m else None
             if inc is None or inc.startswith("/") or ".." in inc.split("/") or "$" in inc or "<" in inc:

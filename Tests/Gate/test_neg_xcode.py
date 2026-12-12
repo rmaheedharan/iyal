@@ -164,6 +164,10 @@ class XcodeCase(ApprovalCase):
     def change(self, sb, base, path, text, mode="static"):
         sb.write(path, text)
         sb.commit_all("change")
+        if mode == "static":
+            fast = sb.run_static_xcode_fast(base)  # GATE-OD-003: a blocked Xcode check needs no full gate run
+            if fast is not None:
+                return fast
         return sb.run([mode, "--base", base])
 
     def assertXC(self, p, code):
