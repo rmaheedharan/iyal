@@ -1759,12 +1759,19 @@ _XCC_SETTING = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*((?:\[[^\]]*\]\s*)*)=
 _XCC_INCLUDE = re.compile(r"^\s*#include\??\s+\"([^\"]*)\"")
 
 
+def xcc_trim(val: str) -> str:
+    """Xcode removes exactly one trailing ';' and the white space before it (runner probe R11-1: `Demo;` and `Demo ;`
+    give `Demo`, `Demo;;` gives `Demo;`). GATE-OD-002: the allow-list shape and the plain-SDK check read this value;
+    digests and change sets keep the original text."""
+    return val[:-1].rstrip() if val.endswith(";") else val
+
+
 def _xcc_state_code(key: str, val: str) -> str | None:
     """Code of a state finding for an xcconfig setting (it is raised on every run while the line exists), or None."""
     u = key.upper()
     if u == HR_KEY:
         return "S-XC-003"
-    if sdkroot_plain(key, val.strip('"')):
+    if sdkroot_plain(key, xcc_trim(val).strip('"')):
         return None
     if watch_code(key):
         return watch_code(key)
@@ -1779,7 +1786,7 @@ def _xcc_tracked(key: str, val: str) -> bool:
     """True for a setting that has a finding when it changes (state finding, or not on the allow-list)."""
     if _xcc_state_code(key, val):
         return True
-    return not allowed_ok(key, val)
+    return not allowed_ok(key, xcc_trim(val))
 
 
 def _xcc_sequence(text: str) -> list[str]:
@@ -1863,7 +1870,7 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_bl
             continue
         # Round 12 (R11-2): like Xcode's xcconfig parser, remove exactly one trailing ';' and the white space before it
         # before every value check. The digest below keeps the original text, so old approvals stay valid.
-        tval = val[:-1].rstrip() if val.endswith(";") else val
+        tval = xcc_trim(val)
         why = checked_problems(key, tval, macho_blocked)  # every setting
         if why:
             out.append(XFinding("S-XC-000", path, f"{path}:{n}: {key} {'; '.join(why)} (fail closed)"))

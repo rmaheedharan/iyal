@@ -101,5 +101,130 @@ class TestTrailingSemicolon(unittest.TestCase):
         self.assertTrue(any("NO;;" in x.message for x in g))  # same line text as before round 12
 
 
+# GATE-OD-002 (runner answers R11-1, N12-1, N2, P-1, R8-1). Escapes are built from BS so no literal escape is written.
+BS = "\\"
+
+
+class TestTrimMatchesXcode(unittest.TestCase):
+    """R11-1: `Demo;` and `Demo ;` give `Demo`; `Demo;;` gives `Demo;` (Xcode 26.6 on macos-26)."""
+
+    def test_xcc_trim_table(self):
+        table = {"Demo;": "Demo", "Demo ;": "Demo", "Demo \t ;": "Demo", "Demo;;": "Demo;", "Demo ;;": "Demo ;",
+                 "Demo; ;": "Demo;", "Demo": "Demo", "Demo ; ;": "Demo ;", ";": "", ";;": ";", "": ""}
+        for raw, want in table.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(xc.xcc_trim(raw), want)
+
+    def test_a_second_semicolon_is_not_removed_so_the_value_is_not_the_clean_one(self):
+        # Negative tests: `Demo;;` and `Demo ;` must not be treated like the plain value `Demo`.
+        self.assertEqual(cfg(["PRODUCT_NAME = Demo"]), set())
+        self.assertEqual(cfg(["PRODUCT_NAME = Demo ;"]), set())
+        self.assertEqual(cfg(["PRODUCT_NAME = Demo;"]), set())
+        self.assertIn("S-XC-001", cfg(["PRODUCT_NAME = Demo;;"]))
+        self.assertIn("S-XC-001", cfg(["SDKROOT = macosx;;"]))
+        self.assertIn("S-XC-001", cfg(["SWIFT_VERSION = 5.0;;"]))
+
+    def test_an_option_word_behind_two_semicolons_is_still_blocked(self):
+        for line in ("EXECUTABLE_NAME = -Xfoo;;", "EXECUTABLE_NAME = $(NOPE)-Xfoo ;;", "EXECUTABLE_NAME = -Xfoo ;"):
+            with self.subTest(line=line):
+                self.assertIn("S-XC-000", cfg([line]))
+
+
+class TestTrimmedValueForShapeAndSdk(unittest.TestCase):
+    """N12-1 / N2: the allow-list shape and the plain-SDK check read the trimmed value; digests keep the original."""
+
+    def test_a_trailing_semicolon_does_not_make_a_clean_value_a_finding(self):
+        for line in ("SDKROOT = macosx;", "SDKROOT = macosx ;", 'SDKROOT = "macosx";', "SDKROOT = macosx26.0;",
+                     "PRODUCT_NAME = Demo;", "SWIFT_VERSION = 5.0;", "MARKETING_VERSION = 1.0 ;"):
+            with self.subTest(line=line):
+                self.assertEqual(cfg([line]), set())
+
+    def test_a_changed_value_with_a_trailing_semicolon_is_judged_like_the_plain_value(self):
+        base = "SWIFT_VERSION = 5.0\n"
+        self.assertEqual(cfg_codes("SWIFT_VERSION = 6.0;\n", base)[0], set())
+        self.assertEqual(cfg_codes("SWIFT_VERSION = 6.0\n", base)[0], set())
+
+    def test_values_that_fail_the_shape_are_still_findings_with_or_without_the_semicolon(self):
+        for line in ("SDKROOT = /tmp/sdk;", "SDKROOT = /tmp/sdk", "SDKROOT = macosx;x", "SDKROOT = $(A);"):
+            with self.subTest(line=line):
+                self.assertIn("S-XC-001", cfg([line]))
+
+    def test_a_dangerous_word_is_found_before_and_after_trimming(self):
+        for line in ("SOME_NEW_SETTING_X = -fuse-ld=lld;", "SOME_NEW_SETTING_X = -fuse-ld=lld ;",
+                     "SOME_NEW_SETTING_X = -fuse-ld=lld;;"):
+            with self.subTest(line=line):
+                self.assertIn("S-XC-001", cfg([line]))
+
+    def test_the_digest_keeps_the_original_text(self):
+        # SDKROOT = $(A); is a finding; its approval digest comes from the text with the ';' as written.
+        _, a = cfg_codes("SDKROOT = $(A);\n")
+        _, b = cfg_codes("SDKROOT = $(A)\n")
+        self.assertTrue(a and b and all(x.shas for x in a + b))
+        self.assertNotEqual({d for x in a for d in x.shas}, {d for x in b for d in x.shas})
+
+
+class TestPlistEscapesAreErrors(unittest.TestCase):
+    """P-1: Apple's reader turns a malformed `\\U` into NUL and drops the backslash of an unknown escape. Every
+    plist reader must refuse these (S-XC-000), never decode them."""
+
+    BAD = {"malformed U, no digits": BS + "Uzzzz", "short U, 2 digits": BS + "U00", "short U, 3 digits": BS + "U004",
+           "unknown letter": BS + "qq", "octal": BS + "101", "lowercase u": BS + "u0041", "bell": BS + "a",
+           "backslash then newline": BS + chr(10), "hex x": BS + "x41"}
+
+    def test_the_project_file_reader_refuses_each_form_in_a_value_and_in_a_key(self):
+        for label, esc in self.BAD.items():
+            with self.subTest(label=label, where="value"):
+                with self.assertRaises(xc.ParseError):
+                    xc.parse_pbxproj(app(("PRODUCT_NAME", f'"x{esc}y"')).encode())
+                self.assertIn("S-XC-000", pbx_raw(("PRODUCT_NAME", f'"x{esc}y"')))
+            with self.subTest(label=label, where="key"):
+                self.assertIn("S-XC-000", pbx_raw((f'"A{esc}Z"', '"v"')))
+
+    def test_an_escape_that_decodes_to_nul_is_refused(self):
+        for esc in (BS + "U0000", BS + "U0001", BS + "U001b"):
+            with self.subTest(esc=esc):
+                self.assertIn("S-XC-000", pbx_raw(("PRODUCT_NAME", f'"Demo{esc}"')))
+
+    def test_the_escapes_xcode_writes_are_not_refused(self):
+        for esc in (BS + BS, BS + '"', BS + "n", BS + "t", BS + "r", BS + "U0041"):
+            with self.subTest(esc=esc):
+                self.assertEqual(xc.parse_pbxproj(app(("SOME_NOTE", f'"a{esc}b"')).encode()) is not None, True)
+        for esc in (BS + "n", BS + "t", BS + "U0041"):
+            with self.subTest(esc=esc, where="scan"):
+                self.assertNotIn("S-XC-000", pbx_raw(("SOME_NOTE", f'"a{esc}b"')))
+
+    def test_the_entitlements_reader_refuses_old_style_text_and_NUL(self):
+        # An entitlements file is XML or binary. Old-style text with a decoding escape, a NUL character and a
+        # character reference to NUL are all unreadable here, so they are S-XC-000 and never a clean read.
+        head = b'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>k</key><string>'
+        tail = b"</string></dict></plist>"
+        old_style = ('{ "com.apple.security.app-sandbox" = "x' + BS + 'Uzzzz"; }').encode()
+        for label, raw in (("old style malformed U", old_style),
+                           ("old style unknown escape", ('{ a = "b' + BS + 'qq"; }').encode()),
+                           ("raw NUL", head + b"a\x00b" + tail),
+                           ("char ref NUL", head + b"a&#0;b" + tail),
+                           ("char ref 1", head + b"a&#1;b" + tail),
+                           ("bplist garbage", b"bplist00" + b"\x00" * 5)):
+            with self.subTest(label=label):
+                f = xc.scan_entitlements("App/App.entitlements", raw)
+                self.assertEqual([x.code for x in f], ["S-XC-000"], [x.message for x in f])
+
+
+class TestLeadingOptionBehindEmptyReference(unittest.TestCase):
+    """R8-1: Xcode expands an undefined reference to nothing, so `$(NOPE)-Xzz` reaches a tool as `-Xzz`."""
+
+    def test_name_settings_with_a_leading_option_behind_an_empty_reference_are_S_XC_000(self):
+        for key in ("EXECUTABLE_NAME", "WRAPPER_NAME", "PRODUCT_NAME", "TARGET_NAME"):
+            for val in ("$(NOPE)-Xzz", "${NOPE}-Xzz", "$(NOPE)$(ALSO)-Xzz", "ok $(NOPE)-Xzz"):
+                with self.subTest(key=key, value=val):
+                    self.assertIn("S-XC-000", cfg([f"{key} = {val}"]))
+                    self.assertIn("S-XC-000", pbx_raw((key, f'"{val}"')))
+
+    def test_the_same_text_without_a_leading_dash_stays_clean(self):
+        for val in ("$(NOPE)Xzz", "$(NOPE)a-b", "Demo-App"):
+            with self.subTest(value=val):
+                self.assertNotIn("S-XC-000", cfg([f"EXECUTABLE_NAME = {val}"]))
+
+
 if __name__ == "__main__":
     unittest.main()

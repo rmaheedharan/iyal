@@ -213,7 +213,7 @@ or reject the file:
 - **CODEOWNERS.** `**/*.pbxproj` is code-owned and in the protected list (CODEOWNERS-004); the checks stay.
 - **To confirm on the GitHub-hosted macOS runner.** The checks above read text. That Xcode honours these settings
   (tool and linker settings, `TOOLCHAINS`, `DEVELOPER_DIR`, per-file flags, `@file` and `--config` handling in
-  `-Wl,`) is to be confirmed with an `xcodebuild -dry-run` on the runner; the settings are checked here.
+  `-Wl,`) is to be confirmed with a scratch build on the runner (`xcodebuild -dry-run` is removed in Xcode 26.6); the settings are checked here.
 
 ## Round 6 rules (re-review of 522cc52)
 
@@ -647,7 +647,7 @@ test project with `PRODUCT_NAME = Demo;;` and `PRODUCT_NAME = Demo ;`.
 Before `main`, required:
 
 1. A required macOS CI check on the built and signed artifact: `codesign -dv --verbose=4` shows the runtime
-   flag on every executable in the bundle; `codesign -d --entitlements :-` contains nothing forbidden for the
+   flag on every executable in the bundle; `codesign -d --entitlements -` (no `:`, which is deprecated) contains nothing forbidden for the
    configuration being checked (Debug may have `get-task-allow`; the distribution artifact must never be a
    Debug build). Owner: Aravind with Yazhini. Add a rule so the `-o runtime` option and this signature-check
    step cannot be removed from the workflow without a finding.

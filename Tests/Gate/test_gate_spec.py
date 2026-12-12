@@ -387,6 +387,20 @@ class TestHygiene(GateCase):
         self.assertEqual(rep["git_status_before"] in ("", [], None) or not rep["git_status_before"], True)
         self.assertEqual(not rep["git_status_after"], True)
 
+    def test_stage_times_are_reported_and_do_not_change_the_decision(self):
+        # GATE-OD-002 item 1: per-stage elapsed time in stderr, the JSON report and the Markdown report.
+        sb = self.sandbox("good")
+        p = sb.run(["spec"])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertRegex(p.stderr, r"gate-stage-time spec: [0-9.]+ s")
+        rep = sb.report()
+        timings = rep["stage_timings"]
+        self.assertEqual([t["stage"] for t in timings], ["spec"])
+        self.assertTrue(all(isinstance(t["elapsed_s"], (int, float)) and t["elapsed_s"] >= 0 for t in timings))
+        self.assertEqual(rep["decision"], "ALLOW")
+        md = sb.reports()[0].with_name("quality-report.md")
+        self.assertIn("## Stage times", md.read_text(encoding="utf-8"))
+
     def test_no_ignore_rules_or_hidden_files_in_repo(self):
         sb = self._check("good")
         names = {p.name for p in sb.repo.rglob("*") if ".git" not in p.relative_to(sb.repo).parts}

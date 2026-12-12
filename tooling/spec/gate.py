@@ -12,6 +12,7 @@ Principles enforced here:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -552,6 +553,17 @@ class Run:
         self.security_scan: dict = {"status": "NOT_RUN"}
         self.spec_change_check: dict = {"status": "NOT_RUN"}
         self.env_missing: list[str] = []
+        self.stage_timings: list[dict] = []  # GATE-OD-002 item 1: elapsed time per stage; no gate decision uses it
+
+    @contextlib.contextmanager
+    def timed(self, name: str):
+        t0 = time.monotonic()
+        try:
+            yield
+        finally:
+            secs = round(time.monotonic() - t0, 3)
+            self.stage_timings.append({"stage": name, "elapsed_s": secs})
+            print(f"gate-stage-time {name}: {secs} s", file=sys.stderr)
 
     # findings ---------------------------------------------------------------
     def finding(self, stage: str, code: str, message: str, ref: str = "", status: str = "FAIL") -> None:
@@ -1056,8 +1068,9 @@ class Run:
                     self.result(tid, stage, "BLOCKED", [tid])
                     bad = True
                     continue
-                status, log, outcomes = self._run_python(self.root / t["path"], timeout,
-                                                         nested_token=(fw == "gate-selftest"))
+                with self.timed(f"{stage}:{tid}"):
+                    status, log, outcomes = self._run_python(self.root / t["path"], timeout,
+                                                             nested_token=(fw == "gate-selftest"))
                 if fw == "gate-selftest":
                     self.selftest_done = True
             elif fw in ("swift-testing", "xctest") and env_req == "linux-portable":
@@ -1306,6 +1319,7 @@ def write_report(run: Run, started: float, status_before: str, status_after: str
         "environment": run.env,
         "started_at": dt.datetime.fromtimestamp(started, dt.timezone.utc).isoformat(),
         "duration_s": round(time.time() - started, 3),
+        "stage_timings": run.stage_timings,
         "results": run.results,
         "findings": run.findings,
         "counts": {**run.counts,
@@ -1350,6 +1364,8 @@ def render_markdown(r: dict) -> str:
     lines = [f"# IYAL quality gate — {r['mode']} — {r['decision']} (exit {r['exit_code']})", "",
              f"- commit: `{r['commit_sha']}`  base: `{r['base_ref']}`  profile: `{r['environment']['profile']}`",
              f"- started: {r['started_at']}  duration: {r['duration_s']} s", "",
+             *(["## Stage times", ""] + [f"- {t['stage']}: {t['elapsed_s']} s" for t in r.get("stage_timings", [])] + [""]
+               if r.get("stage_timings") else []),
              "## Results", "", "| id | kind | status |", "|---|---|---|"]
     lines += [f"| {x['id']} | {x['kind']} | {x['status']} |" for x in r["results"]]
     blocking = [f for f in r["findings"] if f["status"] == "FAIL"]
@@ -1414,25 +1430,33 @@ def main(argv: list[str]) -> int:
                 raise EnvMissing("release mode runs only on the macos-hosted protected environment")
             raise EnvMissing("release mode is not implemented yet; failing closed")
         if m in ("spec", "commit", "pr", "impacted"):
-            run.stage_spec()
+            with run.timed("spec"):
+                run.stage_spec()
         if m in ("static", "push"):
-            run.stage_static(staged_only=False)
+            with run.timed("static"):
+                run.stage_static(staged_only=False)
         if m in ("commit", "pr"):
-            run.stage_static(staged_only=(m == "commit"))
+            with run.timed("static"):
+                run.stage_static(staged_only=(m == "commit"))
         if m in ("unit", "commit", "pr", "impacted"):
-            run.stage_unit()
+            with run.timed("unit"):
+                run.stage_unit()
         if m in ("commit", "pr"):
-            run.stage_selftest()  # M0-09R G-5
+            with run.timed("selftest"):
+                run.stage_selftest()  # M0-09R G-5
         if m == "impacted":
             run.result("impact-analysis", "impacted", "PASS",
                        evidence=["no module map yet: fell back to the full unit family (pipeline §4)"])
         if m == "pr":
-            run.stage_xcode()
+            with run.timed("xcode"):
+                run.stage_xcode()
         if m == "acceptance":
             ids = {catalog.normalize_id(x.strip()) for x in args.ids.split(",") if x.strip()}
-            run.stage_acceptance(ids)
+            with run.timed("acceptance"):
+                run.stage_acceptance(ids)
         if m == "selftest":
-            run.stage_selftest()
+            with run.timed("selftest"):
+                run.stage_selftest()
     except EnvMissing as exc:
         env_fail = True
         if not any(f["code"] == "V-GATE-000" for f in run.findings):
