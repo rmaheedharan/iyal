@@ -58,3 +58,37 @@ Labels against the job logs (runs 48979073852 and 48980513421, and 48977767329 f
 5. **Entitlement merge** (P-3/N5): build settings (`ENABLE_APP_SANDBOX`, `ENABLE_USER_SELECTED_FILES`) are merged with the entitlements file at signing. The S-XC-004 state check should read the merged signed result (`codesign -d --entitlements -`, without the deprecated `:`), not each source alone. Whether `files.user-selected.read-write` is the approved default is a security/permission default reserved for the product owner; confirm it is already approved.
 6. **Leading `-` behind an empty reference** (R8-1): `$(NOPE)-Xzz` became `-Xzz`. The gate already covers this (xcode_checks.py:310). Make sure a negative test exists for the case.
 7. **Untested items** R6-3, R6-4, R6-5, R7-2, R7-4, R8-3 (a project with an asset catalog) and R9-3 (needs a re-run without the TARGET_NAME override) stay open for the check doc.
+
+## Addendum: re-check of the m0/xcode-ci-g fixes (Yazhini)
+
+_Recorded by Arul (team lead) word for word from Yazhini's report._
+
+Range checked: 384f073 and 6f17579 (`git -C /home/user/iyal-aravind-cig diff df1dc4c..6f17579`). I only read files and changed nothing.
+
+## Verdict: APPROVED WITH NON-BLOCKING NOTES
+
+My review notes N1 to N5 and F1 and F2 are closed. The `concurrency:` expression is safe.
+
+## The `${{ }}` in `concurrency:` is safe
+- Where: `.github/workflows/runner-questions.yml:15-17`. The expression is not inside a `run:` block, so no shell ever sees its value. GitHub only uses it as a grouping key and as a true/false value.
+- The values come from `github.ref` and `github.event_name`, which come from GitHub, not from a commit message, PR title or other free text. Someone who can push a branch with an odd name only changes which group the run joins. They cannot run code.
+- The form matches `quality.yml:17-19`, which the gate accepts (S-WF-014 refuses plain `cancel-in-progress: true`).
+- One effect to know: the workflow has no `pull_request` trigger (`:6-10`, only `workflow_dispatch` and `push`). So `cancel-in-progress` is always false. The group still limits cost: at most one run per ref is active, and one more can wait. When a newer push arrives, GitHub cancels the run that is still waiting. That is enough for N1.
+
+## Each note
+- **N1 (cost):** closed. The `concurrency:` group is added. A removal note is in the workflow header (`:3`) and in the answers doc. Removing the workflow, or its `push` trigger, before main is still a Kaviya/Arul decision. Track it on the board.
+- **N2:** nothing to change. It was a pattern warning: do not reuse `set +e` in a gating workflow.
+- **N3 (wording):** closed. The header (`:2`) and the doc source line now say "probe inputs and build output in the runner temp dir".
+- **N4, N5:** closed. P-3 now names `Apps/macOS/IYAL/IYAL.entitlements:7` and `project.pbxproj:317`/`:334`, and says the setting is owner-approved under XC-REAL-001. X-1 now gives its run and commit.
+- **F1 (R6-1b):** closed. The probe now counts the marker with `grep -c`. The answer "no", based on run 48984131528 (0 lines), is supported. The doc keeps the rule that the gate must still reject `@` in `-Wl,`, because `ld` reads the file itself (R6-2). That part is correct and important.
+- **F2 (R7-1):** closed. The over-strong conclusion is gone, and the answer stays PARTLY.
+
+## Non-blocking doc notes (fix whenever the file is next edited)
+1. **R6-1b:** the "observed output" column still says "the `ld` line contains the expanded flag", next to "0 lines". These contradict each other. Change it to "the `ld` line does not contain the expanded flag".
+   The claim that clang "passes `@rsp.txt` on to `ld`" is inferred, not logged. Either log `grep -c rsp.txt` on the `ld` line too, or say "inferred".
+2. **R7-1:** the answer has a broken sentence: "...while a plain bad name was, The two probes...". Fix the punctuation.
+3. **P-2:** it still recommends `--entitlements -` for the CI step. Without `--xml`, current codesign prints a text dump, not a plist (see GATE-OD-002 review OD2-2). Change it to `codesign -d --entitlements - --xml <path>` and read stdout only, matching `GATE-OD-001-XCODE-CHECK.md:664` on `m0/gate-od-002`.
+
+Files:
+- /home/user/iyal-aravind-cig/.github/workflows/runner-questions.yml
+- /home/user/iyal-aravind-cig/implementation/audit/GATE-OD-001-RUNNER-ANSWERS.md
