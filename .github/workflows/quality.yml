@@ -94,6 +94,40 @@ jobs:
             exit 1
           fi
 
+  # GATE-PARITY-CI (GATE-OD-003 round 3): gate self-tests in parity mode. Called directly, NOT through
+  # quality-gate, because the gate scrubs every IYAL_GATE* variable and would drop the switch silently.
+  gate-parity:
+    name: gate-parity
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out exact commit with full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run gate tests in parity mode and require the evidence line
+        shell: bash
+        run: |
+          set -o pipefail
+          PARITY_LOG="${RUNNER_TEMP}/parity.log"
+          IYAL_GATE_TEST_PARITY=1 python3 -B -m unittest discover -s Tests/Gate 2>&1 | tee "$PARITY_LOG"
+          grep -E 'gate-parity: [1-9][0-9]* fast answers compared, 0 mismatches' "$PARITY_LOG" || { echo "::error::parity evidence line missing or mismatches found"; exit 1; }
+
+      - name: Assert checkout is clean (including ignored files)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(git status --porcelain --ignored)
+          if [ -n "$out" ]; then
+            echo "::error::working tree not clean after parity run"
+            echo "$out"
+            exit 1
+          fi
+
   macos-build-and-test:
     name: macos-build-and-test
     runs-on: macos-26
