@@ -42,8 +42,16 @@ What does **not** carry into threads: `.claude/settings.json` hooks and permissi
 4. The developer thread fixes findings on the **same branch**. Never a new branch per round.
 5. When the reviews pass and CI is green (required checks: `quality-gate`, `macos-build-and-test`, `gate-parity`), the coordinator asks you to merge. Merged branches are deleted.
 
+**Ship daily (owner decision SHIP-DAILY-001, 2026-12-13)**
+- At least one feature you can see reaches `main` every day, and as many more as the team can ship with quality. Small PRs, merged the same day.
+- Review by risk: low-risk work (UI, docs) gets 1 reviewer and 1 round. Risky work (file save, workspace, terminal, AI, security, workflows) gets both Vignesh and Yazhini. At most 2 rounds, then Arul decides. Small findings become follow-up tasks, not blockers.
+- Spikes are time-boxed to 1 day and become real features.
+- Arul settles team disagreements within 15 minutes. Owner decisions are sent once a day, as one batch of questions.
+- Test build (TESTBUILD-001): the Mac CI attaches the built app as a zip download. It is not notarized: open it the first time with right-click → Open.
+- M1 has started (D-01 GO). The M0 items that block M1 are the first M1 tasks. The acceptance criteria and the quality gate do not change.
+
 **Limits**
-- At most 3 threads running at once (2 developer, 1 review). Small PRs: one task, ideally under about 400 changed lines.
+- At most 5 threads running at once (up to 3 developer, 2 review). Small PRs: one task, ideally under about 400 changed lines.
 - A thread that is blocked stops and reports. It does not guess.
 - Long tasks commit and push work in progress, because the thread's sandbox can pause.
 
@@ -76,11 +84,18 @@ In thread mode, the "start the named team" step in CLAUDE.md means: work as the 
 
 ONE TASK = ONE THREAD = ONE BRANCH = ONE PR
 - Every task has a named owner, stable requirement and acceptance IDs, the files it may touch, dependencies and test evidence.
-- Branch from main as m1/<short-task-name> (m0/ for M0 leftovers). Keep PRs small: one task, ideally under about 400 changed lines.
+- Branch from main as m0/<short-task-name> (CI runs on pushes to m0/** branches and on every PR). Keep PRs small: one task, ideally under about 400 changed lines.
 - Commit only through the git hooks. Never use --no-verify. Never force-push. Never rewrite history. Never stage __pycache__.
 - Fix review findings on the same branch. Never open a new branch for a review round.
 - Open the PR against main with requirement IDs, evidence and the gate lines. Ask the owner to merge; never merge to main yourself.
 - Required checks on main: quality-gate, macos-build-and-test, gate-parity. A PR is ready only when all are green on its exact head commit.
+
+SHIP DAILY (owner decision SHIP-DAILY-001)
+- Goal: at least one feature the owner can see reaches main every day, and as many more as the team can ship with quality. Run developer threads in parallel when their files do not overlap. Keep the app working on main at all times.
+- Review by risk. Low-risk (UI, docs): 1 reviewer, 1 round. Risky (file save, workspace, terminal, AI, security, workflows, gate): Vignesh and Yazhini. At most 2 review rounds, then Arul decides. Non-blocking findings become follow-up tasks.
+- Spikes are time-boxed to 1 day. No long reports: a short note with evidence is enough.
+- Arul settles team disagreements within 15 minutes. Send owner decisions once a day, as one batch of questions.
+- The Mac CI attaches the built app as a test download (TESTBUILD-001). Give the owner the run link when a feature lands.
 
 QUALITY RULES
 - Canonical gate: ./scripts/quality-gate (commit, push, pr, static). Tests: python3 -B -m unittest discover -s Tests/Gate. Before merging any change under tooling/spec/** or Tests/Gate/**, the CI gate-parity job must be green (it runs IYAL_GATE_TEST_PARITY=1 directly).
@@ -103,7 +118,7 @@ ESCALATE TO THE OWNER (ask as a question with choices, the recommended choice fi
 Product scope, requirement or acceptance changes, file format or portability, security, privacy and permission defaults, destructive migrations, material native UX departures, major dependencies, anything with data loss, merging to main, GitHub settings (rulesets, tags, branch deletion), signing and release.
 
 LIMITS AND REPORTING
-- Run at most 3 threads at once. Start review threads only after the developer thread has pushed.
+- Run at most 5 threads at once (up to 3 developer, 2 review). Start review threads only after the developer thread has pushed.
 - A blocked thread stops and reports what it needs. It does not guess.
 - Long tasks commit and push work in progress.
 - Each thread ends with: branch, head SHA, PR link, tests run and results, gate lines, CI run ID and job results, open findings.
@@ -119,8 +134,10 @@ Hello Arul. This project continues IYAL from cloud session 4. All M0 work is on 
 Please:
 1. Read project/SESSION_HANDOFF.md, project/TEAM_BOARD.md, project/DECISION_LOG.md and project/PROJECTS_AND_THREADS_HANDOVER.md on main.
 2. Save to project memory: the "one task = one thread = one branch = one PR" rule; decisions must be on main before PRs that depend on them; the iyal repo is public, so private security detail goes only to iyal-security; macOS APFS is case-insensitive (build case-only test paths in the git index); the gate scrubs IYAL_GATE* variables, so parity runs are called directly.
-3. Propose the next 5 tasks in order from the handoff's "Not finished" list, each with owner, requirement/acceptance IDs, files, dependencies and evidence. Start with Yazhini note W2 (anchor the gate-parity grep in .github/workflows/quality.yml; owner Aravind; review Yazhini) as the first small test task.
-4. Start only that first task as a thread, then a Yazhini review thread when it is pushed. Wait for my go-ahead before starting the rest.
+3. We now ship daily (SHIP-DAILY-001, TESTBUILD-001, D-01 GO to M1). The first two tasks are already started by Aravind; check whether their branches exist on GitHub and continue them, or start them fresh:
+   - SHIP-00: m0/ship-00-test-build. The Mac CI zips the built app and uploads it as a download. Review: Yazhini.
+   - SHIP-01: m0/ship-01-skeleton. The app opens a folder (⌘O), lists the Markdown files in a sidebar, edits one and saves it (⌘S), and writes nothing else into the folder. Review: Vignesh and Yazhini.
+4. Start these as threads now, and open their PRs when CI is green. Then propose a daily plan for the next 5 working days: as many visible features per day as possible (at least one), plus the M0 items that block M1 (editor spike, save/isolation spike, sandbox spike, fixtures, cleanliness harness, compatibility profile, M1 backlog). You do not need to wait for me inside approved specs.
 5. Tell me in simple English when a PR is ready for me to merge, and ask me owner decisions as questions with choices, the recommended choice first.
 ```
 
