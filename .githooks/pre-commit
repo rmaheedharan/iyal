@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs the canonical gate before every commit. A local hook is a convenience; CI is the authority.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec "$root/scripts/quality-gate" commit

@@ -1,0 +1,6 @@
+code = "V-PRI-001"
+exit_code = 0
+base = "self"
+args = ["spec"]
+delete = []
+status = "KNOWN_GAP"

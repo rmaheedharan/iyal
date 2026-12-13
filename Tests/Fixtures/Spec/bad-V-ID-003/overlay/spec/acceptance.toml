@@ -1,0 +1,16 @@
+[[criterion]]
+id = "AC-DOC-001"
+kind = "product"
+title = "Save and reopen"
+requirement_ids = ["FR-DOC-001"]
+priority = "P0"
+domain = "DOC"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-001", line = 3, line_end = 4 }
+text_sha256 = "b046fe83cca1ace63032b419ceb5e406342c60a9934b4ac0423a5ea6708ccadd"
+automation = { class = "U", status = "automated" }
+environments = ["linux-portable"]
+fixtures = ["FX-MD-01"]
+decision_deps = []
+gate_profiles = ["commit"]
+status = "active"
+

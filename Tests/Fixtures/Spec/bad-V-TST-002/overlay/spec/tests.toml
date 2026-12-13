@@ -1,0 +1,45 @@
+[[test]]
+test_id = "T-DOC-1"
+name = "T-DOC-1"
+path = "Tests/Fixture/SampleTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-001"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "karthik"
+expected_runtime_s = 1
+evidence = "junit"
+
+[[test]]
+test_id = "T-DOC-2"
+name = "T-DOC-2"
+path = "Tests/Fixture/SampleTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-002"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "karthik"
+expected_runtime_s = 1
+evidence = "junit"
+
+[[test]]
+test_id = "T-DOC-3"
+name = "T-DOC-3"
+path = "Tests/Fixture/SampleTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-001", "AC-DOC-099"]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "karthik"
+expected_runtime_s = 1
+evidence = "junit"
+

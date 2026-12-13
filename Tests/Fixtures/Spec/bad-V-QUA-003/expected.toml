@@ -1,0 +1,5 @@
+code = "V-QUA-003"
+exit_code = 14
+base = "self"
+args = ["spec"]
+delete = []
