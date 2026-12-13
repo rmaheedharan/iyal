@@ -1,65 +1,148 @@
-# Visual Documentation — Team Board
+# IYAL — Team Board
 
-**Board owner:** Kaviya (Product Manager)  
-**Coordinator:** Arul  
-**Baseline:** Product Handoff v0.7  
-**Current milestone:** M0 — Implementation readiness and architecture spikes  
-**Last updated:** 2026-12-05  
-**Board status:** Initialised; team not yet spawned in Claude Code
+**Board owner:** Kaviya (Product Manager)
+**Coordinator:** Arul
+**Baseline:** Product handoff as committed at `6a7e07a`. The baseline version is disputed (v0.5, v0.7, v0.9 and v1.0 are all cited); see D-02.
+**Current milestone:** M0 — Implementation readiness and architecture spikes
+**Last updated:** 2026-12-06
+**Board status:** M0 Wave 1 (cloud session 3, 2026-12-06): gate fixes implemented and re-review round 2 in progress. The latest update is the last section of this file.
 
-## Team roster
+## Team roster (session of 2026-12-06)
 
-| Agent | Role | Status |
-|---|---|---|
-| Arul | Team Lead | Awaiting Claude Code session |
-| Kaviya | Product Manager | Not spawned |
-| Nila | Apple UX Designer | Not spawned |
-| Aravind | Senior Swift Developer — macOS UI | Not spawned |
-| Karthik | Senior Swift Developer — Core Systems | Not spawned |
-| Vignesh | Code Reviewer — Architecture/Correctness | Not spawned |
-| Yazhini | Code Reviewer — Security/Reliability | Not spawned |
-| Iniya | Acceptance Tester | Not spawned |
+The teammates were spawned as named Agent Team members. Effective models were verified from the session transcripts by checking the model field on every turn.
 
-## Current milestone objective
+| Agent | Role | Agent type | Mandated model | Verified model | Session status |
+|---|---|---|---|---|---|
+| Arul | Team Lead | main session | Opus | claude-opus-5-5 | active |
+| Kaviya | Product Manager | product-manager-kaviya | Sonnet | claude-sonnet-5-5 | spawned |
+| Nila | Apple UX Designer | apple-ux-designer-nila | Sonnet | claude-sonnet-5-5 | spawned |
+| Aravind | Swift Developer — macOS UI | swift-developer-aravind | Sonnet | claude-sonnet-5-5 | spawned |
+| Karthik | Swift Developer — Core Systems | swift-developer-karthik | Sonnet | claude-sonnet-5-5 | spawned |
+| Vignesh | Reviewer — Architecture/Correctness | code-reviewer-vignesh | Opus | claude-opus-5-5 | spawned |
+| Yazhini | Reviewer — Security/Reliability | code-reviewer-yazhini | Opus | claude-opus-5-5 | spawned |
+| Iniya | Acceptance Tester | acceptance-tester-iniya | Sonnet | claude-sonnet-5-5 | spawned |
 
-Establish implementation readiness, validate high-risk technical decisions, and implement the canonical acceptance/commit/CI quality foundation before broad feature development.
+Live teammates exist only for the duration of the interactive session. They do not keep working after it ends.
 
-## Initial backlog
+## M0 board
+
+The full task plan, including requirement/AC IDs and evidence, is in `implementation/IMPLEMENTATION_TASK_PLAN.md`.
 
 | Task ID | Task | Owner | Status | Dependencies | Evidence |
 |---|---|---|---|---|---|
-| M0-01 | Read and audit the full v0.5 handoff | Kaviya | BACKLOG | — | Readiness report |
-| M0-02 | UX/HIG audit and missing-state inventory | Nila | BACKLOG | M0-01 | UX audit |
-| M0-03 | Native shell/editor technology spike plan | Aravind | BACKLOG | M0-01 | Spike report |
-| M0-04 | Markdown/filesystem/diagram/AI/terminal spike plan | Karthik | BACKLOG | M0-01 | Spike report |
-| M0-05 | Independent architecture/correctness audit | Vignesh | BACKLOG | M0-01 | Review report |
-| M0-06 | Independent security/privacy/reliability audit | Yazhini | BACKLOG | M0-01 | Review report |
-| M0-07 | Acceptance and traceability audit | Iniya | BACKLOG | M0-01 | QA gap report |
-| M0-08 | Consolidate readiness, risks and decision requests | Arul | BACKLOG | M0-02…M0-07 | Readiness report |
-| M0-09 | Implement spec validator and canonical quality gate | Iniya + Arul | BACKLOG | M0-08 | Passing/failing gate evidence |
-| M0-10 | Implement pre-commit and protected CI enforcement | Arul + Iniya | BACKLOG | M0-09 | Hook/CI reports |
-| M0-11 | Execute P0 technical spikes and propose ADRs | Aravind + Karthik | BACKLOG | M0-08 | Spike reports |
-| M0-12 | Independent review of M0 output | Vignesh + Yazhini | BACKLOG | M0-09…M0-11 | Review sign-offs |
-| M0-13 | Iniya verifies M0 exit criteria | Iniya | BACKLOG | M0-12 | M0 acceptance report |
-
-## Work-in-progress
-
-None. The named team has not yet been started in Claude Code.
+| M0-01 | Product/roadmap audit | Kaviya | IN REVIEW | — | `implementation/audit/M0-01-PRODUCT-AUDIT.md` |
+| M0-02 | UX/HIG audit | Nila | IN REVIEW | — | `implementation/audit/M0-02-UX-HIG-AUDIT.md` |
+| M0-03 | Shell/editor spike plan | Aravind | IN REVIEW | — | `implementation/audit/M0-03-SHELL-EDITOR-SPIKE-PLAN.md` |
+| M0-04 | Core systems spike plan | Karthik | IN REVIEW | — | `implementation/audit/M0-04-CORE-SYSTEMS-SPIKE-PLAN.md` |
+| M0-05 | Architecture review | Vignesh | DONE (delivered) | — | `implementation/audit/M0-05-…`, `M0-05b-…` |
+| M0-06 | Security review | Yazhini | DONE (delivered) | — | Held privately (DOC-SEC-001); stub `implementation/audit/M0-06-SECURITY-REVIEW-HELD-PRIVATELY.md` |
+| M0-07 | Acceptance/traceability audit | Iniya | IN REVIEW | — | `implementation/audit/M0-07-…` |
+| M0-08 | Readiness consolidation | Arul | REVIEW (owner checkpoint) | M0-02…07 | `implementation/IMPLEMENTATION_READINESS_REPORT.md`, `TECHNICAL_SPIKE_PLAN.md`, `IMPLEMENTATION_TASK_PLAN.md`, `QUALITY_GATE_DESIGN.md`, ADR-005…008 (Proposed) |
+| M0-08a | Module contract agreement | Karthik → Aravind | IN PROGRESS (conditionally signed; open: D2, D3-B, D6, D9(b), D10, D11 items 1–3/5) | M0-03, M0-04 | `implementation/audit/M0-08a-MODULE-CONTRACT-AGREEMENT.md` |
+| M0-16 | Human decision pack | Kaviya | REVIEW (owner) | M0-01…07 | `implementation/audit/M0-16-HUMAN-DECISION-PACK.md`, `M0-16b-…` (Nila) |
+| M0-09…M0-22 | Gate, CI, catalogue, fixtures, spikes, exit | per task plan | **BLOCKED** on Tier A decisions | D-01…D-08 | — |
 
 ## Decisions awaiting human approval
 
-None recorded yet. New items must be added to `project/DECISION_LOG.md`.
+**Tier A** (answer first):
+- D-01 approval checkpoint rule
+- D-02 spec baseline and requirement IDs
+- D-03 cloud gate meaning and bootstrap exception
+- D-04 agent permission controls and no-secrets rule
+- D-05 minimum macOS and Intel support
+- D-06 distribution and sandbox
+- D-07 project and bundle identity
+- D-08 Mac runner isolation
+
+**Time-sensitive:**
+- D-09 repository visibility. The repo is public, but `execution/CLOUD_SESSION_START.md` says private.
+- D-10 licence
+
+All 47 items are in `implementation/audit/M0-16-HUMAN-DECISION-PACK.md`.
 
 ## Blockers
 
-- The live Claude Code agent team must be spawned from an interactive session.
-- P0 technical decisions in `implementation/OPEN_TECHNICAL_DECISIONS.md` require spikes and approved ADRs.
+1. **Tier A human decisions are pending.** Nothing past M0-08 can start.
+2. **Agent communication limits.** Teammates lack `SendMessage`, so cross-team exchanges are relayed by Arul. There are no shared task-list tools, so this board is the task list.
+3. **No `gh` CLI in this environment.** GitHub ruleset and required-check state cannot be read or changed from here.
+4. **No commit until the gate exists.** The canonical quality gate does not exist yet, so nothing from this session is committed. The audit and documentation changes are uncommitted (see `project/SESSION_HANDOFF.md`). Committing them requires the D-03 bootstrap exception or explicit owner instruction.
+
+## Lead technical rulings (team authority; PROPOSED until reviewed)
+
+- **TD-003 (editor surface):** resolve it within M0. The fallback is a hold point on the editor surface only. M1 scope is unchanged.
+- **Undo:** DocumentEngine owns the byte-exact undo history, and the editor groups transactions. To be confirmed by SPK-ED-02.
+- **YZ-26 (Mac runner isolation):** a precondition of the first Mac connection, not of cloud work.
+- **Catalogue format:** TOML with a stdlib-only Python validator. This deviates from Iniya's YAML proposal, which she still needs to confirm.
 
 ## Completion rule
 
-A task only moves to DONE when the definition of done in `team/TEAM_CHARTER.md` is met and evidence is linked. A team member's statement that work is finished is not sufficient.
-
+A task moves to DONE only when the definition of done in `team/TEAM_CHARTER.md` is met and its evidence is linked.
 
 ## Execution environment policy
 
-Cloud-first. The Mac is requested only for Apple SDK/Xcode/native runtime/platform checks. Track all such work in `project/MAC_RUNNER_QUEUE.md`. Cloud tasks continue independently while Mac work waits. All Mac evidence must reference the tested commit SHA.
+The team works cloud-first. The Mac is requested only for Apple SDK, Xcode, native-runtime or platform checks, and all such work is tracked in `project/MAC_RUNNER_QUEUE.md`. **This session ran on the owner's local Mac, for documentation only.** There are no Mac-runner queue entries yet; the first entry needs D-08.
+
+## Update — M0 checkpoint answered (2026-12-06, later in the same session)
+
+The product owner has answered Tier A. The details are in `project/DECISION_LOG.md`.
+- **Approved:** D-01 to D-04, D-06 and D-08, as recommended.
+- **D-05:** Apple Silicon only. The minimum is macOS 26, as a working assumption.
+- **D-07:** free Apple account, so builds are **unsigned**. The bundle ID is assumed to be `io.github.rmaheedharan.iyal`.
+- **D-09:** the repo stays **public**, and a GitHub bot account will author agent commits.
+- **Documentation:** committed on branch `m0/readiness-audit` (DOC-EXC-001). Local paths were stripped. Full security reviews are held privately (DOC-SEC-001).
+
+**M0 status:** M0 is now **unblocked for autonomous work** (D-01), apart from these prerequisites that only the owner can complete:
+1. Create the bot account, add it as a Write collaborator, and give it a fine-grained token scoped to this repo.
+2. In repo settings, turn on secret scanning and push protection, and set "require approval for all outside collaborators".
+3. Optionally create a private companion repo for the held security reviews.
+4. **D-10 licence** is still open. Until then, no LICENSE file is added and no outside contributions are accepted.
+
+**Next team actions** (cloud-first, committed by the bot on feature branches):
+- M0-14 catalogue
+- M0-09 gate under the D-03 bootstrap exception, with M0-09T by Iniya
+- D-04 agent controls as a reviewed PR
+- Wave 0 spikes: SPK-MD, SPK-AI-01, SPK-SVG-01 threat model
+- M0-18 fixtures
+- Then SPK-TOOL-01 on the `macos-26` runner, followed by M0-17 to create the Xcode project
+
+## Update — M0 Wave 0 (cloud session, 2026-12-05/06)
+
+All seven named teammates ran as background agents in a cloud session, each in its own Git worktree. They have all finished; none is running now.
+
+| Task ID | Task | Owner | Status | Branch / commit | Evidence |
+|---|---|---|---|---|---|
+| M0-14 | Requirement catalogue `spec/requirements.toml` (115) | Kaviya | DONE (in gate branch) | `m0/quality-gate` 577821d | `spec/README.md`, `spec/crosswalk-ac-to-req.md` |
+| M0-14 | Acceptance catalogue `spec/acceptance.toml` (92 AC + 26 ENG) | Iniya | DONE (in gate branch) | `m0/quality-gate` 577821d | `spec/README-acceptance-hash.md` |
+| M0-09 | Canonical quality gate (bootstrap, D-03) | Arul | **CHANGES REQUIRED** (G-1, B1 fixed; G-2…G-11, B2…B5 open) | `m0/quality-gate` 7069514 | `implementation/audit/M0-09R-…`, `M0-06d-…` |
+| M0-09T | Gate black-box tests (43, linux-portable) | Iniya | DONE for `spec`; new negative tests requested (Vignesh, Yazhini B3) | `m0/quality-gate` | `Tests/Gate/` — 43 OK |
+| M0-23 | D9(b)/D10 product answers | Kaviya | DONE; D9(b) awaits owner | `m0/readiness-audit` | `implementation/audit/M0-23-…` |
+| UXC-SHELL-01 | Workspace shell UX contract | Nila | DONE (proposals P-1, P-2 await owner) | `m0/ux-specs` 0b5ab40 | `ux/contracts/UXC-SHELL-01-…` |
+| M0-11c | SPK-MD-01/02 byte-span spike | Karthik | DONE; ADR-007 stays Proposed (needs SPK-MD-03/04) | `spike/md-01` 5238a4c | `Spikes/SPK-MD/REPORT.md`, `M0-08c-…` |
+| M0-08a | Contract v0 (C0–C3, C7, C8, C11, C12, C18) | Karthik, Aravind | READY FOR v0 (C18 conditions open) | `spike/md-01` | `M0-08b-…`, `M0-08c-…`, `M0-09R-…` |
+| M0-11a | SPK-TOOL-01 Xcode project on `macos-26` | Aravind | PASSED first run; repeat run pending | `spike/tool-01` 38f5c05 | Actions run 47581989365; `M0-11a-…` |
+| M0-06c/d | Agent controls spec; gate security review | Yazhini | DONE (reviews) | — | `M0-06c-…`, `M0-06d-…`; private parts held outside repo |
+| ENV | `iyal` cloud environment with Swift 6.3.1 | Arul | DONE | — | DECISION_LOG ENV-001, ENV-002 |
+
+**Blockers now:** owner approvals listed in `project/DECISION_LOG.md` (BASELINE-001, P-1/D9(b), UX-P-2, SEC-R1, SEC-R1-PP, SEC-R4, B1/B2 user-level controls, TD-019); gate fixes before M0-10. The "no commit until the gate exists" blocker is resolved: every commit this session went through the hook.
+
+## Update — M0 Wave 1 (cloud session 3, 2026-12-06)
+
+The seven named teammates ran as background agents in this cloud session (Arul lead). None runs after the session ends.
+
+| Task ID | Task | Owner | Status | Branch / commit | Evidence |
+|---|---|---|---|---|---|
+| M0-09 | Gate fixes G-2…G-11, B2, B4, B5, R2, R7, NEW-1/2, R2-1…R2-8, S-WF-016 | Arul (gate.py/validate.py/catalog.py/hooks), Karthik (static_checks.py) | APPROVED WITH NOTES (Vignesh round 3 at 4bb26d7; Yazhini final at 4318b57). Not yet the required check: needs M0-17 CI + M0-10 ruleset | `m0/quality-gate` 028d977 | `implementation/audit/M0-09F-GATE-FIX-PLAN.md`; `commit` → ALLOW_LOCAL_DEFERRED exit 0; Linux `pr` → BLOCK exit 16 by design (V-GATE-008) |
+| M0-09T | Gate negative tests (G-1…G-10, B3, R4, R7, push, shallow, nested token, CODEOWNERS, NEW-1/2, R2-*) | Iniya | DONE (S-WF-016 test still to add) | `m0/quality-gate` 4bb26d7 | 215 tests OK, 0 skipped (`python3 -B -m unittest discover -s Tests/Gate`); 55 of them fail on 7069514 as expected |
+| SEC-R4 | `.github/CODEOWNERS` (human owner only, security module paths) | Arul, Yazhini | REVIEW; owner approval needed (CODEOWNERS-001) | `m0/quality-gate` ad2d74c | S-PP-002 coverage check returns no problems |
+| M0-11c | SPK-MD N-3 fix, N-2 note, SPK-MD-03/04, MD-R1…R3 fixes, ADR7-C1…C9 | Karthik | REVIEWED (Vignesh: MD-R1…R3 FIXED; agrees ADR-007 accepted-with-conditions; add Mac correctness to C5) — owner decides ADR-007 | `spike/md-01` d5db3ee (pushed) | 18 tests passed, 1 known issue (existing); 237 intents, inverse 237/237, git 237/237 |
+| M0-11a | SPK-TOOL-01 repeat run | Aravind | DONE | run 47581989365 attempt 2 | identical: 2 passed, 0 skipped |
+| M0-17 | Xcode project + `quality.yml` plan; C18 UI countersign | Aravind | PLAN DONE; implementation next | `implementation/audit/M0-17-…` | Q1 (gate job on macos-26) needs a lead decision |
+| M0-24 | AC priority proposal (BASELINE-001 shrink) + N-1 product view | Kaviya | REVIEW (owner) | `m0/readiness-audit` | AC-PRI-001, N1-SAVE |
+| M0-25 | N-1 UX view | Nila | REVIEW (owner) | `m0/readiness-audit` | N1-SAVE |
+| ENV-003 | Setup script fixed: `apt-get update` before installing Swift build packages | Arul | DONE (saved; unproven until a fresh session) | — | apt failed with "Unable to locate package" |
+| GATE-OD-001 | Xcode project checks (pbxproj, xcconfig, scheme, entitlements); XC-ALLOW-001 allow-list | Karthik (code), Iniya (tests) | DONE — merged into `m0/quality-gate` (round 12 approved by Vignesh, Yazhini, Iniya; test fix 3e23cae accepted by Iniya) | `m0/quality-gate` ac03915 (merges fee38d6, da0c5bd; a6f7e21 DR-K8-PARSER-003; 5d34981 XC-REAL-001; 6850ca9 case-only test fix for macOS APFS) | 825 tests OK; gate ALLOW_LOCAL_DEFERRED, known gaps 24; reviews `implementation/audit/M0-09-GATE-OD-001-R*-*.md`; later-round scope in `GATE-OD-001-XCODE-CHECK.md`; N12-1 / Yazhini N1–N3 non-blocking |
+| XCODE-CI-G | Merge GATE-OD-001 gate with the real Xcode project; CI on macos-26; runner questions | Aravind (CI), Karthik (case test fix 6850ca9), Iniya (check) | DONE — green on macos-26 with GATE-OD-002 merged (run 48994729900: build/test, TSan, G8, gate all success; gate `ALLOW (exit 0); blocking 0, known gaps 24`) | `m0/xcode-ci-g` 80ccc30 (merges `m0/quality-gate` ac03915 into 6f17579 (70e0214 + 70c0387 timeout 30→60, runner-questions.yml, answers doc + fixes); runner-questions.yml must be removed (or push trigger dropped) before main | 17 Xcode findings approved by owner (XC-REAL-001, `spec/approvals.toml` APPR-XC-REAL-001-01..17); quality run 48972621582 on 70c0387 ALL GREEN (gate job 150627078726 ALLOW, ~26.5 min; GATE-NEG-XCODE-003 passes on macOS); answers `implementation/audit/GATE-OD-001-RUNNER-ANSWERS.md` (runner-questions run 48979073852) |
+| GATE-OD-002 | Gate follow-ups from runner answers: stage timers; xcconfig trim (one `;`, space/tab only; other Unicode space S-XC-000; N12-1/N2 closed); binary entitlements refused (GATE-OD-002-BIN); plist/R8-1/surrogate tests | Karthik (code), Iniya (tests) | DONE — merged into `m0/quality-gate` (fast-forward) | `m0/quality-gate` ac03915 | 849 tests OK (Iniya); reviews `M0-09-GATE-OD-002-*` and `-R2-*` (Vignesh, Yazhini approve with notes); push gate ALLOW; 17 XC-REAL-001 digests unchanged. Open, non-blocking: Unicode space at value start / before `=` (Vignesh N2-1, Yazhini R2-1); signed-artifact entitlements check (plan section 5; distribution-evidence policy goes to owner later) |
+| DR-K8 | Parser decision | Karthik | DONE — ACCEPTED (DR-K8-PARSER-003) with M1 conditions 1–5 | `spike/md-01` dd3efc3 | CI 47842153730 green; `Spikes/SPK-MD/PARSER-AUDIT.md` |
+
+**Waiting on the owner:** AC-PRI-001, N1-SAVE, CODEOWNERS-001 (incl. fixtures narrowing), ADR-007 status after Vignesh's review, hardened runtime (D-06/D-07b).

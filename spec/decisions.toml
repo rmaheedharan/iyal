@@ -1,0 +1,203 @@
+# Decisions the gate may honour (M0-09R G-2). Owner: human product owner (CODEOWNERS path).
+# Each entry mirrors a row of project/DECISION_LOG.md. Only status = "ACCEPTED" entries count.
+# A baseline entry or a bootstrap exemption whose decision_ref is not ACCEPTED here fails V-GATE-007.
+
+[[decision]]
+id = "BASELINE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Record the 134 pre-existing specification gaps as KNOWN_GAP in spec/baseline.toml; temporary; may only shrink."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "D-03"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Environment-aware gate profiles; DEFERRED_TO_CI is never a pass; non-deferrable security checks; scoped bootstrap exception."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AC-PRI-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Priorities for the 100 V-PRI-001 criteria approved as proposed (P0 70, P1 29, P2 1)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "APPROVERS-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "spec/approvers.toml lists exactly one human approver: rmaheedharan."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AC-NEW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Five new P0 acceptance criteria approved as drafted (M0-24-DRAFT-ACS.md)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AC-NEW-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "IDs for the AC-NEW-001 criteria: AC-WORK-016, AC-TERM-017, AC-TERM-018, AC-TERM-016, AC-PORT-001."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Draft P0 ACs for FR-WS-004, FR-TERM-007, PORT-003, TSEC-006, TSEC-007."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Deferrals with target milestones for later requirements; PERF-001 threshold from M1 evidence."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Crosswalk links: A11Y-006, A11Y-004, QM-001, QM-008 to existing criteria."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-004"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Add requirement GOV-TEAM-001 and link ENG-TEAM-001..008; link ENG-GHA-008 to REL-GATE-001."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REQGAP-005"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "QM-001 also links AC-REL-001; FR-DIAG-004 deferred to M3."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "SWF-RW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Reusable workflows ./.github/workflows/<name>.yml|yaml allowed by S-WF-016."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "GATE-OD-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "pbxproj/xcscheme controlled by a gate check for dangerous settings, not CODEOWNERS."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-EXC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Xcode gate state exceptions stay valid while the exact setting in the exact target/configuration is unchanged; must cite an ACCEPTED decision."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "PKG-APPR-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Package manifest approval only for risky changes (dependencies, plugins/macros, unsafeFlags, binary targets, linker settings, any Package.resolved change); unclear cases fail closed."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "C18-QUIT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Quit while a network save hangs: cancel the quit, non-modal banner, Quit Anyway after the second budget."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "C18-QUIT-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Logout/restart/shutdown: no sheet, save within ~5 s, durable recovery copies, Review Changes at next launch."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K8-PARSER-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Parser: upstream cmark-gfm 0.29.0.gfm.14 vendored, provisional."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K8-PARSER-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-06"
+summary = "Parser stays provisional until the slow input is explained, the full wrapper passes the corpus, and reviews of the vendored code and lock."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add **/Package@swift-*.swift to .github/CODEOWNERS (owner review) and to the gate's PROTECTED_GLOBS, same as Package.swift."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add /project/DECISION_LOG.md to .github/CODEOWNERS (owner review), because the gate trusts the base copy of the log."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CODEOWNERS-004"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Add **/*.pbxproj to .github/CODEOWNERS (owner review on PRs to main) and to the gate's PROTECTED_GLOBS. The gate's Xcode checks stay as well."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-ALLOW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-08"
+summary = "The GATE-OD-001 Xcode check uses an allow-list of build-setting names. Only settings on a fixed, reviewed list of known-safe names may be added or changed without a finding; any other new or changed setting, in a pbxproj or an xcconfig, with or without a condition, is an approvable finding. The S-XC-000 value rules stay."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K8-PARSER-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-07"
+summary = "Parser accepted: upstream cmark-gfm 0.29.0.gfm.14 with the IYAL shim and PositionMapper (spike/md-01 585b936); M1 conditions 1-5 in Spikes/SPK-MD/PARSER-AUDIT.md."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-REAL-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-09"
+summary = "Owner approves the 17 GATE-OD-001 findings of the real Xcode project (7 S-XC-001, 8 S-XC-003, 2 S-XC-004; sandbox ON for now, ad-hoc signing with hardened runtime). Any change needs a new approval (XC-EXC-001)."
+source = "project/DECISION_LOG.md"
