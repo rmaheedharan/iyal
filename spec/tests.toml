@@ -1291,3 +1291,20 @@ cases = [
   "TestConditionWhiteSpace.test_a_unicode_space_inside_a_condition_is_S_XC_000",
   "TestConditionWhiteSpace.test_space_and_tab_inside_a_condition_are_still_read",
 ]
+
+[[test]]
+test_id = "APP-SHELL-003"
+name = "WorkspaceFilesTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceFilesTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-002", "AC-DOC-006"]
+cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

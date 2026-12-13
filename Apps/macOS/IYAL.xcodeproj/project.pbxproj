@@ -10,6 +10,10 @@
 		A00000000000000000000111 /* IYALApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000101 /* IYALApp.swift */; };
 		A00000000000000000000112 /* IYALTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000102 /* IYALTests.swift */; };
 		A00000000000000000000113 /* IYALUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000103 /* IYALUITests.swift */; };
+		A00000000000000000002021 /* WorkspaceFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001021 /* WorkspaceFiles.swift */; };
+		A00000000000000000002022 /* WorkspaceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001022 /* WorkspaceModel.swift */; };
+		A00000000000000000002023 /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001023 /* WorkspaceView.swift */; };
+		A00000000000000000002024 /* WorkspaceFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001024 /* WorkspaceFilesTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -37,6 +41,10 @@
 		A00000000000000000000202 /* IYALTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000203 /* IYALUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000104 /* IYAL.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = IYAL.entitlements; sourceTree = "<group>"; };
+		A00000000000000000001021 /* WorkspaceFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceFiles.swift; sourceTree = "<group>"; };
+		A00000000000000000001022 /* WorkspaceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceModel.swift; sourceTree = "<group>"; };
+		A00000000000000000001023 /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
+		A00000000000000000001024 /* WorkspaceFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceFilesTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,6 +87,9 @@
 			children = (
 				A00000000000000000000101 /* IYALApp.swift */,
 				A00000000000000000000104 /* IYAL.entitlements */,
+				A00000000000000000001021 /* WorkspaceFiles.swift */,
+				A00000000000000000001022 /* WorkspaceModel.swift */,
+				A00000000000000000001023 /* WorkspaceView.swift */,
 			);
 			path = IYAL;
 			sourceTree = "<group>";
@@ -87,6 +98,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000102 /* IYALTests.swift */,
+				A00000000000000000001024 /* WorkspaceFilesTests.swift */,
 			);
 			path = IYALTests;
 			sourceTree = "<group>";
@@ -229,6 +241,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				A00000000000000000000111,
+				A00000000000000000002021,
+				A00000000000000000002022,
+				A00000000000000000002023,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -237,6 +252,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A00000000000000000000112,
+				A00000000000000000002024,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
