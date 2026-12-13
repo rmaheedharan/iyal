@@ -122,23 +122,30 @@ jobs:
           fi
           git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
           BASE=$(git merge-base "origin/${BASE_REF}" HEAD)
-          files=$(git diff --name-only "${BASE}" HEAD)
-          echo "changed files:"; echo "$files"
-          if echo "$files" | grep -Eq '^(tooling/spec/|Tests/Gate/|scripts/quality-gate$|\.githooks/|\.github/workflows/)'; then
-            echo "gate=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "gate=false" >> "$GITHUB_OUTPUT"
-          fi
+          # Inputs of the gate self-tests: Tests/Gate/gate_harness.py (COPY list, fixtures) plus the tests and CI files.
+          # Exit codes of git diff --quiet: 0 no change, 1 change, other = error (fail the job; gate-parity then fails closed).
+          # Raw file names are not echoed: only the count is logged.
+          git diff --name-only --no-renames "${BASE}" HEAD | wc -l | sed 's/^/changed files: /'
+          set +e
+          git diff --quiet --no-renames "${BASE}" HEAD -- scripts tooling spec/schema .githooks .github Tests/Gate Tests/Fixtures/Spec
+          rc=$?
+          set -e
+          case "$rc" in
+            0) g=false ;;
+            1) g=true ;;
+            *) echo "::error::git diff failed rc=${rc}"; exit 1 ;;
+          esac
+          echo "gate=${g}" >> "$GITHUB_OUTPUT"
 
   # GATE-PARITY-CI (GATE-OD-003 round 3): gate self-tests in parity mode. Called directly, NOT through
   # quality-gate, because the gate scrubs every IYAL_GATE* variable and would drop the switch silently.
   gate-parity:
     name: gate-parity
     # SHIP-02: self-tests force the linux-portable profile (Tests/Gate/gate_harness.py), so a Linux runner is enough.
-    # Runs in full only when gate-related files changed (job "changes") and always on push to main.
+    # Runs in full unless job "changes" succeeded and found no gate-related change (fails closed), and always on push to main.
     # A job skipped by a job-level `if` reports Success to required checks (GitHub docs, troubleshooting required status checks).
     needs: changes
-    if: ${{ needs.changes.outputs.gate == 'true' || github.event_name == 'push' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.gate != 'false' || github.event_name == 'push') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
