@@ -1,25 +1,67 @@
 # Session Handoff
 
-**Last updated:** 2026-12-05  
-**Session status:** Prepared; no live Claude Code team has been spawned  
-**Current milestone:** M0 — Implementation readiness and architecture spikes
+**Last updated:** 2026-12-12
+**Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
+**Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
-## Current state
+## Branches on GitHub (`main` untouched; no pull request opened)
 
-- Product Handoff v0.7 is the current handoff package; v0.5 remains the implementation-blueprint baseline.
-- Named team charter and seven role definitions have been prepared.
-- Project-level agent-team support is enabled in `.claude/settings.json`.
-- The active Claude Code team still needs to be spawned interactively.
+| Branch | Head | Content |
+|---|---|---|
+| `m0/quality-gate` | 028d977 | Gate with all G-2…G-11, B2–B5, R2, R4, R7, NEW-1/2, R2-1…R2-8 fixes and S-WF-016; `.githooks/pre-push`, `pre-merge-commit`; `.github/CODEOWNERS`; `spec/decisions.toml`; 215 gate tests |
+| `m0/readiness-audit` | see `git log` | Docs, board, decision log, this handoff, M0-09F contract, M0-17 plan, M0-24, M0-25 |
+| `spike/md-01` | d5db3ee | SPK-MD N-3 fix, N-2 note, SPK-MD-03/04, MD-R1…R3 fixes, ADR7-C1…C9 condition list |
+| `spike/tool-01` | 38f5c05 | unchanged (repeat run done via rerun) |
+| `m0/ux-specs` | 0b5ab40 | unchanged |
 
-## Next action
+Local-only branches `m0/gate-static-fixes` and `m0/gate-negative-tests` are fully contained in `m0/quality-gate` and need not be pushed.
 
-Open Claude Code from the repository root and paste `team/START_TEAM_PROMPT.md`. Arul must spawn Kaviya, Nila, Aravind, Karthik, Vignesh, Yazhini and Iniya using the project-level agent definitions. Confirm all seven are active before assigning work.
+## Completed, with evidence
 
-## Do not assume
+1. **Environment.** Setup script failed (`apt-get install` without `apt-get update`, exit 100). Fixed in the `iyal` environment (ENV-003); unproven until a fresh session.
+2. **Gate fixes (M0-09).** Contract: `implementation/audit/M0-09F-GATE-FIX-PLAN.md` (+ round-1 and round-2 amendments). Evidence on 4bb26d7/028d977: `./scripts/quality-gate commit` → `ALLOW_LOCAL_DEFERRED (exit 0); blocking 0, known gaps 134, deferred 2`; `push` → ALLOW; Linux `pr` → BLOCK exit 16 by design (V-GATE-008). Each commit went through the hook (except merge ab2c71e, see PROC-INC-001).
+3. **Gate tests (M0-09T, Iniya).** 215 tests OK, 0 skipped, ~90 s. 55 fail on 7069514 and the NEW-1/NEW-2 tests fail on 20fe1e4, as expected. Every test entry lists its `cases`; a completeness test keeps them in step.
+4. **Reviews — gate APPROVED WITH NON-BLOCKING NOTES.** Vignesh round 3 at 4bb26d7: G-2…G-11 and R2-1…R2-8 FIXED (R2-6 accepted residual; G-8 server side open). Yazhini final at 4318b57: 103/103 harness cases OK; her one pre-M0-17 note is implemented as S-WF-016 (028d977). Decision GATE-REVIEW-002.
+5. **SPK-TOOL-01 repeat** passed with identical results (TOOL-002).
+6. **SPK-MD-03/04** (Karthik): after Vignesh's MD-R1…R3 fixes, 18 tests passed, 1 known issue (existing); 237 intents applied, inverse 237/237, real git diff 237/237; 1 MB edit p50 5 ms (Linux). Vignesh agrees ADR-007 accepted-with-conditions (ADR-007-REC).
+7. **M0-17 plan + C18 countersign with conditions** (Aravind). **M0-24 AC priorities** (Kaviya). **N-1 UX and product views** (Nila, Kaviya).
 
-The agent team is not currently running. Team definitions are persistent project files; live teammate processes are session-scoped. No implementation work has happened merely by creating these files.
+## Owner decisions (answered at session end, 2026-12-06)
 
+All answered with the question-with-choices method (DEC-METHOD-001); all chose the team's recommendation. Recorded in `project/DECISION_LOG.md`: AC-PRI-001 (approve all 100 priorities), N1-SAVE (Cancel is default), CODEOWNERS-001 (approved with fixtures narrowing), GATE-OD-001 (gate check for pbxproj/xcscheme), ADR-007 (accepted with conditions C1…C9), DR-K8 (parser decided after an audit), hardened runtime ON with ad-hoc signing.
 
-## Cloud-first execution
+**Rule for every session:** ask owner-reserved decisions as a question with choices, recommended choice first (DEC-METHOD-001).
 
-Default execution is cloud. Use the local Mac only through a specific queued request for Xcode/Apple SDK/native macOS testing or release tasks. See `execution/CLOUD_FIRST_EXECUTION_MODEL.md` and `project/MAC_RUNNER_QUEUE.md`. Cloud and local repositories are distinct copies; use GitHub branches/commit SHAs to synchronize.
+## Session 4 status (2026-12-07 → 2026-12-08, in progress — update at close)
+
+Owner rules: AUTO-RUN-001, NEW-SESSION-001. Owner decisions this session: SWF-RW-001, APPROVERS-001, REQGAP-001..005, AC-NEW-001/002, XC-EXC-001, C18-QUIT-001/002/003, DR-K8-PARSER-001/002/003 (parser ACCEPTED with M1 conditions), PKG-APPR-001, CODEOWNERS-002/003/004, PARSER-MEM-001/002, M0-10-P1 (done), XC-ALLOW-001 (allow-list of Xcode setting names), XC-REAL-001 (the 17 Xcode findings of the real project approved as they are; sandbox stays ON; any change needs a new approval). Team: M0-17-Q1B, ADR7-C5-ORACLE.
+
+Branches:
+- `m0/quality-gate` 6850ca9: adds 5d34981 (XC-REAL-001 in `spec/decisions.toml`, landed on the base first so the approvals branch could pass the push gate) and 6850ca9 (Karthik: case-only path test now builds `App/a.txt` and `App/A.txt` in the git index, because macOS APFS is case-insensitive; accepted by Iniya, `M0-09-GATE-CASE-FIX-CHECK-INIYA.md`). Push gate ALLOW.
+- `m0/xcode-ci-g` df1dc4c (Aravind): quality-gate 5d34981 + `m0/xcode-ci-f` with the 17 XC-REAL-001 approvals (284a054) + case fix (70e0214) + 70c0387 (gate job timeout 30→60 min; the full gate takes ~26–30 min on macos-26 and was cancelled at 30 in run 48968580108) + `runner-questions.yml` (non-required) + `implementation/audit/GATE-OD-001-RUNNER-ANSWERS.md`. Quality run 48972621582 on 70c0387: all four jobs green, gate `ALLOW (exit 0); blocking 0, known gaps 24`. Yazhini is reviewing the workflow changes.
+- Earlier: `m0/quality-gate` a6f7e21: GATE-OD-001 merged. fee38d6 merges `m0/readiness-audit`; da0c5bd merges `m0/gate-od-001` (3e23cae); a6f7e21 records DR-K8-PARSER-003 in `spec/decisions.toml`. 825 tests OK; gate ALLOW_LOCAL_DEFERRED, known gaps 24. Every merge and commit went through the hooks.
+- `m0/gate-od-001` 3e23cae: round 12 approved by Vignesh, Yazhini and Iniya. The first merge try was blocked by the hook: two round-5/6 tests pinned 60 accepted log rows, and the merged log has 69 real ones. Karthik's fix 3e23cae (a fixed baseline set plus an independent reader) was accepted by Iniya with mutation evidence (`M0-09-GATE-OD-001-R13-TESTFIX-CHECK-INIYA.md`). Private parts are in iyal-security `m0/security-notes`. Non-blocking: Vignesh N12-1 (fix the `;` trim wording, or use the trimmed value for the shape and plain-SDK checks); Yazhini N1 (Unicode space), N2 (`SDKROOT = macosx;` false positive, same fix as N12-1 b), N3 (`\` continuation; runner question).
+- `spike/md-01` dd3efc3: parser spike final; DR-K8-PARSER-003 ACCEPTED; M1 conditions 1–5 in `Spikes/SPK-MD/PARSER-AUDIT.md`.
+- `m0/xcode-ci-f` fe0fec4 / `m0/xcode-project` e91208b: macOS build/test/TSan green.
+- Private notes: `rmaheedharan/iyal-security` `m0/security-notes`.
+
+Gate later-round scope (recorded in `implementation/audit/GATE-OD-001-XCODE-CHECK.md`): scheme fields (BuildableName, BlueprintName, CommandLineArgument, customLLDBInitFile), productReference, configuration names, target kind in the link digest (owner decides when; invalidates link approvals), LF/CR in non-listed settings, leading `_` in names, invisible characters, PRODUCT_NAME set to a reference whose value is an option word. Runner questions are listed there for Aravind's scratch-build job on the GitHub-hosted macOS runner.
+
+Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE for framework targets. Both reviewers recommend allowing exactly `@rpath` there only, still S-XC-001 on change.
+
+## Not finished (in order; session 4 list, replaces the session-3 list)
+
+1. **Done this period:** Yazhini approved the `m0/xcode-ci-g` workflow changes (with addendum); Aravind fixed her notes (6f17579, quality run 48985568986 green). GATE-OD-002 (Karthik; 849 tests; Vignesh/Yazhini approve, Iniya accept; decision GATE-OD-002-BIN) is in `m0/quality-gate` ac03915 and merged into `m0/xcode-ci-g` 80ccc30; Mac CI run 48994729900 is all green (gate ALLOW, known gaps 24). Gate time on macos-26: unit stage 1880 s (31 min); slowest test files GATE-NEG-XCODE-007 254 s, XCODE-006 248 s, XCODE-003 236 s, XCODE-005 204 s, STATIC-001 203 s, APPR-001 106 s — Karthik speed-up target (60-min job limit has room). Open from runner answers: signed-artifact entitlements check (`get-task-allow` appears in ad-hoc Release; plan in `GATE-OD-002-PLAN.md` section 5; the distribution-evidence policy goes to the owner when the check is built); `CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO` only as a throw-away runner test; Unicode space at value start (N2-1/R2-1); untested runner items R6-3..R9-3; three wording notes in the answers doc; remove `runner-questions.yml` before main.
+2. **Owner, before the first PR to `main`:** S-XC-004 approval is done (XC-REAL-001), but that decision must be on `main` first (base rule); M0-10 Part 2 (owner chose to wait until the first PR, M0-10-P2-WAIT; required checks `quality-gate`, `macos-build-and-test`).
+3. **Owner, M1:** bare `@rpath` in DYLIB_INSTALL_NAME_BASE (both reviewers recommend allowing exactly `@rpath` there, still S-XC-001 on change).
+4. Karthik: N12-1 / Yazhini N2 (use the trimmed value for the allow-list shape and plain-SDK checks; keep the original for digests); gate later-round scope (Session 4 status above).
+5. C18-QUIT-003 macOS logout-signal test; N4 per-target Package.swift regions; signed-artifact codesign CI check; workflow_call S-WF rules; CODEOWNERS case sensitivity; GOV-TEAM-001 and ENG-TEAM links.
+6. Parser M1 conditions 1–5 (`Spikes/SPK-MD/PARSER-AUDIT.md`).
+7. SEC-CTRL-002 user-level agent-control files; D-04 agent controls PR; M0-18 fixtures; SPK-AI-01; SPK-SVG-01.
+
+## Notes
+
+- **Private notes:** Yazhini's M0-09 private notes, repro harness, workflow probes, run logs and the CODEOWNERS proposal are pushed to `rmaheedharan/iyal-security`, branch `m0/security-notes`, commit 28af3d6, folder `m0/M0-09/` (DOC-SEC-001). No real secrets are stored there.
+- Reviewer harnesses (scratchpad, may be cleared): `yz-gate-repro/repro.py`, `wfprobe/p.py`, `vg-rereview/run_all.sh`.
+- `project/MAC_RUNNER_QUEUE.md`: no new entries; GitHub-hosted runners covered all Mac work.
+- Incidents: PROC-INC-001 in the decision log.

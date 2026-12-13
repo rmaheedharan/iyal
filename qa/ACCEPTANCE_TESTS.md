@@ -98,3 +98,17 @@ Any data loss, silent lossy conversion, credential leakage, unapproved remote tr
 - Run on APFS and supported external/network filesystems; record atomic replacement guarantees and any limitations.
 - Assert tests do not add `.gitignore` entries, ignore global Git excludes, or filter app-created files out of the test result.
 - Verify app uninstall/upgrade/cache cleanup does not delete or mutate workspace content.
+
+## 11. Test plans for AC-NEW-001 / AC-NEW-002 criteria
+
+Plans only. Criterion wording is in `acceptance/ACCEPTANCE_SPECIFICATION.md` section M and is not changed here. All five are P0, status planned. Test IDs will be assigned when the tests are written.
+
+| Criterion | How it will be verified | Class | Milestone |
+|---|---|---|---|
+| AC-WORK-016 (multiple documents open) | Native UI test: open 3 documents; switch between them by tab/keyboard; edit one, check the others keep text, undo stack, scroll and dirty state; close one and check the rest stay. Add a VoiceOver and focus-order check. Unit test for the open-document set model. | I + UI (macOS runner) | M1 (editor shell) |
+| AC-TERM-016 (no silent change to shell startup files) | Fixture HOME with sentinel `.zshrc`, `.zprofile`, `.zshenv`, `.bashrc`, `.bash_profile`. Hash them, launch and close the terminal, change settings, then re-hash. Any change fails. Also run with a restrictive file monitor to catch writes and temp renames. Integration test with a real PTY. | I | M5 (terminal) |
+| AC-TERM-017 (terminal is clearly not the AI assistant) | UI test: terminal panel has its own label, icon and accessibility name; no AI chat controls inside it; AI output never appears in the PTY stream; terminal input is never sent to AI without an explicit action. Accessibility audit of labels. | UI (macOS runner) | M5 (terminal) |
+| AC-TERM-018 (terminal profiles are executable content) | Fixture profile with a command; check it is shown for review and needs explicit trust before first run; a changed profile needs trust again; profile in a cloned workspace never auto-runs. Negative tests for hidden args and env. Workspace stays clean (`git status --porcelain` before and after). | I + UI | M5 (terminal), security review by Yazhini |
+| AC-PORT-001 (no app metadata in user Markdown) | Round-trip fixtures: open and save Markdown with and without edits; byte-compare with the source except for the user's edit. Scan saved files for app front matter, comments, IDs or markers. Check unknown constructs are kept. Git status clean after app-only activity. Runs on Linux for the core library, and on macOS for the app. | U + I | M1 (document save); regression every milestone |
+
+Each plan is mapped to its criterion in `spec/acceptance.toml` (`automation.status = "planned"`). A test must not be skipped or quarantined to pass a milestone.
