@@ -1,7 +1,7 @@
 // Non-UI workspace file logic for the walking skeleton.
 // Requirements/acceptance: AC-WORK-002 (open existing workspace without rewriting contents),
-// AC-WORK-003 (native folder selection; the panel lives in the UI layer), AC-WORK-004 (offline open/edit/save),
-// AC-DOC-006 (save and reopen). Invariant: nothing is ever created in the workspace except the saved file itself.
+// AC-WORK-003 (partial: native folder selection, no bookmark persistence; panel lives in the UI layer),
+// AC-WORK-004 (partial, not yet evidenced: open/edit/save, no offline check), AC-DOC-006 (partial: save and reopen). Invariant: nothing is ever created in the workspace except the saved file itself.
 import Foundation
 
 struct WorkspaceFile: Hashable, Sendable, Identifiable {

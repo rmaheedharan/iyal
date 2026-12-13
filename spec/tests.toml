@@ -1308,3 +1308,20 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "APP-SHELL-004"
+name = "WorkspaceModelTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-006"]
+cases = ["WorkspaceModelTests.testOpenFolderRefusedWhileEdited"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

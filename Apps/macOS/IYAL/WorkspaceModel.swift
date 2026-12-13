@@ -1,4 +1,4 @@
-// UI state for the workspace shell. Logic lives in WorkspaceFiles. AC-WORK-002, AC-WORK-003, AC-DOC-006.
+// UI state for the workspace shell. Logic lives in WorkspaceFiles. AC-WORK-002, AC-DOC-006; AC-WORK-003/004 partial.
 import Foundation
 import Observation
 
@@ -12,6 +12,7 @@ final class WorkspaceModel {
     private var savedText: String = ""
     var errorMessage: String?
     private var scopedRoot: URL?
+    private var previousAccessGranted = false
 
     var isEdited: Bool { selection != nil && text != savedText }
 
@@ -21,8 +22,12 @@ final class WorkspaceModel {
     }
 
     func open(folder: URL) {
-        scopedRoot?.stopAccessingSecurityScopedResource()
-        _ = folder.startAccessingSecurityScopedResource()
+        if isEdited {
+            errorMessage = "Save (\u{2318}S) before opening another folder."
+            return
+        }
+        if let previous = scopedRoot, previousAccessGranted { previous.stopAccessingSecurityScopedResource() }
+        previousAccessGranted = folder.startAccessingSecurityScopedResource()
         scopedRoot = folder
         root = folder
         selection = nil
@@ -56,5 +61,11 @@ final class WorkspaceModel {
         } catch {
             errorMessage = "Could not save \(file.relativePath): \(error.localizedDescription)"
         }
+    }
+
+    /// Result used by the quit guard. Returns true when it is safe to proceed (saved or nothing to save).
+    func saveForQuit() -> Bool {
+        save()
+        return !isEdited
     }
 }

@@ -4,6 +4,10 @@ import SwiftUI
 
 @MainActor
 func presentOpenFolderPanel(for model: WorkspaceModel) {
+    if model.isEdited {
+        model.errorMessage = "Save (\u{2318}S) before opening another folder."
+        return
+    }
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
