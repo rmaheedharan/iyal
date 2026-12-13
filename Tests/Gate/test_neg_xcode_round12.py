@@ -346,7 +346,7 @@ class TestFastPathMatchesFullGate(XcodeCase):
         sb, base = self.project()
         sb.write(path, text)
         sb.commit_all("change")
-        fast = sb.run_static_xcode_fast(base)
+        fast = sb.run_static_xcode_fast(base, force=True)
         full = sb.run(["static", "--base", base])
         return fast, full
 
@@ -379,7 +379,7 @@ class TestFastPathMatchesFullGate(XcodeCase):
         sb.write(ENT, entitlements(**{**GOOD_ENT, task: True}))
         sb.write(CFG, "OTHER_CFLAGS = -O\n")
         sb.commit_all("change")
-        fast = sb.run_static_xcode_fast(base)
+        fast = sb.run_static_xcode_fast(base, force=True)
         full = sb.run(["static", "--base", base])
         self.assertIsNotNone(fast)
         self.assertEqual(fast.returncode, full.returncode)
@@ -387,6 +387,30 @@ class TestFastPathMatchesFullGate(XcodeCase):
         self.assertIn("S-XC-001", fast.codes)
         self.assertNotIn("S-XC-004", fast.codes)
         self.assertEqual(self._lines(fast), self._lines(full))
+
+    def test_assert_parity_raises_when_the_fast_and_full_results_differ(self):
+        import subprocess
+        import gate_harness
+
+        def result(code, rc, codes, stderr):
+            p = subprocess.CompletedProcess([], rc, "", stderr)
+            p.codes = set(codes)
+            return p
+
+        sb = self.sandbox()
+        same = "S-XC-001: x\n"
+        before = dict(gate_harness.PARITY)
+        try:
+            sb.assert_parity(result(0, 11, {"S-XC-001"}, same), result(0, 11, {"S-XC-001"}, same))  # equal: no error
+            for label, full in (("exit code", result(0, 16, {"S-XC-001"}, same)),
+                                ("code set", result(0, 11, {"S-XC-001", "S-XC-003"}, same)),
+                                ("stderr lines", result(0, 11, {"S-XC-001"}, "S-XC-001: y\n")),
+                                ("V-GATE code", result(0, 11, {"S-XC-001", "V-GATE-009"}, same))):
+                with self.subTest(difference=label):
+                    with self.assertRaises(AssertionError):
+                        sb.assert_parity(result(0, 11, {"S-XC-001"}, same), full)
+        finally:
+            gate_harness.PARITY.update(before)  # these deliberate mismatches are not evidence
 
     def test_a_clean_change_is_not_answered_in_process(self):
         sb, base = self.project()
@@ -430,6 +454,10 @@ class TestDirectiveWhiteSpace(unittest.TestCase):
 
     def test_the_same_directive_with_other_runs_of_space_outside_the_quotes_is_unchanged(self):
         self.assertEqual(self._codes(f'  #include \t "{NAME_A}"  \n', _inc(NAME_A)), set())
+
+    def test_an_unparsable_directive_says_so(self):
+        _, found = cfg_codes(_inc(NAME_A, NBSP))
+        self.assertTrue(any("directive line cannot be parsed" in f.message for f in found), [f.message for f in found])
 
     def test_the_sequence_key_keeps_the_quoted_name_as_written(self):
         self.assertEqual(xc._xcc_directive_key(f'#include  "a{NBSP}  b.xcconfig"'), f'#include "a{NBSP}  b.xcconfig"')

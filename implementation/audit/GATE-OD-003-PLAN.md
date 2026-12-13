@@ -87,6 +87,20 @@ the full gate run per probe, not `git init`. On macOS process start is slower, s
 - Linux runs of the whole suite after round 2: default 866 tests OK in 370 s; with IYAL_GATE_TEST_PARITY=1 866 tests OK in 693 s (no mismatch).
 - Real-project hash unchanged: `1c3463bb88e0...f298c`.
 
+### Round 3 (re-review of 1a2334c)
+- `IYAL_GATE_TEST_FULL_PATH=1` now works: the parity tests of the fast path itself call
+  `run_static_xcode_fast(base, force=True)`, so they reach the in-process check whatever the switch says (no skipTest).
+- Exact CI command for the parity job (Aravind, Xcode/CI pull request). Call it directly:
+  `IYAL_GATE_TEST_PARITY=1 python3 -B -m unittest discover -s Tests/Gate`
+  Do NOT run it through `quality-gate selftest|commit|pr`: the gate removes every `IYAL_GATE*` variable from the
+  environment of the self-tests (gate.py SCRUB_ENV_PREFIXES, so the self-tests do not depend on the caller), so the
+  switch would be dropped silently and the job would run in default mode. The gate's scrub rule is not changed.
+- Evidence line: with the switch on, the process prints at exit `gate-parity: N fast answers compared, 0 mismatches`.
+  The job must check that the line is present and N is above 0 (for example `grep -E 'gate-parity: [1-9][0-9]* '`).
+- `assert_parity` raises AssertionError explicitly (no bare `assert`).
+- Self-test `TestFastPathMatchesFullGate.test_assert_parity_raises_when_the_fast_and_full_results_differ` feeds `assert_parity` fast/full results that differ in exit code, S-XC set, stderr lines and V-GATE code and expects AssertionError each time (Iniya GAP-1).
+- An unparsable directive line now says `directive line cannot be parsed: only #include "file.xcconfig" ...`.
+
 ### Timings (Linux, one file per process, sequential, seconds)
 | file | before | after |
 |---|---|---|

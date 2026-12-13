@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gate_harness import (GateCase, full_path_only, parity, scrubbed_env, MARK, default_tests_toml, test_entry, codeowners_text, fake_aws_key, fake_github_token)
+from gate_harness import (GateCase, PARITY, full_path_only, parity, scrubbed_env, MARK, default_tests_toml, test_entry, codeowners_text, fake_aws_key, fake_github_token)
 
 TAMIL = "ஆவணம்"  # "document"
 TAMIL_KEY = "திறவுகோல்"  # "key"
@@ -280,6 +280,8 @@ class TestWorkflowRules(GateCase):
                     # IYAL_GATE_TEST_FULL_PATH=1 or IYAL_GATE_TEST_PARITY=1)
                     p = sb.run(["static"])
                     self.assertBlock(p, 11, code)
+                    if parity():
+                        PARITY["compared"] += 1
                 if i != 0 and not full_path_only():
                     # GATE-OD-003: the same lint the static stage calls (stage_static -> workflow_lint(repo)), called
                     # directly. Any lint finding makes the static stage exit 11 (bad |= bool(wf)); the full path for

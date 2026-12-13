@@ -1868,7 +1868,11 @@ def scan_xcconfig(path: str, raw: bytes, base_raw: bytes | None = None, macho_bl
         if part.lstrip(" \t").startswith("#"):
             m = _XCC_INCLUDE.match(part)
             inc = m.group(1) if m else None
-            if inc is None or inc.startswith("/") or ".." in inc.split("/") or "$" in inc or "<" in inc:
+            if inc is None:
+                out.append(XFinding("S-XC-000", path, f"{path}:{n}: directive line cannot be parsed: only "
+                                                      '#include "file.xcconfig" with space or tab is accepted, and '
+                                                      "nothing may follow the closing quote (fail closed)"))
+            elif inc.startswith("/") or ".." in inc.split("/") or "$" in inc or "<" in inc:
                 out.append(XFinding("S-XC-000", path, f"{path}:{n}: xcconfig include cannot be resolved inside the "
                                                       "repository (fail closed)"))
             elif not inc.lower().endswith(".xcconfig"):

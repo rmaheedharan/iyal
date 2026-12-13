@@ -47,6 +47,19 @@ def parity():
     return os.environ.get("IYAL_GATE_TEST_PARITY") == "1"
 
 
+PARITY = {"compared": 0, "mismatches": 0}
+
+
+def _print_parity_evidence():
+    import sys
+    print(f"gate-parity: {PARITY['compared']} fast answers compared, {PARITY['mismatches']} mismatches", file=sys.stderr)
+
+
+if parity():
+    import atexit
+    atexit.register(_print_parity_evidence)  # the log proves that parity ran, and that the count is above 0
+
+
 def scrubbed_env(*drop):
     """Environment without any GIT_* variable. A git hook exports GIT_DIR / GIT_INDEX_FILE; if they leaked into
     a sandbox, the sandbox's git commands would rewrite the REAL repository. Never inherit them."""
@@ -214,7 +227,7 @@ class Sandbox:
         p.all_text = p.stdout + "\n" + p.stderr
         return p
 
-    def run_static_xcode_fast(self, base):
+    def run_static_xcode_fast(self, base, force=False):
         """GATE-OD-003 speed-up. Runs only the Xcode check of `static --base BASE` (the gate's own Run.xcode_check, in
         this process, on this sandbox) and returns a process-like result when that check FAILS (exit 11, the
         same S-XC-* codes and the same stderr lines). Returns None when the check passes or anything unexpected
@@ -230,7 +243,7 @@ class Sandbox:
         import io
         import argparse
         import sys as _sys
-        if full_path_only():
+        if full_path_only() and not force:  # force=True: the parity tests of the fast path itself
             return None
         tooling = str(GATE_ROOT / "tooling" / "spec")
         saved_path = list(_sys.path)
@@ -277,13 +290,22 @@ class Sandbox:
                       if l.startswith(("S-XC-", "  approval line")) or l.startswith("approved by"))
 
     def assert_parity(self, fast, full):
-        """The fast answer and the real gate must agree (IYAL_GATE_TEST_PARITY=1)."""
+        """The fast answer and the real gate must agree (IYAL_GATE_TEST_PARITY=1). Raises AssertionError."""
+        PARITY["compared"] += 1
         xc = {c for c in fast.codes if c.startswith("S-XC-")}
         msg = f"fast and full gate differ\nfast: {sorted(fast.codes)}\n{fast.stderr}\nfull: {sorted(full.codes)}\n{full.stderr}"
-        assert full.returncode == fast.returncode, msg
-        assert xc == {c for c in full.codes if c.startswith("S-XC-")}, msg
-        assert self._xc_lines(fast) == self._xc_lines(full), msg
-        assert not {c for c in full.codes if c and c.startswith("V-GATE-")}, msg
+        problems = []
+        if full.returncode != fast.returncode:
+            problems.append("exit code")
+        if xc != {c for c in full.codes if c.startswith("S-XC-")}:
+            problems.append("S-XC code set")
+        if self._xc_lines(fast) != self._xc_lines(full):
+            problems.append("S-XC / approval stderr lines")
+        if {c for c in full.codes if c and c.startswith("V-GATE-")}:
+            problems.append("V-GATE-* code in the full gate")
+        if problems:
+            PARITY["mismatches"] += 1
+            raise AssertionError(f"parity mismatch ({', '.join(problems)})\n{msg}")
 
     def drop_all_test_files(self):
         """Remove every sandbox test file (used with an empty tests.toml) and commit."""
