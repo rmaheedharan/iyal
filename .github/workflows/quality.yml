@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - main
-      - "m0/**"
 
 permissions:
   contents: read
@@ -94,11 +93,60 @@ jobs:
             exit 1
           fi
 
+  # SHIP-02: decides whether the slow gate self-tests (gate-parity) must run. No third-party actions.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      gate: ${{ steps.diff.outputs.gate }}
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - name: Check out exact commit with full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect gate-related changes
+        id: diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          BASE=$(git merge-base "origin/${BASE_REF}" HEAD)
+          # Inputs of the gate self-tests: Tests/Gate/gate_harness.py (COPY list, fixtures) plus the tests and CI files.
+          # Exit codes of git diff --quiet: 0 no change, 1 change, other = error (fail the job; gate-parity then fails closed).
+          # Raw file names are not echoed: only the count is logged.
+          git diff --name-only --no-renames "${BASE}" HEAD | wc -l | sed 's/^/changed files: /'
+          set +e
+          git diff --quiet --no-renames "${BASE}" HEAD -- scripts tooling spec/schema .githooks .github Tests/Gate Tests/Fixtures/Spec
+          rc=$?
+          set -e
+          case "$rc" in
+            0) g=false ;;
+            1) g=true ;;
+            *) echo "::error::git diff failed rc=${rc}"; exit 1 ;;
+          esac
+          echo "gate=${g}" >> "$GITHUB_OUTPUT"
+
   # GATE-PARITY-CI (GATE-OD-003 round 3): gate self-tests in parity mode. Called directly, NOT through
   # quality-gate, because the gate scrubs every IYAL_GATE* variable and would drop the switch silently.
   gate-parity:
     name: gate-parity
-    runs-on: macos-26
+    # SHIP-02: self-tests force the linux-portable profile (Tests/Gate/gate_harness.py), so a Linux runner is enough.
+    # Runs in full unless job "changes" succeeded and found no gate-related change (fails closed), and always on push to main.
+    # A job skipped by a job-level `if` reports Success to required checks (GitHub docs, troubleshooting required status checks).
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.gate != 'false' || github.event_name == 'push') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Check out exact commit with full history
