@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - main
-      - "m0/**"
 
 permissions:
   contents: read
@@ -94,11 +93,53 @@ jobs:
             exit 1
           fi
 
+  # SHIP-02: decides whether the slow gate self-tests (gate-parity) must run. No third-party actions.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      gate: ${{ steps.diff.outputs.gate }}
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - name: Check out exact commit with full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect gate-related changes
+        id: diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          BASE=$(git merge-base "origin/${BASE_REF}" HEAD)
+          files=$(git diff --name-only "${BASE}" HEAD)
+          echo "changed files:"; echo "$files"
+          if echo "$files" | grep -Eq '^(tooling/spec/|Tests/Gate/|scripts/quality-gate$|\.githooks/|\.github/workflows/)'; then
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "gate=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # GATE-PARITY-CI (GATE-OD-003 round 3): gate self-tests in parity mode. Called directly, NOT through
   # quality-gate, because the gate scrubs every IYAL_GATE* variable and would drop the switch silently.
   gate-parity:
     name: gate-parity
-    runs-on: macos-26
+    # SHIP-02: self-tests force the linux-portable profile (Tests/Gate/gate_harness.py), so a Linux runner is enough.
+    # Runs in full only when gate-related files changed (job "changes") and always on push to main.
+    # A job skipped by a job-level `if` reports Success to required checks (GitHub docs, troubleshooting required status checks).
+    needs: changes
+    if: ${{ needs.changes.outputs.gate == 'true' || github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Check out exact commit with full history
