@@ -30,8 +30,11 @@ Keep DerivedData outside the repository. CI does this in `.github/workflows/qual
 - Packages never import this app. The app links local packages from `../../Packages/<Name>`.
 
 ## Test build download (TESTBUILD-001)
-Every CI run uploads `iyal-app-<short sha>` (a zip of the ad-hoc signed Debug `IYAL.app`, kept 14 days).
-1. GitHub > Actions > open the run for the commit > Artifacts > download `iyal-app-<short sha>` and unzip it
+CI uploads `iyal-app-<short sha>-<run attempt>` (a zip of the ad-hoc signed Debug `IYAL.app`, kept 14 days).
+It is only produced after build, tests and the zero/skipped-test check pass, and not for pull requests from forks.
+- Download only from runs on `main` or `m0/*` branches in this repository, never from fork PRs.
+- arm64 (Apple silicon) only. Debug test build only: not for real work or real documents.
+1. GitHub > Actions > open the run for the commit > Artifacts > download the artifact and unzip it
    (GitHub gives a zip containing `IYAL-<short sha>.zip`; unzip that too).
-2. The build is not notarized. First launch: right-click `IYAL.app` > Open > Open. If macOS still refuses,
-   System Settings > Privacy & Security > "Open Anyway".
+2. The build is not notarized. Try to open `IYAL.app`, then System Settings > Privacy & Security > scroll down >
+   "Open Anyway" for IYAL. This is the main step: right-click > Open no longer bypasses this since macOS 15.
