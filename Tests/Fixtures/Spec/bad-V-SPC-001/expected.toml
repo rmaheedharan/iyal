@@ -1,0 +1,5 @@
+code = "V-SPC-001"
+exit_code = 15
+base = "good"
+args = ["spec"]
+delete = []

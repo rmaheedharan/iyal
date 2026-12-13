@@ -1,0 +1,5 @@
+code = "V-GATE-000"
+exit_code = 16
+base = "self"
+args = ["spec"]
+delete = ["spec/requirements.toml"]

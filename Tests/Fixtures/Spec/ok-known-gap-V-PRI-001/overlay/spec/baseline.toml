@@ -1,0 +1,5 @@
+[[known]]
+code = "V-PRI-001"
+ref = "AC-DOC-002"
+reason = "pre-existing gap owned by the human"
+decision_ref = "D-97"

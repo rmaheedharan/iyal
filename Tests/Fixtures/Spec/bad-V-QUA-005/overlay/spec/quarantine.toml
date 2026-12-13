@@ -1,0 +1,13 @@
+[[quarantine]]
+id = "Q-1"
+test_id = "T-DOC-3"
+owner = "karthik"
+issue = "ISSUE-1"
+reason = "flaky timing"
+root_cause = "race in watcher"
+affected_ac = ["AC-DOC-001"]
+compensating_verification = "T-DOC-1"
+created = "2099-01-01"
+expiry = "2099-03-01"
+approved_by = "rmaheedharan"
+approval_ref = "D-99"
