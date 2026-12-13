@@ -1759,8 +1759,10 @@ def scan_entitlements(path: str, raw: bytes, base_raw: bytes | None = None) -> l
 
 # GATE-OD-003 (N2-1 / R2-1): only space and tab are white space outside a value, as in Xcode. Any other Unicode space
 # before the key, between key and '=', in a condition or after '=' does not match, so the line gets S-XC-000 (fail closed).
-_XCC_SETTING = re.compile(r"^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*((?:\[[^\]]*\][ \t]*)*)=(?![ \t]*[^\S \t])[ \t]*(.*?)[ \t]*$")
-_XCC_INCLUDE = re.compile(r"^\s*#include\??\s+\"([^\"]*)\"")
+_XCC_SETTING = re.compile(r"^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*((?:\[(?:[^\]\s]|[ \t])*\][ \t]*)*)=(?![ \t]*[^\S \t])[ \t]*(.*?)[ \t]*$")
+# GATE-OD-003 round 2: directives use space and tab only, and nothing may follow the closing quote. A directive that does
+# not match is S-XC-000. A condition holds no white space other than space and tab.
+_XCC_INCLUDE = re.compile(r"^[ \t]*#include\??[ \t]+\"([^\"]*)\"[ \t]*$")
 
 
 def xcc_trim(val: str) -> str:
@@ -1793,6 +1795,15 @@ def _xcc_tracked(key: str, val: str) -> bool:
     return not allowed_ok(key, xcc_trim(val))
 
 
+def _xcc_directive_key(part: str) -> str:
+    """A directive line for the order list: runs of space and tab outside the quotes become one space. The quoted file
+    name is kept exactly as written (another space character or a different number of spaces is another file)."""
+    segs = part.split('"')
+    for i in range(0, len(segs), 2):
+        segs[i] = re.sub(r"[ \t]+", " ", segs[i])
+    return '"'.join(segs).strip(" ")
+
+
 def _xcc_sequence(text: str) -> list[str]:
     """Ordered list of the directive lines (#include ...) and, for each tracked setting, its key and condition
     (not its value, which has its own finding). The order decides which setting wins, so a change of order or
@@ -1801,11 +1812,11 @@ def _xcc_sequence(text: str) -> list[str]:
     for l in text.splitlines():
         part = l.split("//", 1)[0].strip(" \t")
         if part.startswith("#"):
-            out.append(" ".join(part.split()))
+            out.append(_xcc_directive_key(part))
             continue
         m = _XCC_SETTING.match(part)
         if m and _xcc_tracked(m.group(1), m.group(3)):
-            out.append("set " + m.group(1) + re.sub(r"\s+", "", m.group(2)))
+            out.append("set " + m.group(1) + re.sub(r"[ \t]+", "", m.group(2)))
     return out
 
 

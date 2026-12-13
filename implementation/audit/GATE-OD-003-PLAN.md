@@ -1,7 +1,11 @@
 # GATE-OD-003 plan: faster gate self-tests and consistent xcconfig white space
 
 Owner: Karthik. Base: ac03915 (m0/quality-gate). Branch: m0/gate-od-003.
-No test case was removed, skipped or weakened. No spec, decision, approval or acceptance file was changed
+No test case was removed or skipped and no assertion text was changed. Trade-off, stated honestly: for about 200
+Xcode call sites (and workflow cases 1 and up) a BLOCKED result is now answered by the Xcode check alone in the test
+process, so by default those tests no longer prove that the WHOLE `quality-gate static` exits 11 on that input (the
+other static steps, the report writer and the shell wrapper are not run for them). That proof is kept by the two
+switches below and a CI job that must run them. No spec, decision, approval or acceptance file was changed
 except the `cases` list of GATE-NEG-XCODE-014 in `spec/tests.toml`, which only GROWS by 7 names.
 
 ## Task B (N2-1 / R2-1): only space and tab are white space outside a value
@@ -63,6 +67,26 @@ the full gate run per probe, not `git init`. On macOS process start is slower, s
    (which asserts exit 0) still run the full gate. Full-path block for workflows is also covered by
    `test_commit_mode_lints_staged_workflow_not_working_copy`. The assertion that the code is present is kept.
 
+### Round 2 (reviews of a4f7802)
+- Switches in `Tests/Gate/gate_harness.py`: `IYAL_GATE_TEST_PARITY=1` runs the real `quality-gate static --base` after
+  EVERY fast answer and asserts the same exit code, the same S-XC code set, the same S-XC and approval stderr lines and
+  no V-GATE-* code (workflow cases 1 and up also run the full gate). `IYAL_GATE_TEST_FULL_PATH=1` turns the fast path off.
+  CI job that must run it: the Gate self-test job of the Xcode/CI pull request (Aravind), with
+  `IYAL_GATE_TEST_PARITY=1`, on every pull request that touches `tooling/spec/**` or `Tests/Gate/**` (and on a schedule).
+  Until that job exists the default run does not prove the whole-gate exit for these cases. No workflow is changed here.
+- F1 (directive lines): `_XCC_INCLUDE` is `[ \t]` only and nothing may follow the closing quote; a directive that
+  does not match is S-XC-000. `_xcc_sequence` keeps the quoted file name exactly as written (only runs of space and tab
+  outside the quotes are collapsed, by `_xcc_directive_key`). Tests: class `TestDirectiveWhiteSpace` (round12 file),
+  including the full `scan()` redirect case.
+- Conditions: a condition `[...]` now holds no white space other than space and tab (a Unicode space there gives
+  S-XC-000, `TestConditionWhiteSpace`). Other characters inside a condition are still not checked (known limit: the gate
+  applies a setting whatever its condition says).
+- `run_static_xcode_fast`: restores `sys.path`, catches `Exception`, checks that `gate.__file__` is under GATE_ROOT,
+  and is documented as single-thread only.
+- Parity test for a partly approved change added; the ESC log test (round 5) is back on the full gate.
+- Linux runs of the whole suite after round 2: default 866 tests OK in 370 s; with IYAL_GATE_TEST_PARITY=1 866 tests OK in 693 s (no mismatch).
+- Real-project hash unchanged: `1c3463bb88e0...f298c`.
+
 ### Timings (Linux, one file per process, sequential, seconds)
 | file | before | after |
 |---|---|---|
@@ -84,4 +108,4 @@ gate run per case; a further speed-up would need a faster gate itself (secret sc
 a gate behaviour change and out of scope here.
 
 ## Evidence
-`python3 -B -m unittest discover -s Tests/Gate`: Ran 856 tests, OK (849 + 7 new).
+`python3 -B -m unittest discover -s Tests/Gate`: Ran 856 tests, OK (849 + 7 new) after round 1; 866 after round 2 (849 + 17 new).

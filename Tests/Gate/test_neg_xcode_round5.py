@@ -402,7 +402,9 @@ class TestEscapingAndToml(R4Case):
 
     def test_control_characters_in_a_value_do_not_reach_the_log(self):
         sb, base = self.project()
-        p = self.change(sb, base, CFG, f"CODE_SIGN_IDENTITY = Apple {ESC}[2K{ESC}[1Gok\n")
+        sb.write(CFG, f"CODE_SIGN_IDENTITY = Apple {ESC}[2K{ESC}[1Gok\n")
+        sb.commit_all("change")
+        p = sb.run(["static", "--base", base])  # GATE-OD-003: kept on the full gate (the log and the report)
         # Round 8: a control character anywhere in an xcconfig is S-XC-000 (NUL and the other C0 controls). The log
         # still must not carry the raw character.
         self.assertHas(p, "S-XC-000")

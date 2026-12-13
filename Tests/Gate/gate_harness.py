@@ -37,6 +37,16 @@ PROTECTED_GLOBS = [  # the union list of the plan amendments (design s5, M0-09F,
     "Tests/Security/**"]
 
 
+def full_path_only():
+    """IYAL_GATE_TEST_FULL_PATH=1: the fast paths of the Xcode and workflow tests are off; every case runs the full gate."""
+    return os.environ.get("IYAL_GATE_TEST_FULL_PATH") == "1"
+
+
+def parity():
+    """IYAL_GATE_TEST_PARITY=1: every fast answer is also run through the full gate and compared."""
+    return os.environ.get("IYAL_GATE_TEST_PARITY") == "1"
+
+
 def scrubbed_env(*drop):
     """Environment without any GIT_* variable. A git hook exports GIT_DIR / GIT_INDEX_FILE; if they leaked into
     a sandbox, the sandbox's git commands would rewrite the REAL repository. Never inherit them."""
@@ -210,18 +220,29 @@ class Sandbox:
         same S-XC-* codes and the same stderr lines). Returns None when the check passes or anything unexpected
         happens: the caller then runs the real gate, so every clean/ALLOW result still comes from the full path.
         os.environ is swapped for the sandbox environment while it runs, so no GIT_* variable of a surrounding
-        hook can reach the sandbox's git."""
+        hook can reach the sandbox's git. SINGLE THREAD ONLY: it changes os.environ, the cwd and sys.path for the
+        process while it runs (unittest runs the tests one after the other).
+        Switches: IYAL_GATE_TEST_FULL_PATH=1 turns the fast path off (returns None, every case runs the full gate).
+        IYAL_GATE_TEST_PARITY=1 also runs the real `quality-gate static --base BASE` after every fast answer and
+        asserts the same exit code, the same S-XC code set, the same S-XC and approval stderr lines and no V-GATE-*
+        code."""
         import contextlib
         import io
         import argparse
         import sys as _sys
+        if full_path_only():
+            return None
         tooling = str(GATE_ROOT / "tooling" / "spec")
-        if tooling not in _sys.path:
-            _sys.path.insert(0, tooling)
-        import gate as gate_mod
-        err = io.StringIO()
+        saved_path = list(_sys.path)
         saved_env, saved_cwd = dict(os.environ), os.getcwd()
+        err = io.StringIO()
         try:
+            if tooling not in _sys.path:
+                _sys.path.insert(0, tooling)
+            import gate as gate_mod
+            # the module must be the copy of the gate under test, not another tree already imported
+            if not Path(gate_mod.__file__).resolve().is_relative_to(GATE_ROOT):
+                return None
             env = scrubbed_env("CI", "RUNNER_OS", "GITHUB_ACTIONS", "RUNNER_TEMP", "IYAL_GATE_NESTED")
             env.update(HOME=str(self.home), XDG_CACHE_HOME=str(self.cache), GIT_CONFIG_GLOBAL="/dev/null",
                        GIT_CONFIG_SYSTEM="/dev/null", TMPDIR=str(self.tmp), IYAL_GATE_FORCE_PROFILE="linux-portable")
@@ -232,12 +253,13 @@ class Sandbox:
             run = gate_mod.Run("static", args, self.repo, gate_mod.Git(self.repo), {"profile": "linux-portable", "ci": False})
             with contextlib.redirect_stderr(err):
                 failed = run.xcode_check(False)
-        except BaseException:  # noqa: BLE001 - any surprise: use the real gate
+        except Exception:  # noqa: BLE001 - any surprise: use the real gate
             return None
         finally:
             os.chdir(saved_cwd)
             os.environ.clear()
             os.environ.update(saved_env)
+            _sys.path[:] = saved_path
         if not failed:
             return None
         p = subprocess.CompletedProcess([], 11, "", err.getvalue())
@@ -245,7 +267,23 @@ class Sandbox:
         p.codes = {f["code"] for f in run.findings}
         p.all_text = p.stdout + "\n" + p.stderr
         p.fast = True
+        if parity():
+            self.assert_parity(p, self.run(["static", "--base", base]))
         return p
+
+    @staticmethod
+    def _xc_lines(p):
+        return sorted(l for l in p.stderr.splitlines()
+                      if l.startswith(("S-XC-", "  approval line")) or l.startswith("approved by"))
+
+    def assert_parity(self, fast, full):
+        """The fast answer and the real gate must agree (IYAL_GATE_TEST_PARITY=1)."""
+        xc = {c for c in fast.codes if c.startswith("S-XC-")}
+        msg = f"fast and full gate differ\nfast: {sorted(fast.codes)}\n{fast.stderr}\nfull: {sorted(full.codes)}\n{full.stderr}"
+        assert full.returncode == fast.returncode, msg
+        assert xc == {c for c in full.codes if c.startswith("S-XC-")}, msg
+        assert self._xc_lines(fast) == self._xc_lines(full), msg
+        assert not {c for c in full.codes if c and c.startswith("V-GATE-")}, msg
 
     def drop_all_test_files(self):
         """Remove every sandbox test file (used with an empty tests.toml) and commit."""
