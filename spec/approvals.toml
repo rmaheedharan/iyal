@@ -944,3 +944,156 @@ old = ""
 new = "P0"
 approved_by = "rmaheedharan"
 decision_log_ref = "AC-NEW-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-01"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "f43ad7ae421763fdbcb28e495c685fd532b0d24ba2e3e4ecd8aa7dc8d8512a05"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-02"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "3b5e599e684839c62bc4ca4570e4fce76f56c4af8badb80f13c3f5744b3b4899"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-03"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "4b0cd0bf5a56df57b796cba9e903fb4e1676659942ac670bd8138b4081c422fe"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-04"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "d992ea7afe9a552ec30c455575845f6eec1a71a3a0619bad91c47c4836626a8f"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-05"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "77ed70f9a775ba8578e97930117ee1a3edf4e698a8e07e7f63d047b8fc29f770"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-06"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "4c8d2304843784ce017cbf76d411ee6c8fcb3498a8ac0366e6e5b2bc5e6bbdbc"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-07"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "d32541b08f7130bc334b8c3dd93c10fe1c0d50ad139c17673d8be55c29fa5975"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-08"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "cdfe6eb0c096ec94ed1034a804905e69bd349a508f4bddb671d25de0e306e78e"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-09"
+type = "xcode_setting"
+code = "S-XC-004"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "1be16bf9bc5f1448e1aedf7e0853928b0c8530fd9a4945492f24c2553a3f8381"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-10"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "1e7b531fb904bb4b34973e4e898bfe06c8e128d0a87be0dedfd29069a88f16f5"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-11"
+type = "xcode_setting"
+code = "S-XC-004"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "0fa3b4185a4a72bbb08b4b4d4c988e52c07b0df99701cf131820adbd361f302b"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-12"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "9c89d72f6cc13309f453622204d2a3a8203ca1f1f66e7c011f644a6a59a9a87a"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-13"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "828f3af1f2cd2aef581b96ba2590db164312bb320889fe59e774da9449161db1"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-14"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "6ae7a232ac5c7a9d4e672bdce939c3da29f29a835c6204baf40e7bc63b604690"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-15"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "be5d14f77ebbf1cd72e4b22e078fde6dd5a6c7e7f3520250abad61e873bd3645"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-16"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "daf597c6440f136d2771a9e90a362bbc0b083f48a192f1e9c15746658a78e983"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
+
+[[approval]]
+id = "APPR-XC-REAL-001-17"
+type = "xcode_setting"
+code = "S-XC-003"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "7b6f147f2b3df6da3c72c74aa951cbbbd0ea2f59540173082afd7c6044d7e689"
+approved_by = "rmaheedharan"
+decision_log_ref = "XC-REAL-001"
