@@ -28,3 +28,10 @@ Keep DerivedData outside the repository. CI does this in `.github/workflows/qual
 ## Rules
 - No shell-script build phases, no scheme pre/post actions.
 - Packages never import this app. The app links local packages from `../../Packages/<Name>`.
+
+## Test build download (TESTBUILD-001)
+Every CI run uploads `iyal-app-<short sha>` (a zip of the ad-hoc signed Debug `IYAL.app`, kept 14 days).
+1. GitHub > Actions > open the run for the commit > Artifacts > download `iyal-app-<short sha>` and unzip it
+   (GitHub gives a zip containing `IYAL-<short sha>.zip`; unzip that too).
+2. The build is not notarized. First launch: right-click `IYAL.app` > Open > Open. If macOS still refuses,
+   System Settings > Privacy & Security > "Open Anyway".

@@ -193,6 +193,27 @@ jobs:
           codesign -d --entitlements - "$APP" 2>&1 | tee "$RUNNER_TEMP/entitlements.txt"
           grep -E "flags=.*runtime" "$RUNNER_TEMP/codesign.txt" || { echo "::error::hardened runtime flag missing"; exit 1; }
 
+      - name: Zip the built app as a test build
+        id: testbuild
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHORT=$(git rev-parse --short=8 HEAD)
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug/IYAL.app"
+          mkdir -p "$RUNNER_TEMP/testbuild"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/testbuild/IYAL-${SHORT}.zip"
+          ls -la "$RUNNER_TEMP/testbuild"
+          echo "short=${SHORT}" >> "$GITHUB_OUTPUT"
+
+      # actions/upload-artifact v7.0.2 (same pin as below). Ad-hoc signed, not notarized, no secrets.
+      - name: Upload test build of the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iyal-app-${{ steps.testbuild.outputs.short }}
+          path: ${{ runner.temp }}/testbuild/IYAL-${{ steps.testbuild.outputs.short }}.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Summarise xcresult and fail on skipped or zero tests
         if: always()
         shell: bash
