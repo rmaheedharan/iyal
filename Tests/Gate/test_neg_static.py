@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gate_harness import (GateCase, scrubbed_env, MARK, default_tests_toml, test_entry, codeowners_text, fake_aws_key, fake_github_token)
+from gate_harness import (GateCase, PARITY, full_path_only, parity, scrubbed_env, MARK, default_tests_toml, test_entry, codeowners_text, fake_aws_key, fake_github_token)
 
 TAMIL = "ஆவணம்"  # "document"
 TAMIL_KEY = "திறவுகோல்"  # "key"
@@ -70,6 +70,16 @@ WF_CASES = [
     ("S-WF-013", wf(top="env:\n  ACTIONS_ALLOW_UNSECURE_COMMANDS: true\n"), None),
     ("S-WF-014", wf(conc="concurrency:\n  group: ci\n  cancel-in-progress: true\n"), None),
 ]
+
+
+def _workflow_lint(repo):
+    import sys
+    from gate_harness import GATE_ROOT
+    tooling = str(GATE_ROOT / "tooling" / "spec")
+    if tooling not in sys.path:
+        sys.path.insert(0, tooling)
+    import static_checks
+    return static_checks.workflow_lint(repo)
 
 
 def write_wf(sb, text, name="ci.yml"):
@@ -265,8 +275,18 @@ class TestWorkflowRules(GateCase):
                 sb = self.sandbox(commit=False)
                 write_wf(sb, bad)
                 sb.commit_all()
-                p = sb.run(["static"])
-                self.assertBlock(p, 11, code)
+                if i == 0 or full_path_only() or parity():
+                    # the full gate path: exit 11 and the code on stderr (always for case 0; for every case when
+                    # IYAL_GATE_TEST_FULL_PATH=1 or IYAL_GATE_TEST_PARITY=1)
+                    p = sb.run(["static"])
+                    self.assertBlock(p, 11, code)
+                    if parity():
+                        PARITY["compared"] += 1
+                if i != 0 and not full_path_only():
+                    # GATE-OD-003: the same lint the static stage calls (stage_static -> workflow_lint(repo)), called
+                    # directly. Any lint finding makes the static stage exit 11 (bad |= bool(wf)); the full path for
+                    # a blocked workflow stays covered by case 0 here and by test_commit_mode_lints_staged_workflow.
+                    self.assertIn(code, {c for c, _ref, _msg in _workflow_lint(sb.repo)})
                 if good:
                     sb2 = self.sandbox(commit=False)
                     write_wf(sb2, good)

@@ -9,9 +9,14 @@ Calls the scan functions directly (fast). Nothing is ever run: the gate only rea
 # covers: ENG-BOOT-007
 """
 import plistlib
+import re
 import struct
 import unittest
 
+import hashlib
+
+from test_neg_xcode import ENT, GOOD_ENT, PBX, XcodeCase, approval_entry, entitlements
+from test_neg_xcode_round3 import CFG
 from test_neg_xcode_round4 import app
 from test_neg_xcode_round5 import _import
 from test_neg_xcode_round6 import cfg_codes, pbx_codes
@@ -298,6 +303,190 @@ class TestUnicodeSpaceBeforeSemicolon(unittest.TestCase):
 
     def test_a_unicode_space_inside_a_value_is_not_blocked_by_this_rule(self):
         self.assertNotIn("S-XC-000", cfg([f"SOME_NOTE = a{NBSP}b"]))
+
+
+# GATE-OD-003 (N2-1 / R2-1): outside a value only space and tab are white space.
+class TestUnicodeSpaceOutsideValue(unittest.TestCase):
+    ZS = (NBSP, IDEO, chr(0x2003), chr(0x1680), chr(0x202F))
+
+    def test_the_three_reviewer_forms_are_S_XC_000(self):
+        for line in (f"SDKROOT = {NBSP}macosx", f"PRODUCT_NAME{NBSP}= Demo", f"{NBSP}SDKROOT = macosx"):
+            with self.subTest(line=line):
+                self.assertEqual(cfg([line]), {"S-XC-000"})
+
+    def test_every_position_and_space_kind_is_S_XC_000(self):
+        for sp in (NBSP, IDEO, chr(0x2003), chr(0x1680), chr(0x202F), chr(0x205F)):
+            for line in (f"{sp}SDKROOT = macosx", f"SDKROOT{sp}= macosx", f"SDKROOT ={sp}macosx",
+                         f"SDKROOT[sdk=*]{sp}= macosx", f"SDKROOT{sp}[sdk=*] = macosx", f"SDKROOT = macosx{sp}"):
+                with self.subTest(line=line):
+                    self.assertIn("S-XC-000", cfg([line]))
+
+    def test_a_line_of_only_a_unicode_space_and_an_indented_directive_are_S_XC_000(self):
+        self.assertIn("S-XC-000", cfg([NBSP]))
+        self.assertIn("S-XC-000", cfg([f"{NBSP}#include \"a.xcconfig\""]))
+
+    def test_space_and_tab_still_work_in_every_position(self):
+        for line in ("SDKROOT = macosx", " \tSDKROOT \t= \tmacosx", "SDKROOT[sdk=*] \t= macosx", "SDKROOT = macosx \t"):
+            with self.subTest(line=line):
+                self.assertNotIn("S-XC-000", cfg([line]))
+
+    def test_the_regex_does_not_match_a_unicode_space_outside_a_value(self):
+        for line in (f"{NBSP}A = b", f"A{NBSP}= b", f"A ={NBSP}b", f"A[x]{NBSP}= b"):
+            with self.subTest(line=line):
+                self.assertIsNone(xc._XCC_SETTING.match(line))
+        self.assertIsNotNone(xc._XCC_SETTING.match(f"A = b{NBSP}c"))
+
+
+# GATE-OD-003: the in-process Xcode check that the Xcode test helpers use for BLOCKED results must give what the full
+# gate (`quality-gate static --base BASE`, a real subprocess) gives.
+class TestFastPathMatchesFullGate(XcodeCase):
+    XC = ("S-XC-000", "S-XC-001", "S-XC-002", "S-XC-003", "S-XC-004")
+
+    def _both(self, path, text):
+        sb, base = self.project()
+        sb.write(path, text)
+        sb.commit_all("change")
+        fast = sb.run_static_xcode_fast(base, force=True)
+        full = sb.run(["static", "--base", base])
+        return fast, full
+
+    def _lines(self, p):
+        return sorted(l for l in p.stderr.splitlines() if l.startswith(self.XC) or l.startswith("  approval line"))
+
+    def test_blocked_results_are_the_same_as_the_full_gate(self):
+        for label, path, text in (
+                ("flag setting in a project file", PBX, app(("OTHER_LDFLAGS", '"-O"'))),
+                ("response file in a project file", PBX, app(("OTHER_LDFLAGS", '"-Wl,@Config/x.rsp"'))),
+                ("flag in an xcconfig", CFG, "OTHER_CFLAGS = -O\n"),
+                ("hardened runtime off in an xcconfig", CFG, "ENABLE_HARDENED_RUNTIME = NO\n"),
+                ("unparsable xcconfig line", CFG, f"{NBSP}SDKROOT = macosx\n"),
+                ("sandbox off in an xcconfig", CFG, "ENABLE_APP_SANDBOX = NO\n")):
+            with self.subTest(case=label):
+                fast, full = self._both(path, text)
+                self.assertIsNotNone(fast, "the in-process check must report this blocked case")
+                self.assertEqual(fast.returncode, full.returncode, full.stderr)
+                self.assertEqual(full.returncode, 11)
+                self.assertEqual({c for c in fast.codes if c in self.XC}, {c for c in full.codes if c in self.XC})
+                self.assertEqual(self._lines(fast), self._lines(full))
+                self.assertTrue(re.search(r"^S-XC-\d{3}: ", fast.stderr, re.M))
+
+    def test_a_partly_approved_change_gives_the_same_result(self):
+        # one finding is approved (entitlement, owner approval + accepted decision D-96 at the base), one is not
+        task = "com.apple.security.get-task-allow"
+        sha = hashlib.sha256(f"{task} = true;".encode()).hexdigest()
+        sb, base = self.project()
+        sb.write("spec/approvals.toml", approval_entry("S-XC-004", ENT, sha))
+        sb.write(ENT, entitlements(**{**GOOD_ENT, task: True}))
+        sb.write(CFG, "OTHER_CFLAGS = -O\n")
+        sb.commit_all("change")
+        fast = sb.run_static_xcode_fast(base, force=True)
+        full = sb.run(["static", "--base", base])
+        self.assertIsNotNone(fast)
+        self.assertEqual(fast.returncode, full.returncode)
+        self.assertEqual({c for c in fast.codes if c.startswith("S-XC-")}, {c for c in full.codes if c.startswith("S-XC-")})
+        self.assertIn("S-XC-001", fast.codes)
+        self.assertNotIn("S-XC-004", fast.codes)
+        self.assertEqual(self._lines(fast), self._lines(full))
+
+    def test_assert_parity_raises_when_the_fast_and_full_results_differ(self):
+        import subprocess
+        import gate_harness
+
+        def result(code, rc, codes, stderr):
+            p = subprocess.CompletedProcess([], rc, "", stderr)
+            p.codes = set(codes)
+            return p
+
+        sb = self.sandbox()
+        same = "S-XC-001: x\n"
+        before = dict(gate_harness.PARITY)
+        try:
+            sb.assert_parity(result(0, 11, {"S-XC-001"}, same), result(0, 11, {"S-XC-001"}, same))  # equal: no error
+            for label, full in (("exit code", result(0, 16, {"S-XC-001"}, same)),
+                                ("code set", result(0, 11, {"S-XC-001", "S-XC-003"}, same)),
+                                ("stderr lines", result(0, 11, {"S-XC-001"}, "S-XC-001: y\n")),
+                                ("V-GATE code", result(0, 11, {"S-XC-001", "V-GATE-009"}, same))):
+                with self.subTest(difference=label):
+                    with self.assertRaises(AssertionError):
+                        sb.assert_parity(result(0, 11, {"S-XC-001"}, same), full)
+        finally:
+            gate_harness.PARITY.update(before)  # these deliberate mismatches are not evidence
+
+    def test_a_clean_change_is_not_answered_in_process(self):
+        sb, base = self.project()
+        sb.write("README.md", "x\n")
+        sb.commit_all("change")
+        self.assertIsNone(sb.run_static_xcode_fast(base))  # the caller runs the full gate, which ALLOWs
+        self.assertAllow(sb.run(["static", "--base", base]))
+
+
+# GATE-OD-003 round 2: directive lines and conditions use space and tab only.
+NAME_A, NAME_B = "a.xcconfig", "b.xcconfig"
+
+
+def _inc(name, sp=" ", tail=""):
+    return f'#include{sp}"{name}"{tail}\n'
+
+
+class TestDirectiveWhiteSpace(unittest.TestCase):
+    def _codes(self, head, base):
+        return cfg_codes(head, base)[0]
+
+    def test_a_unicode_space_after_include_is_S_XC_000(self):
+        self.assertIn("S-XC-000", self._codes(_inc(NAME_A, NBSP), _inc(NAME_A)))
+        self.assertIn("S-XC-000", self._codes(_inc(NAME_A, IDEO), _inc(NAME_A)))
+        self.assertNotIn("S-XC-000", self._codes(_inc(NAME_A, " \t"), _inc(NAME_A)))
+
+    def test_text_or_a_unicode_space_after_the_closing_quote_is_S_XC_000(self):
+        self.assertIn("S-XC-000", self._codes(_inc(NAME_A, tail=NBSP), _inc(NAME_A)))
+        self.assertIn("S-XC-000", self._codes(_inc(NAME_A, tail=" x"), _inc(NAME_A)))
+        self.assertNotIn("S-XC-000", self._codes(_inc(NAME_A, tail=" \t"), _inc(NAME_A)))
+
+    def test_a_unicode_space_before_the_hash_or_around_include_is_S_XC_000(self):
+        self.assertIn("S-XC-000", self._codes(f'{NBSP}#include "{NAME_A}"\n', _inc(NAME_A)))
+        self.assertIn("S-XC-000", self._codes(f'#{NBSP}include "{NAME_A}"\n', _inc(NAME_A)))
+
+    def test_another_space_character_inside_the_quotes_is_another_file(self):
+        for base_name, head_name in (("a b.xcconfig", f"a{NBSP}b.xcconfig"), ("a b.xcconfig", "a  b.xcconfig"),
+                                     ("a b.xcconfig", "a\tb.xcconfig"), ("a.xcconfig", " a.xcconfig")):
+            with self.subTest(base=base_name, head=head_name):
+                self.assertEqual(self._codes(_inc(head_name), _inc(base_name)), {"S-XC-003"})
+
+    def test_the_same_directive_with_other_runs_of_space_outside_the_quotes_is_unchanged(self):
+        self.assertEqual(self._codes(f'  #include \t "{NAME_A}"  \n', _inc(NAME_A)), set())
+
+    def test_an_unparsable_directive_says_so(self):
+        _, found = cfg_codes(_inc(NAME_A, NBSP))
+        self.assertTrue(any("directive line cannot be parsed" in f.message for f in found), [f.message for f in found])
+
+    def test_the_sequence_key_keeps_the_quoted_name_as_written(self):
+        self.assertEqual(xc._xcc_directive_key(f'#include  "a{NBSP}  b.xcconfig"'), f'#include "a{NBSP}  b.xcconfig"')
+        self.assertNotEqual(xc._xcc_directive_key('#include "a b.xcconfig"'), xc._xcc_directive_key('#include "a  b.xcconfig"'))
+
+    def test_the_full_scan_of_a_redirected_include_is_a_finding(self):
+        app_path, hard = "App/App.xcconfig", "App/Hard Base.xcconfig"
+        for new_name in ("Hard  Base.xcconfig", f"Hard{NBSP}Base.xcconfig"):
+            with self.subTest(head_include=new_name):
+                base = {app_path: _inc("Hard Base.xcconfig").encode(), hard: b"ENABLE_HARDENED_RUNTIME = YES\n"}
+                head = {app_path: _inc(new_name).encode(), hard: b"ENABLE_HARDENED_RUNTIME = YES\n",
+                        f"App/{new_name}": b""}
+                found = xc.scan(head, base, all_paths=sorted(head))
+                changes = [f for f in found if f.file == app_path]
+                self.assertTrue(changes, [(f.code, f.file) for f in found])
+                self.assertTrue({f.code for f in changes} <= {"S-XC-003", "S-XC-000"}, [f.code for f in changes])
+
+
+class TestConditionWhiteSpace(unittest.TestCase):
+    def test_a_unicode_space_inside_a_condition_is_S_XC_000(self):
+        for line in (f"SDKROOT[{NBSP}sdk=*] = macosx", f"SDKROOT[sdk=macosx*{NBSP}] = macosx",
+                     f"SDKROOT[sdk=*][{IDEO}arch=arm64] = macosx", f"OTHER_CFLAGS[sdk=*{NBSP}] = -O"):
+            with self.subTest(line=line):
+                self.assertIn("S-XC-000", cfg([line]))
+
+    def test_space_and_tab_inside_a_condition_are_still_read(self):
+        for line in ("SDKROOT[ sdk=* ] = macosx", "SDKROOT[sdk=*] \t[arch=arm64] = macosx"):
+            with self.subTest(line=line):
+                self.assertNotIn("S-XC-000", cfg([line]))
 
 
 class TestChangeSetKeepsOriginalText(unittest.TestCase):
