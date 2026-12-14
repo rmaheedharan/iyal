@@ -360,6 +360,7 @@ cases = [
   "TestNotesAndCli.test_notes_have_version_pr_commit_and_open_step",
   "TestPlan.test_bad_sha_and_unknown_event_are_errors",
   "TestPlan.test_both_labels_give_minor",
+  "TestPlan.test_commit_older_than_a_released_commit_gets_no_release",
   "TestPlan.test_commit_with_version_tag_is_not_released_twice",
   "TestPlan.test_direct_push_or_unmerged_or_other_commit_no_release",
   "TestPlan.test_label_minor_releases",

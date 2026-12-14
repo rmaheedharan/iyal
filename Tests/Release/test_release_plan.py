@@ -77,6 +77,15 @@ class TestPlan(unittest.TestCase):
         r = rp.plan("push", SHA, ["v0.1.0"], ["v0.1.0"], [pr(["release:minor"])], "")
         self.assertEqual(r["release"], "false")
 
+    def test_commit_older_than_a_released_commit_gets_no_release(self):
+        for event, pulls, bump in (("push", [pr(["release:minor"])], ""), ("workflow_dispatch", [], "patch")):
+            with self.subTest(event=event):
+                r = rp.plan(event, SHA, ["v0.1.0", "v0.2.0"], [], pulls, bump, ["v0.2.0", "other-tag"])
+                self.assertEqual(r["release"], "false")
+                self.assertIn("v0.2.0", r["reason"])
+        r = rp.plan("push", SHA, ["v0.1.0"], [], [pr(["release:minor"])], "", ["not-a-version"])
+        self.assertEqual(r["version"], "v0.2.0")
+
     def test_manual_run_uses_input_and_checks_the_commit_itself(self):
         r = rp.plan("workflow_dispatch", SHA, ["v0.1.0"], [], [], "patch")
         self.assertEqual((r["version"], r["check_sha"]), ("v0.1.1", SHA))
@@ -118,17 +127,20 @@ class TestNotesAndCli(unittest.TestCase):
         self.assertIn("green on the PR head", n)
         self.assertIn("right-click", n)
         self.assertNotIn("\x1b", n)
-        self.assertIn("Line one Line two", n)
+        self.assertIn("`Line one Line two", n)
+        self.assertNotIn("``", rp.notes("v0.2.0", SHA, pr(title="a `@x` b")))
 
     def test_cli_plan_writes_outputs_and_notes(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
             (d / "tags.txt").write_text("v0.1.0\n")
             (d / "head.txt").write_text("")
+            (d / "na.txt").write_text("")
             (d / "pulls.json").write_text(json.dumps([pr(["release:minor"])]))
             out = subprocess.run([sys.executable, "-I", "-B", str(REPO / "tooling/release/release_plan.py"), "plan",
                                   "--event", "push", "--sha", SHA, "--tags", str(d / "tags.txt"),
                                   "--head-tags", str(d / "head.txt"), "--pulls", str(d / "pulls.json"),
+                                  "--not-ancestor-tags", str(d / "na.txt"),
                                   "--notes", str(d / "notes.md")], capture_output=True, text=True, check=True)
             self.assertIn("release=true", out.stdout.splitlines())
             self.assertIn("version=v0.2.0", out.stdout.splitlines())

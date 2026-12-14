@@ -93,7 +93,7 @@ def clean_title(title) -> str:
 def notes(version: str, sha: str, pr) -> str:
     lines = [f"IYAL {version}", ""]
     if pr:
-        lines.append(f"Change: {clean_title(pr.get('title'))} (#{int(pr['number'])})")
+        lines.append(f"Change: `{clean_title(pr.get('title')).replace('`', chr(39))}` (#{int(pr['number'])})")
     lines += [
         f"Commit: {sha}",
         "The app is built from this commit. For a merged PR the required checks were green on the PR head.",
@@ -107,12 +107,18 @@ def notes(version: str, sha: str, pr) -> str:
     return "\n".join(lines) + "\n"
 
 
-def plan(event: str, sha: str, tags, head_tags, pulls, bump_input: str):
-    """Returns dict: release ('true'/'false'), reason, version, bump, check_sha, pr."""
+def plan(event: str, sha: str, tags, head_tags, pulls, bump_input: str, not_ancestor_tags=()):
+    """Returns dict: release ('true'/'false'), reason, version, bump, check_sha, pr.
+
+    `not_ancestor_tags`: tags whose commit is not an ancestor of `sha`. A version tag there means a newer
+    commit was already released, so this older commit must not get a higher version (no release)."""
     if not SHA_RE.match(sha):
         raise PlanError("bad commit sha")
     if any(parse_tag(t.strip()) for t in head_tags):
         return {"release": "false", "reason": "commit already has a version tag"}
+    newer = sorted(t.strip() for t in not_ancestor_tags if parse_tag(t.strip()))
+    if newer:
+        return {"release": "false", "reason": "a version tag is not an ancestor of this commit: " + newer[-1]}
     pr = None
     if event == "workflow_dispatch":
         bump = bump_input
@@ -142,6 +148,7 @@ def main(argv=None) -> int:
     p.add_argument("--tags", required=True, help="file: all tags, one per line")
     p.add_argument("--head-tags", required=True, help="file: tags pointing at --sha, one per line")
     p.add_argument("--pulls", required=True, help="file: JSON of GET commits/{sha}/pulls")
+    p.add_argument("--not-ancestor-tags", required=True, help="file: tags whose commit is not an ancestor of --sha")
     p.add_argument("--bump", default="")
     p.add_argument("--notes", required=True, help="output file for release notes")
     c = sub.add_parser("checks")
@@ -162,7 +169,9 @@ def main(argv=None) -> int:
             head_tags = f.read().splitlines()
         with open(a.pulls, encoding="utf-8") as f:
             pulls = json.load(f) if a.event == "push" else []
-        result = plan(a.event, a.sha, tags, head_tags, pulls, a.bump)
+        with open(a.not_ancestor_tags, encoding="utf-8") as f:
+            not_ancestor = f.read().splitlines()
+        result = plan(a.event, a.sha, tags, head_tags, pulls, a.bump, not_ancestor)
     except (PlanError, OSError, ValueError, KeyError, TypeError) as e:
         print(f"release plan error: {e}", file=sys.stderr)
         return 1
