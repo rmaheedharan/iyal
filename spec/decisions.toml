@@ -249,3 +249,11 @@ approved_by = "human product owner"
 date = "2026-12-14"
 summary = "Daily integration branch release/YYYY-MM-DD from main; task PRs target it and auto-merge when required checks are green and required reviews approve; once a day one PR release/<date> -> main, merged only by the owner; one release per day on that merge, bump = highest release label of the day (minor over patch)."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "RELEASE-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "release/** ruleset: 0 required approvals; required checks quality-gate, macos-build-and-test, gate-parity and review-gate. review-gate passes only when label review:approved was added after the last push and label review:changes is absent; Arul adds review:approved after the required reviewer verdicts."
+source = "project/DECISION_LOG.md"
