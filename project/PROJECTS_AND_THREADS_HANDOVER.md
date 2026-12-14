@@ -84,7 +84,7 @@ In thread mode, the "start the named team" step in CLAUDE.md means: work as the 
 
 ONE TASK = ONE THREAD = ONE BRANCH = ONE PR
 - Every task has a named owner, stable requirement and acceptance IDs, the files it may touch, dependencies and test evidence.
-- Branch from main as m0/<short-task-name> (CI runs on pushes to m0/** branches and on every PR). Keep PRs small: one task, ideally under about 400 changed lines.
+- Branch from main as m0/<short-task-name> (CI runs only on PRs and on main, so open the PR as soon as you push). Keep PRs small: one task, ideally under about 400 changed lines.
 - Commit only through the git hooks. Never use --no-verify. Never force-push. Never rewrite history. Never stage __pycache__.
 - Fix review findings on the same branch. Never open a new branch for a review round.
 - Open the PR against main with requirement IDs, evidence and the gate lines. Ask the owner to merge; never merge to main yourself.
@@ -129,15 +129,13 @@ LIMITS AND REPORTING
 ## 5. First message (paste into the project conversation)
 
 ```
-Hello Arul. This project continues IYAL from cloud session 4. All M0 work is on main (PRs #1-#3), plus the landing-record PR and three small landing PRs. Required checks on main: quality-gate, macos-build-and-test, gate-parity.
+Hello Arul. This project continues IYAL from cloud session 4. Everything is on main (PRs #1-#10). The app opens a folder, lists Markdown files, edits and saves (SHIP-01), and every main build has a test download (SHIP-00). CI runs only on PRs and on main (SHIP-02). Required checks on main: quality-gate, macos-build-and-test, gate-parity.
 
 Please:
 1. Read project/SESSION_HANDOFF.md, project/TEAM_BOARD.md, project/DECISION_LOG.md and project/PROJECTS_AND_THREADS_HANDOVER.md on main.
 2. Save to project memory: the "one task = one thread = one branch = one PR" rule; decisions must be on main before PRs that depend on them; the iyal repo is public, so private security detail goes only to iyal-security; macOS APFS is case-insensitive (build case-only test paths in the git index); the gate scrubs IYAL_GATE* variables, so parity runs are called directly.
-3. We now ship daily (SHIP-DAILY-001, TESTBUILD-001, D-01 GO to M1). The first two tasks are already started by Aravind; check whether their branches exist on GitHub and continue them, or start them fresh:
-   - SHIP-00: m0/ship-00-test-build. The Mac CI zips the built app and uploads it as a download. Review: Yazhini.
-   - SHIP-01: m0/ship-01-skeleton. The app opens a folder (⌘O), lists the Markdown files in a sidebar, edits one and saves it (⌘S), and writes nothing else into the folder. Review: Vignesh and Yazhini.
-4. Start these as threads now, and open their PRs when CI is green. Then propose a daily plan for the next 5 working days: as many visible features per day as possible (at least one), plus the M0 items that block M1 (editor spike, save/isolation spike, sandbox spike, fixtures, cleanliness harness, compatibility profile, M1 backlog). You do not need to wait for me inside approved specs.
+3. We ship daily (SHIP-DAILY-001, TESTBUILD-001, M1-GO-001). SHIP-00, SHIP-01 and SHIP-02 are done. The open follow-ups are listed in PR #6 (14 items), PR #10 (selector negative test, record that gate-parity is path-conditional) and SHIP-03 (make quality-gate faster in pr mode; Karthik; gate code, so parity run and Vignesh + Yazhini review).
+4. Propose a plan for the next 5 working days: as many visible features per day as possible (at least one), plus the M0 items that block M1 (editor spike, save/isolation spike, sandbox spike, fixtures, cleanliness harness, compatibility profile, M1 backlog). Start the first threads right away; you do not need to wait for me inside approved specs. Open a PR as soon as a thread pushes, because CI runs only on PRs.
 5. Tell me in simple English when a PR is ready for me to merge, and ask me owner decisions as questions with choices, the recommended choice first.
 ```
 
