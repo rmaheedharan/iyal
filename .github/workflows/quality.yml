@@ -6,6 +6,8 @@ on:
   pull_request:
     branches:
       - main
+      # RELEASE-002: task PRs target the daily branch release/YYYY-MM-DD; the same checks are required there.
+      - 'release/**'
   push:
     branches:
       - main

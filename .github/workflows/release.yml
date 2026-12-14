@@ -1,4 +1,5 @@
 # RELEASE-001: a semantic-version tag and a GitHub Release with the built Mac app, for every visible change on main.
+# RELEASE-002: normally once a day, when the daily PR release/YYYY-MM-DD -> main merges; the highest label of the day wins.
 # A merged PR with label release:minor (visible feature) or release:patch (visible fix) gets a release; no label, no release.
 # The manual "Run workflow" button is the backup. No secrets: only the built-in GitHub token.
 # Only the publish job may write (contents: write), only on main and without a checkout (S-WF-008-REL).
@@ -67,14 +68,20 @@ jobs:
             [[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
             git merge-base --is-ancestor "refs/tags/$t" HEAD || echo "$t" >> "$D/not-ancestor-tags.txt"
           done < "$D/tags.txt"
+          echo '[]' > "$D/day-pulls.json"
           if [ "$EVENT" = "push" ]; then
             gh api -H "Accept: application/vnd.github+json" "repos/${REPO}/commits/${SHA}/pulls" > "$D/pulls.json"
+            # RELEASE-002: the planner prints the daily branch only if it has the exact shape release/YYYY-MM-DD.
+            DAILY=$(python3 -I -B tooling/release/release_plan.py daily-branch --sha "$SHA" --pulls "$D/pulls.json" --repo "$REPO")
+            if [ -n "$DAILY" ]; then
+              gh api -H "Accept: application/vnd.github+json" "repos/${REPO}/pulls?state=closed&base=${DAILY}&per_page=100" > "$D/day-pulls.json"
+            fi
           else
             echo '[]' > "$D/pulls.json"
           fi
           python3 -I -B tooling/release/release_plan.py plan --event "$EVENT" --sha "$SHA" \
             --tags "$D/tags.txt" --head-tags "$D/head-tags.txt" --pulls "$D/pulls.json" \
-            --not-ancestor-tags "$D/not-ancestor-tags.txt" --bump "$BUMP_INPUT" --notes "$D/notes.md" | tee "$D/plan.txt"
+            --not-ancestor-tags "$D/not-ancestor-tags.txt" --day-pulls "$D/day-pulls.json" --repo "$REPO" --bump "$BUMP_INPUT" --notes "$D/notes.md" | tee "$D/plan.txt"
           grep -E '^(release|version)=' "$D/plan.txt" >> "$GITHUB_OUTPUT"
           if grep -qx 'release=false' "$D/plan.txt"; then
             echo "::notice::No release: $(sed -n 's/^reason=//p' "$D/plan.txt"). Use Run workflow on main for a manual release."

@@ -99,6 +99,84 @@ class TestPlan(unittest.TestCase):
             rp.plan("pull_request", SHA, [], [], [], "minor")
 
 
+REPO_NAME = "o/iyal"
+DAY = "release/2026-12-15"
+
+
+def daily_pr(labels=(), ref=DAY, repo=REPO_NAME):
+    p = pr(labels, number=30, title="Daily 2026-12-15")
+    p["head"] = {"sha": HEAD, "ref": ref, "repo": {"full_name": repo}}
+    return p
+
+
+def task(number, labels=(), base=DAY, merged=True):
+    p = pr(labels, sha="d" * 40, merged=merged, number=number, title=f"Task {number}")
+    p["base"] = {"ref": base}
+    return p
+
+
+class TestDailyBranch(unittest.TestCase):
+    """RELEASE-002: one release per day; the highest label of the day wins."""
+
+    def test_highest_label_of_the_day_wins(self):
+        day = [task(21, ["release:patch"]), task(22, ["release:minor"]), task(23)]
+        r = rp.plan("push", SHA, ["v0.1.0"], [], [daily_pr()], "", (), day, REPO_NAME)
+        self.assertEqual((r["release"], r["version"], r["check_sha"]), ("true", "v0.2.0", HEAD))
+        self.assertEqual([p["number"] for p in r["included"]], [21, 22, 23])
+
+    def test_only_patch_labels_give_patch(self):
+        r = rp.plan("push", SHA, ["v0.2.0"], [], [daily_pr()], "", (), [task(21, ["release:patch"])], REPO_NAME)
+        self.assertEqual(r["version"], "v0.2.1")
+
+    def test_label_on_the_daily_pr_counts(self):
+        r = rp.plan("push", SHA, ["v0.2.0"], [], [daily_pr(["release:minor"])], "", (), [task(21)], REPO_NAME)
+        self.assertEqual(r["version"], "v0.3.0")
+
+    def test_no_label_in_the_day_no_release(self):
+        r = rp.plan("push", SHA, [], [], [daily_pr()], "", (), [task(21, ["bug"])], REPO_NAME)
+        self.assertEqual(r["release"], "false")
+
+    def test_unmerged_or_other_branch_task_prs_do_not_count(self):
+        day = [task(21, ["release:minor"], merged=False), task(22, ["release:minor"], base="release/2026-12-14"),
+               task(23, ["release:patch"])]
+        r = rp.plan("push", SHA, ["v0.2.0"], [], [daily_pr()], "", (), day, REPO_NAME)
+        self.assertEqual(r["version"], "v0.2.1")
+        self.assertEqual([p["number"] for p in r["included"]], [23])
+
+    def test_major_label_in_the_day_is_an_error(self):
+        with self.assertRaises(rp.PlanError):
+            rp.plan("push", SHA, [], [], [daily_pr()], "", (), [task(21, ["release:major"])], REPO_NAME)
+
+    def test_a_full_page_of_day_prs_fails_closed(self):
+        with self.assertRaises(rp.PlanError):
+            rp.plan("push", SHA, [], [], [daily_pr()], "", (), [task(i) for i in range(100)], REPO_NAME)
+
+    def test_only_exact_daily_branch_from_this_repo_is_daily(self):
+        for head in (daily_pr(ref="release/2026-12-15-x"), daily_pr(ref="release/x"), daily_pr(repo="fork/iyal"),
+                     daily_pr(ref="feature/release/2026-12-15")):
+            with self.subTest(ref=head["head"]["ref"], repo=head["head"]["repo"]["full_name"]):
+                self.assertIsNone(rp.daily_branch(head, REPO_NAME))
+                r = rp.plan("push", SHA, [], [], [head], "", (), [task(21, ["release:minor"])], REPO_NAME)
+                self.assertEqual(r["release"], "false")
+        self.assertEqual(rp.daily_branch(daily_pr(), REPO_NAME), DAY)
+        self.assertIsNone(rp.daily_branch(daily_pr(), ""))
+
+    def test_daily_notes_list_the_changes(self):
+        n = rp.notes("v0.2.0", SHA, daily_pr(), [task(21), task(22)])
+        self.assertIn("Daily release `Daily 2026-12-15` (#30)", n)
+        self.assertIn("- `Task 21` (#21)", n)
+        self.assertIn("- `Task 22` (#22)", n)
+
+    def test_cli_daily_branch(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "pulls.json"
+            f.write_text(json.dumps([daily_pr()]))
+            out = subprocess.run([sys.executable, "-I", "-B", str(REPO / "tooling/release/release_plan.py"), "daily-branch",
+                                  "--sha", SHA, "--pulls", str(f), "--repo", REPO_NAME],
+                                 capture_output=True, text=True, check=True)
+            self.assertEqual(out.stdout.strip(), DAY)
+
+
 class TestChecks(unittest.TestCase):
     def test_all_green(self):
         self.assertEqual(rp.checks_green(GREEN), [])
