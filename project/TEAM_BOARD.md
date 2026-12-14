@@ -152,3 +152,9 @@ The seven named teammates ran as background agents in this cloud session (Arul l
 | DR-K8 | Parser decision | Karthik | DONE — ACCEPTED (DR-K8-PARSER-003) with M1 conditions 1–5 | `spike/md-01` dd3efc3 | CI 47842153730 green; `Spikes/SPK-MD/PARSER-AUDIT.md` |
 
 **Waiting on the owner:** AC-PRI-001, N1-SAVE, CODEOWNERS-001 (incl. fixtures narrowing), ADR-007 status after Vignesh's review, hardened runtime (D-06/D-07b).
+
+## Update — 5-day plan (2026-12-14, Kaviya)
+
+Plan for Mon 14 to Fri 18 Dec: `project/PLAN_5_DAYS_2026-12-14.md` (PROPOSED). Daily features SHIP-04 folder tree, SHIP-05 never lose unsaved edits, SHIP-06 safe save, SHIP-07 reopen last folder, SHIP-08 live folder updates, SHIP-09 sidebar context menu, SHIP-10 "changed on disk" notice; M1 blockers M0-18, M0-11b, M0-15, M0-11i, M0-19, M0-20. Owner questions Q1 (D-17), Q2 (FR-WS-006 AC), Q3 (editor spike).
+
+**CI note (PR #10 follow-up):** `gate-parity` is path-conditional. It runs the full parity tests only when gate inputs change (`tooling/spec/**`, `Tests/Gate/**`, workflows and the other paths in the `quality.yml` selector); otherwise it reports success without running them. The selector fails closed (a `git diff` error fails the job).

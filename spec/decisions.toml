@@ -201,3 +201,35 @@ approved_by = "human product owner"
 date = "2026-12-09"
 summary = "Owner approves the 17 GATE-OD-001 findings of the real Xcode project (7 S-XC-001, 8 S-XC-003, 2 S-XC-004; sandbox ON for now, ad-hoc signing with hardened runtime). Any change needs a new approval (XC-EXC-001)."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "D-17"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "Files and attributes that macOS creates by itself (the provenance extended attribute, Finder's .DS_Store, volume-root folders such as .Trashes) are not application-managed data for AC-WORK-008/009/014. They go on a short written allow-list, proven by a with-app / without-app test; anything else still fails (DR-K1, M0-04 section 4.4). Iniya owns the allow-list file; Karthik proposes, Yazhini co-approves."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "FR-WS-006-AC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "Acceptance text for FR-WS-006 (REQGAP-002), as in project/PLAN_5_DAYS_2026-12-14.md section 5 Q2: after the user opens a folder and quits, the next launch reopens the same folder without asking again; access is stored only in app-owned storage; a moved, renamed or deleted folder shows a message with Locate Folder and nothing is written into any folder; File > Open Recent lists up to 10 recent folders and Clear Menu empties it. Pinned items get a separate criterion later."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "EDITOR-SPIKE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "The editor spike M0-11b (TD-003, SPK-ED-01..03) tries the native macOS TextKit 2 editor only. No new dependency. A web-based editor would need a separate major-dependency approval (D-18)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "UNSAVED-DEFAULT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "On the single-document Save / Don't Save / Cancel sheet (switch file, close window, open another folder, quit), Return presses Save, Esc presses Cancel, Command-D presses Don't Save, as in standard Mac apps. N1-SAVE (Cancel is the default) stays for the sheet that saves many files at once. Contract: ux/contracts/UXC-EDIT-01-UNSAVED-EDITS.md (PR #13)."
+source = "project/DECISION_LOG.md"
