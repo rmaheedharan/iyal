@@ -79,7 +79,7 @@ Autosave and crash recovery (FR-WS-005, AC-DOC-010); external change while edite
 
 ## 7. Owner decision
 
-**Q1. Default button on the unsaved-changes sheet. ANSWERED by the owner on 2026-12-14: option A (Save is the default).** Arul records it in `spec/decisions.toml` and `project/DECISION_LOG.md` on main.
+**Q1. Default button on the unsaved-changes sheet. ANSWERED by the owner on 2026-12-14: option A (Save is the default).** Kaviya records it in `spec/decisions.toml` and `project/DECISION_LOG.md` through PR #12.
 - **A (recommended): Save is the default (Return).** This is what every standard Mac app does, so the Return key does what Mac users expect. Save does not lose anything: it writes what the user sees. Don't Save is never the default and needs a click or Cmd+D.
 - B: Cancel is the default (Return and Esc both cancel), like N1-SAVE. Safer against a fast Return, but different from every other Mac app.
 
