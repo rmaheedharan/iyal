@@ -227,9 +227,9 @@ summary = "The editor spike M0-11b (TD-003, SPK-ED-01..03) tries the native macO
 source = "project/DECISION_LOG.md"
 
 [[decision]]
-id = "EDIT-SHEET-DEFAULT-001"
+id = "UNSAVED-DEFAULT-001"
 status = "ACCEPTED"
 approved_by = "human product owner"
 date = "2026-12-14"
-summary = "On the single-document Save / Don't Save / Cancel sheet (switch file, close window, open another folder, quit), Return presses Save, as in standard Mac apps. N1-SAVE (Cancel is the default) stays for the sheet that saves many files at once. Contract: ux/contracts/UXC-EDIT-01-UNSAVED-EDITS.md (PR #13)."
+summary = "On the single-document Save / Don't Save / Cancel sheet (switch file, close window, open another folder, quit), Return presses Save, Esc presses Cancel, Command-D presses Don't Save, as in standard Mac apps. N1-SAVE (Cancel is the default) stays for the sheet that saves many files at once. Contract: ux/contracts/UXC-EDIT-01-UNSAVED-EDITS.md (PR #13)."
 source = "project/DECISION_LOG.md"
