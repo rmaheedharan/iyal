@@ -1,0 +1,496 @@
+{
+  "updated": "2026-12-13",
+  "milestones": [
+    {
+      "id": "M0",
+      "name": "Readiness and spikes",
+      "goal": "Working build/test/quality foundation; risky technical decisions proven with evidence.",
+      "status": "nearly done (gate, Xcode project and macOS CI merged to main; spikes, fixtures and sign-offs open)",
+      "user_value": "Nothing yet for users. The team can now build and test safely.",
+      "size": {
+        "requirements": 0,
+        "acceptance": 18,
+        "backlog": 8
+      },
+      "epics": [
+        {
+          "name": "Spec catalogue and traceability",
+          "ids": "spec/requirements.toml, spec/acceptance.toml; E0-01..E0-04"
+        },
+        {
+          "name": "Quality gate, hooks, protected CI",
+          "ids": "E0-05..E0-08; ENG-BOOT-001..010; ENG-GHA-001..008"
+        },
+        {
+          "name": "Architecture spikes and ADRs",
+          "ids": "TD-001..TD-021; ADR-005..008"
+        }
+      ],
+      "exit_criteria": [
+        "App builds and launches on the chosen macOS",
+        "Failing test blocks commit; passing test allows it",
+        "CI enforces required checks",
+        "Acceptance IDs and test mappings validate automatically",
+        "Critical spikes have written results",
+        "ADRs accepted for OS/toolchain, editor, Markdown, terminal, Mermaid, SVG, or hold points documented",
+        "No persistent app-managed workspace artifacts"
+      ],
+      "owner_decisions": [
+        "Turn on required checks on main (M0-10 Part 2)",
+        "Go/no-go at M0 to M1 boundary (D-01, M0-21)",
+        "Accept ADR-005, ADR-006, ADR-008 (status to confirm)",
+        "Editor surface ADR (TD-003) or approve hold point",
+        "Install agent controls at user level (SEC-CTRL-001/002)",
+        "D-09(b) review model and D-09(c) fork policy (to confirm if still open)"
+      ],
+      "risks": [
+        "Mac-only spikes need hosted runner time",
+        "Gate takes about 26-30 min on macos-26"
+      ]
+    },
+    {
+      "id": "M1",
+      "name": "Native shell and first document",
+      "goal": "Open a folder, create/edit/save/reopen ordinary Markdown with no hidden app files in the workspace.",
+      "status": "not started",
+      "user_value": "Open a folder, make a Markdown file, type headings, bold and lists, save, close the app and reopen. The file stays plain Markdown and Git stays clean.",
+      "size": {
+        "requirements": 12,
+        "acceptance": 17,
+        "backlog": 20
+      },
+      "epics": [
+        {
+          "name": "Workspace open, browse, file ops, tabs",
+          "ids": "FR-WS-001..006; AC-WORK-001..003, 007, 016; E1-01..E1-06"
+        },
+        {
+          "name": "Workspace/file safety and state isolation",
+          "ids": "AC-WORK-004..015; ISO-001..009; E2-01..E2-07"
+        },
+        {
+          "name": "Markdown engine and basic editor",
+          "ids": "FR-DOC-001..004, FR-EXP-001..002; AC-DOC-001..003, 005..010, AC-IO-003, AC-DIAG-004; E3-01..E3-07"
+        },
+        {
+          "name": "Autosave and crash recovery (shared with M2)",
+          "ids": "FR-WS-005; AC-DOC-010, AC-NFR-004"
+        }
+      ],
+      "exit_criteria": [
+        "Relevant AC-WORK and AC-DOC pass",
+        "AC-WORK-008..015 pass",
+        "Markdown round-trip corpus passes",
+        "Opening/indexing/browsing do not dirty Git",
+        "Save errors and external edits cause no silent data loss",
+        "VoiceOver and keyboard navigation pass"
+      ],
+      "owner_decisions": [
+        "Allow bare @rpath in DYLIB_INSTALL_NAME_BASE (both reviewers recommend yes)",
+        "Approve the Markdown compatibility profile (M0-15, E3-01)",
+        "Approve wording of the new AC for FR-WS-006 (REQGAP-002)"
+      ],
+      "risks": [
+        "Parser M1 conditions 1-5 (Spikes/SPK-MD/PARSER-AUDIT.md)",
+        "Editor surface unresolved (TD-003)",
+        "Save/conflict handling (ADR-006, N1-SAVE)",
+        "Mac-only behavior (bookmarks, file coordination) needs hosted runners"
+      ]
+    },
+    {
+      "id": "M2",
+      "name": "Reliable visual document editing",
+      "goal": "Core WYSIWYG editing a user can use for real documents without Markdown syntax.",
+      "status": "not started",
+      "user_value": "Format text with a toolbar and shortcuts, use an outline, add tables, links and images, find text, and recover after a crash.",
+      "size": {
+        "requirements": 4,
+        "acceptance": 1,
+        "backlog": 11
+      },
+      "epics": [
+        {
+          "name": "Rich blocks, images, assets",
+          "ids": "FR-DOC-005, FR-DOC-007; AC-DOC-004"
+        },
+        {
+          "name": "Outline and links",
+          "ids": "FR-DOC-006, FR-DOC-008 (no AC yet; REQGAP-002)"
+        },
+        {
+          "name": "Recovery and accessibility refinements",
+          "ids": "FR-WS-005, FR-DOC-001; AC-DOC-001, 002, 010; AC-UX-001..007 (to confirm)"
+        }
+      ],
+      "exit_criteria": [
+        "Document screen spec satisfied",
+        "Untouched source regions preserved",
+        "Undo/redo, crash recovery and external-edit conflicts pass",
+        "Screenshot and interactive design review passes"
+      ],
+      "owner_decisions": [
+        "Approve new AC for FR-DOC-006 and FR-DOC-008",
+        "Approve editor surface ADR if held from M0"
+      ],
+      "risks": [
+        "WYSIWYG vs source preservation",
+        "Undo history ownership (LEAD-002)"
+      ]
+    },
+    {
+      "id": "M3",
+      "name": "Mermaid diagrams",
+      "goal": "Create, view and visually edit flowcharts stored as ordinary Mermaid fences.",
+      "status": "not started",
+      "user_value": "Insert a flowchart, add and connect boxes visually, and see it render on GitHub too.",
+      "size": {
+        "requirements": 5,
+        "acceptance": 8,
+        "backlog": 9
+      },
+      "epics": [
+        {
+          "name": "Flowchart edit and render",
+          "ids": "FR-DIAG-001..003; AC-DIAG-001..008"
+        },
+        {
+          "name": "Embed via image reference (shared with M4)",
+          "ids": "FR-DIAG-007; AC-SVG-005"
+        },
+        {
+          "name": "Other diagram types (scope to confirm)",
+          "ids": "FR-DIAG-004 (P1, no AC, milestone unplaced)"
+        }
+      ],
+      "exit_criteria": [
+        "Round-trip and compatibility tests pass",
+        "Unsupported syntax preserved",
+        "Interaction and keyboard accessibility reviewed",
+        "Renderer uses approved restrictive security configuration"
+      ],
+      "owner_decisions": [
+        "Mermaid renderer and dependency approval (TD-006, D-18)",
+        "Confirm FR-DIAG-004 scope and write its AC"
+      ],
+      "risks": [
+        "Mermaid JS in WKWebView security",
+        "Spike not yet done (SPK-MMD)"
+      ]
+    },
+    {
+      "id": "M4",
+      "name": "SVG and asset editing",
+      "goal": "Import, preview and edit safe SVG without destroying unsupported content.",
+      "status": "not started",
+      "user_value": "Add an SVG picture, move and resize shapes and text, and keep the file safe and readable elsewhere.",
+      "size": {
+        "requirements": 2,
+        "acceptance": 3,
+        "backlog": 8
+      },
+      "epics": [
+        {
+          "name": "SVG preview and safe import",
+          "ids": "FR-DIAG-005; AC-SVG-001, AC-SVG-002 (cross-cutting)"
+        },
+        {
+          "name": "Basic SVG editing",
+          "ids": "FR-DIAG-006; AC-SVG-003, AC-SVG-004"
+        },
+        {
+          "name": "Asset browser and broken-reference diagnostics",
+          "ids": "E6; scope to confirm"
+        }
+      ],
+      "exit_criteria": [
+        "Security corpus passes",
+        "Supported constructs round-trip",
+        "Unsupported nodes retained",
+        "External resources and active content controlled"
+      ],
+      "owner_decisions": [
+        "SVG sanitizer and editable subset (TD-008)",
+        "SVG editing surface (TD-009)"
+      ],
+      "risks": [
+        "Hostile SVG input",
+        "Native vs embedded canvas"
+      ]
+    },
+    {
+      "id": "M5",
+      "name": "AI assistant and agents",
+      "goal": "Ask AI to create, change and review documents; every change is reviewable and reversible.",
+      "status": "not started",
+      "user_value": "Connect your own AI provider, ask for a rewrite, see a diff, accept or reject parts, and undo.",
+      "size": {
+        "requirements": 9,
+        "acceptance": 12,
+        "backlog": 11
+      },
+      "epics": [
+        {
+          "name": "Providers and credentials",
+          "ids": "FR-AI-001, 005, 006; AC-AI-001, 002, 004..006; AC-SEC-004"
+        },
+        {
+          "name": "Context, typed tools, review",
+          "ids": "FR-AI-002..004; AC-AI-003, 007..011"
+        },
+        {
+          "name": "Agents, skills, generation, review (no AC yet)",
+          "ids": "FR-AI-007..009"
+        },
+        {
+          "name": "AI cross-cutting security",
+          "ids": "AC-AI-012, 013; AC-SEC-002, 003"
+        }
+      ],
+      "exit_criteria": [
+        "AC-AI suite passes with deterministic mocks",
+        "No live provider needed for commits",
+        "Secrets never in logs, workspace or terminal env",
+        "AI edits schema-validated and reviewable",
+        "Remote transmission explicit"
+      ],
+      "owner_decisions": [
+        "Which AI providers first (D-20)",
+        "Approve new ACs for FR-AI-007, 008, 009",
+        "Revisit bot token scope before provider keys (SEC-R1)"
+      ],
+      "risks": [
+        "Prompt injection",
+        "Silent fallback from local to remote",
+        "SPK-AI-01 not yet done"
+      ]
+    },
+    {
+      "id": "M6",
+      "name": "Integrated terminal",
+      "goal": "Real PTY shell sessions in the workspace, including full-screen TUIs.",
+      "status": "not started",
+      "user_value": "Open a terminal in your folder, run shell commands and TUI apps, keep several sessions, hide and restore them.",
+      "size": {
+        "requirements": 13,
+        "acceptance": 11,
+        "backlog": 13
+      },
+      "epics": [
+        {
+          "name": "PTY and sessions",
+          "ids": "FR-TERM-000..006; AC-TERM-001, 003..006"
+        },
+        {
+          "name": "Profiles, search, placement, exit",
+          "ids": "FR-TERM-008..012; AC-TERM-002, 007, 008, 014, 015"
+        },
+        {
+          "name": "Terminal vs assistant, security",
+          "ids": "FR-TERM-007; AC-TERM-009..013, 016..018"
+        }
+      ],
+      "exit_criteria": [
+        "AC-TERM-001..015 pass",
+        "Fake TUI tests pass in CI",
+        "Resize, alternate screen, keyboard pass",
+        "Session life independent of document selection",
+        "Security and OS-privilege behavior explicit"
+      ],
+      "owner_decisions": [
+        "Terminal renderer and PTY backend (TD-010, D-18)",
+        "Confirm unsandboxed trust boundary (ADR-005, SPK-SBX-01)",
+        "Confirm terminal permission defaults"
+      ],
+      "risks": [
+        "Sandbox vs shell trade-off",
+        "TUI correctness"
+      ]
+    },
+    {
+      "id": "M7",
+      "name": "Git, search and export",
+      "goal": "Local Git status/diff, workspace search, PDF and DOCX export.",
+      "status": "not started",
+      "user_value": "See Git status, search all your documents, and export to PDF or Word.",
+      "size": {
+        "requirements": 5,
+        "acceptance": 3,
+        "backlog": 7
+      },
+      "epics": [
+        {
+          "name": "Search",
+          "ids": "FR-WS-007; AC-IO-001"
+        },
+        {
+          "name": "Git status and commit",
+          "ids": "FR-WS-008 (no AC yet)"
+        },
+        {
+          "name": "Export",
+          "ids": "FR-EXP-003..005; AC-IO-004, AC-IO-005; FR-EXP-005 no AC yet"
+        }
+      ],
+      "exit_criteria": [
+        "Git state accurate; no user config changed without consent",
+        "Search works after index delete and rebuild",
+        "Export fidelity measured",
+        "No app state in workspace"
+      ],
+      "owner_decisions": [
+        "Approve ACs for FR-WS-008 and FR-EXP-005",
+        "DOCX go/no-go (TD-018)"
+      ],
+      "risks": [
+        "DOCX fidelity",
+        "Index rebuild cost"
+      ]
+    },
+    {
+      "id": "M8",
+      "name": "Beta and release hardening",
+      "goal": "Accessibility, performance, recovery, packaging and release evidence.",
+      "status": "not started",
+      "user_value": "Install a trusted build, update it, and rely on it for daily work.",
+      "size": {
+        "requirements": 1,
+        "acceptance": 2,
+        "backlog": 8
+      },
+      "epics": [
+        {
+          "name": "Release gate and cross-cutting evidence",
+          "ids": "REL-GATE-001; AC-REL-001..004, AC-SEC-005; REL, PERF, A11Y, SEC"
+        },
+        {
+          "name": "Packaging, signing, notarization, updates",
+          "ids": "backlog E9; TD-016"
+        }
+      ],
+      "exit_criteria": [
+        "Full release gate passes",
+        "No unresolved P0/P1",
+        "Security, data integrity, privacy findings resolved",
+        "Human design review approves critical workflows",
+        "Install/update/first-run/uninstall validated"
+      ],
+      "owner_decisions": [
+        "Signed-artifact distribution-evidence policy",
+        "Paid Apple Developer Program vs unsigned (D-07b vs ADR-005)",
+        "Licence before first public release (D-10)",
+        "Update strategy (TD-016)",
+        "Telemetry policy",
+        "Human design approval"
+      ],
+      "risks": [
+        "Unsigned builds if no paid account",
+        "Performance (PERF-001 has no AC)"
+      ]
+    }
+  ],
+  "m0_remaining": [
+    {
+      "item": "M0-10 Part 2: required checks quality-gate, macos-build-and-test (and gate-parity) on main ruleset",
+      "owner": "Owner + Arul",
+      "blocks_m1": false,
+      "status": "done"
+    },
+    {
+      "item": "M0-11b editor surface spike SPK-ED-01..03 (TD-003) and ADR or hold point",
+      "owner": "Aravind",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-11g workspace save/isolation spikes SPK-WS/ISO and ADR-006",
+      "owner": "Karthik",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-11i sandbox spike SPK-SBX-01 and ADR-005 confirmation",
+      "owner": "Aravind",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-18 fixture corpus (Markdown golden incl. Tamil, Mermaid, hostile SVG, TUI)",
+      "owner": "Iniya",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-19 hermetic workspace-cleanliness harness (AC-WORK-008..015)",
+      "owner": "Karthik",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-15 Markdown compatibility profile proposal",
+      "owner": "Kaviya",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-20 M1 task backlog with file ownership",
+      "owner": "Kaviya",
+      "blocks_m1": true
+    },
+    {
+      "item": "AC for FR-WS-006 before M1 (REQGAP-002)",
+      "owner": "Kaviya",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-12 independent review, M0-13 exit verification, M0-21 exit packet and owner go/no-go",
+      "owner": "Vignesh, Yazhini, Iniya, Arul",
+      "blocks_m1": true
+    },
+    {
+      "item": "M0-11d Mermaid spikes (TD-006/007)",
+      "owner": "Karthik, Aravind",
+      "blocks_m1": false
+    },
+    {
+      "item": "M0-11e SPK-SVG-01 threat model and corpus (TD-008)",
+      "owner": "Karthik, Yazhini",
+      "blocks_m1": false
+    },
+    {
+      "item": "M0-11f terminal spikes (TD-010)",
+      "owner": "Karthik, Aravind",
+      "blocks_m1": false
+    },
+    {
+      "item": "M0-11h SPK-AI-01 (TD-013)",
+      "owner": "Karthik",
+      "blocks_m1": false
+    },
+    {
+      "item": "SEC-CTRL-002 user-level agent-control files; D-04 agent controls PR",
+      "owner": "Arul, Yazhini, owner",
+      "blocks_m1": false
+    },
+    {
+      "item": "Gate follow-ups: later-round Xcode scope, signed-artifact entitlements check, C18-QUIT-003 logout test, N4 per-target Package.swift regions, CODEOWNERS case sensitivity, GOV-TEAM-001 and ENG-TEAM mapping",
+      "owner": "Karthik, Aravind, Iniya",
+      "blocks_m1": false
+    },
+    {
+      "item": "M0-22 sweep stale names and versions; update CLOUD_SESSION_START.md for public repo",
+      "owner": "Kaviya",
+      "blocks_m1": false
+    },
+    {
+      "item": "Spike branches (spike/md-01, spike/tool-01, m0/ux-specs) not on main: land or archive (to confirm)",
+      "owner": "Arul",
+      "blocks_m1": false,
+      "status": "in progress (BRANCH-CLEAN-002)"
+    }
+  ],
+  "open_questions": [
+    "Go: may the team start M1 once M0 exit evidence is complete (D-01)?",
+    "Do you want to pay for the Apple Developer Program? ADR-005 assumes Developer ID and notarization; D-07b says free account and unsigned.",
+    "Which AI providers should M5 support first (D-20)?",
+    "Is DOCX export in or out of the first release (TD-018)?",
+    "Are Mermaid types beyond flowchart (FR-DIAG-004) in the first release?",
+    "Which licence, and when (D-10)?",
+    "Do you approve the new acceptance criteria for FR-WS-006, FR-DOC-006/008, FR-AI-007..009, FR-WS-008, FR-EXP-005 when each milestone starts?",
+    "Should the signed-artifact distribution-evidence policy be set before M8?",
+    "Is the minimum of macOS 26 on Apple Silicon only (D-05) final for release?"
+  ]
+}
