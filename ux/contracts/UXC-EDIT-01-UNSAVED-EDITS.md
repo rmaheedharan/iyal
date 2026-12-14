@@ -40,7 +40,7 @@ Shown before any losing action when the document is edited. Not shown when the d
 - Buttons: **Save**, **Don't Save**, **Cancel**. Use the system's standard layout for these three; do not reorder them by hand.
 
 **Keys:**
-- Return = **Save** (default button). See open question Q1.
+- Return = **Save** (default button). Owner chose this on 2026-12-14 (section 7, Q1).
 - Esc = **Cancel**. Cmd+. = Cancel.
 - Cmd+D = **Don't Save** (standard macOS shortcut; must be set explicitly on the button).
 - With Full Keyboard Access, Tab moves between the buttons and Space presses the focused one.
@@ -77,10 +77,10 @@ Shown before any losing action when the document is edited. Not shown when the d
 
 Autosave and crash recovery (FR-WS-005, AC-DOC-010); external change while edited (UX-17, UXC-SHELL-01-X12); Save As and new untitled documents (X19); multi-file operation sheets (N1-SAVE); hung saves at quit and logout/restart (C18); tabs.
 
-## 7. Open question for the owner batch
+## 7. Owner decision
 
-**Q1. Default button on the unsaved-changes sheet.**
+**Q1. Default button on the unsaved-changes sheet. ANSWERED by the owner on 2026-12-14: option A (Save is the default).** Arul records it in `spec/decisions.toml` and `project/DECISION_LOG.md` on main.
 - **A (recommended): Save is the default (Return).** This is what every standard Mac app does, so the Return key does what Mac users expect. Save does not lose anything: it writes what the user sees. Don't Save is never the default and needs a click or Cmd+D.
 - B: Cancel is the default (Return and Esc both cancel), like N1-SAVE. Safer against a fast Return, but different from every other Mac app.
 
-`project/PLAN_5_DAYS_2026-12-14.md` (SHIP-05 row) says "Cancel is the default", carried over from N1-SAVE. N1-SAVE was approved for the **multi-file operation** sheet, which can write edits the user did not ask to save. This sheet saves only the one document the user is looking at, so the standard Mac default fits. SHIP-05 builds option A; option B is a one-line change if the owner picks it.
+`project/PLAN_5_DAYS_2026-12-14.md` (SHIP-05 row) says "Cancel is the default", carried over from N1-SAVE. N1-SAVE was approved for the **multi-file operation** sheet, which can write edits the user did not ask to save. This sheet saves only the one document the user is looking at, so the standard Mac default fits. SHIP-05 builds option A.
