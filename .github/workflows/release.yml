@@ -204,6 +204,7 @@ jobs:
             exit 1
           fi
           F="$RUNNER_TEMP/release-files"
+          (cd "$F" && shasum -a 256 -c "IYAL-${VERSION}-macOS.zip.sha256")
           gh release create "$VERSION" \
             "$F/IYAL-${VERSION}-macOS.zip" "$F/IYAL-${VERSION}-macOS.zip.sha256" \
             --target "$GITHUB_SHA" \

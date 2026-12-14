@@ -115,6 +115,7 @@ class TestNotesAndCli(unittest.TestCase):
         self.assertIn("IYAL v0.2.0", n)
         self.assertIn("(#7)", n)
         self.assertIn(SHA, n)
+        self.assertIn("green on the PR head", n)
         self.assertIn("right-click", n)
         self.assertNotIn("\x1b", n)
         self.assertIn("Line one Line two", n)

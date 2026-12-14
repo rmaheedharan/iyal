@@ -96,6 +96,7 @@ def notes(version: str, sha: str, pr) -> str:
         lines.append(f"Change: {clean_title(pr.get('title'))} (#{int(pr['number'])})")
     lines += [
         f"Commit: {sha}",
+        "The app is built from this commit. For a merged PR the required checks were green on the PR head.",
         "",
         "Download `IYAL-" + version + "-macOS.zip`, unzip it and move IYAL.app to Applications.",
         "",

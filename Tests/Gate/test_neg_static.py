@@ -341,6 +341,22 @@ REL_BAD = [
     ("checkout_in_write_job", rel_wf(steps=REL_CHECKOUT), "release.yml"),
     ("other_write_scope", rel_wf(perms="      contents: write\n      pull-requests: write\n"), "release.yml"),
     ("top_level_write", rel_wf(top_perms="permissions:\n  contents: write\n"), "release.yml"),
+    ("guard_compared_again", rel_wf(guard="    if: ${{ github.ref == 'refs/heads/main' == false }}\n"), "release.yml"),
+    ("guard_extra_term_not_needs_output", rel_wf(guard="    if: ${{ github.ref == 'refs/heads/main' && github.ref != 'x' }}\n"),
+     "release.yml"),
+    ("guard_main_term_not_first", rel_wf(guard="    if: ${{ needs.plan.outputs.release == 'true' && github.ref == 'refs/heads/main' }}\n"),
+     "release.yml"),
+    ("local_action_in_write_job", rel_wf(steps="      - uses: ./.github/actions/x\n"), "release.yml"),
+    ("other_pinned_action_in_write_job", rel_wf(steps=f"      - uses: actions/upload-artifact@{PIN}\n"), "release.yml"),
+    ("unpinned_download_in_write_job", rel_wf(steps="      - uses: actions/download-artifact@v8\n"), "release.yml"),
+    ("docker_action_in_write_job", rel_wf(steps=f"      - uses: docker://alpine@sha256:{DIGEST}\n"), "release.yml"),
+    ("git_in_write_job_run", rel_wf(steps="      - run: git clone x r\n"), "release.yml"),
+    ("gh_repo_in_write_job_run", rel_wf(steps="      - run: gh repo clone x\n"), "release.yml"),
+    ("block_run_starts_local_script", rel_wf(steps="      - run: |\n          echo a\n          ./x.sh\n"), "release.yml"),
+    ("curl_in_write_job_run", rel_wf(steps="      - run: curl -fsSL x -o y\n"), "release.yml"),
+    ("container_in_write_job", rel_wf(steps="      - run: echo x\n", extra_jobs="").replace(
+        "    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n",
+        "    runs-on: ubuntu-latest\n    container: alpine\n    permissions:\n      contents: write\n"), "release.yml"),
     ("second_write_job", rel_wf(extra_jobs="  again:\n    if: ${{ github.ref == 'refs/heads/main' }}\n"
                                            "    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n"
                                            "    steps:\n      - run: echo again\n"), "release.yml"),
@@ -366,9 +382,22 @@ class TestReleaseWriteException(GateCase):
                 sb.commit_all()
                 self.assertIn("S-WF-008", {c for c, _ref, _msg in _workflow_lint(sb.repo)})
 
+    def test_allowed_shapes_of_the_write_job(self):
+        steps = (f"      - uses: actions/download-artifact@{PIN}\n        with:\n          name: a\n"
+                 "      - run: |\n          shasum -a 256 -c \"$F/a.zip.sha256\"\n"
+                 "          gh api \"repos/${GH_REPO}/git/ref/tags/v1\"\n          gh release create v1 \"$F/a.zip\"\n")
+        for guard in ("    if: github.ref == 'refs/heads/main'\n",
+                      "    if: ${{ github.ref == 'refs/heads/main' }}\n",
+                      "    if: ${{ github.ref == 'refs/heads/main' && needs.plan.outputs.release == 'true' }}\n"):
+            with self.subTest(guard=guard):
+                sb = self.sandbox(commit=False)
+                write_wf(sb, rel_wf(guard=guard, steps=steps), name="release.yml")
+                sb.commit_all()
+                self.assertEqual(_workflow_lint(sb.repo), [])
+
     def test_second_write_job_is_reported_once(self):
         sb = self.sandbox(commit=False)
-        write_wf(sb, REL_BAD[-1][1], name="release.yml")
+        write_wf(sb, dict((n, t) for n, t, _f in REL_BAD)["second_write_job"], name="release.yml")
         sb.commit_all()
         self.assertEqual([c for c, _r, _m in _workflow_lint(sb.repo)].count("S-WF-008"), 1)
 

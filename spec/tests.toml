@@ -264,6 +264,7 @@ cases = [
   "TestPushMode.test_push_requires_base",
   "TestPushMode.test_push_scans_only_the_given_head",
   "TestRedactionAtCut.test_no_token_fragment_survives_the_cut",
+  "TestReleaseWriteException.test_allowed_shapes_of_the_write_job",
   "TestReleaseWriteException.test_every_other_write_shape_is_still_S_WF_008",
   "TestReleaseWriteException.test_release_job_write_is_allowed_by_the_full_gate",
   "TestReleaseWriteException.test_repository_release_workflow_has_no_findings",

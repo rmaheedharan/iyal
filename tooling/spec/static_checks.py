@@ -328,6 +328,12 @@ ALLOWED_TRIGGERS = frozenset({"push", "pull_request", "merge_group", "workflow_d
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
 RELEASE_TRIGGERS = frozenset({"push", "workflow_dispatch"})
 _MAIN_GUARD = "github.ref == 'refs/heads/main'"
+# The guard `if:` must have exactly this shape: the main term first, then only `&& needs.<job>.outputs.<name> == '<word>'`.
+_GUARD_EXTRA_RE = re.compile(r"needs\.[A-Za-z0-9_-]+\.outputs\.[A-Za-z0-9_-]+ == '[A-Za-z0-9_.-]*'")
+# The write job may only use pinned actions/download-artifact, and its run: lines must not fetch or start other code.
+_REL_USES_RE = re.compile(r"^actions/download-artifact@[0-9a-f]{40}$")
+_REL_RUN_DENY_RE = re.compile(r"(?<![\w./-])(?:git|curl|wget|bash|sh|zsh|python3?|node|ruby|perl|eval|source|exec|docker|npx|npm|pip3?)(?![\w./-])"
+                              r"|\bgh\s+(?:repo|workflow|run|extension|alias)\b|(?:^|[\s;&|(`])\.{1,2}/|(?:^|[\s;&|(`])\.\s")
 # S-WF-011: GitHub-hosted runner labels only.
 HOSTED_RUNNER_RE = re.compile(r"^(?:ubuntu|macos|windows)-[A-Za-z0-9._-]+$")
 # S-WF-010: the only ${{ }} contexts allowed inside run: / script:
@@ -479,14 +485,30 @@ def _release_job_write_ok(rel: str, lines: list[str], perm_ln: int, txt: str) ->
             break
         body.append(l)
     guard = [l for l in body if re.match(r"^ {4}if\s*:", l)]
-    if len(guard) != 1:
+    if len(guard) != 1 or not _release_guard_ok(_strip_comment(guard[0].split(":", 1)[1])):
         return False
-    cond = _strip_comment(guard[0].split(":", 1)[1])
-    if _MAIN_GUARD not in cond or "||" in cond or "!" in cond.replace("!=", ""):
+    for l in body:
+        m = USES_RE.match(l)
+        if m and not l.lstrip().startswith("#") and not _REL_USES_RE.match(m.group(1)):
+            return False
+    if re.search(r"^\s*(?:-\s+)?(?:container|services|working-directory)\s*:", "\n".join(body), re.M):
         return False
-    if any(re.search(r"actions/checkout\b", l) for l in body):
-        return False
+    job_lines = [lines[head]] + body
+    for _ln, l in _run_blocks(job_lines):
+        if not l.lstrip().startswith("#") and _REL_RUN_DENY_RE.search(l):
+            return False
     return True
+
+
+def _release_guard_ok(cond: str) -> bool:
+    """Exact shape: `github.ref == 'refs/heads/main'` [&& needs.<job>.outputs.<name> == '<word>']..."""
+    c = cond.strip()
+    if c.startswith("${{") and c.endswith("}}"):
+        c = c[3:-2]
+    terms = [" ".join(t.split()) for t in c.split("&&")]
+    if not terms or terms[0] != _MAIN_GUARD:
+        return False
+    return all(_GUARD_EXTRA_RE.fullmatch(t) for t in terms[1:])
 
 
 def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str]]:
