@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - main
-      - "m0/**"
 
 permissions:
   contents: read
@@ -94,11 +93,60 @@ jobs:
             exit 1
           fi
 
+  # SHIP-02: decides whether the slow gate self-tests (gate-parity) must run. No third-party actions.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      gate: ${{ steps.diff.outputs.gate }}
+    env:
+      EVENT_NAME: ${{ github.event_name }}
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - name: Check out exact commit with full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Detect gate-related changes
+        id: diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "gate=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          BASE=$(git merge-base "origin/${BASE_REF}" HEAD)
+          # Inputs of the gate self-tests: Tests/Gate/gate_harness.py (COPY list, fixtures) plus the tests and CI files.
+          # Exit codes of git diff --quiet: 0 no change, 1 change, other = error (fail the job; gate-parity then fails closed).
+          # Raw file names are not echoed: only the count is logged.
+          git diff --name-only --no-renames "${BASE}" HEAD | wc -l | sed 's/^/changed files: /'
+          set +e
+          git diff --quiet --no-renames "${BASE}" HEAD -- scripts tooling spec/schema .githooks .github Tests/Gate Tests/Fixtures/Spec
+          rc=$?
+          set -e
+          case "$rc" in
+            0) g=false ;;
+            1) g=true ;;
+            *) echo "::error::git diff failed rc=${rc}"; exit 1 ;;
+          esac
+          echo "gate=${g}" >> "$GITHUB_OUTPUT"
+
   # GATE-PARITY-CI (GATE-OD-003 round 3): gate self-tests in parity mode. Called directly, NOT through
   # quality-gate, because the gate scrubs every IYAL_GATE* variable and would drop the switch silently.
   gate-parity:
     name: gate-parity
-    runs-on: macos-26
+    # SHIP-02: self-tests force the linux-portable profile (Tests/Gate/gate_harness.py), so a Linux runner is enough.
+    # Runs in full unless job "changes" succeeded and found no gate-related change (fails closed), and always on push to main.
+    # A job skipped by a job-level `if` reports Success to required checks (GitHub docs, troubleshooting required status checks).
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.gate != 'false' || github.event_name == 'push') }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Check out exact commit with full history
@@ -210,6 +258,29 @@ jobs:
             python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); p=s.get("passedTests",0); k=s.get("skippedTests",0); f=s.get("failedTests",0); print("passed=%d skipped=%d failed=%d" % (p,k,f)); sys.exit(0 if (p>0 and k==0 and f==0) else "xcresult counts not acceptable")' "$RUNNER_TEMP/xcresult-summary.json"
           done
           [ "$found" = 1 ] || { echo "::error::no xcresult produced"; exit 1; }
+
+      - name: Zip the built app as a test build
+        id: testbuild
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHORT=$(git rev-parse --short=8 HEAD)
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug/IYAL.app"
+          mkdir -p "$RUNNER_TEMP/testbuild"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/testbuild/IYAL-${SHORT}.zip"
+          ls -la "$RUNNER_TEMP/testbuild"
+          echo "short=${SHORT}" >> "$GITHUB_OUTPUT"
+
+      # actions/upload-artifact v7.0.2 (same pin as below). Ad-hoc signed, not notarized, no secrets.
+      - name: Upload test build of the app
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iyal-app-${{ steps.testbuild.outputs.short }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/testbuild/IYAL-${{ steps.testbuild.outputs.short }}.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Assert checkout is clean (including ignored files)
         if: always()
