@@ -201,3 +201,11 @@ approved_by = "human product owner"
 date = "2026-12-09"
 summary = "Owner approves the 17 GATE-OD-001 findings of the real Xcode project (7 S-XC-001, 8 S-XC-003, 2 S-XC-004; sandbox ON for now, ad-hoc signing with hardened runtime). Any change needs a new approval (XC-EXC-001)."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "RELEASE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "Tag vMAJOR.MINOR.PATCH (first v0.1.0) and GitHub Release with the ad-hoc signed, unnotarized Mac app when a PR labelled release:minor or release:patch merges to main (manual button as backup); S-WF-008-REL allows contents: write only in the guarded, checkout-free publish job of release.yml."
+source = "project/DECISION_LOG.md"
