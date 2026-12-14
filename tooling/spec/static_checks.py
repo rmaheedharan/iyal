@@ -321,6 +321,13 @@ WORKFLOW_FILE_RE = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")
 # S-WF-009: only these triggers are allowed (everything else, including issues, *_comment, workflow_run,
 # pull_request_target, release, discussion ..., is a finding).
 ALLOWED_TRIGGERS = frozenset({"push", "pull_request", "merge_group", "workflow_dispatch", "schedule"})
+# S-WF-008-REL (owner decision RELEASE-001): the ONLY write permission allowed in any workflow is
+# `contents: write` in ONE job of .github/workflows/release.yml, and only when the workflow has no trigger
+# but push and workflow_dispatch, the job is guarded by `if:` on refs/heads/main (no `||`), and the job does
+# not check out code. Everything else stays an S-WF-008 finding.
+RELEASE_WORKFLOW = ".github/workflows/release.yml"
+RELEASE_TRIGGERS = frozenset({"push", "workflow_dispatch"})
+_MAIN_GUARD = "github.ref == 'refs/heads/main'"
 # S-WF-011: GitHub-hosted runner labels only.
 HOSTED_RUNNER_RE = re.compile(r"^(?:ubuntu|macos|windows)-[A-Za-z0-9._-]+$")
 # S-WF-010: the only ${{ }} contexts allowed inside run: / script:
@@ -439,6 +446,49 @@ def _triggers(lines: list[str]) -> list[str] | None:
     return None
 
 
+def _release_job_write_ok(rel: str, lines: list[str], perm_ln: int, txt: str) -> bool:
+    """True only for the single narrow RELEASE-001 exception to S-WF-008 (see RELEASE_WORKFLOW)."""
+    if rel != RELEASE_WORKFLOW:
+        return False
+    trig = _triggers(lines)
+    if not trig or not set(trig) <= RELEASE_TRIGGERS:
+        return False
+    if not re.fullmatch(r"contents\s*:\s*write", _strip_comment(txt)):
+        return False
+    if _indent(lines[perm_ln - 1]) != 4 or not re.fullmatch(r"permissions\s*:", _strip_comment(lines[perm_ln - 1])):
+        return False
+    head = None
+    for k in range(perm_ln - 2, -1, -1):
+        l = lines[k]
+        if not l.strip() or l.lstrip().startswith("#"):
+            continue
+        if _indent(l) < 4:
+            head = k
+            break
+    if head is None or _indent(lines[head]) != 2 or not re.fullmatch(r"[A-Za-z0-9_-]+\s*:", _strip_comment(lines[head])):
+        return False
+    for k in range(head - 1, -1, -1):
+        l = lines[k]
+        if l.strip() and not l.lstrip().startswith("#") and _indent(l) == 0:
+            if not re.fullmatch(r"jobs\s*:", _strip_comment(l)):
+                return False
+            break
+    body = []
+    for l in lines[head + 1:]:
+        if l.strip() and not l.lstrip().startswith("#") and _indent(l) <= 2:
+            break
+        body.append(l)
+    guard = [l for l in body if re.match(r"^ {4}if\s*:", l)]
+    if len(guard) != 1:
+        return False
+    cond = _strip_comment(guard[0].split(":", 1)[1])
+    if _MAIN_GUARD not in cond or "||" in cond or "!" in cond.replace("!=", ""):
+        return False
+    if any(re.search(r"actions/checkout\b", l) for l in body):
+        return False
+    return True
+
+
 def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str]]:
     """Stdlib policy lint of workflow files and composite actions. Returns [(code, file[:line], message)].
 
@@ -531,6 +581,7 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
             if hit:
                 out.append(("S-WF-007", f"{rel}:{n}", "secrets context used (including secrets: inherit)"))
         # S-WF-008: write-all, id-token: write, any write permission in a permissions block
+        release_writes = 0
         for ln, inline, block in _key_blocks(lines, ("permissions",)):
             inline = _strip_comment(inline)
             for lno, txt in ([(ln, inline)] if inline else []) + block:
@@ -539,7 +590,10 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
                 elif re.search(r"id-token\s*:\s*['\"]?write", txt):
                     out.append(("S-WF-008", f"{rel}:{lno}", "id-token: write"))
                 elif re.search(r":\s*['\"]?write\b", txt):
-                    out.append(("S-WF-008", f"{rel}:{lno}", "write permission in a workflow"))
+                    if lno != ln and release_writes == 0 and _release_job_write_ok(rel, lines, ln, txt):
+                        release_writes += 1  # S-WF-008-REL: the one allowed release job
+                    else:
+                        out.append(("S-WF-008", f"{rel}:{lno}", "write permission in a workflow"))
         # S-WF-009: trigger allowlist (workflows only)
         if not is_action:
             trig = _triggers(lines)

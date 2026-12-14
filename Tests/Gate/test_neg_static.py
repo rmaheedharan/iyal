@@ -318,6 +318,67 @@ class TestWorkflowRules(GateCase):
         self.assertBlock(sb.run(["static"]), 11, "S-WF-001")
 
 
+def rel_wf(on="push:\n  branches:\n    - main\nworkflow_dispatch:\n", top_perms="permissions:\n  contents: read\n",
+           guard="    if: ${{ github.ref == 'refs/heads/main' && needs.plan.outputs.release == 'true' }}\n",
+           perms="      contents: write\n", steps="      - run: gh release view x\n", extra_jobs=""):
+    """Release workflow shaped like .github/workflows/release.yml (RELEASE-001, S-WF-008-REL)."""
+    return (f"name: release\non:\n  {on.replace(chr(10), chr(10) + '  ').rstrip()}\n{top_perms}jobs:\n"
+            f"  plan:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n"
+            f"      - run: echo plan\n"
+            f"  publish:\n    needs: plan\n{guard}    runs-on: ubuntu-latest\n    permissions:\n{perms}"
+            f"    steps:\n{steps}{extra_jobs}")
+
+
+REL_CHECKOUT = f"      - uses: actions/checkout@{PIN}\n        with:\n          persist-credentials: false\n"
+# (case name, workflow text, file name): every one must stay an S-WF-008 finding.
+REL_BAD = [
+    ("other_file_name", rel_wf(), "ci.yml"),
+    ("pull_request_trigger", rel_wf(on="push:\n  branches:\n    - main\npull_request:\n"), "release.yml"),
+    ("schedule_trigger", rel_wf(on="push:\nschedule:\n  - cron: '0 0 * * *'\n"), "release.yml"),
+    ("no_main_guard", rel_wf(guard=""), "release.yml"),
+    ("guard_with_or", rel_wf(guard="    if: ${{ github.ref == 'refs/heads/main' || true }}\n"), "release.yml"),
+    ("guard_negated", rel_wf(guard="    if: ${{ !(github.ref == 'refs/heads/main') }}\n"), "release.yml"),
+    ("checkout_in_write_job", rel_wf(steps=REL_CHECKOUT), "release.yml"),
+    ("other_write_scope", rel_wf(perms="      contents: write\n      pull-requests: write\n"), "release.yml"),
+    ("top_level_write", rel_wf(top_perms="permissions:\n  contents: write\n"), "release.yml"),
+    ("second_write_job", rel_wf(extra_jobs="  again:\n    if: ${{ github.ref == 'refs/heads/main' }}\n"
+                                           "    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n"
+                                           "    steps:\n      - run: echo again\n"), "release.yml"),
+]
+
+
+class TestReleaseWriteException(GateCase):
+    """S-WF-008-REL (RELEASE-001): the one narrow place where `contents: write` is allowed."""
+
+    def test_release_job_write_is_allowed_by_the_full_gate(self):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, rel_wf(), name="release.yml")
+        sb.commit_all()
+        p = sb.run(["static"])
+        self.assertAllow(p, not_codes=("S-WF-008",))
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_every_other_write_shape_is_still_S_WF_008(self):
+        for name, text, fname in REL_BAD:
+            with self.subTest(case=name):
+                sb = self.sandbox(commit=False)
+                write_wf(sb, text, name=fname)
+                sb.commit_all()
+                self.assertIn("S-WF-008", {c for c, _ref, _msg in _workflow_lint(sb.repo)})
+
+    def test_second_write_job_is_reported_once(self):
+        sb = self.sandbox(commit=False)
+        write_wf(sb, REL_BAD[-1][1], name="release.yml")
+        sb.commit_all()
+        self.assertEqual([c for c, _r, _m in _workflow_lint(sb.repo)].count("S-WF-008"), 1)
+
+    def test_repository_release_workflow_has_no_findings(self):
+        from gate_harness import GATE_ROOT
+        rel = GATE_ROOT / ".github" / "workflows" / "release.yml"
+        self.assertTrue(rel.is_file())
+        self.assertEqual(_workflow_lint(GATE_ROOT), [])
+
+
 class TestProtectedPaths(GateCase):
     def assertPrBlocksOn(self, p, code):
         """Contract table says exit 11. On linux pr mode also has V-GATE-008 (exit 16); the precedence between

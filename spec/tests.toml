@@ -264,6 +264,10 @@ cases = [
   "TestPushMode.test_push_requires_base",
   "TestPushMode.test_push_scans_only_the_given_head",
   "TestRedactionAtCut.test_no_token_fragment_survives_the_cut",
+  "TestReleaseWriteException.test_every_other_write_shape_is_still_S_WF_008",
+  "TestReleaseWriteException.test_release_job_write_is_allowed_by_the_full_gate",
+  "TestReleaseWriteException.test_repository_release_workflow_has_no_findings",
+  "TestReleaseWriteException.test_second_write_job_is_reported_once",
   "TestSEC001Content.test_clean_repo_static_allows",
   "TestSEC001Content.test_secret_in_tracked_file_blocks_static",
   "TestSEC001Content.test_staged_secret_blocks_commit_mode",
@@ -334,6 +338,46 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "junit"
 timeout_s = 600
+
+# RELEASE-01 (Aravind, RELEASE-001): release planner of .github/workflows/release.yml. Proposed mapping to
+# ENG-BOOT-001 (CI builds the app from a clean checkout). Iniya reviews and may remap.
+[[test]]
+test_id = "RELEASE-PLAN-001"
+name = "test_release_plan.py"
+path = "Tests/Release/test_release_plan.py"
+framework = "python"
+kind = "unit"
+environment = "linux-portable"
+covers = ["ENG-BOOT-001"]
+cases = [
+  "TestChecks.test_all_green",
+  "TestChecks.test_gate_parity_may_be_skipped_but_others_may_not",
+  "TestChecks.test_latest_run_of_a_check_wins",
+  "TestChecks.test_missing_failed_or_running_check_is_not_green",
+  "TestNotesAndCli.test_cli_checks_fails_when_not_green",
+  "TestNotesAndCli.test_cli_plan_writes_outputs_and_notes",
+  "TestNotesAndCli.test_notes_have_version_pr_commit_and_open_step",
+  "TestPlan.test_bad_sha_and_unknown_event_are_errors",
+  "TestPlan.test_both_labels_give_minor",
+  "TestPlan.test_commit_with_version_tag_is_not_released_twice",
+  "TestPlan.test_direct_push_or_unmerged_or_other_commit_no_release",
+  "TestPlan.test_label_minor_releases",
+  "TestPlan.test_label_patch_releases",
+  "TestPlan.test_major_label_is_an_error",
+  "TestPlan.test_manual_run_uses_input_and_checks_the_commit_itself",
+  "TestPlan.test_no_label_no_release",
+  "TestPlan.test_push_ignores_manual_bump_input",
+  "TestVersion.test_first_release_is_v0_1_0",
+  "TestVersion.test_major_or_unknown_bump_is_refused",
+  "TestVersion.test_minor_and_patch_bumps_from_highest_tag",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
 
 # M0-17 (Aravind): shell smoke tests of the minimal Xcode project. Proposed mapping to ENG-BOOT-001
 # (clean checkout builds in CI). Iniya reviews and may remap. They run on macos-hosted only.
