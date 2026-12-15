@@ -209,6 +209,11 @@ cases = [
   "TestG7Deferred.test_static_mode_locally_is_incomplete_not_complete",
   "TestNestedTokenReachOnlySelftests.test_gate_selftest_entry_gets_the_nested_token",
   "TestNestedTokenReachOnlySelftests.test_plain_python_test_gets_no_gate_or_git_variables",
+  "TestParallelPythonFiles.test_failure_blocks_and_results_keep_catalogue_order",
+  "TestParallelPythonFiles.test_invalid_jobs_value_is_ignored",
+  "TestParallelPythonFiles.test_one_worker_gives_the_same_verdict",
+  "TestParallelPythonFiles.test_timeout_still_applies_per_file",
+  "TestParallelPythonFiles.test_two_files_run_at_the_same_time",
   "TestSnapshotSymlinks.test_staged_symlink_inside_repo_is_fine",
   "TestSnapshotSymlinks.test_staged_symlink_leaving_the_repo_is_exit_16",
   "TestSnapshotSymlinks.test_staged_symlink_leaving_via_subdir_is_exit_16",
@@ -1356,7 +1361,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002", "AC-DOC-006"]
-cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles"]
+cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1372,8 +1377,8 @@ path = "Apps/macOS/IYALTests/WorkspaceModelTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-DOC-006"]
-cases = ["WorkspaceModelTests.testOpenFolderRefusedWhileEdited"]
+covers = ["AC-DOC-006", "AC-WORK-002"]
+cases = ["WorkspaceModelTests.testOpenFolderRefusedWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testSwitchRefusedWhileEditedKeepsSidebarSelection"]
 fixtures = []
 required = true
 profiles = ["pr"]

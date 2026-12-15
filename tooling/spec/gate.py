@@ -56,6 +56,15 @@ class EnvMissing(Exception):
 
 
 DEFAULT_TEST_TIMEOUT_S = 600
+
+
+def gate_jobs() -> int:
+    """SHIP-03: how many Python test files run at the same time. Default: the number of CPUs.
+    IYAL_GATE_JOBS (a whole number from 1 to 64) overrides it; any other value is ignored."""
+    raw = os.environ.get("IYAL_GATE_JOBS", "")
+    if raw.isdigit() and 1 <= int(raw) <= 64:
+        return int(raw)
+    return max(1, os.cpu_count() or 1)
 DECISIONS = ("ALLOW", "ALLOW_LOCAL_DEFERRED", "BLOCK")
 
 # Structured Python test runner (M0-09R G-6): one JSON line with per-test outcomes, so known
@@ -1044,10 +1053,43 @@ class Run:
             status = "FAIL"
         return status, _tail(text, 2000), outcomes
 
+    def _will_run_python(self, t: dict) -> bool:
+        """True when run_tests below would call _run_python for this entry (same checks, same order)."""
+        if t.get("test_id", "?") in getattr(self, "_quarantined_ids", set()):
+            return False
+        if t.get("environment", "linux-portable") != "linux-portable" and self.env["profile"] == "linux-portable":
+            return False
+        return t.get("framework", "") in ("python", "gate-selftest") and bool(t.get("cases"))
+
+    def _prefetch_python(self, tests: list[dict], stage: str) -> dict[int, tuple[float, tuple[str, str, list]]]:
+        """SHIP-03: start the Python test files in parallel. Each file already runs in its own process with its own
+        timeout and its own sandboxes, so only the wall-clock time changes. run_tests reads every result in
+        catalogue order and judges it exactly as before."""
+        todo = [i for i, t in enumerate(tests) if self._will_run_python(t)]
+        if not todo:
+            return {}
+        if any(tests[i].get("framework") == "gate-selftest" for i in todo):
+            self._python_env(nested_token=True)  # create the per-run token once, before any thread starts
+
+        def one(i: int) -> tuple[float, tuple[str, str, list]]:
+            t = tests[i]
+            t0 = time.monotonic()
+            res = self._run_python(self.root / t["path"], int(t.get("timeout_s") or DEFAULT_TEST_TIMEOUT_S),
+                                   nested_token=(t.get("framework") == "gate-selftest"))
+            return round(time.monotonic() - t0, 3), res
+
+        workers = max(1, min(gate_jobs(), len(todo)))
+        print(f"gate-test-workers: {workers}", file=sys.stderr)
+        from concurrent.futures import ThreadPoolExecutor
+        with self.timed(f"{stage}:python-parallel"), ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {i: pool.submit(one, i) for i in todo}
+            return {i: f.result() for i, f in futures.items()}
+
     def run_tests(self, tests: list[dict], stage: str, fail_code: int) -> None:
         bad = skip_bad = False
         swift_done: dict[Path, tuple[str, str]] = {}
-        for t in tests:
+        ready = self._prefetch_python(tests, stage)
+        for idx, t in enumerate(tests):
             tid, env_req = t.get("test_id", "?"), t.get("environment", "linux-portable")
             required = t.get("required", True)
             if tid in getattr(self, "_quarantined_ids", set()):
@@ -1068,9 +1110,14 @@ class Run:
                     self.result(tid, stage, "BLOCKED", [tid])
                     bad = True
                     continue
-                with self.timed(f"{stage}:{tid}"):
-                    status, log, outcomes = self._run_python(self.root / t["path"], timeout,
-                                                             nested_token=(fw == "gate-selftest"))
+                if idx in ready:
+                    secs, (status, log, outcomes) = ready[idx]
+                    self.stage_timings.append({"stage": f"{stage}:{tid}", "elapsed_s": secs})
+                    print(f"gate-stage-time {stage}:{tid}: {secs} s", file=sys.stderr)
+                else:
+                    with self.timed(f"{stage}:{tid}"):
+                        status, log, outcomes = self._run_python(self.root / t["path"], timeout,
+                                                                 nested_token=(fw == "gate-selftest"))
                 if fw == "gate-selftest":
                     self.selftest_done = True
             elif fw in ("swift-testing", "xctest") and env_req == "linux-portable":
