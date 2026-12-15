@@ -1,0 +1,79 @@
+# RELEASE-003: required check `review-gate` on PRs to the daily branch release/YYYY-MM-DD.
+# All team sessions post from one GitHub account, which cannot approve its own PRs, so the reviewer verdict is
+# the label `review:approved`. Arul adds it only after the required reviews (SHIP-DAILY-001).
+# Passes only when: `review:approved` is on the PR, it was added AFTER the last push (time the check suite of the
+# head commit was created, a server time), and `review:changes` is absent. After a new push, remove and add the
+# label again. Read only: no checkout, no secrets, only the built-in token.
+name: review-gate
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+    branches:
+      - 'release/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  review-gate:
+    name: review-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Require review:approved after the last push
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::bad PR number"; exit 1; }
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad head sha"; exit 1; }
+          # Read the live PR, not the event: a later push makes this run stale.
+          live=$(gh api "repos/${REPO}/pulls/${PR}" --jq '.head.sha')
+          [ "$live" = "$HEAD_SHA" ] || { echo "::error::head moved to ${live}; the newer run decides"; exit 1; }
+          labels=$(gh api "repos/${REPO}/issues/${PR}/labels?per_page=100" --jq '.[].name')
+          if grep -qx 'review:changes' <<<"$labels"; then
+            echo "::error::label review:changes is set: reviewers asked for changes"; exit 1
+          fi
+          grep -qx 'review:approved' <<<"$labels" || { echo "::error::label review:approved is missing"; exit 1; }
+          # Push time: earliest check suite created for the head commit (server time, not the commit date).
+          pushed=$(gh api "repos/${REPO}/commits/${HEAD_SHA}/check-suites?per_page=100" \
+            --jq '[.check_suites[].created_at] | min // empty')
+          [ -n "$pushed" ] || { echo "::error::cannot find the push time of ${HEAD_SHA}"; exit 1; }
+          # Latest time the label was added (events are oldest first; read every page).
+          added=""
+          page=1
+          while :; do
+            ev=$(gh api "repos/${REPO}/issues/${PR}/events?per_page=100&page=${page}")
+            n=$(jq 'length' <<<"$ev")
+            t=$(jq -r '[.[] | select(.event == "labeled" and .label.name == "review:approved") | .created_at] | max // empty' <<<"$ev")
+            if [ -n "$t" ] && { [ -z "$added" ] || [[ "$t" > "$added" ]]; }; then added="$t"; fi
+            [ "$n" -lt 100 ] && break
+            page=$((page + 1))
+            [ "$page" -le 30 ] || { echo "::error::too many PR events"; exit 1; }
+          done
+          [ -n "$added" ] || { echo "::error::no labeled event for review:approved"; exit 1; }
+          echo "pushed=${pushed} approved=${added}"
+          if [[ "$added" > "$pushed" ]]; then
+            echo "review-gate: PASS (review:approved added after the last push)"
+          else
+            echo "::error::review:approved was added before the last push; remove it and add it again after review"
+            exit 1
+          fi
