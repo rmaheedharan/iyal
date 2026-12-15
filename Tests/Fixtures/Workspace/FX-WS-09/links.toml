@@ -1,5 +1,5 @@
 # FX-WS-09 (new; part of FX-WS-01 "symlinks"): links inside and outside the open folder.
-# Rule (SHIP-06, Yazhini PR 22 Y1; outside links stay refused by owner choice): a link is followed only when its
+# Rule (owner decision SYMLINK-001; SHIP-06, Yazhini PR 22 Y1): a link is followed only when its
 # final target, after every link in the chain and every `..`, is inside the open folder. A link that points
 # outside, to nothing, or into a loop is refused, and nothing is read or written.
 #
@@ -9,7 +9,7 @@
 # `check` is the path (inside {root}) that the app is asked to open or save; `expect` is follow or refuse.
 family = "FX-WS-09"
 title = "Links inside and outside the open folder"
-# No acceptance criterion names links yet; the rule comes from the SHIP-06 review (Y1) and the owner's choice.
+# No acceptance criterion names links yet; the rule is owner decision SYMLINK-001.
 acceptance = []
 
 [[make]]
