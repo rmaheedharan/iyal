@@ -1388,6 +1388,23 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+[[test]]
+test_id = "APP-SHELL-005"
+name = "SidebarContextMenuTests.swift"
+path = "Apps/macOS/IYALTests/SidebarContextMenuTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-002"]
+cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsOnlyRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testNoRenameDeleteOrNewItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 # M0-18 (Iniya): the fixture corpus is complete, unchanged and has the properties its manifests state.
 # Maps to ENG-BOOT-003 (fixture references and hashes are validated); it checks fixtures, not app behaviour.
 [[test]]
