@@ -1404,3 +1404,37 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# M0-18 (Iniya): the fixture corpus is complete, unchanged and has the properties its manifests state.
+# Maps to ENG-BOOT-003 (fixture references and hashes are validated); it checks fixtures, not app behaviour.
+[[test]]
+test_id = "FIXTURE-CORPUS-001"
+name = "test_fixture_corpus.py"
+path = "Tests/Corpus/test_fixture_corpus.py"
+framework = "python"
+kind = "unit"
+environment = "linux-portable"
+covers = ["ENG-BOOT-003"]
+cases = [
+  "TestCatalogue.test_every_file_under_fixtures_is_listed_once",
+  "TestCatalogue.test_every_listed_fixture_exists_with_its_hash",
+  "TestCatalogue.test_family_and_member_ids",
+  "TestCatalogue.test_requested_kinds_are_present",
+  "TestFileProperties.test_contains_and_code_points",
+  "TestFileProperties.test_encoding",
+  "TestFileProperties.test_file_names",
+  "TestFileProperties.test_line_endings",
+  "TestFileProperties.test_normal_forms",
+  "TestLinkRecipe.test_every_link_matches_the_inside_the_folder_rule",
+  "TestLinkRecipe.test_links_are_real_symbolic_links",
+  "TestLinkRecipe.test_recipe_covers_each_kind",
+  "TestSizeLadder.test_ladder_builds_to_recorded_sizes_and_hashes",
+  "TestSizeLadder.test_ladder_is_ordered_and_deterministic",
+]
+fixtures = ["FX-MD-03", "FX-MD-04", "FX-MD-05", "FX-MD-06", "FX-MD-07", "FX-MD-10", "FX-WS-09"]
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120

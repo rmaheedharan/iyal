@@ -1,0 +1,221 @@
+# Fixture catalogue (M0-07 4.x, M0-18). Owner: Iniya. Every file under Tests/Fixtures (except the gate's own
+# Tests/Fixtures/Spec) is listed with its sha256 (V-FIX-001/003). A family ID (FX-MD-04) points to the family
+# manifest; each file in it has the ID <family>/<file name>. Tests/Corpus/test_fixture_corpus.py checks that
+# each file really has the properties its manifest states. Never edit a fixture without updating its hash here.
+
+[[fixture]]
+id = "FX-MD-03"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-03/manifest.toml"
+sha256 = "f2cca24304ee7887bc3e71b9025977a331afd488e0d862556d63c7da1a23093b"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-03/front-matter-yaml.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-03/front-matter-yaml.md"
+sha256 = "f2d0b48e17412b737f9334c8896a3a0f5c241101089e5831dac59a0ab39cab73"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-03/unsupported.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-03/unsupported.md"
+sha256 = "b894a291c82b0ea1e9e62397adc68a892a064999b20dc979d7cbdc6c2069c2cf"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/manifest.toml"
+sha256 = "350fc3c3f284ca40bb718c8f3e082ae3678a90b4f05a1000a4002c3e4b9c417e"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/crlf.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/crlf.md"
+sha256 = "0af5deb775fcf3466f1c856f904865e6830e80c366ec019057e46b654e2f7fd8"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/crlf-no-final-newline.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/crlf-no-final-newline.md"
+sha256 = "1d5ed93b82536b03a55e5374bca92db19d54ab94835683638415ede043f0ff1a"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/lf-no-final-newline.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/lf-no-final-newline.md"
+sha256 = "6aba7fa1a1622b98b3536f9fe8f4c1bb437e05050cc612cbf8f1ffd06880f288"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/mixed-endings.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/mixed-endings.md"
+sha256 = "8a367c5e066ddc5cb0a0673ba15c954e972d847116b50887e7f970971a76f8b1"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/bom-lf.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/bom-lf.md"
+sha256 = "6bfcc4edb8be27d095526fec2e3fd71aba1c0eae1d772a4ac4c114b646330bfa"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/bom-front-matter-crlf.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/bom-front-matter-crlf.md"
+sha256 = "79f118a92df7aa28da6bedc322848b96ad4e0268e298ad9e0e371339c42c5870"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/only-bom.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/only-bom.md"
+sha256 = "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/empty.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/empty.md"
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-04/tabs-and-trailing.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-04/tabs-and-trailing.md"
+sha256 = "10006f0a0e37c418be6467fa3217f083209f127f3c272be387817d91b13cbe8f"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/manifest.toml"
+sha256 = "8e2a6d59c5ee9a64f2e410e5ec2dffc7db7638f4577a05403ad950a88f7449b6"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05/tamil.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/tamil.md"
+sha256 = "4ecc0761977551f1514ce8c209ccb1b099625e7a8c45f65358d590a9a9074b56"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05/emoji.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/emoji.md"
+sha256 = "d154206512ba0cbf7405ffa9065ec6e1cad2f094d4a3b4c65ea3db24891de421"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05/scripts.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/scripts.md"
+sha256 = "02ae1827f603d02042b760afbde538bb8407be6cd292294202ea1207228aa9f7"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05/nfc.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/nfc.md"
+sha256 = "f4bc32cfca31a462bad1f42cdf8a632178a4d6a0ada40af351e96897b7798637"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05/nfd.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/nfd.md"
+sha256 = "073c7897aab3c14525fc92ebc291fc0f61e0139654a1ffd6fc8d8aa132a28928"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05/குறிப்புகள்.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/குறிப்புகள்.md"
+sha256 = "ee06f443fe11943dff62b2b303396bfaa7d0e0781239bd3dfb84ac9562a8305a"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-05/name with spaces #1 %20.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-05/name with spaces #1 %20.md"
+sha256 = "0b105a305c0edd3dbd0843a6cb1461d717afe12dc5decf5a043bd1492b92b54f"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-06"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-06/manifest.toml"
+sha256 = "5ed9c86e81d4e41967eaf1f7d1014a93e9731b93c3298f1c157c58df18e93762"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-06/malformed.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-06/malformed.md"
+sha256 = "6d75f45364679a1ff1d337997156fea412d3dd6aacf45d7ae69e8a5819875081"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-07"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-07/manifest.toml"
+sha256 = "06bcbb74a24362c934351e2e008a5ae59a1f49af4d869d13e03594e65df55173"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-07/ladder-block.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-07/ladder-block.md"
+sha256 = "53152dbe01b097230fb4882b0caf12dc5aa188599209c93f6dc2359f39701eaf"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-10"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-10/manifest.toml"
+sha256 = "8ee7075b0f8147d39e5f35dfebaddd2719e9e9cadad46b2c831708ce4491beff"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-10/latin1.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-10/latin1.md"
+sha256 = "1efb42804cf8edc2a8a4300289752f384a7d1b2b3a1d9f49e335b6f50a771985"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-10/utf16le-bom.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-10/utf16le-bom.md"
+sha256 = "26f2bb1c3acebb6fc956c75d15750ae48bb7c6c7662a0c6e48cb6d4458644954"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-10/invalid-utf8.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-10/invalid-utf8.md"
+sha256 = "d4a459a6d94d98c285e22a295cb162f5d50637fdf2c57e92b3f6cc03c2469fc7"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-MD-10/nul-byte.md"
+version = "1"
+path = "Tests/Fixtures/Markdown/FX-MD-10/nul-byte.md"
+sha256 = "1cde90e797ee7059cd6efec96fb5f82a0f9c6da5a24a859a43e8d8e09b546391"
+owner = "iniya"
+
+[[fixture]]
+id = "FX-WS-09"
+version = "1"
+path = "Tests/Fixtures/Workspace/FX-WS-09/links.toml"
+sha256 = "fa53d9f8430716214d56bd199ff951bbb6b71219ac3ea88150b5c986fac0a463"
+owner = "iniya"

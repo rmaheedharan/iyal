@@ -1,0 +1,63 @@
+# FX-MD-05 (M0-07): Unicode text and unusual file names. Tamil must keep conjuncts, pulli and vowel signs
+# exactly; the app must never change the normal form of text it did not edit (AC-DOC-006, AC-WORK-005).
+family = "FX-MD-05"
+title = "Unicode: Tamil, emoji, many scripts, normal forms, file names"
+acceptance = ["AC-DOC-006", "AC-WORK-005"]
+
+[[file]]
+name = "tamil.md"
+purpose = "Tamil headings, quote, list, table and links: pulli, vowel signs, Grantha, aytham, Tamil digits, conjuncts"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+normal_form = "NFC"
+# Code point runs that must be present: க் (pulli), கொ (two-part vowel sign, NFC), க்ஷ, ஸ்ரீ, ஃ, ௧
+sequences = [[0x0B95, 0x0BCD], [0x0B95, 0x0BCA], [0x0B95, 0x0BCD, 0x0BB7], [0x0BB8, 0x0BCD, 0x0BB0, 0x0BC0], [0x0B83], [0x0BE7]]
+
+[[file]]
+name = "emoji.md"
+purpose = "ZWJ families, skin tones, flags incl. tag sequence, keycaps, VS16, astral CJK"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+# family ZWJ, skin tone, flag IN, keycap 1, heart + VS16, England tag flag start
+sequences = [[0x1F468, 0x200D, 0x1F469, 0x200D, 0x1F467, 0x200D, 0x1F466], [0x1F44B, 0x1F3FD], [0x1F1EE, 0x1F1F3], [0x31, 0xFE0F, 0x20E3], [0x2764, 0xFE0F], [0x1F3F4, 0xE0067]]
+
+[[file]]
+name = "scripts.md"
+purpose = "Arabic and Hebrew with RLM/LRM, Devanagari, decomposed combining marks, NBSP, ZWSP, ZWJ, ZWNJ, U+2028, U+2029, a long URL"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+sequences = [[0x200F], [0x200E], [0x0065, 0x0301], [0x00A0], [0x200B], [0x2028], [0x2029]]
+
+[[file]]
+name = "nfc.md"
+purpose = "Latin and Tamil text in NFC; same text as nfd.md"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+normal_form = "NFC"
+nfd_twin = "nfd.md"
+
+[[file]]
+name = "nfd.md"
+purpose = "The same text as nfc.md in NFD (கொ is three code points here)"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+normal_form = "NFD"
+
+[[file]]
+name = "குறிப்புகள்.md"
+purpose = "Tamil file name (NFC); tamil.md links to it"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+
+[[file]]
+name = "name with spaces #1 %20.md"
+purpose = "File name with spaces, a hash and a percent sign"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
