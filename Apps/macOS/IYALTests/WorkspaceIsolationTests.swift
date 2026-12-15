@@ -200,13 +200,15 @@ enum WorkspaceIsolationProbe {
 
     /// The changes of the with-app run that break the rule. Accepted are only:
     /// 1. the user's intended files: new content, size, modification and change time; their folder's times;
-    /// 2. an allow-listed xattr added, or an allow-listed entry created, when the without-app run shows exactly
-    ///    the same change (D-17); and the change time of that file, or the times of that entry's folder.
+    /// 2. an allow-listed xattr added or given a new value, or an allow-listed entry created, when the without-app
+    ///    run shows exactly the same change (D-17); and the change time of that file, or the times of that entry's
+    ///    folder. A removed xattr is never accepted.
     static func violations(app: [IsolationChange], withoutApp: [IsolationChange],
                            intended: Set<String> = []) -> [IsolationChange] {
         let baseline = Set(app.filter { withoutApp.contains($0) })
+        let osXattr: Set<IsolationChange.Field> = [.xattrAdded, .xattrChanged]
         let osXattrPaths = Set(baseline.filter {
-            $0.field == .xattrAdded && WorkspaceIsolationAllowList.xattrNames.contains($0.detail)
+            osXattr.contains($0.field) && WorkspaceIsolationAllowList.xattrNames.contains($0.detail)
         }.map(\.path))
         let osEntries = Set(baseline.filter {
             $0.field == .added && WorkspaceIsolationAllowList.entryNames.contains(lastComponent($0.path))
@@ -219,7 +221,7 @@ enum WorkspaceIsolationProbe {
         return app.filter { c in
             if intended.contains(c.path) && edit.contains(c.field) { return false }
             if intendedDirs.contains(c.path) && times.contains(c.field) { return false }
-            if c.field == .xattrAdded && osXattrPaths.contains(c.path) && baseline.contains(c)
+            if osXattr.contains(c.field) && osXattrPaths.contains(c.path) && baseline.contains(c)
                 && WorkspaceIsolationAllowList.xattrNames.contains(c.detail) { return false }
             if c.field == .ctime && osXattrPaths.contains(c.path) { return false }
             if osEntries.contains(c.path) && c.field == .added { return false }
@@ -396,10 +398,11 @@ final class WorkspaceIsolationTests: XCTestCase {
     }
 
     /// The with-app run must change nothing except `intended` (and D-17 items also seen without the app).
-    private func violations(intended: Set<String> = []) throws -> [String] {
+    /// `ignoreFileCheck` is off only in the self-check, where an ignore file is the injected write itself.
+    private func violations(intended: Set<String> = [], ignoreFileCheck: Bool = true) throws -> [String] {
         let appAfter = try WorkspaceIsolationProbe.snapshot(fx.app)
         let baseAfter = try WorkspaceIsolationProbe.snapshot(fx.withoutApp)
-        assertNoIgnoreFile(appAfter)
+        if ignoreFileCheck { assertNoIgnoreFile(appAfter) }
         return WorkspaceIsolationProbe.violations(
             app: WorkspaceIsolationProbe.changes(from: appBefore, to: appAfter),
             withoutApp: WorkspaceIsolationProbe.changes(from: baseBefore, to: baseAfter),
@@ -532,7 +535,7 @@ final class WorkspaceIsolationTests: XCTestCase {
                               _ inject: (URL) throws -> Void) throws {
         try takeBefore()
         try inject(fx.app)
-        let found = try violations()
+        let found = try violations(ignoreFileCheck: false)
         XCTAssertFalse(found.isEmpty, "\(name) was not caught", file: file, line: line)
         fx.remove()
         fx = try IsolationFixture.make()
@@ -599,6 +602,11 @@ final class WorkspaceIsolationTests: XCTestCase {
         XCTAssertEqual(v([provenance, ctime], [], []), [provenance, ctime], "not seen without the app: fails")
         XCTAssertEqual(v([provenance, ctime], [provenance], []), [], "same OS change without the app: accepted")
         XCTAssertEqual(v([appOwn], [appOwn], []), [appOwn], "not on the allow-list: always fails")
+        let quarantine = IsolationChange(path: "notes/2.md", field: .xattrChanged, detail: "com.apple.quarantine")
+        XCTAssertEqual(v([quarantine, ctime], [], []), [quarantine, ctime], "new value not seen without the app: fails")
+        XCTAssertEqual(v([quarantine, ctime], [quarantine], []), [], "same OS change without the app: accepted")
+        let removed = IsolationChange(path: "notes/2.md", field: .xattrRemoved, detail: "com.apple.quarantine")
+        XCTAssertEqual(v([removed], [removed], []), [removed], "a removed xattr always fails")
         XCTAssertEqual(v([dsStore, notesTime], [], []), [dsStore, notesTime])
         XCTAssertEqual(v([dsStore, notesTime], [dsStore, notesTime], []), [])
         let content = IsolationChange(path: "notes/2.md", field: .content)

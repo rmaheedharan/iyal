@@ -11,6 +11,10 @@ enum WorkspaceIsolationAllowList {
     /// - `com.apple.provenance`: added by the OS to files that a process creates (M0-04 section 4.4, verified on Mac).
     static let xattrNames: Set<String> = [
         "com.apple.provenance",
+        // PROPOSED (Karthik, M0-19 CI run 49642601211): App Sandbox (ON, XC-REAL-001) puts a quarantine attribute
+        // on every file the sandboxed process creates; the without-app run in the same sandbox shows the same
+        // change. Needs Iniya and Yazhini (D-17). May go away if the sandbox decision (M0-11i, D-06) changes.
+        "com.apple.quarantine",
     ]
 
     /// Entry names that macOS (Finder, Spotlight, the Trash) may create by itself. The check never runs Finder and
