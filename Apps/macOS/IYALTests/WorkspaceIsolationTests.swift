@@ -15,9 +15,9 @@
 // - Every difference fails, except the change the user asked for (the saved file) and allow-listed OS items that
 //   also appear in the without-app run (D-17).
 // - `git status --porcelain --ignored --untracked-files=all` must list nothing (or only the saved file).
-// Known limits (Vignesh round 1): allow-listed items match by path, field and name, not by value or size; and
-// the saved file's folder times are always accepted, so a temp file made and removed in that folder during a
-// save is not caught (a leftover is). Both are follow-ups.
+// Known limit (Vignesh round 1, finding 2): the saved file's folder times are always accepted, so a temp file
+// made and removed in that folder during a save is not caught (a leftover is). Follow-up. Finding 1 is fixed:
+// allow-listed items must match the without-app end state by value (xattr) or content (entry).
 // Not in this part (follow-ups): FSEvents ledger during the run, crash in the middle of a save (SIGKILL),
 // external volumes, terminal, AI, index and preferences scenarios (those features do not exist yet).
 import CryptoKit
@@ -203,18 +203,27 @@ enum WorkspaceIsolationProbe {
 
     /// The changes of the with-app run that break the rule. Accepted are only:
     /// 1. the user's intended files: new content, size, modification and change time; their folder's times;
-    /// 2. an allow-listed xattr added or given a new value, or an allow-listed entry created, when the without-app
-    ///    run shows exactly the same change (D-17); and the change time of that file, or the times of that entry's
-    ///    folder. A removed xattr is never accepted.
-    static func violations(app: [IsolationChange], withoutApp: [IsolationChange],
-                           intended: Set<String> = []) -> [IsolationChange] {
-        let baseline = Set(app.filter { withoutApp.contains($0) })
-        let osXattr: Set<IsolationChange.Field> = [.xattrAdded, .xattrChanged]
-        let osXattrPaths = Set(baseline.filter {
-            osXattr.contains($0.field) && WorkspaceIsolationAllowList.xattrNames.contains($0.detail)
-        }.map(\.path))
-        let osEntries = Set(baseline.filter {
-            $0.field == .added && WorkspaceIsolationAllowList.entryNames.contains(lastComponent($0.path))
+    /// 2. an allow-listed xattr added or given a new value, when the without-app run ends with the very same value
+    ///    on the same path (D-17), and that file's change time. The end state is compared, not the change itself,
+    ///    because the OS mark holds a time in seconds and the two fixtures are made a moment apart
+    ///    (CI run 49677653357: before 6b21d2c2, with app and without app both 6b21d2c3);
+    /// 3. an allow-listed entry created by both runs with the same type and content, and its folder's times.
+    /// A removed xattr is never accepted. Anything not on the allow-list is never accepted.
+    static func violations(app: [IsolationChange], withoutApp: [IsolationChange], intended: Set<String> = [],
+                           appAfter: IsolationSnapshot = [:], withoutAppAfter: IsolationSnapshot = [:])
+        -> [IsolationChange] {
+        func sameOSXattr(_ c: IsolationChange) -> Bool {
+            guard c.field == .xattrAdded || c.field == .xattrChanged,
+                  WorkspaceIsolationAllowList.xattrNames.contains(c.detail),
+                  let mine = appAfter[c.path]?.xattrs[c.detail] else { return false }
+            return withoutAppAfter[c.path]?.xattrs[c.detail] == mine
+        }
+        let osXattrPaths = Set(app.filter(sameOSXattr).map(\.path))
+        let osEntries = Set(app.filter { c in
+            guard c.field == .added, WorkspaceIsolationAllowList.entryNames.contains(lastComponent(c.path)),
+                  withoutApp.contains(c), let mine = appAfter[c.path], let other = withoutAppAfter[c.path]
+            else { return false }
+            return mine.kind == other.kind && mine.content == other.content
         }.map(\.path))
         let intendedDirs = Set(intended.map(parent))
         let osEntryDirs = Set(osEntries.map(parent))
@@ -224,8 +233,7 @@ enum WorkspaceIsolationProbe {
         return app.filter { c in
             if intended.contains(c.path) && edit.contains(c.field) { return false }
             if intendedDirs.contains(c.path) && times.contains(c.field) { return false }
-            if osXattr.contains(c.field) && osXattrPaths.contains(c.path) && baseline.contains(c)
-                && WorkspaceIsolationAllowList.xattrNames.contains(c.detail) { return false }
+            if sameOSXattr(c) { return false }
             if c.field == .ctime && osXattrPaths.contains(c.path) { return false }
             if osEntries.contains(c.path) && c.field == .added { return false }
             if osEntryDirs.contains(c.path) && times.contains(c.field) { return false }
@@ -409,7 +417,9 @@ final class WorkspaceIsolationTests: XCTestCase {
         return WorkspaceIsolationProbe.violations(
             app: WorkspaceIsolationProbe.changes(from: appBefore, to: appAfter),
             withoutApp: WorkspaceIsolationProbe.changes(from: baseBefore, to: baseAfter),
-            intended: intended
+            intended: intended,
+            appAfter: appAfter,
+            withoutAppAfter: baseAfter
         ).map(\.description)
     }
 
@@ -608,26 +618,41 @@ final class WorkspaceIsolationTests: XCTestCase {
     // MARK: D-17 rule: allow-listed only when the OS does the same without the app
 
     func testAllowListNeedsTheSameChangeWithoutTheApp() {
-        let provenance = IsolationChange(path: "notes/2.md", field: .xattrAdded, detail: "com.apple.provenance")
-        let ctime = IsolationChange(path: "notes/2.md", field: .ctime)
-        let appOwn = IsolationChange(path: "notes/2.md", field: .xattrAdded, detail: "io.github.rmaheedharan.iyal.x")
-        let dsStore = IsolationChange(path: "notes/.DS_Store", field: .added)
-        let notesTime = IsolationChange(path: "notes", field: .mtime)
+        func entry(_ xattrs: [String: String] = [:], content: String? = "c") -> IsolationEntry {
+            IsolationEntry(kind: "file", mode: 0o644, owner: "1:1", size: 1, flags: 0, mtime: "1", ctime: "1",
+                           content: content, acl: nil, xattrs: xattrs)
+        }
+        let path = "notes/2.md"
+        let q = "com.apple.quarantine"
+        let added = IsolationChange(path: path, field: .xattrAdded, detail: q)
+        let changed = IsolationChange(path: path, field: .xattrChanged, detail: q)
+        let ctime = IsolationChange(path: path, field: .ctime)
+        let removed = IsolationChange(path: path, field: .xattrRemoved, detail: q)
+        let appOwnName = "io.github.rmaheedharan.iyal.x"
+        let appOwn = IsolationChange(path: path, field: .xattrAdded, detail: appOwnName)
         let v = WorkspaceIsolationProbe.violations
+        let mark = [path: entry([q: "A"])]
 
-        XCTAssertEqual(v([provenance, ctime], [], []), [provenance, ctime], "not seen without the app: fails")
-        XCTAssertEqual(v([provenance, ctime], [provenance], []), [], "same OS change without the app: accepted")
-        XCTAssertEqual(v([appOwn], [appOwn], []), [appOwn], "not on the allow-list: always fails")
-        let quarantine = IsolationChange(path: "notes/2.md", field: .xattrChanged, detail: "com.apple.quarantine")
-        XCTAssertEqual(v([quarantine, ctime], [], []), [quarantine, ctime], "new value not seen without the app: fails")
-        XCTAssertEqual(v([quarantine, ctime], [quarantine], []), [], "same OS change without the app: accepted")
-        let removed = IsolationChange(path: "notes/2.md", field: .xattrRemoved, detail: "com.apple.quarantine")
-        XCTAssertEqual(v([removed], [removed], []), [removed], "a removed xattr always fails")
-        XCTAssertEqual(v([dsStore, notesTime], [], []), [dsStore, notesTime])
-        XCTAssertEqual(v([dsStore, notesTime], [dsStore, notesTime], []), [])
-        let content = IsolationChange(path: "notes/2.md", field: .content)
-        let mode = IsolationChange(path: "notes/2.md", field: .mode)
-        XCTAssertEqual(v([content, notesTime, mode], [], ["notes/2.md"]), [mode], "the saved file may change bytes only")
-        XCTAssertEqual(v([IsolationChange(path: "notes/10.md", field: .mtime)], [], ["notes/2.md"]).count, 1)
+        XCTAssertEqual(v([added, ctime], [], [], mark, [path: entry()]), [added, ctime], "no mark without the app")
+        XCTAssertEqual(v([added, ctime], [], [], mark, [path: entry([q: "B"])]), [added, ctime], "other value fails")
+        XCTAssertEqual(v([added, ctime], [], [], mark, mark), [], "same OS mark without the app: accepted")
+        XCTAssertEqual(v([changed, ctime], [], [], mark, mark), [], "same new value without the app: accepted")
+        XCTAssertEqual(v([removed], [removed], [], [path: entry()], [path: entry()]), [removed], "removal always fails")
+        let own = [path: entry([appOwnName: "A"])]
+        XCTAssertEqual(v([appOwn], [appOwn], [], own, own), [appOwn], "not on the allow-list: always fails")
+
+        let ds = "notes/.DS_Store"
+        let dsStore = IsolationChange(path: ds, field: .added)
+        let notesTime = IsolationChange(path: "notes", field: .mtime)
+        let dsSnap = [ds: entry(content: "x")]
+        XCTAssertEqual(v([dsStore, notesTime], [], [], dsSnap, [:]), [dsStore, notesTime], "only the app made it")
+        XCTAssertEqual(v([dsStore, notesTime], [dsStore], [], dsSnap, [ds: entry(content: "y")]), [dsStore, notesTime],
+                       "different content from the OS one fails")
+        XCTAssertEqual(v([dsStore, notesTime], [dsStore], [], dsSnap, dsSnap), [])
+
+        let content = IsolationChange(path: path, field: .content)
+        let mode = IsolationChange(path: path, field: .mode)
+        XCTAssertEqual(v([content, notesTime, mode], [], [path], [:], [:]), [mode], "the saved file may change bytes only")
+        XCTAssertEqual(v([IsolationChange(path: "notes/10.md", field: .mtime)], [], [path], [:], [:]).count, 1)
     }
 }
