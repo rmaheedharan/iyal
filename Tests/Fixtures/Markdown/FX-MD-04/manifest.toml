@@ -1,0 +1,69 @@
+# FX-MD-04 (M0-07): line endings, byte order mark, tabs and trailing white space. A save that changes
+# one block must keep every other byte, including the line ending style (AC-DOC-007, AC-DOC-008, AC-IO-002).
+family = "FX-MD-04"
+title = "Whitespace and format variants"
+acceptance = ["AC-DOC-006", "AC-DOC-007", "AC-DOC-008", "AC-IO-002"]
+
+[[file]]
+name = "crlf.md"
+purpose = "Windows line endings only"
+encoding = "utf-8"
+eol = "crlf"
+final_newline = true
+
+[[file]]
+name = "crlf-no-final-newline.md"
+purpose = "Windows line endings, no line ending at the end"
+encoding = "utf-8"
+eol = "crlf"
+final_newline = false
+
+[[file]]
+name = "lf-no-final-newline.md"
+purpose = "Unix line endings, no line ending at the end"
+encoding = "utf-8"
+eol = "lf"
+final_newline = false
+
+[[file]]
+name = "mixed-endings.md"
+purpose = "LF, CRLF and lone CR in one file"
+encoding = "utf-8"
+eol = "mixed"
+final_newline = false
+
+[[file]]
+name = "bom-lf.md"
+purpose = "UTF-8 byte order mark, then LF lines with Tamil"
+encoding = "utf-8-bom"
+eol = "lf"
+final_newline = true
+
+[[file]]
+name = "bom-front-matter-crlf.md"
+purpose = "Byte order mark, front matter and CRLF together"
+encoding = "utf-8-bom"
+eol = "crlf"
+final_newline = true
+
+[[file]]
+name = "only-bom.md"
+purpose = "A file that holds only the 3-byte byte order mark"
+encoding = "utf-8-bom"
+eol = "none"
+final_newline = false
+
+[[file]]
+name = "empty.md"
+purpose = "A 0-byte file"
+encoding = "utf-8"
+eol = "none"
+final_newline = false
+
+[[file]]
+name = "tabs-and-trailing.md"
+purpose = "Setext headings, tab indents, hard breaks, white-space-only lines, list markers * - + 7. 8)"
+encoding = "utf-8"
+eol = "lf"
+final_newline = false
+contains = ["\t* tab-indented child", "two spaces  \n", "backslash\\\n"]

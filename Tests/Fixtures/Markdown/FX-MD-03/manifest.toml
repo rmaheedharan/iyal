@@ -1,0 +1,19 @@
+# FX-MD-03 (M0-07 4.x): constructs IYAL does not model. They must be kept byte for byte (AC-DOC-007, AC-DOC-008).
+family = "FX-MD-03"
+title = "Unsupported and unknown constructs"
+acceptance = ["AC-DOC-007", "AC-DOC-008"]
+
+[[file]]
+name = "front-matter-yaml.md"
+purpose = "YAML front matter with a Tamil tag, then a heading"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+
+[[file]]
+name = "unsupported.md"
+purpose = "HTML blocks and comments, custom containers, wiki links, attributes, math, footnotes, definition lists, reference definitions, unknown fences"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+contains = ["<!-- a comment that must survive -->", ":::note", "[[Wiki Link]]", "$$", "[^long]:", "```unknown-lang {linenos=true}", "~~~mermaid"]

@@ -1,0 +1,34 @@
+# FX-MD-10 (new, M0-04 FX-MD-016/017): files that are not valid UTF-8. The app must never decode them with
+# replacement characters and must never rewrite them. What the app shows (refuse or read-only) waits for DR-K4.
+family = "FX-MD-10"
+title = "Not UTF-8: Latin-1, UTF-16, broken UTF-8, NUL byte"
+acceptance = ["AC-DOC-007"]
+
+[[file]]
+name = "latin1.md"
+purpose = "Latin-1 bytes (0xE9 and others), not valid UTF-8"
+encoding = "invalid-utf-8"
+eol = "lf"
+final_newline = true
+
+[[file]]
+name = "utf16le-bom.md"
+purpose = "UTF-16 little endian with its byte order mark"
+encoding = "utf-16le-bom"
+eol = "lf"
+final_newline = true
+
+[[file]]
+name = "invalid-utf8.md"
+purpose = "Truncated sequence, lone continuation byte, overlong encoding"
+encoding = "invalid-utf-8"
+eol = "lf"
+final_newline = true
+
+[[file]]
+name = "nul-byte.md"
+purpose = "Valid UTF-8 with an embedded NUL byte"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+sequences = [[0x0000]]
