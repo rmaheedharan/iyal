@@ -51,6 +51,8 @@ Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE 
 
 ## Not finished (in order; session 4 list, replaces the session-3 list)
 
+**DONE 2026-12-15:** SHIP-03 (PR #15, 983b0cb): the gate runs its Python test files in parallel; Mac quality-gate job about 19.7 → 10 min (run 49265913482), no check removed. Follow-ups SHIP-03-F1..F3 are on the team board.
+
 **DONE 2026-12-14:** PRs #4–#10 merged. SHIP-00 test download, SHIP-01 open/list/edit/save, SHIP-02 faster CI and the product plan (`project/PRODUCT_PLAN.md`) are on main. Next: the project picks up the follow-ups in PR #6 and #10, SHIP-03, and the M1 blockers. Owner: tag `archive/m0-landing` on `m0/xcode-ci-g`, then delete every branch except main.
 
 **NEW (2026-12-13, owner): ship daily, M1 started, move to projects and threads.** Decisions SHIP-DAILY-001, TESTBUILD-001 and M1-GO-001 (DECISION_LOG). From now on work runs in a Claude Code project (setup, instructions and first message: `project/PROJECTS_AND_THREADS_HANDOVER.md`). First tasks: SHIP-00 test build (`m0/ship-00-test-build`) and SHIP-01 walking skeleton (`m0/ship-01-skeleton`), started by Aravind in session 4; continue those branches if they exist. Then at least one visible feature a day, plus the M0 items that block M1. The full plan of remaining work: `project/PRODUCT_PLAN.md` (branch `m0/product-plan`).
