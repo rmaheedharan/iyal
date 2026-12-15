@@ -15,6 +15,9 @@
 // - Every difference fails, except the change the user asked for (the saved file) and allow-listed OS items that
 //   also appear in the without-app run (D-17).
 // - `git status --porcelain --ignored --untracked-files=all` must list nothing (or only the saved file).
+// Known limits (Vignesh round 1): allow-listed items match by path, field and name, not by value or size; and
+// the saved file's folder times are always accepted, so a temp file made and removed in that folder during a
+// save is not caught (a leftover is). Both are follow-ups.
 // Not in this part (follow-ups): FSEvents ledger during the run, crash in the middle of a save (SIGKILL),
 // external volumes, terminal, AI, index and preferences scenarios (those features do not exist yet).
 import CryptoKit

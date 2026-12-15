@@ -11,9 +11,12 @@ enum WorkspaceIsolationAllowList {
     /// - `com.apple.provenance`: added by the OS to files that a process creates (M0-04 section 4.4, verified on Mac).
     static let xattrNames: Set<String> = [
         "com.apple.provenance",
-        // PROPOSED (Karthik, M0-19 CI run 49642601211): App Sandbox (ON, XC-REAL-001) puts a quarantine attribute
-        // on every file the sandboxed process creates; the without-app run in the same sandbox shows the same
-        // change. Needs Iniya and Yazhini (D-17). May go away if the sandbox decision (M0-11i, D-06) changes.
+        // Approved by Iniya and Yazhini under D-17 (PR 29, head f1b5ecf; found in CI run 49642601211).
+        // Reason: the App Sandbox (ON, XC-REAL-001) puts this mark on every file the sandboxed process writes;
+        // it comes from the sandbox setting, not from the OS on its own and not from IYAL code. So with the
+        // sandbox ON, every file IYAL saves gets a quarantine mark (content and Git are not changed).
+        // Tied to the M0-11i sandbox spike (LSFileQuarantineEnabled / sandbox setting, D-06): if the spike turns
+        // quarantine off, remove this item.
         "com.apple.quarantine",
     ]
 
