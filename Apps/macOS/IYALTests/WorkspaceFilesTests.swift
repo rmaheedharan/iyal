@@ -121,6 +121,133 @@ final class WorkspaceFilesTests: XCTestCase {
         XCTAssertEqual(try snapshot(), before)
     }
 
+    // SHIP-06 safe save. FR-EXP-001, AC-DOC-006; ADR-006 save path; PR #6 items 2, 3 (file part), 10, 11.
+
+    private func bytes(_ rel: String) throws -> Data { try Data(contentsOf: dir.appendingPathComponent(rel)) }
+
+    private func put(_ rel: String, _ data: Data) throws -> URL {
+        let u = dir.appendingPathComponent(rel)
+        try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: u)
+        return u
+    }
+
+    func testSaveKeepsBOMAndLineEndingsByteForByte() throws {
+        // BOM, CRLF, a lone CR, LF and Tamil text, with no final newline.
+        let original = Data([0xEF, 0xBB, 0xBF]) + Data("# தலைப்பு\r\nline two\rthree\nlast".utf8)
+        let url = try put("bom.md", original)
+        let text = try WorkspaceFiles.read(url)
+        XCTAssertEqual(text.unicodeScalars.first, "\u{FEFF}", "the BOM is kept in the text")
+        try WorkspaceFiles.save(text, to: url)
+        XCTAssertEqual(try bytes("bom.md"), original, "an unedited save writes the same bytes")
+
+        try WorkspaceFiles.save(text + " edit", to: url)
+        XCTAssertEqual(try bytes("bom.md"), original + Data(" edit".utf8), "an edit changes only the edited bytes")
+    }
+
+    func testReadRefusesTextThatIsNotUTF8() throws {
+        let original = Data([0x23, 0x20, 0xFF, 0xFE, 0x0A])
+        let url = try put("latin.md", original)
+        XCTAssertThrowsError(try WorkspaceFiles.read(url)) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .notUTF8)
+            XCTAssertTrue(error.localizedDescription.contains("not UTF-8"))
+        }
+        XCTAssertEqual(try bytes("latin.md"), original)
+    }
+
+    func testReadOfMissingFileGivesPlainMessage() throws {
+        XCTAssertThrowsError(try WorkspaceFiles.read(dir.appendingPathComponent("gone.md"))) { error in
+            XCTAssertEqual(error.localizedDescription, "The file or its folder no longer exists.")
+        }
+    }
+
+    func testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate() throws {
+        let url = try put("tagged.md", Data("old".utf8))
+        try (url as NSURL).setResourceValue(["Red", "இயல்"], forKey: .tagNamesKey)
+        let value = Array("custom value".utf8)
+        XCTAssertEqual(setxattr(url.path, "org.example.iyal-test", value, value.count, 0, 0), 0)
+        let created = Date(timeIntervalSince1970: 1_000_000_000)
+        try FileManager.default.setAttributes([.posixPermissions: 0o640, .creationDate: created], ofItemAtPath: url.path)
+
+        try WorkspaceFiles.save("new", to: url)
+
+        XCTAssertEqual(try bytes("tagged.md"), Data("new".utf8))
+        let fresh = URL(fileURLWithPath: url.path)
+        XCTAssertEqual(Set(try fresh.resourceValues(forKeys: [.tagNamesKey]).tagNames ?? []), ["Red", "இயல்"])
+        var buffer = [UInt8](repeating: 0, count: 64)
+        let size = getxattr(url.path, "org.example.iyal-test", &buffer, buffer.count, 0, 0)
+        XCTAssertEqual(size, value.count)
+        XCTAssertEqual(Array(buffer.prefix(max(size, 0))), value)
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o640)
+        XCTAssertEqual(attributes[.creationDate] as? Date, created)
+    }
+
+    func testSaveThroughSymbolicLinkKeepsTheLink() throws {
+        let real = try put("real.md", Data("old".utf8))
+        let link = dir.appendingPathComponent("link.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        try WorkspaceFiles.save("new", to: link)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), real.path)
+        XCTAssertEqual(try bytes("real.md"), Data("new".utf8))
+    }
+
+    func testFailureBeforeSwapLeavesFileAndFolderUntouched() throws {
+        let url = try put("t.md", Data("old".utf8)); try write("sub/u.md")
+        let before = try snapshot()
+        var stagedURL: URL?
+        struct Injected: Error {}
+        let saver = SafeSave(beforeSwap: { staged in
+            stagedURL = staged
+            // The new bytes are staged outside the workspace; the workspace is still exactly as it was.
+            XCTAssertFalse(staged.resolvingSymlinksInPath().path.hasPrefix(self.dir.resolvingSymlinksInPath().path + "/"))
+            XCTAssertEqual(try Data(contentsOf: staged), Data("new".utf8))
+            XCTAssertEqual(try self.snapshot(), before)
+            throw Injected()
+        })
+        XCTAssertThrowsError(try saver.write(Data("new".utf8), to: url)) { error in
+            XCTAssertTrue(error.localizedDescription.hasSuffix("The file on disk was not changed."))
+        }
+        XCTAssertEqual(try snapshot(), before)
+        let staged = try XCTUnwrap(stagedURL)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path), "the staged copy is removed")
+    }
+
+    func testSaveRefusesReadOnlyFile() throws {
+        let url = try put("ro.md", Data("old".utf8))
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+        XCTAssertThrowsError(try WorkspaceFiles.save("new", to: url)) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .saveFailed(reason: "The file is read-only."))
+        }
+        XCTAssertEqual(try bytes("ro.md"), Data("old".utf8))
+    }
+
+    func testSaveInLockedFolderFailsAndKeepsOldBytes() throws {
+        let url = try put("locked/t.md", Data("old".utf8))
+        let before = try snapshot()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.appendingPathComponent("locked").path)
+        XCTAssertThrowsError(try WorkspaceFiles.save("new", to: url)) { error in
+            XCTAssertTrue(error.localizedDescription.hasSuffix("The file on disk was not changed."), error.localizedDescription)
+        }
+        XCTAssertEqual(try snapshot(), before)
+    }
+
+    func testSaveRefusesFolder() throws {
+        try write("folder.md/inner.md")
+        XCTAssertThrowsError(try WorkspaceFiles.save("x", to: dir.appendingPathComponent("folder.md"))) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .notAFile)
+        }
+    }
+
+    func testSaveRecreatesFileRemovedOutsideTheApp() throws {
+        let url = try put("gone.md", Data("old".utf8))
+        try FileManager.default.removeItem(at: url)
+        try WorkspaceFiles.save("kept edits", to: url)
+        XCTAssertEqual(try bytes("gone.md"), Data("kept edits".utf8))
+        XCTAssertEqual(try allNames(), ["gone.md"])
+    }
+
     private func snapshot() throws -> [String: Data] {
         var out: [String: Data] = [:]
         let e = try XCTUnwrap(FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil))
