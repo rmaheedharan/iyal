@@ -12,7 +12,10 @@ Names are neutral: `Config/opts` and `/tmp/out` stand for any path.
 # covers: ENG-BOOT-004
 # covers: ENG-BOOT-007
 """
+import random
+import sys
 import time
+import unicodedata
 import unittest
 
 from test_neg_xcode import PBX, pbx
@@ -24,6 +27,21 @@ from test_neg_xcode_round6 import both_codes, cfg_codes, pbx_codes, text_of
 xc = _import("xcode_checks")
 HOSTILE_NAMES = ('"@Config/opts"', '"-load-plugin-executable"', '"../../../tmp/out"', '"IYAL\\"x"', '"@rpath/opts"',
                  '"-Xfrontend"', '"a\\\\b"', '"x..y"', '"a/b"', '"it\'s"', '"a`b"', '"$(X)"', '"a -x"')
+
+
+# GATE-SPEED-002: run-time limits use the CPU time of this test process (time.process_time), because the gate runs
+# test files in parallel and the wall clock also counts time spent waiting for a CPU.
+CPU_LIMIT_S = 15  # ceiling for one scan of a value at the full size limit (CPU seconds)
+SCALE_LIMIT = 24  # 8 times the bytes: linear is about 8 times the time, quadratic about 64 times
+SMALL_FLOOR_S = 0.02  # a reading at 1/8 size below this is treated as this (timer resolution)
+
+
+def scan_cpu_seconds(body):
+    """CPU seconds of one scan of an xcconfig with the line `FOO_BAR = <body>`."""
+    text = ("FOO_BAR = " + body + "\n").encode()
+    t0 = time.process_time()
+    xc.scan({"Config/App.xcconfig": text}, {}, all_paths=["Config/App.xcconfig"])
+    return time.process_time() - t0
 
 
 def renamed(text, new, field="name", old="App"):
@@ -249,30 +267,64 @@ class TestReferenceSyntax(unittest.TestCase):
     def test_deep_nesting_near_the_size_limit_finishes_in_a_few_seconds(self):
         limit = xc.MAX_INPUT_BYTES
         n = (limit - 200) // 2
-        t0 = time.monotonic()
+        t0 = time.process_time()
         stripped = xc.parse_refs("$(A" * 1000 + ")" * 1000)
         self.assertTrue(stripped[3])
         text = "FOO_BAR = " + "$(A" * ((limit - 100) // 4) + ")" * ((limit - 100) // 4) + "\n"
         self.assertLessEqual(len(text), limit)
         found = xc.scan({"Config/App.xcconfig": text.encode()}, {}, all_paths=["Config/App.xcconfig"])
-        took = time.monotonic() - t0
+        took = time.process_time() - t0
         self.assertIn("S-XC-000", {x.code for x in found})
-        self.assertLess(took, 15, f"took {took:.1f} s for {len(text)} bytes (n={n})")
+        self.assertLess(took, CPU_LIMIT_S, f"took {took:.1f} CPU s for {len(text)} bytes (n={n})")
 
     def test_a_long_value_of_closers_and_of_plain_text_is_fast(self):
+        """GATE-SPEED-002. Each value is scanned at 1/8 of the size limit and at the full limit. Two checks:
+        (1) growth: a linear scan takes about 8 times as long for 8 times the bytes, a quadratic one about 64 times;
+        more than SCALE_LIMIT times fails, so a quadratic slowdown is caught on a fast or a slow machine alike;
+        (2) a ceiling of CPU_LIMIT_S for the full size, as before. Both use the CPU time of this test process, not
+        the wall clock: the gate runs test files in parallel (SHIP-03), and time spent waiting for a CPU is not
+        slowness of the scan (a 17.9 s wall-clock reading on a busy macOS runner failed this test before)."""
         limit = xc.MAX_INPUT_BYTES
-        for body in (")" * (limit - 100), "$(A)" * 200 + "x" * (limit - 2000), "$" * (limit - 100)):
-            text = "FOO_BAR = " + body + "\n"
-            t0 = time.monotonic()
-            xc.scan({"Config/App.xcconfig": text.encode()}, {}, all_paths=["Config/App.xcconfig"])
-            self.assertLess(time.monotonic() - t0, 15)
+        makers = ((")", lambda n: ")" * (n - 100)), ("refs then x", lambda n: "$(A)" * 200 + "x" * (n - 2000)),
+                  ("$", lambda n: "$" * (n - 100)))
+        for name, make in makers:
+            with self.subTest(body=name):
+                small = min(scan_cpu_seconds(make(limit // 8)) for _ in range(2))
+                big = scan_cpu_seconds(make(limit))
+                self.assertLess(big, CPU_LIMIT_S, f"{name}: {big:.2f} CPU s at {limit} bytes")
+                self.assertLess(big, SCALE_LIMIT * max(small, SMALL_FLOOR_S),
+                                f"{name}: {small:.3f} CPU s at 1/8 size, {big:.3f} CPU s at full size")
+
+    def test_the_faster_text_helpers_give_the_same_answers_as_before(self):
+        """GATE-SPEED-002 changed two helpers for speed only. Their answers are compared with the old formulas:
+        has_odd_char on every code point (alone and inside plain text), and the text parse_refs returns on many
+        mixes of `$`, brackets, closers, names and other characters."""
+        def old_odd(t):
+            return any(c not in "\t\n\r" and unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in t)
+
+        for cp in range(sys.maxunicode + 1):
+            ch = chr(cp)
+            if xc.has_odd_char(ch) != old_odd(ch) or xc.has_odd_char("ab" + ch + "c") != old_odd(ch):
+                self.fail(f"has_odd_char differs at U+{cp:04X}")
+        self.assertFalse(xc.has_odd_char(""))
+
+        def old_text(t):
+            return xc._BARE_VAR.sub("", t).replace("$", "")
+
+        rnd = random.Random(20261215)
+        pieces = ("$", "$", "(", ")", "{", "}", "A", "z", "9", "_", ":", " ", "-", "\u00e9", "\t")
+        for _ in range(30000):
+            t = "".join(rnd.choice(pieces) for _ in range(rnd.randint(0, 16)))
+            self.assertEqual(xc._DOLLARS_AND_NAME.sub("", t), old_text(t), repr(t))
+        for t in ("$$(A)b", "a$$b", "$", "$$$", "$(A)$B$", "x$1y", "$\u00e9", "$ $_a"):
+            self.assertEqual(xc._DOLLARS_AND_NAME.sub("", t), old_text(t), repr(t))
 
     def test_deep_nesting_in_a_project_file_is_fast(self):
         val = "$(A" * 60000 + ")" * 60000
-        t0 = time.monotonic()
+        t0 = time.process_time()
         c, _ = pbx_codes(app(("FOO_BAR", f'"{val}"')))
         self.assertIn("S-XC-000", c)
-        self.assertLess(time.monotonic() - t0, 15)
+        self.assertLess(time.process_time() - t0, CPU_LIMIT_S)
 
 
 # ---------------------------------------------------------------------------------------------------------

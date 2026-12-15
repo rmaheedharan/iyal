@@ -1136,6 +1136,7 @@ cases = [
   "TestReferenceSyntax.test_nesting_deeper_than_eight_and_more_than_256_references_are_S_XC_000",
   "TestReferenceSyntax.test_parse_refs_directly",
   "TestReferenceSyntax.test_plain_references_are_still_fine",
+  "TestReferenceSyntax.test_the_faster_text_helpers_give_the_same_answers_as_before",
   "TestTargetNames.test_a_control_character_in_a_name_is_S_XC_000",
   "TestTargetNames.test_a_hostile_name_is_S_XC_000_even_when_it_did_not_change",
   "TestTargetNames.test_a_hostile_target_name_is_S_XC_000_and_a_change_finding",
