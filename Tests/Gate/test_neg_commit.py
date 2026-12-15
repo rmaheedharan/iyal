@@ -225,6 +225,72 @@ def sleep_source(seconds):
     return f"import time, unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n        time.sleep({seconds})\n"
 
 
+def barrier_source(me, other):
+    """Writes its own marker in TMPDIR, then waits up to 20 s for the other test's marker."""
+    return ("import os, tempfile, time, unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n"
+            f"        d = tempfile.gettempdir()\n        open(os.path.join(d, 'ship03-{me}'), 'w').close()\n"
+            "        end = time.monotonic() + 20\n"
+            f"        while not os.path.exists(os.path.join(d, 'ship03-{other}')) and time.monotonic() < end:\n"
+            "            time.sleep(0.05)\n"
+            f"        self.assertTrue(os.path.exists(os.path.join(d, 'ship03-{other}')))\n")
+
+
+FAIL_SOURCE = "import time, unittest\n\n\nclass T(unittest.TestCase):\n    def test_present(self):\n" \
+              "        time.sleep(0.5)\n        self.fail('x')\n"
+
+
+class TestParallelPythonFiles(GateCase):  # SHIP-03: test files run in parallel; every verdict stays the same
+    def _sb(self, files):
+        """files: list of (test_id, file name, source, entry extra)."""
+        entries = "".join(test_entry(tid, f"Tests/Sample/{name}", ["AC-DOC-001"], extra=extra)
+                          for tid, name, _, extra in files)
+        sb = self.sandbox(tests_toml=default_tests_toml(entries))
+        for _, name, src, _ in files:
+            sb.write(f"Tests/Sample/{name}", src + f"\n{MARK}AC-DOC-001\n")
+        return sb
+
+    def test_two_files_run_at_the_same_time(self):
+        sb = self._sb([("T-P-1", "test_bar_a.py", barrier_source("a", "b"), ""),
+                       ("T-P-2", "test_bar_b.py", barrier_source("b", "a"), "")])
+        p = sb.run(["unit"], env={"IYAL_GATE_JOBS": "2"})
+        self.assertAllow(p)
+        self.assertIn("gate-test-workers: 2", p.stderr)
+
+    def _fail_pass(self, jobs):
+        sb = self._sb([("T-P-1", "test_fail.py", FAIL_SOURCE, ""), ("T-P-2", "test_ok.py", PY_TEST_OK, "")])
+        return sb.run(["unit"], env={"IYAL_GATE_JOBS": jobs})
+
+    def test_failure_blocks_and_results_keep_catalogue_order(self):
+        p = self._fail_pass("4")
+        self.assertBlock(p, 12, "T-FAIL")
+        self.assertEqual([f["ref"] for f in p.report["findings"] if f["code"] == "T-FAIL"], ["T-P-1"])
+        units = [(r["id"], r["status"]) for r in p.report["results"] if r["kind"] == "unit"]
+        self.assertEqual(units, [("T-DOC-1", "PASS"), ("T-DOC-2", "PASS"), ("T-GATE-1", "PASS"),
+                                 ("T-P-1", "FAIL"), ("T-P-2", "PASS")])
+
+    def test_one_worker_gives_the_same_verdict(self):
+        one, four = self._fail_pass("1"), self._fail_pass("4")
+        self.assertIn("gate-test-workers: 1", one.stderr)
+        self.assertEqual(one.returncode, four.returncode)
+        self.assertEqual(one.report["decision"], four.report["decision"])
+        self.assertEqual([(r["id"], r["status"]) for r in one.report["results"]],
+                         [(r["id"], r["status"]) for r in four.report["results"]])
+        self.assertEqual(sorted((f["code"], f["ref"]) for f in one.report["findings"]),
+                         sorted((f["code"], f["ref"]) for f in four.report["findings"]))
+
+    def test_timeout_still_applies_per_file(self):
+        sb = self._sb([("T-P-1", "test_slow.py", sleep_source(6), "timeout_s = 1\n"),
+                       ("T-P-2", "test_ok.py", PY_TEST_OK, "")])
+        self.assertBlock(sb.run(["unit"], env={"IYAL_GATE_JOBS": "2"}), 12, "V-TST-008")
+
+    def test_invalid_jobs_value_is_ignored(self):
+        sb = self._sb([("T-P-1", "test_ok.py", PY_TEST_OK, "")])
+        for bad in ("0", "abc", "-3", "65"):
+            p = sb.run(["unit"], env={"IYAL_GATE_JOBS": bad})
+            self.assertAllow(p)
+            self.assertRegex(p.stderr, r"gate-test-workers: [1-9][0-9]*")
+
+
 class TestG6Runner(GateCase):
     def _with(self, name, source, entry_extra="", test_name="test_present"):
         path = f"Tests/Sample/{name}"

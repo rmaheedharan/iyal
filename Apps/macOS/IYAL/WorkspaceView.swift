@@ -1,4 +1,4 @@
-// Workspace shell: sidebar of Markdown files, plain-text editor detail. AC-WORK-002, AC-WORK-003.
+// Workspace shell: sidebar folder tree (SidebarView), plain-text editor detail. AC-WORK-002, AC-WORK-003.
 import AppKit
 import SwiftUI
 
@@ -24,25 +24,16 @@ struct WorkspaceView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
-                ForEach(model.files) { file in
-                    Text(file.relativePath).tag(file)
-                }
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 240)
-            .overlay {
-                if model.root == nil {
-                    ContentUnavailableView("No Folder Open", systemImage: "folder",
-                                           description: Text("Choose File > Open Folder\u{2026} (\u{2318}O)."))
-                } else if model.files.isEmpty {
-                    ContentUnavailableView("No Markdown Files", systemImage: "doc.text")
-                }
-            }
+            SidebarView(model: model)
         } detail: {
-            if model.selection != nil {
+            if model.selection != nil && model.selectionIsMarkdown {
                 TextEditor(text: $model.text)
                     .font(.system(.body, design: .monospaced))
                     .accessibilityLabel("Document text")
+            } else if let file = model.selection {
+                // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
+                ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",
+                                       description: Text("IYAL can\u{2019}t show this kind of file yet."))
             } else {
                 Text("Select a file").foregroundStyle(.secondary)
             }
