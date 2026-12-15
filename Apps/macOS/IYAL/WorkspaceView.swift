@@ -48,11 +48,12 @@ func unsavedChoice(for response: NSApplication.ModalResponse) -> UnsavedChoice {
 /// Root of one window: owns the window's model and publishes it to the menu commands.
 struct WorkspaceWindow: View {
     let registry: WindowRegistry
-    @State private var model = WorkspaceModel()
+    @State private var model = WorkspaceModel(recentStore: .shared)
 
     var body: some View {
         WorkspaceView(model: model, registry: registry)
             .focusedSceneValue(\.workspaceModel, model)
+            .task { model.restoreAtLaunch() }  // SHIP-07: first window reopens the last folder.
     }
 }
 
@@ -187,6 +188,8 @@ struct WorkspaceView: View {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
                 ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",
                                        description: Text("IYAL can\u{2019}t show this kind of file yet."))
+            } else if let missing = model.missingFolder {
+                MissingFolderView(model: model, missing: missing)  // UXC-SHELL-01-P17..P19
             } else {
                 Text("Select a file").foregroundStyle(.secondary)
             }

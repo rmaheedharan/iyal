@@ -31,6 +31,7 @@ struct WorkspaceCommands: Commands {
             Button("Open Folder\u{2026}") { if let model { presentOpenFolderPanel(for: model) } }
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)
+            OpenRecentMenu(model: model)
         }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.
@@ -38,6 +39,29 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(model?.isEdited != true)
         }
+    }
+}
+
+/// File > Open Recent (UXC-SHELL-01-P06, FR-WS-006-AC-001): up to 10 folders, most recent first, Clear Menu last.
+struct OpenRecentMenu: View {
+    let model: WorkspaceModel?
+
+    var body: some View {
+        Menu("Open Recent") {
+            let recents = model?.recentFolders ?? []
+            if recents.isEmpty {
+                Button("No Recent Workspaces") {}.disabled(true)
+            } else {
+                ForEach(recents) { entry in
+                    Button(entry.name) { model?.openRecent(entry) }
+                        .help(entry.path)
+                        .accessibilityLabel("\(entry.name), \(entry.path)")
+                }
+                Divider()
+                Button("Clear Menu") { model?.clearRecentFolders() }
+            }
+        }
+        .disabled(model == nil)
     }
 }
 
