@@ -233,3 +233,27 @@ approved_by = "human product owner"
 date = "2026-12-14"
 summary = "On the single-document Save / Don't Save / Cancel sheet (switch file, close window, open another folder, quit), Return presses Save, Esc presses Cancel, Command-D presses Don't Save, as in standard Mac apps. N1-SAVE (Cancel is the default) stays for the sheet that saves many files at once. Contract: ux/contracts/UXC-EDIT-01-UNSAVED-EDITS.md (PR #13)."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "RELEASE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "Tag vMAJOR.MINOR.PATCH (first v0.1.0) and GitHub Release with the ad-hoc signed, unnotarized Mac app when a PR labelled release:minor or release:patch merges to main (manual button as backup); S-WF-008-REL allows contents: write only in the guarded, checkout-free publish job of release.yml."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "RELEASE-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "Daily integration branch release/YYYY-MM-DD from main; task PRs target it and auto-merge when required checks are green and required reviews approve; once a day one PR release/<date> -> main, merged only by the owner; one release per day on that merge, bump = highest release label of the day (minor over patch)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "RELEASE-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-14"
+summary = "release/** ruleset: 0 required approvals; required checks quality-gate, macos-build-and-test, gate-parity and review-gate. review-gate passes only when label review:approved was added after the last push and label review:changes is absent; Arul adds review:approved after the required reviewer verdicts."
+source = "project/DECISION_LOG.md"
