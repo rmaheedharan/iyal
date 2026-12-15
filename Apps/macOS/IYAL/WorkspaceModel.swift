@@ -112,7 +112,7 @@ final class WorkspaceModel {
             return
         }
         do {
-            let loaded = try WorkspaceFiles.read(file.url)
+            let loaded = try WorkspaceFiles.read(file)
             selection = file
             sidebarSelection = file.relativePath
             text = loaded
@@ -125,7 +125,7 @@ final class WorkspaceModel {
     func save() {
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
         do {
-            try WorkspaceFiles.save(text, to: file.url)
+            try WorkspaceFiles.save(text, to: file)
             savedText = text
         } catch {
             errorMessage = "Could not save \(file.relativePath): \(error.localizedDescription)"

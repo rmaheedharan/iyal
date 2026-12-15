@@ -10,6 +10,13 @@ struct WorkspaceFile: Hashable, Sendable, Identifiable {
     let relativePath: String
     let url: URL
     var id: URL { url }
+
+    /// The workspace root this file was listed under: `url` without the `relativePath` components.
+    var root: URL {
+        var u = url
+        for _ in relativePath.split(separator: "/") { u.deleteLastPathComponent() }
+        return u
+    }
 }
 
 /// One row of the sidebar tree (UXC-SHELL-01 section 5). Read-only snapshot; never written back to disk.
@@ -113,13 +120,25 @@ enum WorkspaceFiles {
             .sorted { $0.relativePath.localizedStandardCompare($1.relativePath) == .orderedAscending }
     }
 
-    /// Reads a file as exact UTF-8 text (SHIP-06). The bytes are kept as they are: a byte order mark stays as
-    /// U+FEFF at the start and CRLF, CR and LF line endings stay as they are, so saving without an edit writes the
-    /// same bytes back. A file that is not valid UTF-8 is refused, never decoded with replacement characters.
-    static func read(_ url: URL) throws -> String {
+    /// Reads a workspace file as exact UTF-8 text (SHIP-06). See `read(_:inside:)`.
+    static func read(_ file: WorkspaceFile) throws -> String {
+        try read(file.url, inside: file.root)
+    }
+
+    /// Saves a workspace file safely (SHIP-06, ADR-006 save path, PR #6 item 2). See `SafeSave`.
+    static func save(_ text: String, to file: WorkspaceFile) throws {
+        try save(text, to: file.url, inside: file.root)
+    }
+
+    /// Reads exact UTF-8 text. The bytes are kept as they are: a byte order mark stays as U+FEFF at the start and
+    /// CRLF, CR and LF line endings stay as they are, so saving without an edit writes the same bytes back. A file
+    /// that is not valid UTF-8 is refused, never decoded with replacement characters. A symbolic link is read only
+    /// when its final target is inside `root` (`WorkspacePath`).
+    static func read(_ url: URL, inside root: URL) throws -> String {
+        let target = try WorkspacePath.resolve(url, inside: root)
         let data: Data
         do {
-            data = try Data(contentsOf: url)
+            data = try Data(contentsOf: target)
         } catch {
             throw WorkspaceFileError.readFailed(reason: WorkspaceFileError.reason(for: error))
         }
@@ -127,9 +146,46 @@ enum WorkspaceFiles {
         return text
     }
 
-    /// Safe save of exact UTF-8 bytes (SHIP-06, ADR-006 save path, PR #6 item 2). See `SafeSave`.
-    static func save(_ text: String, to url: URL) throws {
-        try SafeSave().write(Data(text.utf8), to: url)
+    static func save(_ text: String, to url: URL, inside root: URL) throws {
+        try SafeSave().write(Data(text.utf8), to: url, inside: root)
+    }
+}
+
+/// Keeps reads and saves inside the open folder (SHIP-06, Yazhini PR 22 Y1). A symbolic link is followed only when
+/// its final target, after every link in the chain and every `..`, is inside the workspace root. A link that points
+/// outside, or to nothing, is refused. Outside links stay refused until the owner chooses otherwise.
+enum WorkspacePath {
+    /// The real path of `url`, checked to be inside `root`. A file that does not exist (removed outside the app)
+    /// resolves to its real parent folder plus its name; a link whose target does not exist is refused.
+    static func resolve(_ url: URL, inside root: URL) throws -> URL {
+        guard let rootPath = realPath(root.path) else {
+            throw WorkspaceFileError.readFailed(reason: "The open folder no longer exists.")
+        }
+        let resolved: String
+        if let real = realPath(url.path) {
+            resolved = real
+        } else if isSymbolicLink(url.path) {
+            throw WorkspaceFileError.danglingLink
+        } else if let parent = realPath(url.deletingLastPathComponent().path) {
+            resolved = (parent as NSString).appendingPathComponent(url.lastPathComponent)
+        } else {
+            throw WorkspaceFileError.readFailed(reason: "The file or its folder no longer exists.")
+        }
+        guard resolved.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/") else {
+            throw WorkspaceFileError.linkOutsideWorkspace
+        }
+        return URL(fileURLWithPath: resolved)
+    }
+
+    static func realPath(_ path: String) -> String? {
+        guard let p = realpath(path, nil) else { return nil }
+        defer { free(p) }
+        return String(cString: p)
+    }
+
+    static func isSymbolicLink(_ path: String) -> Bool {
+        var info = stat()
+        return lstat(path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFLNK
     }
 }
 
@@ -140,6 +196,10 @@ enum WorkspaceFileError: LocalizedError, Equatable {
     case notUTF8
     /// The save target is a folder or another kind of item that is not an ordinary file.
     case notAFile
+    /// A symbolic link whose target is outside the open folder (Yazhini PR 22 Y1).
+    case linkOutsideWorkspace
+    /// A symbolic link whose target does not exist.
+    case danglingLink
     case readFailed(reason: String)
     /// The file on disk is unchanged when this error is thrown.
     case saveFailed(reason: String)
@@ -150,6 +210,10 @@ enum WorkspaceFileError: LocalizedError, Equatable {
             return "The file is not UTF-8 text, so IYAL did not open it. The file was not changed."
         case .notAFile:
             return "The item is not an ordinary file. Nothing was written."
+        case .linkOutsideWorkspace:
+            return "This file is a link to a place outside the open folder, so IYAL does not open or save it. Nothing was changed."
+        case .danglingLink:
+            return "This file is a link to a file that does not exist. Nothing was changed."
         case .readFailed(let reason):
             return reason
         case .saveFailed(let reason):
@@ -190,7 +254,8 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 
 /// Safe save (SHIP-06; ADR-006 save path; AC-WORK-013, AC-DOC-006; PR #6 items 2 and 11).
 ///
-/// 1. Symbolic links are followed, so the link stays a link and its target file gets the new bytes.
+/// 1. A symbolic link is followed only when its target is inside the workspace root (`WorkspacePath`); the link
+///    stays a link and its target file gets the new bytes. Links outside the root and dangling links are refused.
 /// 2. The new bytes are written and flushed to disk (`F_FULLFSYNC`) in the system's item-replacement folder for
 ///    the target's volume. That folder is app-owned and outside the workspace; nothing is written next to the file.
 /// 3. Extended attributes (Finder tags included) and the ACL are copied from the old file, and its permission bits
@@ -198,7 +263,10 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 /// 4. `FileManager.replaceItemAt` swaps the new file into place under `NSFileCoordinator`, which also keeps the
 ///    creation date. If any step fails, the old file is left as it was and the staged copy is removed.
 ///
-/// Known limits (follow-ups): a hard link to the file is split by the swap; an outside change in the moment
+/// 5. The real path is checked again inside the coordinated block; if a link was changed in between, nothing is
+///    written. After the swap the folder is flushed too (best effort).
+///
+/// Known limits (follow-ups): a hard link to the file is split by the swap; an outside change to the file's bytes
 /// between the last read and the swap is not detected yet (SHIP-10); when the workspace is itself a volume root on
 /// an external disk, the system may put its replacement folder (`.TemporaryItems`) at that root (SPK-WS-01).
 struct SafeSave {
@@ -210,8 +278,13 @@ struct SafeSave {
         self.beforeSwap = beforeSwap
     }
 
-    func write(_ data: Data, to url: URL) throws {
-        let target = url.resolvingSymlinksInPath()
+    func write(_ data: Data, to url: URL, inside root: URL) throws {
+        let target: URL
+        do {
+            target = try WorkspacePath.resolve(url, inside: root)
+        } catch WorkspaceFileError.readFailed(let reason) {
+            throw WorkspaceFileError.saveFailed(reason: reason)
+        }
         let values = try? target.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey])
         let exists = values != nil
         if exists && values?.isRegularFile != true { throw WorkspaceFileError.notAFile }
@@ -225,6 +298,10 @@ struct SafeSave {
             writingItemAt: target, options: exists ? .forReplacing : [], error: &coordinationError
         ) { coordinated in
             do {
+                // Yazhini PR 22 Y2: the path must still lead to the same real file inside the root.
+                guard try WorkspacePath.resolve(url, inside: root).path == target.path else {
+                    throw WorkspaceFileError.saveFailed(reason: "The file was moved or changed into a link while saving.")
+                }
                 try replace(coordinated, with: data, exists: exists)
             } catch {
                 failure = error
@@ -260,6 +337,7 @@ struct SafeSave {
             // The file was removed outside the app: put it back. moveItem never overwrites an item that appeared since.
             try fm.moveItem(at: staged, to: target)
         }
+        flushFolder(folder)
     }
 
     /// Writes the bytes to a new file and flushes them to the disk before the swap (crash safety, AC-WORK-013).
@@ -275,11 +353,22 @@ struct SafeSave {
         }
     }
 
+    /// Makes the new directory entry durable (Vignesh PR 22 finding 6). Best effort: the swap already happened.
+    private func flushFolder(_ folder: URL) {
+        let fd = open(folder.path, O_RDONLY)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        if fcntl(fd, F_FULLFSYNC) != 0 { _ = fsync(fd) }
+    }
+
     /// Copies extended attributes and the ACL, then the permission bits, from the old file to the staged one.
+    /// A volume that has no extended attributes or ACLs (some exFAT or network disks) has none to keep, so
+    /// `ENOTSUP` there is not an error (Vignesh PR 22 finding 1).
     private func copyMetadata(from source: URL, to staged: URL) throws {
-        let flags = copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL)
-        if copyfile(source.path, staged.path, nil, flags) != 0 {
-            throw WorkspaceFileError.saveFailed(reason: "IYAL could not copy the file's tags and attributes (error \(errno)).")
+        for part in [COPYFILE_XATTR, COPYFILE_ACL] {
+            if copyfile(source.path, staged.path, nil, copyfile_flags_t(part)) != 0 && errno != ENOTSUP {
+                throw WorkspaceFileError.saveFailed(reason: "IYAL could not copy the file's tags and attributes (error \(errno)).")
+            }
         }
         let attributes = try FileManager.default.attributesOfItem(atPath: source.path)
         if let mode = attributes[.posixPermissions] {
