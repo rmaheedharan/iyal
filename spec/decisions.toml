@@ -257,3 +257,11 @@ approved_by = "human product owner"
 date = "2026-12-14"
 summary = "release/** ruleset: 0 required approvals; required checks quality-gate, macos-build-and-test, gate-parity and review-gate. review-gate passes only when label review:approved was added after the last push and label review:changes is absent; Arul adds review:approved after the required reviewer verdicts."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "SYMLINK-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-15"
+summary = "Symbolic links in a workspace: read and save follow a link only when its final target (whole chain, any ..) is inside the open folder; links that point outside the folder and dangling links are refused with a clear message, and nothing is changed. Closes YZ Q11 for SHIP-06 (PR 22, Yazhini Y1)."
+source = "project/DECISION_LOG.md"
