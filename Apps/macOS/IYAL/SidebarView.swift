@@ -10,6 +10,8 @@ struct SidebarView: View {
     @Bindable var model: WorkspaceModel
 
     var body: some View {
+        // Redraw when a file pick is held or cancelled, so the edited file stays selected (UXC-EDIT-01-L01).
+        let _ = model.sidebarRevision
         List(selection: Binding(get: { model.sidebarSelection }, set: { model.selectRow($0) })) {
             if let root = model.root, !model.isLoading, !model.tree.rootUnreadable, !model.tree.nodes.isEmpty {
                 Section {

@@ -1,5 +1,6 @@
 // covers: AC-DOC-006
 // covers: AC-WORK-002
+// Unsaved edits (SHIP-05): UXC-EDIT-01 E01, E02, S01..S06, L01..L05, F01, F02.
 import XCTest
 @testable import IYAL
 
@@ -17,14 +18,12 @@ final class WorkspaceModelTests: XCTestCase {
         try Data(s.utf8).write(to: u)
     }
 
-    func testOpenFolderRefusedWhileEdited() async throws {
-        let fm = FileManager.default
-        let a = fm.temporaryDirectory.appendingPathComponent("iyal-m-\(UUID().uuidString)")
-        let b = fm.temporaryDirectory.appendingPathComponent("iyal-m-\(UUID().uuidString)")
-        try fm.createDirectory(at: a, withIntermediateDirectories: true)
-        try fm.createDirectory(at: b, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: a); try? fm.removeItem(at: b) }
-        try Data("one".utf8).write(to: a.appendingPathComponent("n.md"))
+    /// UXC-EDIT-01-L03: Open Folder with edits asks; Cancel keeps the folder and text, Save writes and then opens.
+    func testOpenFolderAsksWhileEdited() async throws {
+        let a = try makeDir()
+        let b = try makeDir()
+        defer { try? FileManager.default.removeItem(at: a); try? FileManager.default.removeItem(at: b) }
+        try write(a, "n.md", "one")
 
         let model = WorkspaceModel()
         model.open(folder: a)
@@ -33,15 +32,22 @@ final class WorkspaceModelTests: XCTestCase {
         model.text = "one edited"
         XCTAssertTrue(model.isEdited)
 
-        model.open(folder: b)
+        model.requestOpen(folder: b)
+        XCTAssertEqual(model.pendingAction, .openFolder(b))
+        XCTAssertEqual(model.root, a)
+        XCTAssertNil(model.errorMessage)
+
+        XCTAssertNil(model.resolvePending(.cancel))
+        XCTAssertNil(model.pendingAction)
         XCTAssertEqual(model.root, a)
         XCTAssertEqual(model.text, "one edited")
-        XCTAssertNotNil(model.errorMessage)
+        XCTAssertTrue(model.isEdited)
 
-        model.save()
-        XCTAssertFalse(model.isEdited)
-        model.open(folder: b)
+        model.requestOpen(folder: b)
+        XCTAssertNil(model.resolvePending(.save))
         XCTAssertEqual(model.root, b)
+        XCTAssertFalse(model.isEdited)
+        XCTAssertEqual(try String(contentsOf: a.appendingPathComponent("n.md"), encoding: .utf8), "one edited")
     }
 
     /// AC-WORK-002 (PR #6 item 7): opening an existing folder shows its documents and assets, in a tree,
@@ -110,20 +116,185 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent("pic.png")), Data("not really a png".utf8))
     }
 
-    /// A file switch is refused while edited, and the sidebar keeps the edited file selected.
-    func testSwitchRefusedWhileEditedKeepsSidebarSelection() async throws {
+    // MARK: SHIP-05 unsaved edits (UXC-EDIT-01)
+
+    private func openEdited(_ files: [String: String], select rel: String, edit: String) async throws -> (URL, WorkspaceModel) {
         let dir = try makeDir()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        try write(dir, "a.md", "A")
-        try write(dir, "b.md", "B")
+        for (k, v) in files { try write(dir, k, v) }
         let model = WorkspaceModel()
         model.open(folder: dir)
         await model.loadTask?.value
-        model.selectRow("a.md")
-        model.text = "A edited"
+        model.selectRow(rel)
+        model.text = edit
+        return (dir, model)
+    }
+
+    private func stamp(_ url: URL) throws -> (Data, Date?) {
+        (try Data(contentsOf: url), try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date)
+    }
+
+    /// E01, E02: the title shows "— Edited"; undoing back to the saved text clears it, and so does a save.
+    func testEditedMarkFollowsText() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        XCTAssertTrue(model.isEdited)
+        XCTAssertEqual(model.windowTitle, "a.md \u{2014} Edited")
+        model.text = "A"
+        XCTAssertFalse(model.isEdited)
+        XCTAssertEqual(model.windowTitle, "a.md")
+        model.text = "AC"
+        model.save()
+        XCTAssertFalse(model.isEdited)
+        XCTAssertEqual(model.windowTitle, "a.md")
+    }
+
+    /// S01: exact sheet text; the name is the one the window title shows.
+    func testSheetText() async throws {
+        let (dir, model) = try await openEdited(["sub/b.md": "B"], select: "sub/b.md", edit: "B!")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        XCTAssertEqual(model.unsavedSheetTitle, "Do you want to save the changes you made to \u{201C}sub/b.md\u{201D}?")
+        XCTAssertEqual(WorkspaceModel.unsavedSheetMessage, "Your changes will be lost if you don\u{2019}t save them.")
+    }
+
+    /// L01, S04: picking another file asks; the sidebar keeps the edited file; Cancel changes nothing.
+    func testSwitchAsksAndCancelKeepsEverything() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A", "b.md": "B"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let before = try stamp(dir.appendingPathComponent("a.md"))
         model.selectRow("b.md")
+        XCTAssertEqual(model.pendingAction, .selectFile(WorkspaceFile(relativePath: "b.md", url: dir.appendingPathComponent("b.md"))))
         XCTAssertEqual(model.sidebarSelection, "a.md")
         XCTAssertEqual(model.selection?.relativePath, "a.md")
-        XCTAssertNotNil(model.errorMessage)
+        XCTAssertNil(model.errorMessage)
+
+        XCTAssertNil(model.resolvePending(.cancel))
+        XCTAssertNil(model.pendingAction)
+        XCTAssertEqual(model.sidebarSelection, "a.md")
+        XCTAssertEqual(model.selection?.relativePath, "a.md")
+        XCTAssertEqual(model.text, "A edited")
+        XCTAssertTrue(model.isEdited)
+        let after = try stamp(dir.appendingPathComponent("a.md"))
+        XCTAssertEqual(after.0, before.0)
+        XCTAssertEqual(after.1, before.1)
+    }
+
+    /// L01: picking the file that is already open does nothing.
+    func testPickingOpenFileDoesNotAsk() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.selectRow("a.md")
+        XCTAssertNil(model.pendingAction)
+        XCTAssertEqual(model.text, "A edited")
+    }
+
+    /// S02: Save writes the file, then the new file opens and is selected.
+    func testSwitchSaveWritesThenOpens() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A", "b.md": "B"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.selectRow("b.md")
+        XCTAssertNil(model.resolvePending(.save))
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "A edited")
+        XCTAssertEqual(model.selection?.relativePath, "b.md")
+        XCTAssertEqual(model.sidebarSelection, "b.md")
+        XCTAssertEqual(model.text, "B")
+        XCTAssertFalse(model.isEdited)
+    }
+
+    /// S03: Don't Save drops the edits, leaves the file's bytes and date alone, and opens the new file.
+    func testSwitchDontSaveLeavesDiskUntouched() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A", "b.md": "B"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let before = try stamp(dir.appendingPathComponent("a.md"))
+        model.selectRow("b.md")
+        XCTAssertNil(model.resolvePending(.dontSave))
+        let after = try stamp(dir.appendingPathComponent("a.md"))
+        XCTAssertEqual(after.0, before.0)
+        XCTAssertEqual(after.1, before.1)
+        XCTAssertEqual(model.selection?.relativePath, "b.md")
+        XCTAssertEqual(model.text, "B")
+        XCTAssertFalse(model.isEdited)
+    }
+
+    /// S06: while one action waits for an answer, another losing action is ignored.
+    func testSecondLosingActionIgnoredWhileAsking() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A", "b.md": "B", "c.md": "C"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.selectRow("b.md")
+        let waiting = model.pendingAction
+        model.selectRow("c.md")
+        XCTAssertFalse(model.requestClose())
+        model.requestOpen(folder: dir.deletingLastPathComponent())
+        XCTAssertEqual(model.pendingAction, waiting)
+        XCTAssertEqual(model.sidebarSelection, "a.md")
+    }
+
+    /// L02: closing asks only when edited; Save or Don't Save tells the window to close.
+    func testCloseAsksOnlyWhenEdited() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        XCTAssertFalse(model.requestClose())
+        XCTAssertEqual(model.pendingAction, .closeWindow)
+        XCTAssertNil(model.resolvePending(.cancel))
+        XCTAssertTrue(model.isEdited)
+
+        XCTAssertFalse(model.requestClose())
+        XCTAssertEqual(model.resolvePending(.dontSave), .closeWindow)
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "A")
+        XCTAssertFalse(model.isEdited)
+        XCTAssertTrue(model.requestClose())
+        XCTAssertNil(model.pendingAction)
+    }
+
+    /// S02, F01, F02: a failed save keeps the edits and the mark, cancels the action and shows the save error.
+    func testFailedSaveKeepsEditsAndCancelsAction() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A", "b.md": "B"], select: "a.md", edit: "A edited")
+        let fm = FileManager.default
+        let file = dir.appendingPathComponent("a.md")
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+            try? fm.removeItem(at: dir)
+        }
+        model.selectRow("b.md")
+        XCTAssertNil(model.resolvePending(.save))
+        XCTAssertNil(model.pendingAction)
+        XCTAssertEqual(model.selection?.relativePath, "a.md")
+        XCTAssertEqual(model.sidebarSelection, "a.md")
+        XCTAssertEqual(model.text, "A edited")
+        XCTAssertTrue(model.isEdited)
+        XCTAssertEqual(model.errorTitle, "The document \u{201C}a.md\u{201D} could not be saved.")
+        XCTAssertTrue(model.errorMessage?.hasSuffix("Your changes are still in the window.") ?? false)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "A")
+
+        model.errorMessage = nil
+        XCTAssertFalse(model.requestClose())
+        XCTAssertNil(model.resolvePending(.save), "a failed save must not close the window")
+    }
+
+    /// L04: quit answers.
+    func testQuitDecision() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        XCTAssertFalse(model.quitDecision(.cancel))
+        XCTAssertTrue(model.isEdited)
+        XCTAssertTrue(model.quitDecision(.dontSave))
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "A")
+        XCTAssertTrue(model.quitDecision(.save))
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "A edited")
+    }
+
+    /// L05: each window has its own model; edits in one do not mark or block the other.
+    func testWindowsAreIndependent() async throws {
+        let (dir, edited) = try await openEdited(["a.md": "A"], select: "a.md", edit: "A edited")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let other = WorkspaceModel()
+        other.open(folder: dir)
+        await other.loadTask?.value
+        other.selectRow("a.md")
+        XCTAssertTrue(edited.isEdited)
+        XCTAssertFalse(other.isEdited)
+        XCTAssertTrue(other.requestClose())
     }
 }
