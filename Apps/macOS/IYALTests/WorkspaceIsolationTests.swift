@@ -429,6 +429,15 @@ final class WorkspaceIsolationTests: XCTestCase {
         return model
     }
 
+    /// The quarantine mark as text, for failure messages only (it holds flags, a time and an agent name).
+    private func quarantine(_ url: URL) -> String {
+        let n = getxattr(url.path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW)
+        guard n > 0 else { return "none" }
+        var value = [UInt8](repeating: 0, count: n)
+        let r = value.withUnsafeMutableBytes { getxattr(url.path, "com.apple.quarantine", $0.baseAddress, n, 0, XATTR_NOFOLLOW) }
+        return r > 0 ? String(decoding: value.prefix(r), as: UTF8.self) : "none"
+    }
+
     private func file(_ model: WorkspaceModel, _ rel: String) throws -> WorkspaceFile {
         try XCTUnwrap(model.files.first { $0.relativePath == rel }, "no \(rel) in \(model.files.map(\.relativePath))")
     }
@@ -493,6 +502,7 @@ final class WorkspaceIsolationTests: XCTestCase {
         let rel = "notes/2.md"
         let newText = "two, edited\n"
         try takeBefore()
+        let qBefore = quarantine(fx.app.appendingPathComponent(rel))
 
         let model = try await openApp()
         model.select(try file(model, rel))
@@ -501,13 +511,16 @@ final class WorkspaceIsolationTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
 
-        // Without app: the same new bytes, written next to the folder and renamed into place.
-        let tmp = fx.scratch.appendingPathComponent("2.md")
-        try Data(newText.utf8).write(to: tmp)
-        XCTAssertEqual(rename(tmp.path, fx.withoutApp.appendingPathComponent(rel).path), 0)
+        // Without app: the same new bytes through the plain system call for a safe replace (Foundation's atomic
+        // write), with no IYAL code. CI run 49676807226 showed that a write elsewhere plus rename() gets a
+        // different quarantine mark than an atomic replace, so the without-app run uses the same OS call.
+        try Data(newText.utf8).write(to: fx.withoutApp.appendingPathComponent(rel), options: .atomic)
 
         XCTAssertEqual(try Data(contentsOf: fx.app.appendingPathComponent(rel)), Data(newText.utf8))
-        XCTAssertEqual(try violations(intended: [rel]), [])
+        let qApp = quarantine(fx.app.appendingPathComponent(rel))
+        let qWithout = quarantine(fx.withoutApp.appendingPathComponent(rel))
+        XCTAssertEqual(try violations(intended: [rel]), [],
+                       "quarantine before \(qBefore), with app \(qApp), without app \(qWithout)")
         XCTAssertEqual(try fx.status(fx.app), [" M \(rel)"])
     }
 
