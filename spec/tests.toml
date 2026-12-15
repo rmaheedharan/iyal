@@ -1404,3 +1404,20 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "APP-ISO-001"
+name = "WorkspaceIsolationTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceIsolationTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-008", "AC-WORK-009", "AC-WORK-013", "AC-WORK-014"]
+cases = ["WorkspaceIsolationTests.testOpenBrowseAndReadWriteNothing", "WorkspaceIsolationTests.testEditThenDontSaveWritesNothing", "WorkspaceIsolationTests.testSaveChangesOnlyTheSavedDocument", "WorkspaceIsolationTests.testFailedSaveLeavesNoResidue", "WorkspaceIsolationTests.testCheckCatchesInjectedWrites", "WorkspaceIsolationTests.testGitStatusListsIgnoredFiles", "WorkspaceIsolationTests.testAllowListNeedsTheSameChangeWithoutTheApp"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
