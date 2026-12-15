@@ -277,6 +277,10 @@ MAX_REFS = 256  # a value with more references than this is S-XC-000
 MAX_SHAPE_LEN = 1024  # no allow-listed value is longer than this
 NORMAL_OPS = ("PRODUCT_NAME:c99extidentifier", "PRODUCT_NAME:rfc1034identifier")  # the only normal operator forms
 _BARE_VAR = re.compile(r"\$(?![({])([A-Za-z0-9_]*)")  # $NAME, $$ or a lone $
+# parse_refs: one match per run of `$` (with the name after it). Same text out as `_BARE_VAR.sub("", t).replace("$",
+# "")`: every `$` goes, and a name goes only right after a `$` (a `$` before `(` or `{` has no name after it). A long
+# run of `$` is then one match, not one per character (GATE-SPEED-002).
+_DOLLARS_AND_NAME = re.compile(r"\$+[A-Za-z0-9_]*")
 _QUOTE_CHARS = re.compile(r"[\"'`\\]")
 _QUOTE_NO_APOS = re.compile(r"[\"`\\]")  # Info.plist text names: an apostrophe is plain text
 # Keys whose values the state checks read (hardened runtime, sandbox, runtime exceptions) are checked too.
@@ -286,13 +290,16 @@ STATE_KEYS = ("ENABLE_HARDENED_RUNTIME", "ENABLE_APP_SANDBOX")
 # Round 8: NUL and the other C0 control characters (all but TAB, LF and CR) and DEL are rejected in the same way.
 _LINE_ODD = re.compile("\r(?!\n)|[\v\f\x85\u2028\u2029\x00-\x08\x0e-\x1f\x7f]")
 _VALUE_CTRL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")  # in a decoded value (an escape can write one)
+_NOT_PLAIN_ASCII = re.compile(r"[^\t\n\r\x20-\x7e]")  # has_odd_char looks up only these characters
 
 
 def has_odd_char(t: str) -> bool:
     """Round 9: True when a decoded value holds a control character (category Cc: C0, DEL, C1), a line separator
     (Zl) or a paragraph separator (Zp). TAB, LF and CR stay allowed here, as before (a TAB is plain white space in
-    an xcconfig value and `\\n` is how a project file writes a line end)."""
-    return any(c not in "\t\n\r" and unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in t)
+    an xcconfig value and `\\n` is how a project file writes a line end). Only characters outside TAB, LF, CR and
+    printable ASCII are looked up (none of those is Cc, Zl or Zp), so a long plain value is one regex pass, not a
+    Python loop over every character (GATE-SPEED-002)."""
+    return any(unicodedata.category(m.group()) in ("Cc", "Zl", "Zp") for m in _NOT_PLAIN_ASCII.finditer(t))
 TARGET_ISAS = ("PBXNativeTarget", "PBXAggregateTarget", "PBXLegacyTarget")
 PKG_ISAS = ("XCRemoteSwiftPackageReference", "XCLocalSwiftPackageReference", "XCSwiftPackageProductDependency")
 MAX_DEPTH = 200
@@ -456,7 +463,7 @@ def parse_refs(t: str) -> tuple[str, list[str], list[str], list[str]]:
             ops.append(body)
         if not _REF_BODY.fullmatch(body):
             problems.append(f"holds a variable reference with text that is not a plain name or NAME:op: {body[:40]!r}")
-    return _BARE_VAR.sub("", "".join(out)).replace("$", ""), ops, bodies, problems
+    return _DOLLARS_AND_NAME.sub("", "".join(out)), ops, bodies, problems
 
 
 def strip_refs(t: str) -> tuple[str, list[str], bool]:
