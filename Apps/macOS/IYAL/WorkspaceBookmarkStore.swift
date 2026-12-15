@@ -4,6 +4,10 @@
 // The record lives in Application Support/<bundle id>/RecentFolders.json. Nothing is ever written inside a folder.
 import Foundation
 import Observation
+import os
+
+/// Log for the recents record. Paths are private: they show only in a debug log on this Mac.
+let recentsLog = Logger(subsystem: "io.github.rmaheedharan.iyal", category: "recents")
 
 /// One remembered folder: its last known path and a bookmark that gives access again after relaunch.
 struct RecentFolder: Codable, Equatable, Sendable, Identifiable {
@@ -29,23 +33,26 @@ enum FolderLocation: Equatable, Sendable {
 /// Makes and reads bookmarks. Production uses security-scoped bookmarks; tests use plain ones.
 struct BookmarkCoder: Sendable {
     var make: @Sendable (URL) throws -> Data
-    var resolve: @Sendable (Data) throws -> URL
+    /// The URL and whether the system marked the bookmark stale (then it must be made again; see `locate`).
+    var resolve: @Sendable (Data) throws -> (url: URL, isStale: Bool)
 
     static let securityScoped = BookmarkCoder(
         make: { try $0.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) },
         resolve: { data in
             var stale = false
             // No UI and no mounting at launch: a missing disk is reported (P18), never mounted silently.
-            return try URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI, .withoutMounting],
-                           relativeTo: nil, bookmarkDataIsStale: &stale)
+            let url = try URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                              relativeTo: nil, bookmarkDataIsStale: &stale)
+            return (url, stale)
         })
 
     static let plain = BookmarkCoder(
         make: { try $0.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) },
         resolve: { data in
             var stale = false
-            return try URL(resolvingBookmarkData: data, options: [.withoutUI, .withoutMounting],
-                           relativeTo: nil, bookmarkDataIsStale: &stale)
+            let url = try URL(resolvingBookmarkData: data, options: [.withoutUI, .withoutMounting],
+                              relativeTo: nil, bookmarkDataIsStale: &stale)
+            return (url, stale)
         })
 }
 
@@ -95,15 +102,11 @@ final class WorkspaceBookmarkStore {
 
     /// Puts the folder first, keeps at most `limit`, and saves. The caller must already have access to the folder.
     func remember(_ folder: URL) throws {
-        let entry = RecentFolder(path: folder.standardizedFileURL.path, bookmark: try coder.make(folder))
-        recents.removeAll { $0.path == entry.path }
+        let path = folder.resolvingSymlinksInPath().standardizedFileURL.path
+        let entry = RecentFolder(path: path, bookmark: try coder.make(folder))
+        recents.removeAll { $0.path == path || Self.sameFolder($0.path, path) }
         recents.insert(entry, at: 0)
         if recents.count > Self.limit { recents.removeLast(recents.count - Self.limit) }
-        try persist()
-    }
-
-    func remove(_ entry: RecentFolder) throws {
-        recents.removeAll { $0.path == entry.path }
         try persist()
     }
 
@@ -115,20 +118,53 @@ final class WorkspaceBookmarkStore {
 
     /// Checks a remembered folder before it is shown (R03). A folder found only at another path counts as
     /// moved (P17), so the user confirms it with Locate Folder (FR-WS-006-AC-001).
+    /// A stale bookmark still gives access this time. The caller opens the folder and then calls `remember`,
+    /// which makes a new bookmark while access is held (`WorkspaceModel.open`), so stale data is replaced.
     func locate(_ entry: RecentFolder) -> FolderLocation {
+        Self.locate(entry, coder: coder)
+    }
+
+    /// The bookmark coder, for `locate` off the main thread.
+    var bookmarkCoder: BookmarkCoder { coder }
+
+    /// Can block on a slow or dead network disk, so the model calls it off the main thread (Vignesh N1).
+    nonisolated static func locate(_ entry: RecentFolder, coder: BookmarkCoder) -> FolderLocation {
         let fm = FileManager.default
         if let volume = Self.volumeName(of: entry.path),
            !fm.fileExists(atPath: "/Volumes/\(volume)") {
             return .unavailable(volume: volume)
         }
-        let resolved = try? coder.resolve(entry.bookmark)
+        let resolved: (url: URL, isStale: Bool)?
+        do {
+            resolved = try coder.resolve(entry.bookmark)
+            if resolved?.isStale == true {
+                recentsLog.info("bookmark is stale; it is made again on open: \(entry.path, privacy: .private)")
+            }
+        } catch {
+            resolved = nil
+            recentsLog.error("bookmark could not be resolved: \(error.localizedDescription, privacy: .public)")
+        }
         var isDirectory: ObjCBool = false
         guard fm.fileExists(atPath: entry.path, isDirectory: &isDirectory) else { return .missing }
         guard isDirectory.boolValue else { return .notAFolder }
-        if let resolved, resolved.standardizedFileURL.path == entry.path { return .found(resolved) }
-        // The path exists but the bookmark points elsewhere or cannot be read: use the path. If the sandbox
-        // denies access, the folder shows P15 (Choose Folder Again).
+        if let resolved {
+            // The bookmark followed the folder to another place: another folder now sits at the old path.
+            // Treat it as moved (P17); the user picks with Locate Folder (Vignesh N4).
+            let at = resolved.url.resolvingSymlinksInPath().standardizedFileURL.path
+            return at == entry.path || sameFolder(at, entry.path) ? .found(resolved.url) : .missing
+        }
+        // The bookmark cannot be read (logged above) but the folder is at its path: open the path. In the sandbox
+        // without access this shows P15 (Choose Folder Again), never a silent failure.
         return .found(URL(fileURLWithPath: entry.path, isDirectory: true))
+    }
+
+    /// Two paths that differ only in letter case and name the same folder on disk (case-insensitive APFS, N5).
+    nonisolated static func sameFolder(_ a: String, _ b: String) -> Bool {
+        guard a.caseInsensitiveCompare(b) == .orderedSame else { return false }
+        let key: Set<URLResourceKey> = [.fileResourceIdentifierKey]
+        guard let ia = try? URL(fileURLWithPath: a).resourceValues(forKeys: key).fileResourceIdentifier,
+              let ib = try? URL(fileURLWithPath: b).resourceValues(forKeys: key).fileResourceIdentifier else { return false }
+        return ia.isEqual(ib)
     }
 
     /// "Disk" for /Volumes/Disk/..., else nil.

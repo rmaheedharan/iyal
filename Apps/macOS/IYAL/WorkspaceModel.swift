@@ -50,6 +50,8 @@ final class WorkspaceModel {
     let recentStore: WorkspaceBookmarkStore?
     /// A remembered folder that could not be opened, shown instead of the workspace (P17..P19).
     private(set) var missingFolder: MissingFolder?
+    /// The Open Recent check in progress; tests await it.
+    private(set) var recentTask: Task<Void, Never>?
 
     init(recentStore: WorkspaceBookmarkStore? = nil) {
         self.recentStore = recentStore
@@ -149,8 +151,13 @@ final class WorkspaceModel {
         scopedRoot = folder
         root = folder
         missingFolder = nil
-        // Best effort: if the record cannot be written, the folder still opens; it is just not remembered.
-        try? recentStore?.remember(folder)
+        // The folder opens even if it cannot be remembered; the failure is logged, never hidden (Yazhini R1).
+        // This also makes a fresh bookmark each time, which replaces a stale one.
+        do {
+            try recentStore?.remember(folder)
+        } catch {
+            recentsLog.error("could not remember the folder: \(error.localizedDescription, privacy: .public)")
+        }
         selection = nil
         sidebarSelection = nil
         text = ""
@@ -290,9 +297,19 @@ extension WorkspaceModel {
     /// File > Open Recent, launch restore and Retry. The folder is checked first; a missing one is never
     /// dropped from the list silently (P06). With a folder already open, the problem is an alert, so the open
     /// workspace and its edits stay as they are.
+    /// The folder check runs off the main thread, so a dead network disk cannot freeze launch (Vignesh N1).
     func openRecent(_ entry: RecentFolder) {
         guard let store = recentStore else { return }
-        let location = store.locate(entry)
+        let coder = store.bookmarkCoder
+        recentTask = Task { [weak self] in
+            let location = await Task.detached(priority: .userInitiated) {
+                WorkspaceBookmarkStore.locate(entry, coder: coder)
+            }.value
+            self?.applyRecent(entry, at: location)
+        }
+    }
+
+    private func applyRecent(_ entry: RecentFolder, at location: FolderLocation) {
         if case .found(let url) = location {
             requestOpen(folder: url)
         } else if root == nil {
@@ -312,6 +329,10 @@ extension WorkspaceModel {
 
     /// Clear Menu (P06).
     func clearRecentFolders() {
-        try? recentStore?.clear()
+        do {
+            try recentStore?.clear()
+        } catch {
+            recentsLog.error("could not clear recent folders: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }

@@ -62,6 +62,16 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
         XCTAssertEqual(store.recents[1].path, folders[11].path)
     }
 
+    /// Vignesh N5: the same folder under another letter case is one entry (macOS APFS is case-insensitive).
+    func testSameFolderInOtherCaseIsOneEntry() throws {
+        let store = makeStore(try makeDir("store"))
+        let ws = try makeDir("Notes")
+        let otherCase = ws.deletingLastPathComponent().appendingPathComponent("NOTES")
+        try store.remember(ws)
+        try store.remember(otherCase)
+        XCTAssertEqual(store.recents.count, 1)
+    }
+
     func testClearMenuEmptiesAndPersists() throws {
         let storeDir = try makeDir("store")
         let store = makeStore(storeDir)
@@ -135,6 +145,7 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
 
         let relaunched = WorkspaceModel(recentStore: makeStore(storeDir))
         relaunched.openRecent(try XCTUnwrap(relaunched.recentFolders.first))
+        await relaunched.recentTask?.value
         await relaunched.loadTask?.value
         XCTAssertEqual(relaunched.root?.standardizedFileURL.path, ws.path)
         XCTAssertEqual(relaunched.files.map(\.relativePath), ["n.md"])
@@ -156,6 +167,7 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
 
         let relaunched = WorkspaceModel(recentStore: makeStore(storeDir))
         relaunched.openRecent(try XCTUnwrap(relaunched.recentFolders.first))
+        await relaunched.recentTask?.value
         XCTAssertNil(relaunched.root)
         XCTAssertEqual(relaunched.missingFolder?.location, .missing)
         XCTAssertEqual(relaunched.missingFolder?.title, "Can\u{2019}t Find \u{201C}ws\u{201D}")
@@ -188,11 +200,55 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
         try FileManager.default.removeItem(at: gone)
 
         model.openRecent(try XCTUnwrap(model.recentFolders.first { $0.name == "gone" }))
+        await model.recentTask?.value
         XCTAssertEqual(model.root, ws)
         XCTAssertNil(model.missingFolder)
         XCTAssertEqual(model.errorTitle, "Can\u{2019}t Find \u{201C}gone\u{201D}")
         XCTAssertEqual(model.text, "one edited")
         XCTAssertTrue(model.isEdited)
+    }
+
+    /// Yazhini R1: the real security-scoped bookmark, made and read inside the sandboxed app that hosts these
+    /// tests on the macOS runner (app-scope entitlement). A relaunch is a new store reading the saved record.
+    func testSecurityScopedBookmarkWorksInSandboxedApp() throws {
+        XCTAssertNotNil(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"],
+                        "the test host must be the sandboxed app, or this test proves nothing")
+        let storeDir = try makeDir("store")
+        let ws = try makeDir("ws")
+        try WorkspaceBookmarkStore(directory: storeDir).remember(ws)
+
+        let relaunched = WorkspaceBookmarkStore(directory: storeDir)
+        let entry = try XCTUnwrap(relaunched.last)
+        XCTAssertFalse(entry.bookmark.isEmpty)
+        guard case .found(let url) = relaunched.locate(entry) else { return XCTFail("expected found") }
+        XCTAssertEqual(url.standardizedFileURL.path, ws.path)
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        XCTAssertNoThrow(try FileManager.default.contentsOfDirectory(atPath: url.path))
+    }
+
+    /// Yazhini R1: a stale bookmark is made again when the folder is opened.
+    func testStaleBookmarkIsMadeAgainOnOpen() async throws {
+        let staleCoder = BookmarkCoder(
+            make: { Data("\(UUID().uuidString)|\($0.path)".utf8) },
+            resolve: { data in
+                let path = String(decoding: data, as: UTF8.self).split(separator: "|", maxSplits: 1)[1]
+                return (URL(fileURLWithPath: String(path)), true)
+            })
+        let storeDir = try makeDir("store")
+        let ws = try makeDir("ws")
+        try WorkspaceBookmarkStore(directory: storeDir, coder: staleCoder).remember(ws)
+        let store = WorkspaceBookmarkStore(directory: storeDir, coder: staleCoder)
+        let old = try XCTUnwrap(store.last)
+
+        let model = WorkspaceModel(recentStore: store)
+        model.openRecent(old)
+        await model.recentTask?.value
+        await model.loadTask?.value
+        XCTAssertEqual(model.root?.standardizedFileURL.path, ws.path)
+        XCTAssertEqual(store.last?.path, old.path)
+        XCTAssertNotEqual(store.last?.bookmark, old.bookmark, "a stale bookmark must be replaced")
+        XCTAssertEqual(WorkspaceBookmarkStore(directory: storeDir).recents.first?.bookmark, store.last?.bookmark)
     }
 
     func testModelWithoutStoreRemembersNothing() throws {
