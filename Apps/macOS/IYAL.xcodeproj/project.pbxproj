@@ -17,6 +17,8 @@
 		A00000000000000000002024 /* WorkspaceFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001024 /* WorkspaceFilesTests.swift */; };
 		A00000000000000000002025 /* WorkspaceModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001025 /* WorkspaceModelTests.swift */; };
 		A00000000000000000002029 /* SidebarContextMenuTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001029 /* SidebarContextMenuTests.swift */; };
+		A00000000000000000002040 /* WorkspaceIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001040 /* WorkspaceIsolationTests.swift */; };
+		A00000000000000000002041 /* WorkspaceIsolationAllowList.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001041 /* WorkspaceIsolationAllowList.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -51,6 +53,8 @@
 		A00000000000000000001024 /* WorkspaceFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceFilesTests.swift; sourceTree = "<group>"; };
 		A00000000000000000001025 /* WorkspaceModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceModelTests.swift; sourceTree = "<group>"; };
 		A00000000000000000001029 /* SidebarContextMenuTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarContextMenuTests.swift; sourceTree = "<group>"; };
+		A00000000000000000001040 /* WorkspaceIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceIsolationTests.swift; sourceTree = "<group>"; };
+		A00000000000000000001041 /* WorkspaceIsolationAllowList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceIsolationAllowList.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +112,8 @@
 				A00000000000000000001024 /* WorkspaceFilesTests.swift */,
 				A00000000000000000001025 /* WorkspaceModelTests.swift */,
 				A00000000000000000001029 /* SidebarContextMenuTests.swift */,
+				A00000000000000000001040 /* WorkspaceIsolationTests.swift */,
+				A00000000000000000001041 /* WorkspaceIsolationAllowList.swift */,
 			);
 			path = IYALTests;
 			sourceTree = "<group>";
@@ -265,6 +271,8 @@
 				A00000000000000000002024,
 				A00000000000000000002025,
 				A00000000000000000002029,
+				A00000000000000000002040,
+				A00000000000000000002041,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
