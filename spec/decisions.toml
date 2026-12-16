@@ -265,3 +265,11 @@ approved_by = "human product owner"
 date = "2026-12-15"
 summary = "Symbolic links in a workspace: read and save follow a link only when its final target (whole chain, any ..) is inside the open folder; links that point outside the folder and dangling links are refused with a clear message, and nothing is changed. Closes YZ Q11 for SHIP-06 (PR 22, Yazhini Y1)."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-SYNC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-15"
+summary = "Xcode project uses synchronized folders (PBXFileSystemSynchronizedRootGroup) for IYAL, IYALTests and IYALUITests, so new Swift files no longer edit project.pbxproj. One-time pbxproj change in one PR (Vignesh and Yazhini review, owner code-owner review). Build settings, signing, entitlements and XC-REAL-001 approvals unchanged; CODEOWNERS-004 owner review and the gate's Xcode checks stay for any later pbxproj change."
+source = "project/DECISION_LOG.md"
