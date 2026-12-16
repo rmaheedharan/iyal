@@ -71,6 +71,7 @@ enum WorkspaceFiles {
     /// natural order ("2.md" before "10.md", case-insensitive, locale-aware). Names starting with "." (and so `.git`)
     /// are not shown. A folder that cannot be listed is kept and marked unreadable; its siblings still load.
     /// Symbolic links are listed but never followed into, so a link cycle cannot recurse (full S09 is a follow-up).
+    /// If the rule for hidden names changes, change `WorkspaceWatcher.isInsideHiddenFolder` with it (SHIP-08).
     /// Blocking file-system work: call it off the main thread.
     static func listTree(in root: URL) -> WorkspaceTree {
         let base = root.resolvingSymlinksInPath()

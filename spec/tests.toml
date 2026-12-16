@@ -1413,7 +1413,24 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-010"]
-cases = ["WorkspaceBookmarkStoreTests.testRememberPersistsInStoreDirectoryOnlyAndReloads", "WorkspaceBookmarkStoreTests.testKeepsTenMostRecentFirstWithoutDuplicates", "WorkspaceBookmarkStoreTests.testSameFolderInOtherCaseIsOneEntry", "WorkspaceBookmarkStoreTests.testClearMenuEmptiesAndPersists", "WorkspaceBookmarkStoreTests.testUnreadableRecordMeansNoRecents", "WorkspaceBookmarkStoreTests.testLocateRevalidatesFolder", "WorkspaceBookmarkStoreTests.testFolderOnDisconnectedDiskIsUnavailable", "WorkspaceBookmarkStoreTests.testLaunchRestoreIsClaimedOnceAndCanBeTurnedOff", "WorkspaceBookmarkStoreTests.testNextLaunchReopensLastFolder", "WorkspaceBookmarkStoreTests.testMissingFolderAtLaunchShowsStateAndLocateOpens", "WorkspaceBookmarkStoreTests.testOpenRecentMissingWhileFolderOpenKeepsWorkspace", "WorkspaceBookmarkStoreTests.testSecurityScopedBookmarkWorksInSandboxedApp", "WorkspaceBookmarkStoreTests.testStaleBookmarkIsMadeAgainOnOpen", "WorkspaceBookmarkStoreTests.testModelWithoutStoreRemembersNothing"]
+cases = ["WorkspaceBookmarkStoreTests.testRememberPersistsInStoreDirectoryOnlyAndReloads", "WorkspaceBookmarkStoreTests.testKeepsTenMostRecentFirstWithoutDuplicates", "WorkspaceBookmarkStoreTests.testSameFolderInOtherCaseIsOneEntry", "WorkspaceBookmarkStoreTests.testClearMenuEmptiesAndPersists", "WorkspaceBookmarkStoreTests.testUnreadableRecordMeansNoRecents", "WorkspaceBookmarkStoreTests.testLocateRevalidatesFolder", "WorkspaceBookmarkStoreTests.testFolderOnDisconnectedDiskIsUnavailable", "WorkspaceBookmarkStoreTests.testLaunchRestoreIsClaimedOnceAndCanBeTurnedOff", "WorkspaceBookmarkStoreTests.testNextLaunchReopensLastFolder", "WorkspaceBookmarkStoreTests.testMissingFolderAtLaunchShowsStateAndLocateOpens", "WorkspaceBookmarkStoreTests.testOpenRecentMissingWhileFolderOpenKeepsWorkspace", "WorkspaceBookmarkStoreTests.testSecurityScopedBookmarkWorksInSandboxedApp", "WorkspaceBookmarkStoreTests.testStaleBookmarkIsMadeAgainOnOpen", "WorkspaceBookmarkStoreTests.testFolderIsRememberedOnlyAfterItsListingSucceeds", "WorkspaceBookmarkStoreTests.testLateRecentCheckDoesNotReplaceFolderOpenedMeanwhile", "WorkspaceBookmarkStoreTests.testModelWithoutStoreRemembersNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-SHELL-007"
+name = "WorkspaceWatcherTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceWatcherTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-008"]
+cases = ["WorkspaceWatcherTests.testFileAddedOutsideTheAppAppearsWithinTwoSeconds", "WorkspaceWatcherTests.testRenameRemoveAndNewFolderAreShown", "WorkspaceWatcherTests.testSelectionAndOpenDocumentStayWhileTheListUpdates", "WorkspaceWatcherTests.testChangesInsideHiddenFoldersDoNotRelist", "WorkspaceWatcherTests.testOpeningAnotherFolderStopsWatchingTheOldOne", "WorkspaceWatcherTests.testOnlyEventsInsideHiddenFoldersAreSkipped", "WorkspaceWatcherTests.testDroppedOrRootEventsAlwaysRefresh", "WorkspaceWatcherTests.testWatchingAddsNothingBeyondTheOutsideChange"]
 fixtures = []
 required = true
 profiles = ["pr"]
