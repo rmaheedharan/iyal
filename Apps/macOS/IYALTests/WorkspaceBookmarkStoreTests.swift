@@ -251,6 +251,47 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
         XCTAssertEqual(WorkspaceBookmarkStore(directory: storeDir).recents.first?.bookmark, store.last?.bookmark)
     }
 
+    /// SHIP-07 review follow-up (SHIP-08): a folder enters Open Recent only after its listing succeeds, so a
+    /// folder the app cannot read is not remembered.
+    func testFolderIsRememberedOnlyAfterItsListingSucceeds() async throws {
+        let storeDir = try makeDir("store")
+        let ws = try makeDir("ws")
+        let locked = try makeDir("locked")
+        let model = WorkspaceModel(recentStore: makeStore(storeDir))
+        model.open(folder: ws)
+        XCTAssertTrue(model.recentFolders.isEmpty, "not before the listing finishes")
+        await model.loadTask?.value
+        XCTAssertEqual(model.recentFolders.map(\.name), ["ws"])
+
+        XCTAssertEqual(chmod(locked.path, 0), 0)
+        defer { chmod(locked.path, 0o755) }
+        model.open(folder: locked)
+        await model.loadTask?.value
+        XCTAssertTrue(model.tree.rootUnreadable)
+        XCTAssertEqual(model.recentFolders.map(\.name), ["ws"], "an unreadable folder is not remembered")
+        XCTAssertEqual(makeStore(storeDir).recents.map(\.name), ["ws"])
+    }
+
+    /// SHIP-07 review follow-up 1 (Vignesh): a recent-folder check that ends after the user opened another
+    /// folder does not replace it.
+    func testLateRecentCheckDoesNotReplaceFolderOpenedMeanwhile() async throws {
+        let storeDir = try makeDir("store")
+        let old = try makeDir("old")
+        let chosen = try makeDir("chosen")
+        let first = WorkspaceModel(recentStore: makeStore(storeDir))
+        first.open(folder: old)
+        await first.loadTask?.value
+
+        let model = WorkspaceModel(recentStore: makeStore(storeDir))
+        model.openRecent(try XCTUnwrap(model.recentFolders.first))
+        model.open(folder: chosen)  // the user chose a folder before the check finished
+        await model.recentTask?.value
+        await model.loadTask?.value
+        XCTAssertEqual(model.root, chosen)
+        XCTAssertNil(model.missingFolder)
+        XCTAssertNil(model.pendingAction)
+    }
+
     func testModelWithoutStoreRemembersNothing() throws {
         let model = WorkspaceModel()
         model.open(folder: try makeDir("ws"))

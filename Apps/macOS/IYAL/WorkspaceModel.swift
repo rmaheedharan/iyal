@@ -3,6 +3,7 @@
 // Unsaved edits (SHIP-05): FR-WS-005 (visible state, part), AC-DOC-006; UXC-EDIT-01 E01, E02, S01..S06, L01..L05, F01, F02.
 // One model per window (PR #6 item 6). The window shows the sheet; this model decides what each answer does.
 // Reopen last folder (SHIP-07): FR-WS-006 (FR-WS-006-AC-001), AC-WORK-010; UXC-SHELL-01-P06, P17..P19, R03.
+// Live folder updates (SHIP-08): FR-WS-002, AC-WORK-006 (part); UXC-SHELL-01-S24. See WorkspaceWatcher.
 import Foundation
 import Observation
 
@@ -52,6 +53,15 @@ final class WorkspaceModel {
     private(set) var missingFolder: MissingFolder?
     /// The Open Recent check in progress; tests await it.
     private(set) var recentTask: Task<Void, Never>?
+    /// Watches the open folder for changes made outside the app (SHIP-08). Nil when no folder is open.
+    private var watcher: WorkspaceWatcher?
+    /// Number of listings published after a change on disk; tests read it.
+    private(set) var liveRefreshCount = 0
+    /// The folder to add to Open Recent once its first listing succeeds (SHIP-07 follow-up: a folder that
+    /// cannot be listed is not remembered).
+    private var folderToRemember: URL?
+    /// Bumped by every Open Recent and every folder open; a recent-folder check that finishes later is dropped.
+    private var recentRequest = 0
 
     init(recentStore: WorkspaceBookmarkStore? = nil) {
         self.recentStore = recentStore
@@ -146,40 +156,74 @@ final class WorkspaceModel {
             ask(.openFolder(folder))
             return
         }
+        recentRequest += 1
         if let previous = scopedRoot, previousAccessGranted { previous.stopAccessingSecurityScopedResource() }
         previousAccessGranted = folder.startAccessingSecurityScopedResource()
         scopedRoot = folder
         root = folder
         missingFolder = nil
-        // The folder opens even if it cannot be remembered; the failure is logged, never hidden (Yazhini R1).
-        // This also makes a fresh bookmark each time, which replaces a stale one.
-        do {
-            try recentStore?.remember(folder)
-        } catch {
-            recentsLog.error("could not remember the folder: \(error.localizedDescription, privacy: .public)")
-        }
+        folderToRemember = folder
         selection = nil
         sidebarSelection = nil
         text = ""
         savedText = ""
+        // Watch first, then list: a change made while the first listing runs is not missed.
+        watcher = nil
+        watcher = WorkspaceWatcher(root: folder) { [weak self] in
+            Task { @MainActor in self?.folderChangedOnDisk(folder) }
+        }
         reload()
+    }
+
+    /// The watcher saw a change below `folder` (SHIP-08). Ignored if another folder was opened since.
+    private func folderChangedOnDisk(_ folder: URL) {
+        guard folder == root else { return }
+        refresh()
+    }
+
+    /// Lists the open folder again without clearing the sidebar, so the rows, the selection and the scroll
+    /// position stay while the new listing is made (UXC-SHELL-01-S24). The selection is kept by path.
+    func refresh() {
+        list(clearing: false)
     }
 
     /// Lists the open folder on a background thread and publishes the result on the main actor.
     /// A newer request wins: results of an older one are dropped.
     func reload() {
+        list(clearing: true)
+    }
+
+    private func list(clearing: Bool) {
         guard let folder = root else { return }
         loadGeneration += 1
         let generation = loadGeneration
-        isLoading = true
-        tree = WorkspaceTree(nodes: [], rootUnreadable: false)
+        if clearing {
+            isLoading = true
+            tree = WorkspaceTree(nodes: [], rootUnreadable: false)
+        }
         loadTask = Task { [weak self] in
             let listed = await Task.detached(priority: .userInitiated) {
                 WorkspaceFiles.listTree(in: folder)
             }.value
             guard let self, generation == self.loadGeneration else { return }
-            self.tree = listed
+            // Same rows: no redraw (a Git command touching only .git, a save of the open file).
+            if listed != self.tree { self.tree = listed }
+            if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false
+            self.rememberAfterListing(folder, listed)
+        }
+    }
+
+    /// Adds the folder to Open Recent after its first listing succeeds. The folder opens even if it cannot be
+    /// remembered; the failure is logged, never hidden (Yazhini R1). This also makes a fresh bookmark each time,
+    /// which replaces a stale one. Security-scoped access is still held here, because `open` started it.
+    private func rememberAfterListing(_ folder: URL, _ listed: WorkspaceTree) {
+        guard folderToRemember == folder, !listed.rootUnreadable else { return }
+        folderToRemember = nil
+        do {
+            try recentStore?.remember(folder)
+        } catch {
+            recentsLog.error("could not remember the folder: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -301,11 +345,16 @@ extension WorkspaceModel {
     func openRecent(_ entry: RecentFolder) {
         guard let store = recentStore else { return }
         let coder = store.bookmarkCoder
+        recentRequest += 1
+        let request = recentRequest
         recentTask = Task { [weak self] in
             let location = await Task.detached(priority: .userInitiated) {
                 WorkspaceBookmarkStore.locate(entry, coder: coder)
             }.value
-            self?.applyRecent(entry, at: location)
+            // SHIP-07 review follow-up 1 (Vignesh): the user opened another folder (or chose another recent one)
+            // while the check ran, so a late answer, such as a slow launch restore, must not replace it.
+            guard let self, request == self.recentRequest else { return }
+            self.applyRecent(entry, at: location)
         }
     }
 
