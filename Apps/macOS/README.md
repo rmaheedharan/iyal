@@ -5,6 +5,11 @@ Minimal shell only (M0-17). No product features yet.
 ## Layout
 - `IYAL.xcodeproj` is hand-written (no XcodeGen or Tuist). One shared scheme `IYAL` builds and tests all targets.
 - `IYAL/` app shell, `IYALTests/` unit tests (hosted by the app), `IYALUITests/` XCUITest.
+- The three folders are Xcode synchronized folders (XC-SYNC-001). Add, remove or rename a Swift file in a folder
+  and Xcode builds it into that folder's target. Do not edit `project.pbxproj` for this.
+- Every file in these folders goes into its target: Swift files are compiled, other files may be copied into the app.
+  Put only source files there (plus `IYAL/IYAL.entitlements`). Docs and test data go elsewhere. Leaving a file out of
+  a target needs an exception set in `project.pbxproj`, which needs owner review and the gate's Xcode checks.
 - Bundle id `io.github.rmaheedharan.iyal`. macOS 26.0, arm64. Xcode 26.6.
 - Swift 6, strict concurrency complete, warnings as errors.
 

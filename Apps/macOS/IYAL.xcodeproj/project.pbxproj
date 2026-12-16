@@ -3,26 +3,8 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 77;
 	objects = {
-
-/* Begin PBXBuildFile section */
-		A00000000000000000000111 /* IYALApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000101 /* IYALApp.swift */; };
-		A00000000000000000000112 /* IYALTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000102 /* IYALTests.swift */; };
-		A00000000000000000000113 /* IYALUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000103 /* IYALUITests.swift */; };
-		A00000000000000000002021 /* WorkspaceFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001021 /* WorkspaceFiles.swift */; };
-		A00000000000000000002022 /* WorkspaceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001022 /* WorkspaceModel.swift */; };
-		A00000000000000000002023 /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001023 /* WorkspaceView.swift */; };
-		A00000000000000000002026 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001026 /* SidebarView.swift */; };
-		A00000000000000000002024 /* WorkspaceFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001024 /* WorkspaceFilesTests.swift */; };
-		A00000000000000000002025 /* WorkspaceModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001025 /* WorkspaceModelTests.swift */; };
-		A00000000000000000002029 /* SidebarContextMenuTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001029 /* SidebarContextMenuTests.swift */; };
-		A00000000000000000002030 /* WorkspaceBookmarkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001030 /* WorkspaceBookmarkStore.swift */; };
-		A00000000000000000002031 /* MissingFolderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001031 /* MissingFolderView.swift */; };
-		A00000000000000000002032 /* WorkspaceBookmarkStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001032 /* WorkspaceBookmarkStoreTests.swift */; };
-		A00000000000000000002040 /* WorkspaceIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001040 /* WorkspaceIsolationTests.swift */; };
-		A00000000000000000002041 /* WorkspaceIsolationAllowList.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000001041 /* WorkspaceIsolationAllowList.swift */; };
-/* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		A00000000000000000000701 /* PBXContainerItemProxy */ = {
@@ -42,26 +24,28 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		A00000000000000000000101 /* IYALApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IYALApp.swift; sourceTree = "<group>"; };
-		A00000000000000000000102 /* IYALTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IYALTests.swift; sourceTree = "<group>"; };
-		A00000000000000000000103 /* IYALUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IYALUITests.swift; sourceTree = "<group>"; };
 		A00000000000000000000201 /* IYAL.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IYAL.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000202 /* IYALTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000203 /* IYALUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A00000000000000000000104 /* IYAL.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = IYAL.entitlements; sourceTree = "<group>"; };
-		A00000000000000000001021 /* WorkspaceFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceFiles.swift; sourceTree = "<group>"; };
-		A00000000000000000001022 /* WorkspaceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceModel.swift; sourceTree = "<group>"; };
-		A00000000000000000001023 /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
-		A00000000000000000001026 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
-		A00000000000000000001024 /* WorkspaceFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceFilesTests.swift; sourceTree = "<group>"; };
-		A00000000000000000001025 /* WorkspaceModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceModelTests.swift; sourceTree = "<group>"; };
-		A00000000000000000001029 /* SidebarContextMenuTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarContextMenuTests.swift; sourceTree = "<group>"; };
-		A00000000000000000001030 /* WorkspaceBookmarkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceBookmarkStore.swift; sourceTree = "<group>"; };
-		A00000000000000000001031 /* MissingFolderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissingFolderView.swift; sourceTree = "<group>"; };
-		A00000000000000000001032 /* WorkspaceBookmarkStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceBookmarkStoreTests.swift; sourceTree = "<group>"; };
-		A00000000000000000001040 /* WorkspaceIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceIsolationTests.swift; sourceTree = "<group>"; };
-		A00000000000000000001041 /* WorkspaceIsolationAllowList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceIsolationAllowList.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A00000000000000000000302 /* IYAL */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = IYAL;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000303 /* IYALTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = IYALTests;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000304 /* IYALUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = IYALUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A00000000000000000000402 /* Frameworks */ = {
@@ -98,43 +82,6 @@
 			);
 			sourceTree = "<group>";
 		};
-		A00000000000000000000302 /* IYAL */ = {
-			isa = PBXGroup;
-			children = (
-				A00000000000000000000101 /* IYALApp.swift */,
-				A00000000000000000000104 /* IYAL.entitlements */,
-				A00000000000000000001021 /* WorkspaceFiles.swift */,
-				A00000000000000000001022 /* WorkspaceModel.swift */,
-				A00000000000000000001023 /* WorkspaceView.swift */,
-				A00000000000000000001026 /* SidebarView.swift */,
-				A00000000000000000001030 /* WorkspaceBookmarkStore.swift */,
-				A00000000000000000001031 /* MissingFolderView.swift */,
-			);
-			path = IYAL;
-			sourceTree = "<group>";
-		};
-		A00000000000000000000303 /* IYALTests */ = {
-			isa = PBXGroup;
-			children = (
-				A00000000000000000000102 /* IYALTests.swift */,
-				A00000000000000000001024 /* WorkspaceFilesTests.swift */,
-				A00000000000000000001025 /* WorkspaceModelTests.swift */,
-				A00000000000000000001029 /* SidebarContextMenuTests.swift */,
-				A00000000000000000001032 /* WorkspaceBookmarkStoreTests.swift */,
-				A00000000000000000001040 /* WorkspaceIsolationTests.swift */,
-				A00000000000000000001041 /* WorkspaceIsolationAllowList.swift */,
-			);
-			path = IYALTests;
-			sourceTree = "<group>";
-		};
-		A00000000000000000000304 /* IYALUITests */ = {
-			isa = PBXGroup;
-			children = (
-				A00000000000000000000103 /* IYALUITests.swift */,
-			);
-			path = IYALUITests;
-			sourceTree = "<group>";
-		};
 		A00000000000000000000305 /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -160,6 +107,9 @@
 			);
 			dependencies = (
 			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000302 /* IYAL */,
+			);
 			name = IYAL;
 			productName = IYAL;
 			productReference = A00000000000000000000201 /* IYAL.app */;
@@ -178,6 +128,9 @@
 			dependencies = (
 				A00000000000000000000703 /* PBXTargetDependency */,
 			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000303 /* IYALTests */,
+			);
 			name = IYALTests;
 			productName = IYALTests;
 			productReference = A00000000000000000000202 /* IYALTests.xctest */;
@@ -195,6 +148,9 @@
 			);
 			dependencies = (
 				A00000000000000000000704 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000304 /* IYALUITests */,
 			);
 			name = IYALUITests;
 			productName = IYALUITests;
@@ -216,7 +172,6 @@
 				};
 			};
 			buildConfigurationList = A00000000000000000000601 /* Build configuration list for PBXProject "IYAL" */;
-			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -224,6 +179,7 @@
 				Base,
 			);
 			mainGroup = A00000000000000000000301;
+			preferredProjectObjectVersion = 77;
 			productRefGroup = A00000000000000000000305 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -264,13 +220,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A00000000000000000000111,
-				A00000000000000000002021,
-				A00000000000000000002022,
-				A00000000000000000002023,
-				A00000000000000000002026,
-				A00000000000000000002030,
-				A00000000000000000002031,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -278,13 +227,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A00000000000000000000112,
-				A00000000000000000002024,
-				A00000000000000000002025,
-				A00000000000000000002029,
-				A00000000000000000002032,
-				A00000000000000000002040,
-				A00000000000000000002041,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -292,7 +234,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A00000000000000000000113,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
