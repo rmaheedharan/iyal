@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import catalog  # noqa: E402
+import docs_only  # noqa: E402
 import static_checks  # noqa: E402
 import validate  # noqa: E402
 import xcresult  # noqa: E402
@@ -43,8 +44,10 @@ MODES = ("spec", "static", "unit", "acceptance", "impacted", "commit", "pr", "pu
 BASELINEABLE = {"V-REQ-001", "V-REQ-002", "V-PRI-001"}
 EXIT = {"ok": 0, "usage": 2, "spec": 10, "static": 11, "unit": 12, "acceptance": 13, "skip": 14,
         "spec_change": 15, "env": 16, "report": 17}
+# NOT_NEEDED: only for macOS build/test results of a PR that the gate itself verified as docs-only
+# (CI-DOCS-SKIP-001, see docs_only.py). Never set on any other path.
 STATUSES = ("PASS", "FAIL", "BLOCKED", "NOT_RUN", "DEFERRED_TO_CI", "SKIPPED", "QUARANTINED", "WAIVED",
-            "KNOWN_GAP")
+            "KNOWN_GAP", "NOT_NEEDED")
 
 
 class Usage(Exception):
@@ -563,6 +566,7 @@ class Run:
         self.spec_change_check: dict = {"status": "NOT_RUN"}
         self.env_missing: list[str] = []
         self.stage_timings: list[dict] = []  # GATE-OD-002 item 1: elapsed time per stage; no gate decision uses it
+        self.docs_only = False  # True only after verify_docs_only() checked the diff itself (CI-DOCS-SKIP-001)
 
     @contextlib.contextmanager
     def timed(self, name: str):
@@ -588,6 +592,25 @@ class Run:
 
     def fail_stage(self, code: int) -> None:
         self.stage_codes.append(code)
+
+    # docs-only (CI-DOCS-SKIP-001) -------------------------------------------------
+    def verify_docs_only(self) -> None:
+        """pr mode with --docs-only: the gate reads base..HEAD itself and accepts no xcresult only if every changed
+        path is on the docs_only allow-list. Anything else fails closed (V-GATE-010); CI's own answer is not trusted."""
+        raw = self.git.run("diff", "--raw", "-z", "--no-renames", "--no-abbrev", "--no-ext-diff",
+                           self.args.base, "HEAD").stdout
+        entries = docs_only.parse_raw_z(raw)
+        bad = ["<unparsable git diff --raw output>"] if entries is None else docs_only.offending(entries)
+        if bad:
+            shown = ", ".join(_printable(b) for b in bad[:5])
+            self.finding("xcode", "V-GATE-010", f"--docs-only given but {len(bad)} changed path(s) are not on the "
+                                                f"{docs_only.RULE} allow-list (first: {shown}); the macOS build "
+                                                "and tests are required")
+            self.result("docs-only", "environment", "BLOCKED", evidence=[f"{len(bad)} path(s) not allowed"])
+            raise EnvMissing("--docs-only rejected: the diff is not docs-only")
+        self.docs_only = True
+        self.result("docs-only", "environment", "PASS",
+                    evidence=[f"{docs_only.RULE}: {len(entries)} changed path(s), all on the docs-only allow-list"])
 
     # stage: spec -------------------------------------------------------------
     def stage_spec(self) -> None:
@@ -1140,6 +1163,11 @@ class Run:
                     swift_done[pkg] = self._run_swift_package(pkg, timeout)
                 status, log, outcomes = swift_done[pkg]
             elif fw in ("swift-testing", "xctest") and env_req == "macos-hosted" and \
+                    self.env["profile"] != "linux-portable" and self.docs_only:
+                # CI-DOCS-SKIP-001: the gate verified the diff is docs-only; the macOS build/test job did not run.
+                self.result(tid, stage, "NOT_NEEDED", [tid], [f"{docs_only.RULE}: docs-only PR, no macOS build"])
+                continue
+            elif fw in ("swift-testing", "xctest") and env_req == "macos-hosted" and \
                     self.env["profile"] != "linux-portable" and getattr(self.args, "xcresult", None):
                 if not cases:
                     self.finding(stage, "V-TST-009", f"{tid}: a Swift test entry must list `cases` so its own "
@@ -1328,6 +1356,10 @@ class Run:
                 self.result(d, "unit", "DEFERRED_TO_CI")
                 self.deferred.append(d)
             return
+        if self.docs_only:
+            self.result("xcodebuild-test", "unit", "NOT_NEEDED",
+                        evidence=[f"{docs_only.RULE}: docs-only PR verified by the gate; macOS build/test not run"])
+            return
         outcomes = self._xcresult_outcomes()
         kinds = [k for _, k in outcomes]
         counts = {k: kinds.count(k) for k in sorted(set(kinds))}
@@ -1435,6 +1467,9 @@ def parse(argv: list[str]):
     p.add_argument("--xcresult", help="macOS profile: xcresult-tests.json, a .xcresult bundle, or the downloaded "
                                       "artifact directory of the macOS build/test job")
     p.add_argument("--head", help="push mode: the commit being pushed (default HEAD)")
+    p.add_argument("--docs-only", action="store_true",
+                   help="pr mode, macOS profile: no xcresult because the PR changes only docs (CI-DOCS-SKIP-001); "
+                        "the gate verifies the diff itself and fails closed otherwise")
     try:
         args = p.parse_args(argv)
     except SystemExit as exc:
@@ -1444,6 +1479,8 @@ def parse(argv: list[str]):
     if args.mode in ("pr", "impacted", "push") and not args.base:
         # M0-09R G-1: comparing HEAD with itself silently disables V-SPC-001/002.
         raise Usage(f"{args.mode} mode requires --base (the merge-base with the target branch)")
+    if args.docs_only and (args.mode != "pr" or args.xcresult):
+        raise Usage("--docs-only is only for pr mode and cannot be combined with --xcresult")
     return args
 
 
@@ -1476,6 +1513,8 @@ def main(argv: list[str]) -> int:
             if env["profile"] != "macos-hosted":
                 raise EnvMissing("release mode runs only on the macos-hosted protected environment")
             raise EnvMissing("release mode is not implemented yet; failing closed")
+        if m == "pr" and args.docs_only:
+            run.verify_docs_only()  # before any stage: a rejected claim stops the run (fail closed)
         if m in ("spec", "commit", "pr", "impacted"):
             with run.timed("spec"):
                 run.stage_spec()

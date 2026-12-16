@@ -1489,3 +1489,36 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "GATE-NEG-DOCS-ONLY-001"
+name = "test_neg_docs_only.py"
+path = "Tests/Gate/test_neg_docs_only.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-006"]
+cases = [
+  "TestDocsOnlyAllowList.test_allowed_paths",
+  "TestDocsOnlyAllowList.test_refused_paths",
+  "TestDocsOnlyAllowList.test_modes_and_empty_diff",
+  "TestDocsOnlyAllowList.test_raw_parser_fails_closed",
+  "TestDocsOnlyGate.test_docs_only_pr_is_allowed_with_not_needed_results",
+  "TestDocsOnlyGate.test_macos_hosted_entries_are_not_needed_not_skipped",
+  "TestDocsOnlyGate.test_decision_record_change_is_docs_only",
+  "TestDocsOnlyGate.test_swift_change_is_refused",
+  "TestDocsOnlyGate.test_docs_plus_one_code_file_is_refused",
+  "TestDocsOnlyGate.test_md_in_test_fixtures_or_workflows_is_refused",
+  "TestDocsOnlyGate.test_symlink_named_md_is_refused",
+  "TestDocsOnlyGate.test_empty_diff_is_refused",
+  "TestDocsOnlyGate.test_linux_profile_still_blocks_deferred_work",
+  "TestDocsOnlyGate.test_without_flag_missing_xcresult_still_blocks",
+  "TestDocsOnlyGate.test_flag_with_xcresult_or_other_mode_is_usage_error",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 600
