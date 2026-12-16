@@ -71,9 +71,20 @@ struct ExternalChangeBanner: View {
     /// With unsaved edits, Reload asks first; Cancel is the default button, as for every action that drops
     /// edits (N1-SAVE). The dropped text is still reachable with Edit > Undo Reload from Disk.
     private func reload() {
-        guard model.isEdited, let window = NSApp.keyWindow else {
+        let window: NSWindow
+        switch Self.reloadStep(isEdited: model.isEdited, hasKeyWindow: NSApp.keyWindow != nil,
+                               hasMainWindow: NSApp.mainWindow != nil) {
+        case .reloadNow:
             model.reloadFromDisk()
             return
+        case .doNothing:
+            return
+        case .confirmOnKeyWindow:
+            guard let key = NSApp.keyWindow else { return }
+            window = key
+        case .confirmOnMainWindow:
+            guard let main = NSApp.mainWindow else { return }
+            window = main
         }
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -87,6 +98,24 @@ struct ExternalChangeBanner: View {
                 if response == .alertSecondButtonReturn { model.reloadFromDisk() }
             }
         }
+    }
+}
+
+/// What Reload does (Vignesh B1, EXTCHG-DIRTY-001). Unsaved edits are only dropped after the question; with no
+/// window to ask on, nothing happens (fail closed).
+enum ReloadStep: Equatable {
+    case reloadNow
+    case confirmOnKeyWindow
+    case confirmOnMainWindow
+    case doNothing
+}
+
+extension ExternalChangeBanner {
+    static func reloadStep(isEdited: Bool, hasKeyWindow: Bool, hasMainWindow: Bool) -> ReloadStep {
+        guard isEdited else { return .reloadNow }
+        if hasKeyWindow { return .confirmOnKeyWindow }
+        if hasMainWindow { return .confirmOnMainWindow }
+        return .doNothing
     }
 }
 

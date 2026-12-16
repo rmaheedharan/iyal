@@ -302,6 +302,20 @@ final class ExternalChangeTests: XCTestCase {
         XCTAssertEqual(model.announcement, first, "no second announcement inside 3 s")
     }
 
+    /// Vignesh B1 (EXTCHG-DIRTY-001): with unsaved edits Reload always asks first; with no window to ask on it
+    /// does nothing. Only a window without edits reloads at once.
+    func testReloadWithEditsNeverSkipsTheQuestion() {
+        typealias B = ExternalChangeBanner
+        XCTAssertEqual(B.reloadStep(isEdited: true, hasKeyWindow: true, hasMainWindow: true), .confirmOnKeyWindow)
+        XCTAssertEqual(B.reloadStep(isEdited: true, hasKeyWindow: false, hasMainWindow: true), .confirmOnMainWindow)
+        XCTAssertEqual(B.reloadStep(isEdited: true, hasKeyWindow: false, hasMainWindow: false), .doNothing)
+        for key in [true, false] {
+            for main in [true, false] {
+                XCTAssertEqual(B.reloadStep(isEdited: false, hasKeyWindow: key, hasMainWindow: main), .reloadNow)
+            }
+        }
+    }
+
     func testBannerMessages() {
         let changed = ExternalChange.changed(diskText: "t", diskData: Data())
         XCTAssertTrue(ExternalChangeBanner.message(for: .deleted, name: "a.md", edited: false)
