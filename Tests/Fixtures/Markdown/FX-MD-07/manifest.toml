@@ -1,0 +1,44 @@
+# FX-MD-07 (M0-07; sizes as ED-FX-10 / FX-MD-023): the size ladder. The big files are not stored in Git.
+# Build rule (any language): repeat ladder-block.md `count` times; in block i (1, 2, 3, ...) replace every `{n}`
+# with i in decimal ASCII; join the blocks with nothing between them. The result must have exactly `bytes`
+# bytes, `lines` LF characters and this sha256. Tests/Corpus/fixture_corpus.py build_ladder is the reference.
+family = "FX-MD-07"
+title = "Size ladder S, M, L (XL for information only)"
+acceptance = ["AC-NFR-001", "AC-NFR-002"]
+
+[[file]]
+name = "ladder-block.md"
+purpose = "One block: heading, paragraph with Tamil and emoji, nested list, task, table, code fence"
+encoding = "utf-8"
+eol = "lf"
+final_newline = true
+contains = ["{n}"]
+
+[[size]]
+name = "S"
+count = 160
+bytes = 48628
+lines = 2720
+sha256 = "958349d05e652217ade612b9a0012e4682526b6c94cdaefb05445ccf0b42b933"
+
+[[size]]
+name = "M"
+count = 1600
+bytes = 500437
+lines = 27200
+sha256 = "c1a37a83ecf2d086599ca6bd27549ed5966306b0938d7f5bfcc56cca555bddf6"
+
+[[size]]
+name = "L"
+count = 8000
+bytes = 2542037
+lines = 136000
+sha256 = "67d5e3f8f7c2131370191cd0c7ae25c8ca46a2b2bebf42f8af111afad48f2081"
+
+[[size]]
+name = "XL"
+count = 32000
+bytes = 10396046
+lines = 544000
+sha256 = "3fab06db05ef312f12131287b6d263ef20598c04b2cba363f392fd6f98008a12"
+informational = true

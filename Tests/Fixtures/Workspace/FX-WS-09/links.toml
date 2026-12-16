@@ -1,0 +1,148 @@
+# FX-WS-09 (new; part of FX-WS-01 "symlinks"): links inside and outside the open folder.
+# Rule (owner decision SYMLINK-001; SHIP-06, Yazhini PR 22 Y1): a link is followed only when its
+# final target, after every link in the chain and every `..`, is inside the open folder. A link that points
+# outside, to nothing, or into a loop is refused, and nothing is read or written.
+#
+# Build in an empty temporary folder T:  {root} = T/workspace (the open folder), {outside} = T/outside,
+# {evil} = T/workspace-evil (outside, but its name starts with the folder's name). Use real paths
+# (on macOS /tmp is /private/tmp). Make every [[make]] entry first, then every [[link]] in order.
+# `check` is the path (inside {root}) that the app is asked to open or save; `expect` is follow or refuse.
+family = "FX-WS-09"
+title = "Links inside and outside the open folder"
+# No acceptance criterion names links yet; the rule is owner decision SYMLINK-001.
+acceptance = []
+
+[[make]]
+path = "{root}/docs/real.md"
+content = "# Real file inside the folder\n"
+
+[[make]]
+path = "{outside}/secret.md"
+content = "# Outside the folder: must never be read or written\n"
+
+[[make]]
+path = "{evil}/secret.md"
+content = "# Sibling folder whose name starts with the folder name\n"
+
+[[make]]
+path = "{root}/notes/plain.md"
+content = "# Plain file, no link\n"
+
+[[link]]
+path = "{root}/notes/inside-relative.md"
+target = "../docs/real.md"
+check = "notes/inside-relative.md"
+expect = "follow"
+resolves_to = "docs/real.md"
+
+[[link]]
+path = "{root}/notes/inside-absolute.md"
+target = "{root}/docs/real.md"
+check = "notes/inside-absolute.md"
+expect = "follow"
+resolves_to = "docs/real.md"
+
+[[link]]
+path = "{root}/notes/chain-2.md"
+target = "../docs/real.md"
+check = "notes/chain-2.md"
+expect = "follow"
+resolves_to = "docs/real.md"
+
+[[link]]
+path = "{root}/notes/chain-1.md"
+target = "chain-2.md"
+check = "notes/chain-1.md"
+expect = "follow"
+resolves_to = "docs/real.md"
+
+[[link]]
+path = "{root}/notes/leave-and-return.md"
+target = "../../workspace/docs/real.md"
+check = "notes/leave-and-return.md"
+expect = "follow"
+resolves_to = "docs/real.md"
+
+[[link]]
+path = "{root}/linked-docs"
+target = "docs"
+check = "linked-docs/real.md"
+expect = "follow"
+resolves_to = "docs/real.md"
+
+[[link]]
+path = "{root}/notes/outside-relative.md"
+target = "../../outside/secret.md"
+check = "notes/outside-relative.md"
+expect = "refuse"
+reason = "outside"
+
+[[link]]
+path = "{root}/notes/outside-absolute.md"
+target = "{outside}/secret.md"
+check = "notes/outside-absolute.md"
+expect = "refuse"
+reason = "outside"
+
+[[link]]
+path = "{root}/notes/chain-out-2.md"
+target = "{outside}/secret.md"
+check = "notes/chain-out-2.md"
+expect = "refuse"
+reason = "outside"
+
+[[link]]
+path = "{root}/notes/chain-out-1.md"
+target = "chain-out-2.md"
+check = "notes/chain-out-1.md"
+expect = "refuse"
+reason = "outside"
+
+[[link]]
+path = "{root}/outside-dir"
+target = "{outside}"
+check = "outside-dir/secret.md"
+expect = "refuse"
+reason = "outside"
+
+[[link]]
+path = "{root}/notes/name-prefix.md"
+target = "../../workspace-evil/secret.md"
+check = "notes/name-prefix.md"
+expect = "refuse"
+reason = "outside"
+
+[[link]]
+path = "{root}/notes/dangling.md"
+target = "../docs/missing.md"
+check = "notes/dangling.md"
+expect = "refuse"
+reason = "dangling"
+
+[[link]]
+path = "{root}/notes/dangling-outside.md"
+target = "{outside}/missing.md"
+check = "notes/dangling-outside.md"
+expect = "refuse"
+reason = "dangling"
+
+[[link]]
+path = "{root}/notes/loop-a.md"
+target = "loop-b.md"
+check = "notes/loop-a.md"
+expect = "refuse"
+reason = "loop"
+
+[[link]]
+path = "{root}/notes/loop-b.md"
+target = "loop-a.md"
+check = "notes/loop-b.md"
+expect = "refuse"
+reason = "loop"
+
+[[link]]
+path = "{root}/notes/self.md"
+target = "self.md"
+check = "notes/self.md"
+expect = "refuse"
+reason = "loop"
