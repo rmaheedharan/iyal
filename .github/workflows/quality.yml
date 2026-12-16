@@ -23,12 +23,17 @@ jobs:
   gate:
     name: quality-gate
     # Q1 option b (M0-17): the gate runs on macos-26 so Xcode-dependent checks can run.
-    runs-on: macos-26
+    # CI-DOCS-SKIP-001: a docs-only PR has no Xcode-dependent work, so its gate runs on Linux (no Mac runner at all).
+    # Fails closed: if job "changes" failed, the output is empty and the gate runs on macos-26.
+    runs-on: ${{ needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || 'macos-26' }}
     timeout-minutes: 60
     # The gate reads the xcresult of macos-build-and-test. It runs even if that job failed and then fails closed.
-    needs: macos-build-and-test
+    # CI-DOCS-SKIP-001: for a docs-only PR the build job is skipped and the gate runs with --docs-only; the gate
+    # checks the diff itself and fails closed (V-GATE-010) if any changed path is not on its allow-list.
+    needs: [changes, macos-build-and-test]
     if: ${{ !cancelled() }}
     env:
+      DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
       EVENT_NAME: ${{ github.event_name }}
       BASE_REF: ${{ github.base_ref }}
       PUSH_BEFORE: ${{ github.event.before }}
@@ -43,12 +48,14 @@ jobs:
 
       # actions/download-artifact v8.0.2 (git ls-remote 2026-12-06). Path is outside the checkout.
       - name: Download xcresult artifact
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: iyal-xcresult-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/xcresult
 
       - name: List xcresult artifact
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         shell: bash
         run: |
           python3 --version
@@ -71,7 +78,12 @@ jobs:
             BASE=$(git merge-base origin/main HEAD)
           fi
           echo "base: ${BASE}"
-          ./scripts/quality-gate pr --base "${BASE}" --xcresult "${RUNNER_TEMP}/xcresult"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$DOCS_ONLY" = "true" ]; then
+            echo "docs-only PR (CI-DOCS-SKIP-001): macos-build-and-test was skipped; the gate verifies the diff (runner: ${RUNNER_OS})"
+            ./scripts/quality-gate pr --base "${BASE}" --docs-only
+          else
+            ./scripts/quality-gate pr --base "${BASE}" --xcresult "${RUNNER_TEMP}/xcresult"
+          fi
 
       - name: Show gate report on failure
         if: failure()
@@ -102,6 +114,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       gate: ${{ steps.diff.outputs.gate }}
+      docs_only: ${{ steps.diff.outputs.docs_only }}
     env:
       EVENT_NAME: ${{ github.event_name }}
       BASE_REF: ${{ github.base_ref }}
@@ -120,6 +133,7 @@ jobs:
           set -euo pipefail
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "gate=true" >> "$GITHUB_OUTPUT"
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
@@ -138,6 +152,14 @@ jobs:
             *) echo "::error::git diff failed rc=${rc}"; exit 1 ;;
           esac
           echo "gate=${g}" >> "$GITHUB_OUTPUT"
+          # CI-DOCS-SKIP-001: docs-only uses the gate's own allow-list (tooling/spec/docs_only.py). Any error: false.
+          # Never docs-only when gate files changed (g=true), so a PR cannot change the allow-list code it is judged by.
+          d=false
+          if [ "$g" = "false" ] && git diff --raw -z --no-renames --no-abbrev --no-ext-diff "${BASE}" HEAD > "$RUNNER_TEMP/raw.bin" && \
+             python3 -I -B -c 'import sys; sys.path.insert(0, "tooling/spec"); import docs_only as d; e = d.parse_raw_z(open(sys.argv[1], "rb").read()); sys.exit(0 if e is not None and not d.offending(e) else 1)' "$RUNNER_TEMP/raw.bin"; then
+            d=true
+          fi
+          echo "docs_only=${d}" | tee -a "$GITHUB_OUTPUT"
 
   # GATE-PARITY-CI (GATE-OD-003 round 3): gate self-tests in parity mode. Called directly, NOT through
   # quality-gate, because the gate scrubs every IYAL_GATE* variable and would drop the switch silently.
@@ -180,6 +202,11 @@ jobs:
 
   macos-build-and-test:
     name: macos-build-and-test
+    # CI-DOCS-SKIP-001: skipped only when job "changes" succeeded and found a docs-only PR (fails closed: it runs
+    # if "changes" failed). A job skipped by a job-level `if` reports Success to required checks; the gate job
+    # then verifies the docs-only claim itself.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: macos-26
     timeout-minutes: 45
     env:
