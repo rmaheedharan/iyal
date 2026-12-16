@@ -305,3 +305,11 @@ approved_by = "human product owner"
 date = "2026-12-15"
 summary = "Xcode project uses synchronized folders (PBXFileSystemSynchronizedRootGroup) for IYAL, IYALTests and IYALUITests, so new Swift files no longer edit project.pbxproj. One-time pbxproj change in one PR (Vignesh and Yazhini review, owner code-owner review). Build settings, signing, entitlements and XC-REAL-001 approvals unchanged; CODEOWNERS-004 owner review and the gate's Xcode checks stay for any later pbxproj change."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "EXTCHG-DIRTY-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "When the open file changes on disk while the document has unsaved edits, the banner offers \"Keep My Version\" or \"Reload\". \"Reload\" first asks \"Discard your changes?\" and Cancel is the default button. Nothing is overwritten or discarded without that confirm. For SHIP-10."
+source = "project/DECISION_LOG.md"
