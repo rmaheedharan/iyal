@@ -257,3 +257,51 @@ approved_by = "human product owner"
 date = "2026-12-14"
 summary = "release/** ruleset: 0 required approvals; required checks quality-gate, macos-build-and-test, gate-parity and review-gate. review-gate passes only when label review:approved was added after the last push and label review:changes is absent; Arul adds review:approved after the required reviewer verdicts."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "SYMLINK-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-15"
+summary = "Symbolic links in a workspace: read and save follow a link only when its final target (whole chain, any ..) is inside the open folder; links that point outside the folder and dangling links are refused with a clear message, and nothing is changed. Closes YZ Q11 for SHIP-06 (PR 22, Yazhini Y1)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "MD-PROFILE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Markdown compatibility profile approved for M1 as written in product/MARKDOWN_COMPATIBILITY_PROFILE.md (D-16(b), FR-EXP-002): GFM base; supported and preserved construct lists in sections 3 and 4. Owner chose the recommended option on all six questions: (Q3) tables stay plain GFM and column widths are kept outside the workspace, so they are lost when the file is opened elsewhere; (Q4) IYAL writes only Mermaid flowcharts in M1, other diagram types are kept as they are; (Q5) footnotes and math are kept exactly and not editable in M1; (Q6) new files use LF, existing files keep their own line ending. Changing the profile later needs owner approval."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K4-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Files that are not valid UTF-8 (Latin-1, UTF-16, broken UTF-8, NUL byte) open read-only with a notice and are never rewritten (DR-K4, ADR-007). Widening this later needs owner approval."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "ENT-BOOKMARK-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Add the sandbox entitlement com.apple.security.files.bookmarks.app-scope to IYAL.entitlements, so the app keeps access to the last and recent folders with security-scoped bookmarks stored only in app storage (Application Support). No other entitlement changes. For SHIP-07 (PR 28, Vignesh B1 and Yazhini R1)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "READONLY-SAVE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Saving a read-only file: safe save keeps refusing. It does not change permissions or write through; it shows \"The file is read-only. The file on disk was not changed.\" and the edits stay in the window. For SHIP-06 safe save (PR 22)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-SYNC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-15"
+summary = "Xcode project uses synchronized folders (PBXFileSystemSynchronizedRootGroup) for IYAL, IYALTests and IYALUITests, so new Swift files no longer edit project.pbxproj. One-time pbxproj change in one PR (Vignesh and Yazhini review, owner code-owner review). Build settings, signing, entitlements and XC-REAL-001 approvals unchanged; CODEOWNERS-004 owner review and the gate's Xcode checks stay for any later pbxproj change."
+source = "project/DECISION_LOG.md"

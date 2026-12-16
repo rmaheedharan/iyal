@@ -1362,7 +1362,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002", "AC-DOC-006"]
-cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing"]
+cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing", "WorkspaceFilesTests.testSaveKeepsBOMAndLineEndingsByteForByte", "WorkspaceFilesTests.testReadRefusesTextThatIsNotUTF8", "WorkspaceFilesTests.testReadOfMissingFileGivesPlainMessage", "WorkspaceFilesTests.testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate", "WorkspaceFilesTests.testSaveThroughSymbolicLinkKeepsTheLink", "WorkspaceFilesTests.testFailureBeforeSwapLeavesFileAndFolderUntouched", "WorkspaceFilesTests.testSaveRefusesReadOnlyFile", "WorkspaceFilesTests.testSaveInLockedFolderFailsAndKeepsOldBytes", "WorkspaceFilesTests.testSaveRefusesFolder", "WorkspaceFilesTests.testSaveRecreatesFileRemovedOutsideTheApp", "WorkspaceFilesTests.testLinkToOutsideFileIsRefusedAndOutsideFileUnchanged", "WorkspaceFilesTests.testDotDotLinkOutsideIsRefused", "WorkspaceFilesTests.testLinkChainInsideIsFollowed", "WorkspaceFilesTests.testDanglingLinkIsRefused", "WorkspaceFilesTests.testWorkspaceFileKnowsItsRootAndReadsAndSaves", "WorkspaceFilesTests.testLockedFileIsRefusedAndUnchanged"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1379,7 +1379,109 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-006", "AC-WORK-002"]
-cases = ["WorkspaceModelTests.testOpenFolderRefusedWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testSwitchRefusedWhileEditedKeepsSidebarSelection"]
+cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-SHELL-005"
+name = "SidebarContextMenuTests.swift"
+path = "Apps/macOS/IYALTests/SidebarContextMenuTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-002"]
+cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsOnlyRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testNoRenameDeleteOrNewItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-SHELL-006"
+name = "WorkspaceBookmarkStoreTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceBookmarkStoreTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-010"]
+cases = ["WorkspaceBookmarkStoreTests.testRememberPersistsInStoreDirectoryOnlyAndReloads", "WorkspaceBookmarkStoreTests.testKeepsTenMostRecentFirstWithoutDuplicates", "WorkspaceBookmarkStoreTests.testSameFolderInOtherCaseIsOneEntry", "WorkspaceBookmarkStoreTests.testClearMenuEmptiesAndPersists", "WorkspaceBookmarkStoreTests.testUnreadableRecordMeansNoRecents", "WorkspaceBookmarkStoreTests.testLocateRevalidatesFolder", "WorkspaceBookmarkStoreTests.testFolderOnDisconnectedDiskIsUnavailable", "WorkspaceBookmarkStoreTests.testLaunchRestoreIsClaimedOnceAndCanBeTurnedOff", "WorkspaceBookmarkStoreTests.testNextLaunchReopensLastFolder", "WorkspaceBookmarkStoreTests.testMissingFolderAtLaunchShowsStateAndLocateOpens", "WorkspaceBookmarkStoreTests.testOpenRecentMissingWhileFolderOpenKeepsWorkspace", "WorkspaceBookmarkStoreTests.testSecurityScopedBookmarkWorksInSandboxedApp", "WorkspaceBookmarkStoreTests.testStaleBookmarkIsMadeAgainOnOpen", "WorkspaceBookmarkStoreTests.testFolderIsRememberedOnlyAfterItsListingSucceeds", "WorkspaceBookmarkStoreTests.testLateRecentCheckDoesNotReplaceFolderOpenedMeanwhile", "WorkspaceBookmarkStoreTests.testModelWithoutStoreRemembersNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-SHELL-007"
+name = "WorkspaceWatcherTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceWatcherTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-008"]
+cases = ["WorkspaceWatcherTests.testFileAddedOutsideTheAppAppearsWithinTwoSeconds", "WorkspaceWatcherTests.testRenameRemoveAndNewFolderAreShown", "WorkspaceWatcherTests.testSelectionAndOpenDocumentStayWhileTheListUpdates", "WorkspaceWatcherTests.testChangesInsideHiddenFoldersDoNotRelist", "WorkspaceWatcherTests.testOpeningAnotherFolderStopsWatchingTheOldOne", "WorkspaceWatcherTests.testOnlyEventsInsideHiddenFoldersAreSkipped", "WorkspaceWatcherTests.testDroppedOrRootEventsAlwaysRefresh", "WorkspaceWatcherTests.testWatchingAddsNothingBeyondTheOutsideChange"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# M0-18 (Iniya): the fixture corpus is complete, unchanged and has the properties its manifests state.
+# Maps to ENG-BOOT-003 (fixture references and hashes are validated); it checks fixtures, not app behaviour.
+[[test]]
+test_id = "FIXTURE-CORPUS-001"
+name = "test_fixture_corpus.py"
+path = "Tests/Corpus/test_fixture_corpus.py"
+framework = "python"
+kind = "unit"
+environment = "linux-portable"
+covers = ["ENG-BOOT-003"]
+cases = [
+  "TestCatalogue.test_every_file_under_fixtures_is_listed_once",
+  "TestCatalogue.test_every_listed_fixture_exists_with_its_hash",
+  "TestCatalogue.test_family_and_member_ids",
+  "TestCatalogue.test_requested_kinds_are_present",
+  "TestFileProperties.test_contains_and_code_points",
+  "TestFileProperties.test_encoding",
+  "TestFileProperties.test_file_names",
+  "TestFileProperties.test_line_endings",
+  "TestFileProperties.test_normal_forms",
+  "TestLinkRecipe.test_every_link_matches_the_inside_the_folder_rule",
+  "TestLinkRecipe.test_links_are_real_symbolic_links",
+  "TestLinkRecipe.test_recipe_covers_each_kind",
+  "TestSizeLadder.test_ladder_builds_to_recorded_sizes_and_hashes",
+  "TestSizeLadder.test_ladder_is_ordered_and_deterministic",
+]
+fixtures = ["FX-MD-03", "FX-MD-04", "FX-MD-05", "FX-MD-06", "FX-MD-07", "FX-MD-10", "FX-WS-09"]
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
+
+[[test]]
+test_id = "APP-ISO-001"
+name = "WorkspaceIsolationTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceIsolationTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-008", "AC-WORK-009", "AC-WORK-013", "AC-WORK-014"]
+cases = ["WorkspaceIsolationTests.testOpenBrowseAndReadWriteNothing", "WorkspaceIsolationTests.testEditThenDontSaveWritesNothing", "WorkspaceIsolationTests.testSaveChangesOnlyTheSavedDocument", "WorkspaceIsolationTests.testFailedSaveLeavesNoResidue", "WorkspaceIsolationTests.testCheckCatchesInjectedWrites", "WorkspaceIsolationTests.testGitStatusListsIgnoredFiles", "WorkspaceIsolationTests.testAllowListNeedsTheSameChangeWithoutTheApp"]
 fixtures = []
 required = true
 profiles = ["pr"]

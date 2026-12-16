@@ -1,13 +1,12 @@
 // Workspace shell: sidebar folder tree (SidebarView), plain-text editor detail. AC-WORK-002, AC-WORK-003.
+// Unsaved edits (SHIP-05, UXC-EDIT-01): Edited mark and dot (E01), Save / Don't Save / Cancel sheet (S01..S06),
+// window close guard (L02). Each window owns its model (L05, PR #6 item 6).
 import AppKit
 import SwiftUI
 
+/// L03: the open panel comes first; only a picked folder can lead to the unsaved-changes sheet.
 @MainActor
 func presentOpenFolderPanel(for model: WorkspaceModel) {
-    if model.isEdited {
-        model.errorMessage = "Save (\u{2318}S) before opening another folder."
-        return
-    }
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
@@ -15,12 +14,167 @@ func presentOpenFolderPanel(for model: WorkspaceModel) {
     panel.prompt = "Open"
     panel.message = "Choose a folder to open as a workspace"
     if panel.runModal() == .OK, let url = panel.url {
-        model.open(folder: url)
+        model.requestOpen(folder: url)
+    }
+}
+
+/// The standard unsaved-changes alert (UXC-EDIT-01 section 3; UNSAVED-DEFAULT-001).
+/// Return = Save, Esc and Cmd+. = Cancel, Cmd+D = Don't Save.
+@MainActor
+func makeUnsavedChangesAlert(for model: WorkspaceModel) -> NSAlert {
+    let alert = NSAlert()
+    alert.alertStyle = .warning
+    alert.messageText = model.unsavedSheetTitle
+    alert.informativeText = WorkspaceModel.unsavedSheetMessage
+    alert.addButton(withTitle: "Save")
+    let dontSave = alert.addButton(withTitle: "Don\u{2019}t Save")
+    dontSave.keyEquivalent = "d"
+    dontSave.keyEquivalentModifierMask = .command
+    dontSave.hasDestructiveAction = true
+    let cancel = alert.addButton(withTitle: "Cancel")
+    cancel.keyEquivalent = "\u{1b}"
+    return alert
+}
+
+/// Maps the alert's buttons (in the order added above) to the user's answer.
+func unsavedChoice(for response: NSApplication.ModalResponse) -> UnsavedChoice {
+    switch response {
+    case .alertFirstButtonReturn: return .save
+    case .alertSecondButtonReturn: return .dontSave
+    default: return .cancel
+    }
+}
+
+/// Root of one window: owns the window's model and publishes it to the menu commands.
+struct WorkspaceWindow: View {
+    let registry: WindowRegistry
+    @State private var model = WorkspaceModel(recentStore: .shared)
+
+    var body: some View {
+        WorkspaceView(model: model, registry: registry)
+            .focusedSceneValue(\.workspaceModel, model)
+            .task { model.restoreAtLaunch() }  // SHIP-07: first window reopens the last folder.
+    }
+}
+
+extension FocusedValues {
+    @Entry var workspaceModel: WorkspaceModel?
+}
+
+/// Weak list of open windows, used by the quit guard (L04).
+@MainActor
+final class WindowRegistry {
+    private var coordinators: [WeakCoordinator] = []
+
+    func add(_ c: WindowCoordinator) {
+        coordinators.removeAll { $0.value == nil || $0.value === c }
+        coordinators.append(WeakCoordinator(value: c))
+    }
+
+    func remove(_ c: WindowCoordinator) { coordinators.removeAll { $0.value == nil || $0.value === c } }
+
+    var open: [WindowCoordinator] { coordinators.compactMap(\.value) }
+
+    private struct WeakCoordinator { weak var value: WindowCoordinator? }
+}
+
+/// Connects one SwiftUI window to its model: the edited dot, the close guard and the unsaved-changes sheet.
+/// It becomes the window's delegate and forwards everything it does not handle to SwiftUI's own delegate.
+@MainActor
+final class WindowCoordinator: NSObject, NSWindowDelegate {
+    let model: WorkspaceModel
+    private(set) weak var window: NSWindow?
+    private weak var registry: WindowRegistry?
+    nonisolated(unsafe) private weak var forwardee: NSObject?
+    private var sheetShown = false
+
+    init(model: WorkspaceModel, registry: WindowRegistry) {
+        self.model = model
+        self.registry = registry
+    }
+
+    func attach(to window: NSWindow?) {
+        guard let window else { return }
+        if self.window !== window {
+            self.window = window
+            registry?.add(self)
+        }
+        if window.delegate !== self {
+            forwardee = window.delegate as? NSObject
+            window.delegate = self
+        }
+        window.isDocumentEdited = model.isEdited
+    }
+
+    /// Shows the sheet for the model's waiting action, if any (S01). One sheet at a time (S06).
+    func presentSheetIfNeeded() {
+        guard model.pendingAction != nil, !sheetShown, let window else { return }
+        sheetShown = true
+        let alert = makeUnsavedChangesAlert(for: model)
+        alert.beginSheetModal(for: window) { [weak self] response in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.sheetShown = false
+                if self.model.resolvePending(unsavedChoice(for: response)) == .closeWindow {
+                    self.window?.close()
+                }
+            }
+        }
+    }
+
+    // MARK: NSWindowDelegate
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard model.requestClose() else {
+            presentSheetIfNeeded()
+            return false
+        }
+        return (forwardee as? NSWindowDelegate)?.windowShouldClose?(sender) ?? true
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        registry?.remove(self)
+        (forwardee as? NSWindowDelegate)?.windowWillClose?(notification)
+    }
+
+    // MARK: Forwarding to SwiftUI's delegate
+
+    nonisolated override func responds(to aSelector: Selector!) -> Bool {
+        if super.responds(to: aSelector) { return true }
+        return forwardee?.responds(to: aSelector) ?? false
+    }
+
+    nonisolated override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        if let forwardee, forwardee.responds(to: aSelector) { return forwardee }
+        return super.forwardingTarget(for: aSelector)
+    }
+}
+
+/// Finds the hosting NSWindow and keeps the coordinator attached to it.
+private struct WindowAccessor: NSViewRepresentable {
+    let coordinator: WindowCoordinator
+    /// Passed so SwiftUI calls `updateNSView` when the edited state changes (E01 dot, E02 clear).
+    let isEdited: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { [weak view] in coordinator.attach(to: view?.window) }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        coordinator.attach(to: view.window)
     }
 }
 
 struct WorkspaceView: View {
     @Bindable var model: WorkspaceModel
+    @State private var coordinator: WindowCoordinator
+
+    init(model: WorkspaceModel, registry: WindowRegistry) {
+        self.model = model
+        _coordinator = State(initialValue: WindowCoordinator(model: model, registry: registry))
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -34,14 +188,21 @@ struct WorkspaceView: View {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
                 ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",
                                        description: Text("IYAL can\u{2019}t show this kind of file yet."))
+            } else if let missing = model.missingFolder {
+                MissingFolderView(model: model, missing: missing)  // UXC-SHELL-01-P17..P19
             } else {
                 Text("Select a file").foregroundStyle(.secondary)
             }
         }
         .navigationTitle(model.windowTitle)
         .frame(minWidth: 520, minHeight: 320)
-        .alert("IYAL", isPresented: Binding(get: { model.errorMessage != nil },
-                                            set: { if !$0 { model.errorMessage = nil } })) {
+        .background(WindowAccessor(coordinator: coordinator, isEdited: model.isEdited))
+        .onChange(of: model.pendingAction) { _, action in
+            if action != nil { coordinator.presentSheetIfNeeded() }
+        }
+        .alert(model.errorTitle ?? "IYAL",
+               isPresented: Binding(get: { model.errorMessage != nil },
+                                    set: { if !$0 { model.errorMessage = nil; model.errorTitle = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")

@@ -1,0 +1,12 @@
+# FX-MD-06 (M0-07): malformed and incomplete source. Must open, never crash, and keep every byte (AC-DOC-007).
+family = "FX-MD-06"
+title = "Malformed and incomplete source"
+acceptance = ["AC-DOC-007"]
+
+[[file]]
+name = "malformed.md"
+purpose = "Unterminated emphasis, link without closer, broken tables, stray HTML, 60-deep quote, 40-deep list, fence open to end of file"
+encoding = "utf-8"
+eol = "lf"
+final_newline = false
+contains = ["```python\ndef never_closed():"]
