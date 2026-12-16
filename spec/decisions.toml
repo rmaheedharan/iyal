@@ -281,3 +281,27 @@ approved_by = "human product owner"
 date = "2026-12-16"
 summary = "Files that are not valid UTF-8 (Latin-1, UTF-16, broken UTF-8, NUL byte) open read-only with a notice and are never rewritten (DR-K4, ADR-007). Widening this later needs owner approval."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "ENT-BOOKMARK-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Add the sandbox entitlement com.apple.security.files.bookmarks.app-scope to IYAL.entitlements, so the app keeps access to the last and recent folders with security-scoped bookmarks stored only in app storage (Application Support). No other entitlement changes. For SHIP-07 (PR 28, Vignesh B1 and Yazhini R1)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "READONLY-SAVE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Saving a read-only file: safe save keeps refusing. It does not change permissions or write through; it shows \"The file is read-only. The file on disk was not changed.\" and the edits stay in the window. For SHIP-06 safe save (PR 22)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-SYNC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-15"
+summary = "Xcode project uses synchronized folders (PBXFileSystemSynchronizedRootGroup) for IYAL, IYALTests and IYALUITests, so new Swift files no longer edit project.pbxproj. One-time pbxproj change in one PR (Vignesh and Yazhini review, owner code-owner review). Build settings, signing, entitlements and XC-REAL-001 approvals unchanged; CODEOWNERS-004 owner review and the gate's Xcode checks stay for any later pbxproj change."
+source = "project/DECISION_LOG.md"
