@@ -17,6 +17,36 @@ from test_neg_xcresult import DROP, XcCase, mac_entry, sample
 
 sys.path.insert(0, str(GATE_ROOT / "tooling" / "spec"))
 import docs_only  # noqa: E402
+import static_checks  # noqa: E402
+
+CHOICE = "${{ needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || 'macos-26' }}"
+
+
+def lint_runs_on(value):
+    wf = ("name: ci\non:\n  pull_request:\npermissions:\n  contents: read\njobs:\n  build:\n"
+          f"    runs-on: {value}\n    steps:\n      - run: echo ok\n")
+    return [c for c, _, _ in static_checks.workflow_lint(GATE_ROOT, read=lambda _p: wf.encode(), paths=["w.yml"])
+            if c == "S-WF-011"]
+
+
+class TestRunsOnChoiceLint(unittest.TestCase):
+    """S-WF-011 accepts exactly one runs-on expression form, and only with two GitHub-hosted labels."""
+
+    def test_choice_between_hosted_labels_is_clean(self):
+        self.assertEqual(lint_runs_on(CHOICE), [])
+
+    def test_other_expressions_are_refused(self):
+        for v in (CHOICE.replace("'macos-26'", "'self-hosted'"), CHOICE.replace("'ubuntu-24.04'", "'my-mac'"),
+                  "${{ matrix.os }}", "${{ github.event.pull_request.title }}", '"' + CHOICE + '"',
+                  CHOICE.replace("needs.changes.outputs.docs_only", "github.head_ref"),
+                  CHOICE.replace(" }}", " || 'self-hosted' }}"), CHOICE.replace("== 'true'", "!= 'x' || true"),
+                  "${{ fromJSON(needs.changes.outputs.docs_only) }}"):
+            with self.subTest(value=v):
+                self.assertEqual(lint_runs_on(v), ["S-WF-011"])
+
+    def test_real_quality_workflow_passes_the_lint(self):
+        found = static_checks.workflow_lint(GATE_ROOT, paths=[".github/workflows/quality.yml"])
+        self.assertEqual(found, [])
 
 
 class TestDocsOnlyAllowList(unittest.TestCase):
@@ -132,10 +162,28 @@ class TestDocsOnlyGate(DocsCase):
         sb, xc, shim = self.setup_xc(sample())
         self.assertBlock(self.pr_docs(sb, shim, "HEAD"), 16, "V-GATE-010")
 
-    def test_linux_profile_still_blocks_deferred_work(self):
-        sb, xc, shim, base = self.setup_docs(doc_change)
+    def test_linux_profile_docs_only_needs_no_mac(self):
+        """CI runs a docs-only gate on Linux: macOS work is NOT_NEEDED, nothing is deferred."""
+        toml = default_tests_toml(mac_entry("T-MAC-1", ["AC-DOC-002"], ["IYALTests.testBundleIdentifier"]))
+        sb, xc, shim, base = self.setup_docs(doc_change, tests_toml=toml, swift=True)
         p = self.pr_docs(sb, shim, base, env={"IYAL_GATE_FORCE_PROFILE": "linux-portable"}, drop=())
+        self.assertAllow(p, not_codes=("V-GATE-008", "V-GATE-010", "V-SKP-001"))
+        self.assertEqual(p.report["decision"], "ALLOW")
+        self.assertFalse(p.report["deferred"])
+        st = {r["id"]: r["status"] for r in p.report["results"]}
+        for rid in ("xcodebuild-build", "macos-static-analysis", "xcodebuild-test", "xcuitest", "T-MAC-1"):
+            self.assertEqual(st.get(rid), "NOT_NEEDED", rid)
+
+    def test_linux_profile_code_change_is_refused(self):
+        sb, xc, shim, base = self.setup_docs(lambda sb: sb.write("Apps/macOS/IYAL/New.swift", "let x = 1\n"))
+        p = self.pr_docs(sb, shim, base, env={"IYAL_GATE_FORCE_PROFILE": "linux-portable"}, drop=())
+        self.assertBlock(p, 16, "V-GATE-010")
+
+    def test_linux_profile_without_flag_still_defers_and_blocks(self):
+        sb, xc, shim, base = self.setup_docs(doc_change)
+        p = sb.run(["pr", "--base", base], env={"PYTHONPATH": shim})
         self.assertBlock(p, 16, "V-GATE-008")
+        self.assertNotIn("NOT_NEEDED", [r["status"] for r in p.report["results"]])
 
     def test_without_flag_missing_xcresult_still_blocks(self):
         sb, xc, shim, base = self.setup_docs(doc_change)

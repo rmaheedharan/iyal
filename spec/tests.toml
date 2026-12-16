@@ -1499,6 +1499,9 @@ kind = "selftest"
 environment = "linux-portable"
 covers = ["ENG-BOOT-004", "ENG-BOOT-006"]
 cases = [
+  "TestRunsOnChoiceLint.test_choice_between_hosted_labels_is_clean",
+  "TestRunsOnChoiceLint.test_other_expressions_are_refused",
+  "TestRunsOnChoiceLint.test_real_quality_workflow_passes_the_lint",
   "TestDocsOnlyAllowList.test_allowed_paths",
   "TestDocsOnlyAllowList.test_refused_paths",
   "TestDocsOnlyAllowList.test_modes_and_empty_diff",
@@ -1511,7 +1514,9 @@ cases = [
   "TestDocsOnlyGate.test_md_in_test_fixtures_or_workflows_is_refused",
   "TestDocsOnlyGate.test_symlink_named_md_is_refused",
   "TestDocsOnlyGate.test_empty_diff_is_refused",
-  "TestDocsOnlyGate.test_linux_profile_still_blocks_deferred_work",
+  "TestDocsOnlyGate.test_linux_profile_docs_only_needs_no_mac",
+  "TestDocsOnlyGate.test_linux_profile_code_change_is_refused",
+  "TestDocsOnlyGate.test_linux_profile_without_flag_still_defers_and_blocks",
   "TestDocsOnlyGate.test_without_flag_missing_xcresult_still_blocks",
   "TestDocsOnlyGate.test_flag_with_xcresult_or_other_mode_is_usage_error",
 ]

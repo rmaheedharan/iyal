@@ -23,7 +23,9 @@ jobs:
   gate:
     name: quality-gate
     # Q1 option b (M0-17): the gate runs on macos-26 so Xcode-dependent checks can run.
-    runs-on: macos-26
+    # CI-DOCS-SKIP-001: a docs-only PR has no Xcode-dependent work, so its gate runs on Linux (no Mac runner at all).
+    # Fails closed: if job "changes" failed, the output is empty and the gate runs on macos-26.
+    runs-on: ${{ needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || 'macos-26' }}
     timeout-minutes: 60
     # The gate reads the xcresult of macos-build-and-test. It runs even if that job failed and then fails closed.
     # CI-DOCS-SKIP-001: for a docs-only PR the build job is skipped and the gate runs with --docs-only; the gate
@@ -77,7 +79,7 @@ jobs:
           fi
           echo "base: ${BASE}"
           if [ "$EVENT_NAME" = "pull_request" ] && [ "$DOCS_ONLY" = "true" ]; then
-            echo "docs-only PR (CI-DOCS-SKIP-001): macos-build-and-test was skipped; the gate verifies the diff"
+            echo "docs-only PR (CI-DOCS-SKIP-001): macos-build-and-test was skipped; the gate verifies the diff (runner: ${RUNNER_OS})"
             ./scripts/quality-gate pr --base "${BASE}" --docs-only
           else
             ./scripts/quality-gate pr --base "${BASE}" --xcresult "${RUNNER_TEMP}/xcresult"

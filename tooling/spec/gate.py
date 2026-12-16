@@ -958,6 +958,9 @@ class Run:
                 self.result("S-HOOK", "static", "PASS")
         if self.env["profile"] == "linux-portable":
             for d in ("xcodebuild-build", "macos-static-analysis"):
+                if self.docs_only:  # CI-DOCS-SKIP-001: verified docs-only PR, no macOS build to defer to
+                    self.result(d, "static", "NOT_NEEDED", evidence=[f"{docs_only.RULE}: docs-only PR"])
+                    continue
                 self.result(d, "static", "DEFERRED_TO_CI")
                 self.deferred.append(d)
         if bad:
@@ -1118,6 +1121,10 @@ class Run:
             if tid in getattr(self, "_quarantined_ids", set()):
                 self.result(tid, stage, "QUARANTINED", [tid])
                 continue
+            if self.docs_only and env_req == "macos-hosted" and t.get("framework") in ("swift-testing", "xctest"):
+                # CI-DOCS-SKIP-001: the gate verified the diff is docs-only; the macOS build/test job did not run.
+                self.result(tid, stage, "NOT_NEEDED", [tid], [f"{docs_only.RULE}: docs-only PR, no macOS build"])
+                continue
             if env_req != "linux-portable" and self.env["profile"] == "linux-portable":
                 self.result(tid, stage, "DEFERRED_TO_CI", [tid])
                 self.deferred.append(tid)
@@ -1162,11 +1169,6 @@ class Run:
                 if pkg not in swift_done:
                     swift_done[pkg] = self._run_swift_package(pkg, timeout)
                 status, log, outcomes = swift_done[pkg]
-            elif fw in ("swift-testing", "xctest") and env_req == "macos-hosted" and \
-                    self.env["profile"] != "linux-portable" and self.docs_only:
-                # CI-DOCS-SKIP-001: the gate verified the diff is docs-only; the macOS build/test job did not run.
-                self.result(tid, stage, "NOT_NEEDED", [tid], [f"{docs_only.RULE}: docs-only PR, no macOS build"])
-                continue
             elif fw in ("swift-testing", "xctest") and env_req == "macos-hosted" and \
                     self.env["profile"] != "linux-portable" and getattr(self.args, "xcresult", None):
                 if not cases:
@@ -1351,14 +1353,15 @@ class Run:
         return outcomes
 
     def stage_xcode(self) -> None:
+        if self.docs_only:  # CI-DOCS-SKIP-001: verified by verify_docs_only(); on any profile
+            for d in ("xcodebuild-test", "xcuitest"):
+                self.result(d, "unit", "NOT_NEEDED",
+                            evidence=[f"{docs_only.RULE}: docs-only PR verified by the gate; macOS build/test not run"])
+            return
         if self.env["profile"] == "linux-portable":
             for d in ("xcodebuild-test", "xcuitest"):
                 self.result(d, "unit", "DEFERRED_TO_CI")
                 self.deferred.append(d)
-            return
-        if self.docs_only:
-            self.result("xcodebuild-test", "unit", "NOT_NEEDED",
-                        evidence=[f"{docs_only.RULE}: docs-only PR verified by the gate; macOS build/test not run"])
             return
         outcomes = self._xcresult_outcomes()
         kinds = [k for _, k in outcomes]
@@ -1468,7 +1471,7 @@ def parse(argv: list[str]):
                                       "artifact directory of the macOS build/test job")
     p.add_argument("--head", help="push mode: the commit being pushed (default HEAD)")
     p.add_argument("--docs-only", action="store_true",
-                   help="pr mode, macOS profile: no xcresult because the PR changes only docs (CI-DOCS-SKIP-001); "
+                   help="pr mode, any profile: no xcresult because the PR changes only docs (CI-DOCS-SKIP-001); "
                         "the gate verifies the diff itself and fails closed otherwise")
     try:
         args = p.parse_args(argv)
