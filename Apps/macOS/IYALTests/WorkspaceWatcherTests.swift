@@ -130,7 +130,7 @@ final class WorkspaceWatcherTests: XCTestCase {
         try write(a, "a.md", "a")
         try write(b, "b.md", "b")
         let model = await openAndList(a)
-        weak var oldWatcher = model.watcher
+        weak let oldWatcher = model.watcher
         XCTAssertNotNil(oldWatcher)
         model.open(folder: b)
         await model.loadTask?.value
