@@ -31,9 +31,14 @@ final class ExternalChangeTests: XCTestCase {
         return model
     }
 
+    /// Runs a disk check and waits for the newest one. The live watcher may start its own check while this one
+    /// runs; the newest check wins (older results are dropped), so wait until no newer check replaced it.
     private func check(_ model: WorkspaceModel) async {
         model.checkOpenDocument()
-        await model.diskCheckTask?.value
+        while let task = model.diskCheckTask {
+            await task.value
+            if model.diskCheckTask == task { return }
+        }
     }
 
     private func waitUntil(_ seconds: TimeInterval = 2, _ condition: () -> Bool) async -> Bool {
