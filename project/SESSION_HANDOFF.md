@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-16
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
@@ -50,6 +50,10 @@ Gate later-round scope (recorded in `implementation/audit/GATE-OD-001-XCODE-CHEC
 Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE for framework targets. Both reviewers recommend allowing exactly `@rpath` there only, still S-XC-001 on change.
 
 ## Not finished (in order; session 4 list, replaces the session-3 list)
+
+**DONE 2026-12-16 (daily branch `release/2026-12-16`):** PRs #22–#33 and #35 merged into the daily branch: SHIP-05 unsaved edits, SHIP-06 safe save, SHIP-07 reopen last folder, SHIP-08 live folder updates, SHIP-09 sidebar menu, M0-15 Markdown profile (approved), M0-18 fixtures, M0-19 isolation check (part 1), Xcode synchronized folders (XC-SYNC-001), and decision records SYMLINK-001, ENT-BOOKMARK-001, READONLY-SAVE-001, MD-PROFILE-001, DR-K4-001. Details and follow-ups: team board, section "daily branch `release/2026-12-16`". Open: PR #34 (M0-11i sandbox spike). Next: the daily PR to `main` (owner merges with a merge commit), then SHIP-10.
+
+**DONE 2026-12-15 (later):** PR #16 (decisions RELEASE-001..003), RELEASE-01 (PR #17), REVIEW-GATE-01 (PR #18), board update (PR #19) and GATE-SPEED-002 (PR #20, 114be50: gate speed tests use CPU time plus a growth check; two slow spots in the Xcode checks fixed; CI run 49550904970 green) are on main. `release.yml` first run 49549888684 correctly made no release. Open follow-ups are on the team board: RELEASE-01-F1..F3, REVIEW-GATE-01-F1..F2, GATE-SPEED-002-F1..F3, SHIP-03-F1..F3. Next: the next items of the 5-day plan (`project/PLAN_5_DAYS_2026-12-14.md`).
 
 **DONE 2026-12-15:** SHIP-03 (PR #15, 983b0cb): the gate runs its Python test files in parallel; Mac quality-gate job about 19.7 → 10 min (run 49265913482), no check removed. Follow-ups SHIP-03-F1..F3 are on the team board.
 
