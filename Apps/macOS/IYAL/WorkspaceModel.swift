@@ -54,13 +54,16 @@ final class WorkspaceModel {
     /// The Open Recent check in progress; tests await it.
     private(set) var recentTask: Task<Void, Never>?
     /// Watches the open folder for changes made outside the app (SHIP-08). Nil when no folder is open.
+    @ObservationIgnored
     private var watcher: WorkspaceWatcher?
     /// Number of listings published after a change on disk; tests read it.
     private(set) var liveRefreshCount = 0
     /// The folder to add to Open Recent once its first listing succeeds (SHIP-07 follow-up: a folder that
     /// cannot be listed is not remembered).
+    @ObservationIgnored
     private var folderToRemember: URL?
     /// Bumped by every Open Recent and every folder open; a recent-folder check that finishes later is dropped.
+    @ObservationIgnored
     private var recentRequest = 0
 
     init(recentStore: WorkspaceBookmarkStore? = nil) {
