@@ -1405,6 +1405,23 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+[[test]]
+test_id = "APP-SHELL-006"
+name = "WorkspaceBookmarkStoreTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceBookmarkStoreTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-010"]
+cases = ["WorkspaceBookmarkStoreTests.testRememberPersistsInStoreDirectoryOnlyAndReloads", "WorkspaceBookmarkStoreTests.testKeepsTenMostRecentFirstWithoutDuplicates", "WorkspaceBookmarkStoreTests.testSameFolderInOtherCaseIsOneEntry", "WorkspaceBookmarkStoreTests.testClearMenuEmptiesAndPersists", "WorkspaceBookmarkStoreTests.testUnreadableRecordMeansNoRecents", "WorkspaceBookmarkStoreTests.testLocateRevalidatesFolder", "WorkspaceBookmarkStoreTests.testFolderOnDisconnectedDiskIsUnavailable", "WorkspaceBookmarkStoreTests.testLaunchRestoreIsClaimedOnceAndCanBeTurnedOff", "WorkspaceBookmarkStoreTests.testNextLaunchReopensLastFolder", "WorkspaceBookmarkStoreTests.testMissingFolderAtLaunchShowsStateAndLocateOpens", "WorkspaceBookmarkStoreTests.testOpenRecentMissingWhileFolderOpenKeepsWorkspace", "WorkspaceBookmarkStoreTests.testSecurityScopedBookmarkWorksInSandboxedApp", "WorkspaceBookmarkStoreTests.testStaleBookmarkIsMadeAgainOnOpen", "WorkspaceBookmarkStoreTests.testModelWithoutStoreRemembersNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 # M0-18 (Iniya): the fixture corpus is complete, unchanged and has the properties its manifests state.
 # Maps to ENG-BOOT-003 (fixture references and hashes are validated); it checks fixtures, not app behaviour.
 [[test]]

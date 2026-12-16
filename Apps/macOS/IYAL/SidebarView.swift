@@ -41,7 +41,11 @@ struct SidebarView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if model.root == nil {
+        if model.root == nil, let missing = model.missingFolder {
+            // UXC-SHELL-01-P17..P19 (SHIP-07): the last known name; the content area offers Locate Folder.
+            ContentUnavailableView("Folder Not Found", systemImage: "questionmark.folder",
+                                   description: Text(missing.name))
+        } else if model.root == nil {
             ContentUnavailableView("No Folder Open", systemImage: "folder",
                                    description: Text("Choose File > Open Folder\u{2026} (\u{2318}O)."))
         } else if model.isLoading {
