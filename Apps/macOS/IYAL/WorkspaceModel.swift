@@ -2,6 +2,7 @@
 // Folder tree (SHIP-04): FR-WS-002; UXC-SHELL-01-S03..S05, S22, S25. Listing runs off the main thread.
 // Unsaved edits (SHIP-05): FR-WS-005 (visible state, part), AC-DOC-006; UXC-EDIT-01 E01, E02, S01..S06, L01..L05, F01, F02.
 // One model per window (PR #6 item 6). The window shows the sheet; this model decides what each answer does.
+// Reopen last folder (SHIP-07): FR-WS-006 (FR-WS-006-AC-001), AC-WORK-010; UXC-SHELL-01-P06, P17..P19, R03.
 import Foundation
 import Observation
 
@@ -45,6 +46,16 @@ final class WorkspaceModel {
     private(set) var sidebarRevision = 0
     private var scopedRoot: URL?
     private var previousAccessGranted = false
+    /// App-owned record of recent folders (SHIP-07). Nil means nothing is remembered (most unit tests).
+    let recentStore: WorkspaceBookmarkStore?
+    /// A remembered folder that could not be opened, shown instead of the workspace (P17..P19).
+    private(set) var missingFolder: MissingFolder?
+    /// The Open Recent check in progress; tests await it.
+    private(set) var recentTask: Task<Void, Never>?
+
+    init(recentStore: WorkspaceBookmarkStore? = nil) {
+        self.recentStore = recentStore
+    }
 
     /// Markdown files in tree order.
     var files: [WorkspaceFile] { tree.allFiles.filter(\.isMarkdown).compactMap(\.file) }
@@ -58,7 +69,7 @@ final class WorkspaceModel {
     var isEdited: Bool { selection != nil && text != savedText }
 
     /// The name the window title shows for the document (UXC-EDIT-01 section 1).
-    var documentName: String { selection?.relativePath ?? root?.lastPathComponent ?? "IYAL" }
+    var documentName: String { selection?.relativePath ?? root?.lastPathComponent ?? missingFolder?.name ?? "IYAL" }
 
     var windowTitle: String {
         isEdited ? "\(documentName) \u{2014} Edited" : documentName
@@ -139,6 +150,14 @@ final class WorkspaceModel {
         previousAccessGranted = folder.startAccessingSecurityScopedResource()
         scopedRoot = folder
         root = folder
+        missingFolder = nil
+        // The folder opens even if it cannot be remembered; the failure is logged, never hidden (Yazhini R1).
+        // This also makes a fresh bookmark each time, which replaces a stale one.
+        do {
+            try recentStore?.remember(folder)
+        } catch {
+            recentsLog.error("could not remember the folder: \(error.localizedDescription, privacy: .public)")
+        }
         selection = nil
         sidebarSelection = nil
         text = ""
@@ -231,5 +250,89 @@ final class WorkspaceModel {
     func saveForQuit() -> Bool {
         save()
         return !isEdited
+    }
+}
+
+/// A remembered folder that is not where it was (UXC-SHELL-01-P17..P19).
+struct MissingFolder: Equatable, Sendable {
+    let entry: RecentFolder
+    let location: FolderLocation
+
+    var name: String { entry.name }
+
+    var title: String {
+        if case .unavailable(let volume) = location { return "\u{201C}\(volume)\u{201D} Is Not Available" }
+        return "Can\u{2019}t Find \u{201C}\(name)\u{201D}"
+    }
+
+    var message: String {
+        switch location {
+        case .unavailable(let volume):
+            return "\u{201C}\(volume)\u{201D} is not available. Reconnect it, then choose Retry."
+        case .notAFolder:
+            return "This location is no longer a folder. Last known location: \(entry.path)."
+        case .missing, .found:
+            return "The folder was moved, renamed or deleted. Last known location: \(entry.path)."
+        }
+    }
+
+    var offersRetry: Bool {
+        if case .unavailable = location { return true }
+        return false
+    }
+}
+
+// MARK: Recent folders (SHIP-07)
+
+extension WorkspaceModel {
+    var recentFolders: [RecentFolder] { recentStore?.recents ?? [] }
+
+    /// First window at launch: reopen the last folder without asking (FR-WS-006-AC-001, R03).
+    func restoreAtLaunch() {
+        guard root == nil, missingFolder == nil, let store = recentStore,
+              store.claimLaunchRestore(), let last = store.last else { return }
+        openRecent(last)
+    }
+
+    /// File > Open Recent, launch restore and Retry. The folder is checked first; a missing one is never
+    /// dropped from the list silently (P06). With a folder already open, the problem is an alert, so the open
+    /// workspace and its edits stay as they are.
+    /// The folder check runs off the main thread, so a dead network disk cannot freeze launch (Vignesh N1).
+    func openRecent(_ entry: RecentFolder) {
+        guard let store = recentStore else { return }
+        let coder = store.bookmarkCoder
+        recentTask = Task { [weak self] in
+            let location = await Task.detached(priority: .userInitiated) {
+                WorkspaceBookmarkStore.locate(entry, coder: coder)
+            }.value
+            self?.applyRecent(entry, at: location)
+        }
+    }
+
+    private func applyRecent(_ entry: RecentFolder, at location: FolderLocation) {
+        if case .found(let url) = location {
+            requestOpen(folder: url)
+        } else if root == nil {
+            missingFolder = MissingFolder(entry: entry, location: location)
+        } else {
+            let problem = MissingFolder(entry: entry, location: location)
+            errorTitle = problem.title
+            errorMessage = problem.message
+        }
+    }
+
+    /// Retry (P18).
+    func retryMissingFolder() {
+        guard let missing = missingFolder else { return }
+        openRecent(missing.entry)
+    }
+
+    /// Clear Menu (P06).
+    func clearRecentFolders() {
+        do {
+            try recentStore?.clear()
+        } catch {
+            recentsLog.error("could not clear recent folders: \(error.localizedDescription, privacy: .public)")
+        }
     }
 }
