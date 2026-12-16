@@ -154,6 +154,27 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
         XCTAssertEqual(try snapshot(ws), before)
     }
 
+    /// SHIP-07-F: the folder watcher (SHIP-08) can start a new listing while the first one runs. The first listing
+    /// task then must not end before the folder is listed and remembered, or a relaunch finds no recent folder
+    /// (the flaky macos-tsan failure of testNextLaunchReopensLastFolder in run 49848619579). `refresh()` here is
+    /// exactly what the watcher calls.
+    func testListingReplacedByWatcherRefreshStillRemembersFolder() async throws {
+        let storeDir = try makeDir("store")
+        let ws = try makeDir("ws")
+        try Data("one".utf8).write(to: ws.appendingPathComponent("n.md"))
+
+        let model = WorkspaceModel(recentStore: makeStore(storeDir))
+        model.open(folder: ws)
+        let firstListing = try XCTUnwrap(model.loadTask)
+        model.refresh()
+        await firstListing.value
+
+        XCTAssertEqual(model.recentFolders.map(\.path), [ws.path])
+        XCTAssertEqual(makeStore(storeDir).recents.map(\.path), [ws.path], "saved, so the next launch finds it")
+        XCTAssertEqual(model.files.map(\.relativePath), ["n.md"])
+        XCTAssertFalse(model.isLoading)
+    }
+
     /// P17 at launch: shown in the window, nothing written, and Locate Folder opens the new place.
     func testMissingFolderAtLaunchShowsStateAndLocateOpens() async throws {
         let storeDir = try makeDir("store")
