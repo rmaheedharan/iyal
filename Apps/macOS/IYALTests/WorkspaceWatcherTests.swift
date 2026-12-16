@@ -1,7 +1,6 @@
-// covers: AC-WORK-006
 // covers: AC-WORK-008
-// Live folder updates (SHIP-08): FR-WS-002, AC-WORK-006 (part: the sidebar follows the disk; the open-document
-// notice is SHIP-10); UXC-SHELL-01-S24 (within 2 s, selection kept). The watcher writes nothing in the folder.
+// Live folder updates (SHIP-08): FR-WS-002; UXC-SHELL-01-S24 (within 2 s, selection kept), which is related to
+// AC-WORK-006 (the open-document notice and its tests are SHIP-10). The watcher writes nothing in the folder.
 import CoreServices
 import XCTest
 @testable import IYAL
@@ -131,8 +130,12 @@ final class WorkspaceWatcherTests: XCTestCase {
         try write(a, "a.md", "a")
         try write(b, "b.md", "b")
         let model = await openAndList(a)
+        weak var oldWatcher = model.watcher
+        XCTAssertNotNil(oldWatcher)
         model.open(folder: b)
         await model.loadTask?.value
+        XCTAssertNil(oldWatcher, "the old folder's stream must be released (Vignesh N2)")
+        XCTAssertNotNil(model.watcher)
         _ = await waitUntil(1) { false }
         let before = model.liveRefreshCount
 

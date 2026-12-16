@@ -55,7 +55,7 @@ final class WorkspaceModel {
     private(set) var recentTask: Task<Void, Never>?
     /// Watches the open folder for changes made outside the app (SHIP-08). Nil when no folder is open.
     @ObservationIgnored
-    private var watcher: WorkspaceWatcher?
+    private(set) var watcher: WorkspaceWatcher?
     /// Number of listings published after a change on disk; tests read it.
     private(set) var liveRefreshCount = 0
     /// The folder to add to Open Recent once its first listing succeeds (SHIP-07 follow-up: a folder that
@@ -160,6 +160,9 @@ final class WorkspaceModel {
             return
         }
         recentRequest += 1
+        // Stop watching the old folder before its access ends, so the old stream never runs without access
+        // (Yazhini 4).
+        watcher = nil
         if let previous = scopedRoot, previousAccessGranted { previous.stopAccessingSecurityScopedResource() }
         previousAccessGranted = folder.startAccessingSecurityScopedResource()
         scopedRoot = folder
@@ -171,7 +174,6 @@ final class WorkspaceModel {
         text = ""
         savedText = ""
         // Watch first, then list: a change made while the first listing runs is not missed.
-        watcher = nil
         watcher = WorkspaceWatcher(root: folder) { [weak self] in
             Task { @MainActor in self?.folderChangedOnDisk(folder) }
         }

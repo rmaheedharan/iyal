@@ -40,21 +40,23 @@ final class WorkspaceWatcher {
             copyDescription: nil)
         let flags = FSEventStreamCreateFlags(
             kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot)
-        guard let stream = FSEventStreamCreate(
+        // The stream stays in a local until it has started. If it cannot start, it is released here and
+        // `self.stream` is never set, so `deinit` does not run on it (Vignesh B1: no second release).
+        guard let created = FSEventStreamCreate(
             kCFAllocatorDefault, watcherCallback, &context, [realRoot] as CFArray,
             FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags)
         else {
             watcherLog.error("could not create a folder watcher")
             return nil
         }
-        self.stream = stream
-        FSEventStreamSetDispatchQueue(stream, box.queue)
-        guard FSEventStreamStart(stream) else {
+        FSEventStreamSetDispatchQueue(created, box.queue)
+        guard FSEventStreamStart(created) else {
             watcherLog.error("could not start the folder watcher")
-            FSEventStreamInvalidate(stream)
-            FSEventStreamRelease(stream)
+            FSEventStreamInvalidate(created)
+            FSEventStreamRelease(created)
             return nil
         }
+        self.stream = created
     }
 
     deinit {
