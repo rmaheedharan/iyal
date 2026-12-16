@@ -44,7 +44,7 @@ make_app() { # name sandbox lsfq extra
     echo '</dict></plist>'
   } > "$OUT/$name.entitlements"
   codesign --force --sign - --options runtime --entitlements "$OUT/$name.entitlements" "$app"
-  codesign -d --entitlements - "$app" 2>/dev/null | tr -d '\0' | grep -o 'com.apple.security[a-z.-]*' | sort | tr '\n' ' '; echo
+  codesign -d --entitlements - "$app" 2>/dev/null | tr -d '\0' | { grep -o 'com.apple.security[a-z.-]*' || echo "(no entitlements)"; } | sort | tr '\n' ' '; echo
 }
 
 prepare() { # dir
@@ -52,6 +52,9 @@ prepare() { # dir
   mkdir -p "$ws"
   for f in plain.md downloaded.md inplace.md strip.md clear.md; do printf 'made by runner shell\n' > "$ws/$f"; done
   printf '#!/bin/sh\necho original\n' > "$ws/script.sh"; chmod 755 "$ws/script.sh"
+  # Controls: never touched by the probe.
+  printf 'control, made by runner shell\n' > "$ws/control.md"
+  printf '#!/bin/sh\necho control-ran\n' > "$ws/control.sh"; chmod 755 "$ws/control.sh"
   # As from a browser download: flags 0083, agent Safari (made by the shell, not by the probe).
   xattr -w com.apple.quarantine "0083;$(printf '%x' "$(date +%s)");Safari;" "$ws/downloaded.md"
 }
@@ -66,16 +69,24 @@ state() { # label dir
 
 gatekeeper() { # dir
   local f
-  for f in plain.md script.sh downloaded.md new.md; do
+  for f in control.md plain.md script.sh downloaded.md new.md; do
     [ -e "$1/$f" ] || continue
     local r; r=$(spctl --assess --type open --context context:primary-signature -vv "$1/$f" 2>&1 | tr '\n' ' ') || true
     echo "spctl-open $f: $r"
   done
-  if [ -x "$1/script.sh" ]; then
-    local o rc=0; o=$("$1/script.sh" 2>&1) || rc=$?
-    echo "exec-from-shell script.sh: rc=$rc out=$o"
+  run_sh() { # label file
+    local o rc=0; o=$("$2" 2>&1) || rc=$?
+    echo "exec-from-shell $1: rc=$rc out=${o##*/}"
+  }
+  run_sh control.sh "$1/control.sh"
+  run_sh script.sh "$1/script.sh"
+  local o rc=0; o=$(/bin/sh "$1/script.sh" 2>&1) || rc=$?
+  echo "sh-script.sh (interpreter called directly): rc=$rc out=$o"
+  # Cause check: the runner shell (not sandboxed) removes the mark, then runs the script again.
+  if xattr -d com.apple.quarantine "$1/script.sh" 2>/dev/null; then
+    run_sh "script.sh-after-shell-removed-mark" "$1/script.sh"
   else
-    echo "exec-from-shell script.sh: not executable (mode $(stat -f %Lp "$1/script.sh"))"
+    echo "shell-remove-mark script.sh: no mark to remove"
   fi
 }
 
