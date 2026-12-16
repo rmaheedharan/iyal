@@ -1,8 +1,8 @@
-# Markdown Compatibility Profile (DRAFT for owner approval)
+# Markdown Compatibility Profile (APPROVED for M1)
 
-Task M0-15 · Owner of this draft: Kaviya · Status: **DRAFT, AWAITING HUMAN APPROVAL** (decision D-16(b))
+Task M0-15 · Owner of this draft: Kaviya · Status: **ACCEPTED for M1** by the owner on 2026-12-16 (decisions MD-PROFILE-001 and DR-K4-001; D-16(b))
 Requirement: FR-EXP-002 (P0, M1). Related: FR-DOC-004, REL-004, AC-DOC-003, AC-DOC-006, AC-DOC-007, AC-DOC-008, AC-DIAG-004.
-Inputs: ADR-002, ADR-007, DR-K8-PARSER-003, `Spikes/SPK-MD/PARSER-AUDIT.md`, fixtures from PR #26 (`Tests/Fixtures/Markdown/FX-MD-03..07,10`, not yet on this branch).
+Inputs: ADR-002, ADR-007, DR-K8-PARSER-003, `Spikes/SPK-MD/PARSER-AUDIT.md`, fixtures from PR #26 (`Tests/Fixtures/Markdown/FX-MD-03..07,10`).
 
 This draft changes no requirement and no acceptance criterion. It only fills in the "declared profile" that FR-EXP-002, AC-DOC-003 and AC-DIAG-004 point to. Items that need an owner choice are in section 8.
 
@@ -92,22 +92,22 @@ A preserved construct can become supported later. That is a profile change and f
 
 Known gaps in the parser today, from the audit: autolink and footnote extensions are not turned on by default (`PARSER-AUDIT.md`); link reference and footnote label tables are not yet checked after edits (ADR7-C2). Both are safe because those constructs are preserved, not edited.
 
-## 8. Questions for the owner (daily batch)
+## 8. Owner answers (2026-12-16)
 
-These need the owner. Kaviya's recommendation is first. No answer here changes an acceptance criterion.
+The owner accepted all six recommendations ("Apply all 6"). The text of each question is kept below for the record. The recommended option (A) is the one chosen.
 
-- **Q1. Files that are not UTF-8 (DR-K4).** (A, recommended) Open read-only with a notice, never rewrite. (B) Refuse to open. (C) Open and save in the original encoding. Why A: safest for data, matches ADR-007 today, and can be widened later. Needed before M1 save is final.
-- **Q2. Approve this draft as the declared profile (D-16(b)).** (A, recommended) Approve sections 3 and 4 as the M1 profile; section 4 grows only by owner-approved change. (B) Approve with changes (owner lists them). (C) Not yet.
-- **Q3. Tables (AC-DOC-003 says "resize columns").** GFM pipe tables have no column widths. (A, recommended) Keep the saved form plain GFM and keep column width as app-only view state outside the workspace; widths are lost when the file is opened elsewhere. (B) Write widths into the file with an HTML table, which does not keep plain GFM. (C) Drop column resizing from M1. This touches the meaning of an acceptance criterion, so only the owner can choose.
-- **Q4. Mermaid on GitHub.** Which diagram types does IYAL write in M1? (A, recommended) Flowchart only for visual editing (PRD P0), other types preserved. (B) Flowchart plus sequence and class.
-- **Q5. Footnotes and math.** GitHub shows both. (A, recommended) Keep them preserved only in M1 and decide editing later. (B) Make footnotes editable in M1.
-- **Q6. Line endings for new files.** (A, recommended) LF. (B) Follow the system. Existing files always keep their own style.
+- **Q1 (chosen A, DR-K4-001). Files that are not UTF-8 (DR-K4).** (A, recommended) Open read-only with a notice, never rewrite. (B) Refuse to open. (C) Open and save in the original encoding. Why A: safest for data, matches ADR-007 today, and can be widened later. Needed before M1 save is final.
+- **Q2 (chosen A). Approve this draft as the declared profile (D-16(b)).** (A, recommended) Approve sections 3 and 4 as the M1 profile; section 4 grows only by owner-approved change. (B) Approve with changes (owner lists them). (C) Not yet.
+- **Q3 (chosen A). Tables (AC-DOC-003 says "resize columns").** GFM pipe tables have no column widths. (A, recommended) Keep the saved form plain GFM and keep column width as app-only view state outside the workspace; widths are lost when the file is opened elsewhere. (B) Write widths into the file with an HTML table, which does not keep plain GFM. (C) Drop column resizing from M1. This touches the meaning of an acceptance criterion, so only the owner can choose.
+- **Q4 (chosen A). Mermaid on GitHub.** Which diagram types does IYAL write in M1? (A, recommended) Flowchart only for visual editing (PRD P0), other types preserved. (B) Flowchart plus sequence and class.
+- **Q5 (chosen A). Footnotes and math.** GitHub shows both. (A, recommended) Keep them preserved only in M1 and decide editing later. (B) Make footnotes editable in M1.
+- **Q6 (chosen A). Line endings for new files.** (A, recommended) LF. (B) Follow the system. Existing files always keep their own style.
 
 ## 9. Changing this profile
 
 - Adding or removing a supported construct, or changing a "Written" form, is a file-format and portability change. It needs owner approval and a decision entry in `spec/decisions.toml` and `project/DECISION_LOG.md` on `main`.
 - Kaviya keeps this file; Karthik confirms parser facts; Iniya adds a fixture for each new construct before it moves from section 4 to section 3.
-- After approval the status line at the top becomes ACCEPTED with the decision ID.
+- Status: ACCEPTED, decision MD-PROFILE-001 (see `spec/decisions.toml`).
 
 ## 10. Not in scope of this draft
 
