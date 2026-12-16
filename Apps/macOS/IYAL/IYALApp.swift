@@ -39,6 +39,11 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(model?.isEdited != true)
         }
+        CommandGroup(after: .undoRedo) {
+            // Decision P-1: the text from before a reload from disk stays reachable by a visible command.
+            Button("Undo Reload from Disk") { model?.undoReloadFromDisk() }
+                .disabled(model?.textBeforeReload == nil)
+        }
     }
 }
 
