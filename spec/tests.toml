@@ -1528,6 +1528,26 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+# M1-14 (Iniya): AC-WORK-004 offline core operation, partial. The sandboxed test host has no network entitlement,
+# the OS refuses its connections, and open/create/name/edit/save/reopen work with no URL request or open internet
+# socket. Diagrams (the rest of AC-WORK-004) are not built yet, so the criterion stays planned.
+[[test]]
+test_id = "APP-NET-001"
+name = "OfflineCoreOperationTests.swift"
+path = "Apps/macOS/IYALTests/OfflineCoreOperationTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-004"]
+cases = ["OfflineCoreOperationTests.testSandboxedAppHasNoNetworkEntitlement", "OfflineCoreOperationTests.testOSRefusesNetworkForThisProcess", "OfflineCoreOperationTests.testCoreWorkflowWorksOfflineWithNoNetworkCall", "OfflineCoreOperationTests.testSentinelRecordsAndBlocksURLRequests"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "GATE-NEG-DOCS-ONLY-001"
 name = "test_neg_docs_only.py"
