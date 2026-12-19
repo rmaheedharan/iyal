@@ -7,8 +7,8 @@ Runner: GitHub-hosted `macos-26`, macOS 26.7.3, arm64. Evidence: job logs of the
 
 ## Short answer
 
-1. **A real PTY works well with the sandbox OFF** (hardened runtime, ad-hoc signed): every functional check passes,
-   with one design change: macOS needs a tiny exec helper for the controlling terminal (point 2).
+1. **A real PTY works well with the sandbox OFF** (hardened runtime, ad-hoc signed): every functional check passes
+   (run 50526017780), with one design change: macOS needs a tiny exec helper for the controlling terminal (point 2).
 2. **`posix_spawn` + `POSIX_SPAWN_SETSID` alone is not enough on macOS.** The child is a session leader but has no
    controlling terminal (`TPGID -1`), both when the slave is passed by `dup2` and when it is opened in the child.
    Without it there is no Ctrl-C, no SIGWINCH on resize, no job control, no SIGHUP when the terminal closes.
@@ -23,7 +23,7 @@ Runner: GitHub-hosted `macos-26`, macOS 26.7.3, arm64. Evidence: job logs of the
    This is an owner decision (TD-015 / D-06, sandbox default), see the question at the end.
 4. **I/O design holds:** non-blocking master + `DispatchSourceRead` + 1 MiB bounded buffer that suspends the source
    when full. 256 MiB and 64 MiB floods arrive byte-exact; during a 2 s consumer pause the reader is suspended and the
-   child is blocked in `write` (alive), buffer never above 1 MiB. Throughput about 43–45 MiB/s on the runner
+   child is blocked in `write` (alive), buffer never above 1 MiB. Throughput 33–46 MiB/s on the runner
    (Linux container: about 127 MiB/s). Below the 100 MiB/s proposal in M0-04, but far above what a screen can show;
    the emulator, not the PTY, will be the bottleneck. Measure again on a real Mac.
 
@@ -43,10 +43,10 @@ Runner: GitHub-hosted `macos-26`, macOS 26.7.3, arm64. Evidence: job logs of the
 | Ctrl-C, Ctrl-\ from the line discipline | child ends by SIGINT, SIGQUIT |
 | Raw input bytes (Unicode, escape keys, 5,000 bytes) | checksum equal |
 | Login shell (user shell from `getpwuid`, here bash, `-bash -i`) | command runs, exit works, login file read |
-| zsh job control: Ctrl-Z, `jobs`, foreground detection by `tcgetpgrp`, cwd by `proc_pidinfo` | see the last run |
+| zsh job control: Ctrl-Z, `jobs`, foreground detection by `tcgetpgrp`, cwd by `proc_pidinfo` | suspended and back; foreground is `sleep`; cwd `/private/tmp` |
 | SIGHUP to the process group (child + 3 grandchildren) | all gone |
 | Close the master (as when the app quits or crashes) | child gets SIGHUP; all gone |
-| 1,000 spawn/exit cycles | 0 failures, 0 unreaped children, fd count equal before/after, about 3.1 s |
+| 1,000 spawn/exit cycles | 0 failures, 0 unreaped children, fd count equal before/after, 3.1–6.8 s |
 | 20 sessions at once | 20/20 got only their own input |
 
 Small facts for the engine: macOS loses a window size set on the master before the slave is opened, so set it on
@@ -94,4 +94,5 @@ Q-TERM-1. With the App Sandbox ON, the built-in terminal cannot be a real termin
   sandbox ON without helper: raw mode, flood and input checksum fail, `git` blocked, `HOME` in the container.
 - 50524424849 (head 5b244e8): with the helper; sandbox OFF all checks pass except the zsh job-control check (the
   probe typed before zsh was ready); sandbox ON: helper `TIOCSCTTY failed: Operation not permitted`.
-- Last run: see the PR description.
+- 50526017780 (head 3e2e1ac): sandbox OFF `fail=0` on every check (job passes); sandbox ON unchanged (`fail=21`, all
+  from the `TIOCSCTTY` `EPERM`).
