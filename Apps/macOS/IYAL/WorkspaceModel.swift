@@ -8,6 +8,8 @@
 // "Changes on disk" extension below and ExternalChangeBanner.
 // Unreadable file (M1-06, SHIP-10-F9): AC-WORK-006, DR-K4-001; UXC-SHELL-01-X16, X17. The banner says why and how
 // to fix it, and offers Try Again, Keep My Text and Close.
+// Deleted banner at once (M1-07, SHIP-10-F2, F10): AC-WORK-006; UXC-SHELL-01-X02, X05. A save that finds the file
+// gone shows the banner at once; a background check reads a missing file once more after 500 ms first.
 // New Markdown file (SHIP-11 part b): FR-WS-003, AC-WORK-007, 008, 009; UXC-FILEOPS-01 T01, T02, M01, N01..N05, N07,
 // N08, NR01..NR07, E01..E07, E09, A01. See the "New Markdown file" extension below; the core is WorkspaceFileOperations.
 import Foundation
@@ -395,9 +397,18 @@ final class WorkspaceModel {
             errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."
             errorMessage = "\(error.localizedDescription) Your changes are still in the window."
             // M1-06: when the reason is that the file cannot be read, the banner shows how to fix it.
-            if case .unreadable(let noPermission) = Self.diskState(of: file, baseline: diskBaseline) {
+            // M1-07 (SHIP-10-F10): when the file (or its folder) is gone, the "moved or deleted" banner shows now,
+            // not only when the watcher reports it. A check that started before this save is older, so it is dropped.
+            switch Self.diskState(of: file, baseline: diskBaseline) {
+            case .unreadable(let noPermission):
                 unreadableDismissed = false
                 showUnreadable(file, noPermission: noPermission)
+            case .missing:
+                unreadableDismissed = false
+                diskCheckRequest += 1
+                showDeleted(file)
+            case .same, .changed:
+                break
             }
         }
     }
@@ -436,8 +447,10 @@ enum DiskState: Equatable, Sendable {
     /// Could not be read now (permission, I/O, a link that leads outside); the display is kept.
     case unreadable(noPermission: Bool)
 
-    /// UXC-SHELL-01-X02: an empty or unreadable file may be in the middle of a write by another app.
-    var mayBeMidWrite: Bool { isUnreadable || self == .changed(Data()) }
+    /// UXC-SHELL-01-X02: an empty or unreadable file may be in the middle of a write by another app. A missing file
+    /// may be too: some apps and tools remove the file and then write the new one (SHIP-10-F2), so a background
+    /// check reads it once more before it shows the "moved or deleted" banner.
+    var mayBeMidWrite: Bool { isUnreadable || self == .missing || self == .changed(Data()) }
 
     var isUnreadable: Bool {
         if case .unreadable = self { return true }
@@ -452,7 +465,8 @@ extension WorkspaceModel {
     static let noticeSeconds: Duration = .seconds(5)
     /// UXC-SHELL-01-X04: at most one announcement per 3 s per document.
     static let announcementGap: TimeInterval = 3
-    /// UXC-SHELL-01-X02: an empty or unreadable file may be in the middle of a write; read once more after this.
+    /// UXC-SHELL-01-X02, SHIP-10-F2: an empty, unreadable or missing file may be in the middle of a write; read once
+    /// more after this.
     static let retryDelay: Duration = .milliseconds(500)
 
     /// Puts a freshly read (or emptied) document in the window: no edits, no undo history, nothing pending.
@@ -520,12 +534,17 @@ extension WorkspaceModel {
             // The file came back as it was, or the other app undid its change: nothing to choose any more.
             if externalChange != nil { externalChange = nil }
         case .missing:
-            guard externalChange != .deleted else { return }
-            externalChange = .deleted
-            announce("\(displayName(file)) was moved or deleted", for: file)
+            showDeleted(file)
         case .changed(let data):
             noteChanged(file, data)
         }
+    }
+
+    /// X05: the "moved or deleted" banner, announced politely once. The window text is kept.
+    private func showDeleted(_ file: WorkspaceFile) {
+        guard externalChange != .deleted else { return }
+        externalChange = .deleted
+        announce("\(displayName(file)) was moved or deleted", for: file)
     }
 
     /// M1-06: the "can't be read" banner, unless the user chose Keep My Text. It replaces any other banner,
