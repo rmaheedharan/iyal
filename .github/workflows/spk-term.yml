@@ -1,0 +1,56 @@
+# SPK-TERM-01 PTY probe (M0-11f; TD-010, TD-015). NOT a required check.
+# Builds the FX-TERM-TUI fixture and a Swift PTY probe, runs them in ad-hoc signed copies with the sandbox OFF and ON.
+# No secrets, no signing identity, read-only token, no network use by the probe. Note: Spikes/SPK-TERM/NOTE.md.
+name: spk-term
+
+on:
+  pull_request:
+    branches:
+      - main
+      - 'release/**'
+    paths:
+      - 'Spikes/SPK-TERM/**'
+      - '.github/workflows/spk-term.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spk-term-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  probe:
+    name: spk-term-probe
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "$XCODE_APP"
+          git rev-parse HEAD
+
+      - name: Run PTY probe
+        shell: bash
+        run: ./Spikes/SPK-TERM/run-probe.sh
+
+      # actions/upload-artifact v7.0.2 (same pin as quality.yml).
+      - name: Upload probe log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spk-term-log-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/spk-term/spk-term-log.txt
+          if-no-files-found: error
+          retention-days: 14
