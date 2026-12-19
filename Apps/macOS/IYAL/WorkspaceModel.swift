@@ -210,7 +210,15 @@ final class WorkspaceModel {
             let listed = await Task.detached(priority: .userInitiated) {
                 WorkspaceFiles.listTree(in: folder)
             }.value
-            guard let self, generation == self.loadGeneration else { return }
+            guard let self else { return }
+            guard generation == self.loadGeneration else {
+                // SHIP-07-F: a newer listing replaced this one (for example the watcher saw a change while this
+                // one ran). Its result is dropped, but this task ends only when the newest listing has ended, so
+                // whoever awaits any listing sees the folder listed and remembered, never a half-done state.
+                // Each newer task has a higher generation, so this chain always ends.
+                await self.loadTask?.value
+                return
+            }
             // Same rows: no redraw (a Git command touching only .git, a save of the open file).
             if listed != self.tree { self.tree = listed }
             if !clearing { self.liveRefreshCount += 1 }
