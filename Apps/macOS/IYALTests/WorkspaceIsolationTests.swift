@@ -1,8 +1,10 @@
 // covers: AC-WORK-008
 // covers: AC-WORK-009
+// covers: AC-WORK-012
 // covers: AC-WORK-013
 // covers: AC-WORK-014
-// M0-19 (first part): the app writes nothing in the user's folder. YZ-01 hermetic check, M0-04 section 4.3,
+// covers: AC-WORK-015
+// M0-19 (first part) and M1-15 (second part): the app writes nothing in the user's folder. YZ-01 hermetic check, M0-04 section 4.3,
 // owner decision D-17 (allow-list in WorkspaceIsolationAllowList.swift, with-app / without-app rule).
 //
 // How it works:
@@ -15,11 +17,19 @@
 // - Every difference fails, except the change the user asked for (the saved file) and allow-listed OS items that
 //   also appear in the without-app run (D-17).
 // - `git status --porcelain --ignored --untracked-files=all` must list nothing (or only the saved file).
-// Known limit (Vignesh round 1, finding 2): the saved file's folder times are always accepted, so a temp file
-// made and removed in that folder during a save is not caught (a leftover is). Follow-up. Finding 1 is fixed:
-// allow-listed items must match the without-app end state by value (xattr) or content (entry).
-// Not in this part (follow-ups): FSEvents ledger during the run, crash in the middle of a save (SIGKILL),
-// external volumes, terminal, AI, index and preferences scenarios (those features do not exist yet).
+// - M1-15 (M0-19-F2, F3): an FSEvents log of every file-level event during the run, in the workspace, in the
+//   folder that holds it and in the other folder the window opens. A file made and removed again shows there even
+//   when the snapshot cannot see it (for example next to the saved file, whose folder times are accepted). Any
+//   event on a path without an accepted lasting change fails, and so does any event outside the workspace. Marker
+//   files in a separate folder fence the run, so events from building the fixture are never counted.
+// - M1-15 (M0-19-F3): the folder that holds the workspace and the other opened folder must not change at all.
+// - M1-15 (M0-19-F1, F4): the allow-list is pinned to the approved D-17 items; volume-root names count only in
+//   the workspace root.
+// - AC-WORK-012 (moved and cloned folder) and AC-WORK-015 (part: the files stay ordinary files when the app's own
+//   state is deleted) use the same check.
+// Not in this part (follow-ups): crash in the middle of a save (SIGKILL), external volumes, app upgrade and
+// reinstall (AC-WORK-015 rest), terminal, AI, index and preferences scenarios (those features do not exist yet).
+import CoreServices
 import CryptoKit
 import Darwin
 import XCTest
@@ -64,12 +74,14 @@ enum ProbeError: Error, CustomStringConvertible {
     case posix(String, String, Int32)
     case gitNotFound([String])
     case git([String], Int32, String)
+    case ledger(String)
 
     var description: String {
         switch self {
         case .posix(let call, let path, let code): return "\(call)(\(path)) failed: \(String(cString: strerror(code)))"
         case .gitNotFound(let tried): return "no runnable git; tried \(tried)"
         case .git(let args, let status, let err): return "git \(args) exited \(status): \(err)"
+        case .ledger(let reason): return "event log: \(reason)"
         }
     }
 }
@@ -208,6 +220,7 @@ enum WorkspaceIsolationProbe {
     ///    because the OS mark holds a time in seconds and the two fixtures are made a moment apart
     ///    (CI run 49677653357: before 6b21d2c2, with app and without app both 6b21d2c3);
     /// 3. an allow-listed entry created by both runs with the same type and content, and its folder's times.
+    ///    Volume-root names count only directly in the workspace root (M0-19-F4).
     /// A removed xattr is never accepted. Anything not on the allow-list is never accepted.
     static func violations(app: [IsolationChange], withoutApp: [IsolationChange], intended: Set<String> = [],
                            appAfter: IsolationSnapshot = [:], withoutAppAfter: IsolationSnapshot = [:])
@@ -220,7 +233,7 @@ enum WorkspaceIsolationProbe {
         }
         let osXattrPaths = Set(app.filter(sameOSXattr).map(\.path))
         let osEntries = Set(app.filter { c in
-            guard c.field == .added, WorkspaceIsolationAllowList.entryNames.contains(lastComponent(c.path)),
+            guard c.field == .added, WorkspaceIsolationAllowList.allowsEntry(c.path),
                   withoutApp.contains(c), let mine = appAfter[c.path], let other = withoutAppAfter[c.path]
             else { return false }
             return mine.kind == other.kind && mine.content == other.content
@@ -239,6 +252,36 @@ enum WorkspaceIsolationProbe {
             if osEntryDirs.contains(c.path) && times.contains(c.field) { return false }
             return true
         }
+    }
+
+    /// M0-19-F2, F3: the logged events that break the rule. `workspace` is the real path of the workspace root.
+    /// An event inside the workspace is accepted only on a path in `accepted` (relative, root "."), which holds the
+    /// paths whose lasting changes the snapshot already judged; so an item made and removed again always fails.
+    /// Any event outside the workspace fails, and so does an event that says the log is not complete.
+    static func ledgerViolations(_ events: [IsolationLedger.Event], workspace: String, accepted: Set<String>)
+        -> [String] {
+        var out: [String] = []
+        for e in events {
+            let rel: String?
+            if e.path == workspace {
+                rel = "."
+            } else if e.path.hasPrefix(workspace + "/") {
+                rel = String(e.path.dropFirst(workspace.count + 1))
+            } else {
+                rel = nil
+            }
+            let line: String
+            if e.flags & IsolationLedger.incompleteFlags != 0 {
+                line = "event log incomplete at \(rel ?? e.path)"
+            } else if let rel {
+                if accepted.contains(rel) { continue }
+                line = "during the run \(rel)"
+            } else {
+                line = "outside the folder \(e.path)"
+            }
+            if !out.contains(line) { out.append(line) }
+        }
+        return out
     }
 
     // MARK: Git, with every outside setting switched off
@@ -314,6 +357,114 @@ enum WorkspaceIsolationProbe {
     }
 }
 
+// MARK: - Event log during the run (M0-19-F2, F3)
+
+/// Every file-level FSEvents event below the watched folders between `init` and `finish`. A start and an end
+/// marker file, written in `marks` (watched too, never reported), fence the run: FSEvents delivers in event order,
+/// so a late event from building the fixture comes before the start marker and is dropped.
+final class IsolationLedger: @unchecked Sendable {
+    struct Event: Equatable, Sendable {
+        let path: String
+        let flags: FSEventStreamEventFlags
+    }
+
+    /// Flags that mean some events may be missing, so the run cannot be called clean.
+    static let incompleteFlags = FSEventStreamEventFlags(
+        kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
+            | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged)
+
+    private let lock = NSLock()
+    private var events: [Event] = []
+    private var stream: FSEventStreamRef?
+    private let queue = DispatchQueue(label: "io.github.rmaheedharan.iyal.tests.isolation-ledger")
+    private let marks: URL
+    private var startCount = 0
+
+    init(watching roots: [URL], marks: URL) throws {
+        self.marks = marks
+        let paths = (roots + [marks]).map { WorkspacePath.realPath($0.path) ?? $0.path }
+        // The stream is stopped in `finish` or `deinit`, before `self` goes away, so no retain is needed.
+        var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
+                                           retain: nil, release: nil, copyDescription: nil)
+        let flags = FSEventStreamCreateFlags(
+            kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer)
+        guard let created = FSEventStreamCreate(
+            kCFAllocatorDefault, isolationLedgerCallback, &context, paths as CFArray,
+            FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0, flags)
+        else { throw ProbeError.ledger("could not create the stream") }
+        FSEventStreamSetDispatchQueue(created, queue)
+        guard FSEventStreamStart(created) else {
+            FSEventStreamInvalidate(created)
+            FSEventStreamRelease(created)
+            throw ProbeError.ledger("could not start the stream")
+        }
+        stream = created
+        startCount = try mark("start")
+    }
+
+    deinit { stop() }
+
+    fileprivate func add(_ new: [Event]) {
+        lock.lock()
+        events += new
+        lock.unlock()
+    }
+
+    /// Ends the log. Returns the events between the two markers, without events in the marker folder.
+    func finish() throws -> [Event] {
+        let endCount = try mark("end")
+        stop()
+        let marksPath = (WorkspacePath.realPath(marks.path) ?? marks.path) + "/"
+        lock.lock()
+        defer { lock.unlock() }
+        return events[startCount..<(endCount - 1)].filter { !$0.path.hasPrefix(marksPath) }
+    }
+
+    private func stop() {
+        guard let s = stream else { return }
+        stream = nil
+        FSEventStreamStop(s)
+        FSEventStreamInvalidate(s)
+        // Yazhini PR 62 finding 2: the callback holds `self` unretained. After invalidate no new callback starts;
+        // this waits for one that may still run, so `deinit` never frees memory a callback is using.
+        queue.sync {}
+        FSEventStreamRelease(s)
+    }
+
+    /// Writes a marker file and waits for its event. Returns the number of events up to and including it.
+    private func mark(_ kind: String) throws -> Int {
+        let name = "/\(kind)-\(UUID().uuidString)"
+        try Data().write(to: URL(fileURLWithPath: marks.path + name))
+        let deadline = Date().addingTimeInterval(15)
+        repeat {
+            if let s = stream { FSEventStreamFlushSync(s) }
+            lock.lock()
+            let index = events.firstIndex { $0.path.hasSuffix(name) }
+            lock.unlock()
+            if let index { return index + 1 }
+            usleep(50_000)
+        } while Date() < deadline
+        throw ProbeError.ledger("the \(kind) marker did not arrive within 15 s")
+    }
+}
+
+private func isolationLedgerCallback(
+    _ stream: ConstFSEventStreamRef, _ info: UnsafeMutableRawPointer?, _ count: Int,
+    _ eventPaths: UnsafeMutableRawPointer, _ eventFlags: UnsafePointer<FSEventStreamEventFlags>,
+    _ eventIds: UnsafePointer<FSEventStreamEventId>
+) {
+    guard let info else { return }
+    let ledger = Unmanaged<IsolationLedger>.fromOpaque(info).takeUnretainedValue()
+    let paths = (Unmanaged<CFArray>.fromOpaque(eventPaths).takeUnretainedValue() as? [String]) ?? []
+    let flags = Array(UnsafeBufferPointer(start: eventFlags, count: count))
+    guard paths.count == count else {
+        // A path list that cannot be read must not look like a clean run.
+        ledger.add([.init(path: "unreadable event paths", flags: IsolationLedger.incompleteFlags)])
+        return
+    }
+    ledger.add(zip(paths, flags).map { IsolationLedger.Event(path: $0, flags: $1) })
+}
+
 // MARK: - Fixture
 
 /// Two identical committed Git repositories, one for the app and one for the without-app run.
@@ -321,10 +472,18 @@ struct IsolationFixture {
     let parent: URL
     let home: URL
     let scratch: URL
-    let app: URL
-    let withoutApp: URL
+    /// The workspaces; a move or clone points them at the new place (AC-WORK-012).
+    var app: URL
+    var withoutApp: URL
     /// An empty folder outside both repositories, used to move the window away from the workspace.
     let elsewhere: URL
+    /// Marker files for the event log (never inside a watched result).
+    let marks: URL
+    /// The app's own state (recent folders) for tests that use it; outside every workspace.
+    let appState: URL
+
+    /// The folder that holds the with-app workspace.
+    var appHolder: URL { app.deletingLastPathComponent() }
 
     static let files: [(String, String)] = [
         ("README.md", "# Notes\r\n\r\nFirst line.\r\n"),
@@ -345,12 +504,20 @@ struct IsolationFixture {
             scratch: parent.appendingPathComponent("scratch"),
             app: parent.appendingPathComponent("with-app/ws"),
             withoutApp: parent.appendingPathComponent("without-app/ws"),
-            elsewhere: parent.appendingPathComponent("elsewhere")
+            elsewhere: parent.appendingPathComponent("elsewhere"),
+            marks: parent.appendingPathComponent("marks"),
+            appState: parent.appendingPathComponent("app-state")
         )
-        for dir in [fx.home, fx.scratch, fx.app, fx.withoutApp, fx.elsewhere] {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Yazhini PR 62 finding 1: a fixture that fails half-way is removed, not leaked.
+        do {
+            for dir in [fx.home, fx.scratch, fx.app, fx.withoutApp, fx.elsewhere, fx.marks] {
+                try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            }
+            for root in [fx.app, fx.withoutApp] { try fx.buildRepo(root) }
+        } catch {
+            fx.remove()
+            throw error
         }
-        for root in [fx.app, fx.withoutApp] { try fx.buildRepo(root) }
         return fx
     }
 
@@ -377,6 +544,27 @@ struct IsolationFixture {
 
     func status(_ root: URL) throws -> [String] { try WorkspaceIsolationProbe.gitStatus(root, home: home) }
 
+    /// Moves both workspaces to `name` in the same holder folder, done outside the app (AC-WORK-012).
+    mutating func moveEach(to name: String) throws {
+        let fm = FileManager.default
+        let newApp = appHolder.appendingPathComponent(name)
+        let newWithout = withoutApp.deletingLastPathComponent().appendingPathComponent(name)
+        try fm.moveItem(at: app, to: newApp)
+        try fm.moveItem(at: withoutApp, to: newWithout)
+        app = newApp
+        withoutApp = newWithout
+    }
+
+    /// Clones both workspaces with Git to `name` next to them and points at the clones (AC-WORK-012).
+    mutating func cloneEach(to name: String) throws {
+        for root in [app, withoutApp] {
+            try git(["clone", "-q", "--no-hardlinks", "--template=", root.lastPathComponent, name],
+                    root.deletingLastPathComponent())
+        }
+        app = appHolder.appendingPathComponent(name)
+        withoutApp = withoutApp.deletingLastPathComponent().appendingPathComponent(name)
+    }
+
     func remove() {
         // Give back write permission taken away by a test so everything can be removed.
         if let e = FileManager.default.enumerator(atPath: parent.path) {
@@ -385,6 +573,7 @@ struct IsolationFixture {
             }
         }
         try? FileManager.default.removeItem(at: parent)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: parent.path), "fixture folder was not removed")
     }
 }
 
@@ -395,32 +584,76 @@ final class WorkspaceIsolationTests: XCTestCase {
     private var fx: IsolationFixture!
     private var appBefore: IsolationSnapshot = [:]
     private var baseBefore: IsolationSnapshot = [:]
+    private var outsideBefore: IsolationSnapshot = [:]
+    private var ledger: IsolationLedger?
 
     /// Every test calls this first, with `defer { fx.remove() }`.
     private func start() throws {
+        ledger = nil
         fx = try IsolationFixture.make()
     }
 
+    /// Snapshots, then starts the event log. Everything the test does after this is part of the run.
     private func takeBefore() throws {
         appBefore = try WorkspaceIsolationProbe.snapshot(fx.app)
         baseBefore = try WorkspaceIsolationProbe.snapshot(fx.withoutApp)
         XCTAssertEqual(try fx.status(fx.app), [], "fixture must start clean")
         assertNoIgnoreFile(appBefore)
+        outsideBefore = try outsideSnapshot()
+        ledger = try IsolationLedger(watching: [fx.appHolder, fx.elsewhere], marks: fx.marks)
     }
 
-    /// The with-app run must change nothing except `intended` (and D-17 items also seen without the app).
+    /// M0-19-F3: the folder that holds the workspace (without the workspace itself) and the other folder the
+    /// window opens. Keys start with "holder/" or "elsewhere/".
+    private func outsideSnapshot() throws -> IsolationSnapshot {
+        var out: IsolationSnapshot = [:]
+        let ws = fx.app.lastPathComponent
+        for (path, e) in try WorkspaceIsolationProbe.snapshot(fx.appHolder) where path != ws && !path.hasPrefix(ws + "/") {
+            out["holder/" + path] = e
+        }
+        for (path, e) in try WorkspaceIsolationProbe.snapshot(fx.elsewhere) { out["elsewhere/" + path] = e }
+        return out
+    }
+
+    /// The with-app run must change nothing except `intended` (and D-17 items also seen without the app): not at
+    /// the end, not for a moment during the run (event log), and nothing outside the folder.
     /// `ignoreFileCheck` is off only in the self-check, where an ignore file is the injected write itself.
     private func violations(intended: Set<String> = [], ignoreFileCheck: Bool = true) throws -> [String] {
+        let events = try XCTUnwrap(ledger, "takeBefore() starts the event log").finish()
+        ledger = nil
         let appAfter = try WorkspaceIsolationProbe.snapshot(fx.app)
         let baseAfter = try WorkspaceIsolationProbe.snapshot(fx.withoutApp)
         if ignoreFileCheck { assertNoIgnoreFile(appAfter) }
-        return WorkspaceIsolationProbe.violations(
-            app: WorkspaceIsolationProbe.changes(from: appBefore, to: appAfter),
+        let appChanges = WorkspaceIsolationProbe.changes(from: appBefore, to: appAfter)
+        var found = WorkspaceIsolationProbe.violations(
+            app: appChanges,
             withoutApp: WorkspaceIsolationProbe.changes(from: baseBefore, to: baseAfter),
             intended: intended,
             appAfter: appAfter,
             withoutAppAfter: baseAfter
         ).map(\.description)
+        // Paths with a lasting change were judged above; the log adds what came and went.
+        let workspace = WorkspacePath.realPath(fx.app.path) ?? fx.app.path
+        found += WorkspaceIsolationProbe.ledgerViolations(
+            events, workspace: workspace, accepted: Set(appChanges.map(\.path)).union(intended))
+        found += WorkspaceIsolationProbe.changes(from: outsideBefore, to: try outsideSnapshot())
+            .map { "outside the folder \($0)" }
+        return found
+    }
+
+    /// Opens every row and reads every document, as a user browsing the folder would.
+    private func browse(_ model: WorkspaceModel) {
+        for f in model.files {
+            model.select(f)
+            XCTAssertNil(model.errorMessage, f.relativePath)
+            XCTAssertEqual(model.selection, f)
+        }
+        for node in model.tree.allFiles where !node.isMarkdown {
+            model.select(node.file)
+        }
+        for node in model.tree.nodes where node.kind == .folder {
+            model.selectRow(node.id)
+        }
     }
 
     /// AC-WORK-014: the check must not pass because of an ignore rule.
@@ -461,17 +694,7 @@ final class WorkspaceIsolationTests: XCTestCase {
         try takeBefore()
         let model = try await openApp()
         XCTAssertEqual(model.files.count, 5)
-        for f in model.files {
-            model.select(f)
-            XCTAssertNil(model.errorMessage, f.relativePath)
-            XCTAssertEqual(model.selection, f)
-        }
-        for node in model.tree.allFiles where !node.isMarkdown {
-            model.select(node.file)
-        }
-        for node in model.tree.nodes where node.kind == .folder {
-            model.selectRow(node.id)
-        }
+        browse(model)
         model.reload()
         await model.loadTask?.value
         model.open(folder: fx.elsewhere)
@@ -557,11 +780,11 @@ final class WorkspaceIsolationTests: XCTestCase {
 
     // MARK: The check itself must catch every kind of write (M0-19 exit: fails on an injected marker, E-13)
 
-    private func assertCaught(_ name: String, file: StaticString = #filePath, line: UInt = #line,
-                              _ inject: (URL) throws -> Void) throws {
+    private func assertCaught(_ name: String, intended: Set<String> = [], file: StaticString = #filePath,
+                              line: UInt = #line, _ inject: (URL) throws -> Void) throws {
         try takeBefore()
         try inject(fx.app)
-        let found = try violations(ignoreFileCheck: false)
+        let found = try violations(intended: intended, ignoreFileCheck: false)
         XCTAssertFalse(found.isEmpty, "\(name) was not caught", file: file, line: line)
         fx.remove()
         fx = try IsolationFixture.make()
@@ -601,6 +824,30 @@ final class WorkspaceIsolationTests: XCTestCase {
         }
         try assertCaught("content change with the same size") { root in
             try Data("TWO\n".utf8).write(to: root.appendingPathComponent("notes/2.md"))
+        }
+        // M0-19-F2 (Vignesh PR 29 finding 2): the saved file's folder times are accepted, so only the event log
+        // can see a temporary file made and removed next to it.
+        try assertCaught("temp file made and removed next to the saved file", intended: ["notes/2.md"]) { root in
+            try Data("two, edited\n".utf8).write(to: root.appendingPathComponent("notes/2.md"))
+            let tmp = root.appendingPathComponent("notes/.2.md.iyal-tmp")
+            try Data("two, edited\n".utf8).write(to: tmp)
+            try fm.removeItem(at: tmp)
+        }
+        try assertCaught("temp file left next to the saved file", intended: ["notes/2.md"]) { root in
+            try Data("two, edited\n".utf8).write(to: root.appendingPathComponent("notes/2.md"))
+            try Data().write(to: root.appendingPathComponent("notes/2.md.bak"))
+        }
+        // M0-19-F3: writes outside the workspace.
+        try assertCaught("file left next to the folder") { root in
+            try Data("{}".utf8).write(to: root.deletingLastPathComponent().appendingPathComponent("ws.iyal-state"))
+        }
+        try assertCaught("file made and removed next to the folder") { root in
+            let u = root.deletingLastPathComponent().appendingPathComponent(".ws.lock")
+            try Data().write(to: u)
+            try fm.removeItem(at: u)
+        }
+        try assertCaught("file written in the other opened folder") { _ in
+            try Data().write(to: self.fx.elsewhere.appendingPathComponent(".iyal"))
         }
     }
 
@@ -654,5 +901,152 @@ final class WorkspaceIsolationTests: XCTestCase {
         let mode = IsolationChange(path: path, field: .mode)
         XCTAssertEqual(v([content, notesTime, mode], [], [path], [:], [:]), [mode], "the saved file may change bytes only")
         XCTAssertEqual(v([IsolationChange(path: "notes/10.md", field: .mtime)], [], [path], [:], [:]).count, 1)
+
+        // M0-19-F4: volume-root names count only in the workspace root, even when the OS made the same entry.
+        let rootTrash = IsolationChange(path: ".Trashes", field: .added)
+        let rootTime = IsolationChange(path: ".", field: .mtime)
+        let rootSnap = [".Trashes": IsolationEntry(kind: "dir", mode: 0o755, owner: "1:1", size: 64, flags: 0,
+                                                   mtime: "1", ctime: "1", content: nil, acl: nil, xattrs: [:])]
+        XCTAssertEqual(v([rootTrash, rootTime], [rootTrash], [], rootSnap, rootSnap), [], "root-only name at the root")
+        let subTrash = IsolationChange(path: "notes/.Trashes", field: .added)
+        let subSnap = ["notes/.Trashes": rootSnap[".Trashes"]!]
+        XCTAssertEqual(v([subTrash, notesTime], [subTrash], [], subSnap, subSnap), [subTrash, notesTime],
+                       "root-only name in a subfolder fails")
+        XCTAssertTrue(WorkspaceIsolationAllowList.allowsEntry("notes/.DS_Store"))
+        XCTAssertFalse(WorkspaceIsolationAllowList.allowsEntry("notes/.fseventsd"))
+        XCTAssertTrue(WorkspaceIsolationAllowList.allowsEntry(".fseventsd"))
+    }
+
+    // MARK: M0-19-F1: the allow-list holds exactly the approved D-17 items
+
+    /// Any change to the allow-list must change this test too, so it is seen in review by its owner (Iniya) and
+    /// co-approver (Yazhini). Only OS names, no paths or patterns, nothing in the app's own namespace.
+    func testAllowListHoldsOnlyTheApprovedItems() {
+        let list = WorkspaceIsolationAllowList.self
+        XCTAssertEqual(list.xattrNames, ["com.apple.provenance", "com.apple.quarantine"])
+        XCTAssertEqual(list.entryNames, [".DS_Store"])
+        XCTAssertEqual(list.rootOnlyEntryNames, [".Trashes", ".Spotlight-V100", ".fseventsd", ".TemporaryItems"])
+        XCTAssertTrue(list.entryNames.isDisjoint(with: list.rootOnlyEntryNames))
+        for name in list.xattrNames {
+            XCTAssertTrue(name.hasPrefix("com.apple."), "\(name): only names macOS owns")
+        }
+        for name in list.xattrNames.union(list.entryNames).union(list.rootOnlyEntryNames) {
+            XCTAssertFalse(name.contains("/") || name.contains("*") || name.contains("?"), "\(name): one plain name")
+            XCTAssertFalse(name.lowercased().contains("iyal") || name.contains("rmaheedharan"), "\(name): app name")
+        }
+    }
+
+    // MARK: M0-19-F2, F3: the event-log rule
+
+    func testEventLogRule() {
+        let ws = "/private/var/t/with-app/ws"
+        func e(_ path: String, _ flags: Int = kFSEventStreamEventFlagItemCreated) -> IsolationLedger.Event {
+            .init(path: path, flags: FSEventStreamEventFlags(flags))
+        }
+        let rule = WorkspaceIsolationProbe.ledgerViolations
+        XCTAssertEqual(rule([e(ws + "/notes/2.md"), e(ws + "/notes")], ws, ["notes/2.md", "notes"]), [])
+        XCTAssertEqual(rule([e(ws + "/notes/.tmp")], ws, ["notes/2.md", "notes"]), ["during the run notes/.tmp"])
+        XCTAssertEqual(rule([e(ws)], ws, []), ["during the run ."])
+        XCTAssertEqual(rule([e(ws + "-moved/x")], ws, []), ["outside the folder \(ws)-moved/x"], "a prefix is not inside")
+        XCTAssertEqual(rule([e("/private/var/t/with-app/ws.bak")], ws, []), ["outside the folder /private/var/t/with-app/ws.bak"])
+        XCTAssertEqual(rule([e(ws + "/notes/2.md", kFSEventStreamEventFlagKernelDropped)], ws, ["notes/2.md"]),
+                       ["event log incomplete at notes/2.md"], "a dropped event never passes")
+        XCTAssertEqual(rule([e(ws + "/a"), e(ws + "/a")], ws, []), ["during the run a"], "reported once")
+    }
+
+    // MARK: Moved and cloned folder (AC-WORK-012)
+
+    /// The folder is moved outside the app. Open Recent reports it missing (P17) and makes nothing at the old
+    /// place; opening it at the new place (Locate Folder) writes nothing. Then a Git clone is opened: nothing is
+    /// written in the clone, in the original, or next to them. No identity marker is ever made.
+    func testMovedAndClonedFolderWriteNothing() async throws {
+        try start()
+        defer { fx.remove() }
+        let store = WorkspaceBookmarkStore(directory: fx.appState, coder: .plain)
+        var first: WorkspaceModel? = WorkspaceModel(recentStore: store)
+        first?.open(folder: fx.app)
+        await first?.loadTask?.value
+        let remembered = try XCTUnwrap(store.last, "the folder is remembered in app storage")
+        first = nil
+
+        let oldPlace = fx.app
+        try fx.moveEach(to: "ws-moved")
+        try takeBefore()
+        let model = WorkspaceModel(recentStore: store)
+        model.openRecent(remembered)
+        await model.recentTask?.value
+        XCTAssertNotNil(model.missingFolder, "a moved folder is shown as missing")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldPlace.path), "nothing is made at the old place")
+        model.open(folder: fx.app)
+        await model.loadTask?.value
+        XCTAssertEqual(model.files.count, 5)
+        // Iniya PR 62 follow-up 1: the app's own record (outside the folder) now points at the new place.
+        XCTAssertEqual(store.last?.path, fx.app.resolvingSymlinksInPath().standardizedFileURL.path,
+                       "Open Recent is rebuilt for the new place")
+        browse(model)
+        XCTAssertEqual(try violations(), [])
+        XCTAssertEqual(try fx.status(fx.app), [])
+
+        let original = fx.app
+        try fx.cloneEach(to: "clone")
+        try takeBefore()
+        model.open(folder: fx.app)
+        await model.loadTask?.value
+        XCTAssertEqual(model.files.count, 5)
+        browse(model)
+        model.open(folder: fx.elsewhere)
+        await model.loadTask?.value
+        XCTAssertEqual(try violations(), [], "the original sits next to the clone, so the log covers it too")
+        XCTAssertEqual(try fx.status(fx.app), [])
+        XCTAssertEqual(try fx.status(original), [])
+    }
+
+    // MARK: Files stay ordinary files (AC-WORK-015, part)
+
+    /// Open, edit and save; then the app's own state is deleted, as a reinstall or a cleared cache would do.
+    /// The files are still ordinary files: plain reads give the expected bytes, Git sees only the saved change, no
+    /// item has a file flag or an extended attribute outside the D-17 list, and a new app run with no state opens
+    /// the folder again and writes nothing.
+    func testFilesStayOrdinaryWhenAppStateIsGone() async throws {
+        try start()
+        defer { fx.remove() }
+        let rel = "notes/2.md"
+        let newText = "two, kept\n"
+        try takeBefore()
+        var model: WorkspaceModel? = WorkspaceModel(recentStore: WorkspaceBookmarkStore(directory: fx.appState,
+                                                                                         coder: .plain))
+        model?.open(folder: fx.app)
+        await model?.loadTask?.value
+        model?.select(try file(try XCTUnwrap(model), rel))
+        model?.text = newText
+        model?.save()
+        XCTAssertNil(model?.errorMessage)
+        model = nil
+        try FileManager.default.removeItem(at: fx.appState)
+        // Without app: the same new bytes through the same OS call (see testSaveChangesOnlyTheSavedDocument).
+        try Data(newText.utf8).write(to: fx.withoutApp.appendingPathComponent(rel), options: .atomic)
+
+        for (path, text) in IsolationFixture.files {
+            let expected = path == rel ? newText : text
+            XCTAssertEqual(try Data(contentsOf: fx.app.appendingPathComponent(path)), Data(expected.utf8), path)
+        }
+        let snap = try WorkspaceIsolationProbe.snapshot(fx.app)
+        for (path, e) in snap where path != ".git" && !path.hasPrefix(".git/") {
+            XCTAssertTrue(["file", "dir", "link"].contains(e.kind), "\(path) is a \(e.kind)")
+            XCTAssertEqual(e.flags, 0, "\(path) has file flags")
+            XCTAssertTrue(Set(e.xattrs.keys).isSubset(of: WorkspaceIsolationAllowList.xattrNames),
+                          "\(path) has \(e.xattrs.keys.sorted())")
+        }
+
+        let fresh = WorkspaceModel(recentStore: WorkspaceBookmarkStore(directory: fx.scratch, coder: .plain))
+        XCTAssertTrue(fresh.recentFolders.isEmpty, "no app state is left")
+        fresh.open(folder: fx.app)
+        await fresh.loadTask?.value
+        XCTAssertEqual(fresh.files.count, 5)
+        fresh.select(try file(fresh, rel))
+        XCTAssertEqual(fresh.text, newText)
+        browse(fresh)
+        XCTAssertEqual(try violations(intended: [rel]), [])
+        XCTAssertEqual(try fx.status(fx.app), [" M \(rel)"])
     }
 }
