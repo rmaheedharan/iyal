@@ -1379,7 +1379,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-006", "AC-WORK-002"]
-cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent"]
+cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1413,7 +1413,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-010"]
-cases = ["WorkspaceBookmarkStoreTests.testRememberPersistsInStoreDirectoryOnlyAndReloads", "WorkspaceBookmarkStoreTests.testKeepsTenMostRecentFirstWithoutDuplicates", "WorkspaceBookmarkStoreTests.testSameFolderInOtherCaseIsOneEntry", "WorkspaceBookmarkStoreTests.testClearMenuEmptiesAndPersists", "WorkspaceBookmarkStoreTests.testUnreadableRecordMeansNoRecents", "WorkspaceBookmarkStoreTests.testLocateRevalidatesFolder", "WorkspaceBookmarkStoreTests.testFolderOnDisconnectedDiskIsUnavailable", "WorkspaceBookmarkStoreTests.testLaunchRestoreIsClaimedOnceAndCanBeTurnedOff", "WorkspaceBookmarkStoreTests.testNextLaunchReopensLastFolder", "WorkspaceBookmarkStoreTests.testMissingFolderAtLaunchShowsStateAndLocateOpens", "WorkspaceBookmarkStoreTests.testOpenRecentMissingWhileFolderOpenKeepsWorkspace", "WorkspaceBookmarkStoreTests.testSecurityScopedBookmarkWorksInSandboxedApp", "WorkspaceBookmarkStoreTests.testStaleBookmarkIsMadeAgainOnOpen", "WorkspaceBookmarkStoreTests.testFolderIsRememberedOnlyAfterItsListingSucceeds", "WorkspaceBookmarkStoreTests.testLateRecentCheckDoesNotReplaceFolderOpenedMeanwhile", "WorkspaceBookmarkStoreTests.testModelWithoutStoreRemembersNothing"]
+cases = ["WorkspaceBookmarkStoreTests.testRememberPersistsInStoreDirectoryOnlyAndReloads", "WorkspaceBookmarkStoreTests.testKeepsTenMostRecentFirstWithoutDuplicates", "WorkspaceBookmarkStoreTests.testSameFolderInOtherCaseIsOneEntry", "WorkspaceBookmarkStoreTests.testClearMenuEmptiesAndPersists", "WorkspaceBookmarkStoreTests.testUnreadableRecordMeansNoRecents", "WorkspaceBookmarkStoreTests.testLocateRevalidatesFolder", "WorkspaceBookmarkStoreTests.testFolderOnDisconnectedDiskIsUnavailable", "WorkspaceBookmarkStoreTests.testLaunchRestoreIsClaimedOnceAndCanBeTurnedOff", "WorkspaceBookmarkStoreTests.testNextLaunchReopensLastFolder", "WorkspaceBookmarkStoreTests.testListingReplacedByWatcherRefreshStillRemembersFolder", "WorkspaceBookmarkStoreTests.testMissingFolderAtLaunchShowsStateAndLocateOpens", "WorkspaceBookmarkStoreTests.testOpenRecentMissingWhileFolderOpenKeepsWorkspace", "WorkspaceBookmarkStoreTests.testSecurityScopedBookmarkWorksInSandboxedApp", "WorkspaceBookmarkStoreTests.testStaleBookmarkIsMadeAgainOnOpen", "WorkspaceBookmarkStoreTests.testFolderIsRememberedOnlyAfterItsListingSucceeds", "WorkspaceBookmarkStoreTests.testLateRecentCheckDoesNotReplaceFolderOpenedMeanwhile", "WorkspaceBookmarkStoreTests.testModelWithoutStoreRemembersNothing"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1431,6 +1431,25 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-008"]
 cases = ["WorkspaceWatcherTests.testFileAddedOutsideTheAppAppearsWithinTwoSeconds", "WorkspaceWatcherTests.testRenameRemoveAndNewFolderAreShown", "WorkspaceWatcherTests.testSelectionAndOpenDocumentStayWhileTheListUpdates", "WorkspaceWatcherTests.testChangesInsideHiddenFoldersDoNotRelist", "WorkspaceWatcherTests.testOpeningAnotherFolderStopsWatchingTheOldOne", "WorkspaceWatcherTests.testOnlyEventsInsideHiddenFoldersAreSkipped", "WorkspaceWatcherTests.testDroppedOrRootEventsAlwaysRefresh", "WorkspaceWatcherTests.testWatchingAddsNothingBeyondTheOutsideChange"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# SHIP-10 (Aravind): the open file changed, moved or was deleted on disk (AC-WORK-006; UXC-SHELL-01-X01..X06,
+# X13, X15; decision P-1). The app never writes over another app's version unless the user chooses to.
+[[test]]
+test_id = "APP-SHELL-010"
+name = "ExternalChangeTests.swift"
+path = "Apps/macOS/IYALTests/ExternalChangeTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006"]
+cases = ["ExternalChangeTests.testCleanDocumentReloadsWithNotice", "ExternalChangeTests.testWatcherReloadsTheOpenFile", "ExternalChangeTests.testCleanDocumentWithUndoHistoryShowsBanner", "ExternalChangeTests.testEditedDocumentKeepsEditsAndSaveDoesNotOverwrite", "ExternalChangeTests.testSaveCatchesAChangeBeforeTheWatcherReportsIt", "ExternalChangeTests.testKeepMyVersionOnCleanWindowMarksItEdited", "ExternalChangeTests.testReloadOverEditsKeepsThemReachable", "ExternalChangeTests.testTypingAfterReloadDropsRestorePoint", "ExternalChangeTests.testBinaryChangeIsNotLoaded", "ExternalChangeTests.testOwnSaveIsNotReported", "ExternalChangeTests.testDeletedCleanFileKeepsCopyAndCloses", "ExternalChangeTests.testDeletedEditedFileAsksAndSaveWritesItBack", "ExternalChangeTests.testFileReplacedByFolderIsShownAsDeleted", "ExternalChangeTests.testFileBackAsItWasClearsBanner", "ExternalChangeTests.testAtMostOneAnnouncementPerThreeSeconds", "ExternalChangeTests.testReloadWithEditsNeverSkipsTheQuestion", "ExternalChangeTests.testBannerMessages"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1489,3 +1508,41 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "GATE-NEG-DOCS-ONLY-001"
+name = "test_neg_docs_only.py"
+path = "Tests/Gate/test_neg_docs_only.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-006"]
+cases = [
+  "TestRunsOnChoiceLint.test_choice_between_hosted_labels_is_clean",
+  "TestRunsOnChoiceLint.test_other_expressions_are_refused",
+  "TestRunsOnChoiceLint.test_real_quality_workflow_passes_the_lint",
+  "TestDocsOnlyAllowList.test_allowed_paths",
+  "TestDocsOnlyAllowList.test_refused_paths",
+  "TestDocsOnlyAllowList.test_modes_and_empty_diff",
+  "TestDocsOnlyAllowList.test_raw_parser_fails_closed",
+  "TestDocsOnlyGate.test_docs_only_pr_is_allowed_with_not_needed_results",
+  "TestDocsOnlyGate.test_macos_hosted_entries_are_not_needed_not_skipped",
+  "TestDocsOnlyGate.test_decision_record_change_is_docs_only",
+  "TestDocsOnlyGate.test_swift_change_is_refused",
+  "TestDocsOnlyGate.test_docs_plus_one_code_file_is_refused",
+  "TestDocsOnlyGate.test_md_in_test_fixtures_or_workflows_is_refused",
+  "TestDocsOnlyGate.test_symlink_named_md_is_refused",
+  "TestDocsOnlyGate.test_empty_diff_is_refused",
+  "TestDocsOnlyGate.test_linux_profile_docs_only_needs_no_mac",
+  "TestDocsOnlyGate.test_linux_profile_code_change_is_refused",
+  "TestDocsOnlyGate.test_linux_profile_without_flag_still_defers_and_blocks",
+  "TestDocsOnlyGate.test_without_flag_missing_xcresult_still_blocks",
+  "TestDocsOnlyGate.test_flag_with_xcresult_or_other_mode_is_usage_error",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 600

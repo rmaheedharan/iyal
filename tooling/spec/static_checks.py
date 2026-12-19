@@ -336,6 +336,10 @@ _REL_RUN_DENY_RE = re.compile(r"(?<![\w./-])(?:git|curl|wget|bash|sh|zsh|python3
                               r"|\bgh\s+(?:repo|workflow|run|extension|alias)\b|(?:^|[\s;&|(`])\.{1,2}/|(?:^|[\s;&|(`])\.\s")
 # S-WF-011: GitHub-hosted runner labels only.
 HOSTED_RUNNER_RE = re.compile(r"^(?:ubuntu|macos|windows)-[A-Za-z0-9._-]+$")
+# S-WF-011 (CI-DOCS-SKIP-001): the one allowed runs-on expression picks between two hosted labels by a job output,
+# exactly `${{ needs.<job>.outputs.<name> == '<word>' && '<label>' || '<label>' }}`; both labels must be hosted.
+RUNS_ON_CHOICE_RE = re.compile(r"^\$\{\{ needs\.[A-Za-z0-9_-]+\.outputs\.[A-Za-z0-9_-]+ == '[A-Za-z0-9_.-]+' "
+                               r"&& '([A-Za-z0-9._-]+)' \|\| '([A-Za-z0-9._-]+)' \}\}$")
 # S-WF-010: the only ${{ }} contexts allowed inside run: / script:
 SAFE_CONTEXTS = frozenset({
     "github.sha", "github.run_id", "github.run_number", "github.run_attempt", "github.workspace",
@@ -676,7 +680,10 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
                 labels = []
                 bad_why = None
                 inline = _strip_comment(inline)
-                if inline:
+                choice = RUNS_ON_CHOICE_RE.match(inline.strip()) if inline else None
+                if choice:
+                    labels += [choice.group(1), choice.group(2)]  # each still checked as a hosted label below
+                elif inline:
                     labels += _scalars(inline)
                 for lno, txt in block:
                     t = _strip_comment(txt).strip()

@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-19
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
@@ -50,6 +50,8 @@ Gate later-round scope (recorded in `implementation/audit/GATE-OD-001-XCODE-CHEC
 Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE for framework targets. Both reviewers recommend allowing exactly `@rpath` there only, still S-XC-001 on change.
 
 ## Not finished (in order; session 4 list, replaces the session-3 list)
+
+**DONE 2026-12-19 (daily branch `release/2026-12-17`):** PRs #38, #39, #41, #42, #43, #44 and #45 merged into the daily branch: SHIP-10 changed-on-disk notice (AC-WORK-006), decisions EXTCHG-DIRTY-001 and CI-DOCS-SKIP-001, CI-RUNNER-01, flaky test fixes SHIP-07-F and SHIP-06-F. Daily PR #46 to `main` waits for the owner (merge commit; `release:minor`, v0.2.0). New owner rule: the team merges release-branch PRs itself; the code-owner review rule is off on `release-daily`. Open: PR #34 (M0-11i). Follow-ups SHIP-10-F1..F8: team board, section "daily branch `release/2026-12-17`".
 
 **DONE 2026-12-16 (daily branch `release/2026-12-16`):** PRs #22–#33 and #35 merged into the daily branch: SHIP-05 unsaved edits, SHIP-06 safe save, SHIP-07 reopen last folder, SHIP-08 live folder updates, SHIP-09 sidebar menu, M0-15 Markdown profile (approved), M0-18 fixtures, M0-19 isolation check (part 1), Xcode synchronized folders (XC-SYNC-001), and decision records SYMLINK-001, ENT-BOOKMARK-001, READONLY-SAVE-001, MD-PROFILE-001, DR-K4-001. Details and follow-ups: team board, section "daily branch `release/2026-12-16`". Open: PR #34 (M0-11i sandbox spike). Next: the daily PR to `main` (owner merges with a merge commit), then SHIP-10.
 

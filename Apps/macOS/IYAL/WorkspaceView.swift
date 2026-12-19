@@ -1,6 +1,7 @@
 // Workspace shell: sidebar folder tree (SidebarView), plain-text editor detail. AC-WORK-002, AC-WORK-003.
 // Unsaved edits (SHIP-05, UXC-EDIT-01): Edited mark and dot (E01), Save / Don't Save / Cancel sheet (S01..S06),
 // window close guard (L02). Each window owns its model (L05, PR #6 item 6).
+// Changed on disk (SHIP-10): banner, subtitle notice and announcements (UXC-SHELL-01-X01, X05, X06).
 import AppKit
 import SwiftUI
 
@@ -180,10 +181,17 @@ struct WorkspaceView: View {
         NavigationSplitView {
             SidebarView(model: model)
         } detail: {
-            if model.selection != nil && model.selectionIsMarkdown {
-                TextEditor(text: $model.text)
-                    .font(.system(.body, design: .monospaced))
-                    .accessibilityLabel("Document text")
+            if let file = model.selection, model.selectionIsMarkdown {
+                VStack(spacing: 0) {
+                    // SHIP-10 (X05, X06, P-1): non-modal banner above the text; it never takes focus.
+                    if let change = model.externalChange {
+                        ExternalChangeBanner(model: model, change: change, name: model.displayName(file))
+                        Divider()
+                    }
+                    TextEditor(text: $model.text)
+                        .font(.system(.body, design: .monospaced))
+                        .accessibilityLabel("Document text")
+                }
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
                 ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",
@@ -195,8 +203,12 @@ struct WorkspaceView: View {
             }
         }
         .navigationTitle(model.windowTitle)
+        .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
         .frame(minWidth: 520, minHeight: 320)
         .background(WindowAccessor(coordinator: coordinator, isEdited: model.isEdited))
+        .onChange(of: model.announcement) { _, note in
+            if let note { postAnnouncement(note.text) }
+        }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
         }
