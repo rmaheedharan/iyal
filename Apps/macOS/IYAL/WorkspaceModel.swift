@@ -8,6 +8,8 @@
 // "Changes on disk" extension below and ExternalChangeBanner.
 // Unreadable file (M1-06, SHIP-10-F9): AC-WORK-006, DR-K4-001; UXC-SHELL-01-X16, X17. The banner says why and how
 // to fix it, and offers Try Again, Keep My Text and Close.
+// New Markdown file (SHIP-11 part b): FR-WS-003, AC-WORK-007, 008, 009; UXC-FILEOPS-01 T01, T02, M01, N01..N05, N07,
+// N08, NR01..NR07, E01..E07, E09, A01. See the "New Markdown file" extension below; the core is WorkspaceFileOperations.
 import Foundation
 import Observation
 
@@ -18,6 +20,9 @@ enum LosingAction: Equatable, Sendable {
     case closeWindow
     /// Close on the "moved or deleted" banner (UXC-SHELL-01-X05): back to the placeholder.
     case closeDocument
+    /// New Markdown File (SHIP-11): the new empty file opens in the window, so edits are asked about first.
+    /// `folder` is the target folder and `relativePath` its path in the workspace ("" for the root).
+    case newMarkdownFile(folder: URL, relativePath: String)
 }
 
 /// The three answers of the Save / Don't Save / Cancel sheet (UXC-EDIT-01 section 3).
@@ -36,7 +41,9 @@ final class WorkspaceModel {
     /// True while the folder is being listed in the background.
     private(set) var isLoading = false
     /// Row selected in the sidebar (a folder or a file), by `WorkspaceNode.id`.
-    private(set) var sidebarSelection: String?
+    private(set) var sidebarSelection: String? {
+        didSet { if sidebarSelection != oldValue { updateNewFileAvailability() } }
+    }
     /// File shown in the content area. Selecting a folder does not change it (UXC-SHELL-01-S22).
     private(set) var selection: WorkspaceFile?
     /// The task listing the folder; tests await it.
@@ -84,6 +91,31 @@ final class WorkspaceModel {
     private(set) var pendingAction: LosingAction?
     /// Bumped when a sidebar pick is held or cancelled, so the sidebar redraws the edited file as selected (L01).
     private(set) var sidebarRevision = 0
+    /// Folder rows that are open in the sidebar, by id. Kept across live updates; a new file's folder is opened
+    /// (UXC-FILEOPS-01-T02).
+    var expandedFolders: Set<String> = []
+    /// The new file whose name is being edited in the sidebar (UXC-FILEOPS-01 section 4), if any.
+    private(set) var naming: NewFileNaming?
+    /// Text of the name field while `naming` is set.
+    var nameDraft = "" {
+        didSet { if nameDraft != oldValue { nameCommitError = nil } }
+    }
+    /// A refusal from the last commit that stays under the field (R03 clash), until the text changes.
+    private(set) var nameCommitError: String?
+    /// True while a create or a rename runs off the main thread; New and a second commit wait for it.
+    private(set) var isChangingFiles = false
+    /// Save was asked while a create or rename ran: it runs when that ends, against the file's new name
+    /// (Yazhini PR 55 B1: a save in that window would put the old name back on disk).
+    @ObservationIgnored private var saveWhenChangeEnds = false
+    /// The create or name step in progress; tests await it.
+    @ObservationIgnored private(set) var fileTask: Task<Void, Never>?
+    /// N05: the folder that New would use now can be changed. Checked off the main thread.
+    private(set) var newFileTargetWritable = false
+    @ObservationIgnored private var availabilityRequest = 0
+    /// Checks of `newFileTargetWritable` in progress; tests await it.
+    @ObservationIgnored private(set) var availabilityTask: Task<Void, Never>?
+    /// Bumped when the name step ends, so the window moves keyboard focus to the document (UXC-FILEOPS-01-A01).
+    private(set) var documentFocusRequest = 0
     private var scopedRoot: URL?
     private var previousAccessGranted = false
     /// App-owned record of recent folders (SHIP-07). Nil means nothing is remembered (most unit tests).
@@ -184,6 +216,9 @@ final class WorkspaceModel {
         case .closeDocument:
             closeDocument()
             return nil
+        case .newMarkdownFile(let folder, let relativePath):
+            createMarkdownFile(in: folder, relativePath: relativePath)
+            return nil
         }
     }
 
@@ -213,6 +248,8 @@ final class WorkspaceModel {
         folderToRemember = folder
         selection = nil
         sidebarSelection = nil
+        expandedFolders = []
+        naming = nil
         load("")
         // Watch first, then list: a change made while the first listing runs is not missed.
         watcher = WorkspaceWatcher(root: folder) { [weak self] in
@@ -265,6 +302,7 @@ final class WorkspaceModel {
             if listed != self.tree { self.tree = listed }
             if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false
+            self.updateNewFileAvailability()
             self.rememberAfterListing(folder, listed)
         }
     }
@@ -333,6 +371,10 @@ final class WorkspaceModel {
 
     func save() {
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
+        guard !isChangingFiles else {
+            saveWhenChangeEnds = true  // the quit guard then sees the edits and cancels the quit
+            return
+        }
         // AC-WORK-006: never save over a version another app wrote that the user has not seen. SafeSave compares
         // the disk with the baseline right before its swap (SHIP-10-F4), so a change the watcher has not reported
         // yet is still caught, and a file it cannot read is not saved over (SHIP-10-F3).
@@ -676,6 +718,257 @@ extension WorkspaceModel {
             try recentStore?.clear()
         } catch {
             recentsLog.error("could not clear recent folders: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+}
+
+// MARK: New Markdown file (SHIP-11 part b)
+
+/// The name step of a new file (UXC-FILEOPS-01 section 4, steps 3 to 6).
+struct NewFileNaming: Equatable, Sendable {
+    /// The sidebar row id: the path relative to the workspace root.
+    let id: String
+    let url: URL
+    /// The name the file has on disk now. An empty name, Esc or a bad name on a click elsewhere keeps it (NR01).
+    var name: String { url.lastPathComponent }
+}
+
+extension WorkspaceModel {
+    /// N03: shown under the field while the typed name has another extension.
+    static let markdownExtensionNote = "Markdown files end in .md."
+    /// N05: tooltip of the disabled New items.
+    static let folderCannotChangeHelp = "This folder can\u{2019}t be changed."
+
+    /// T01: the folder New uses for the sidebar row `id`. A folder row is the folder itself, a file row its parent,
+    /// and no row (nil, or a row no longer listed) the workspace root. `relativePath` is "" for the root.
+    func newFileTarget(forRow id: String?) -> (url: URL, relativePath: String)? {
+        guard let root else { return nil }
+        guard let id, let node = SidebarMenuItem.node(withID: id, in: tree.nodes) else { return (root, "") }
+        switch node.kind {
+        case .folder: return (node.url, node.relativePath)
+        case .file: return (node.url.deletingLastPathComponent(), (node.relativePath as NSString).deletingLastPathComponent)
+        case .accessNeeded: return nil
+        }
+    }
+
+    /// The parts of "New may be used now" that need no disk check: a listed workspace, and no name step, create
+    /// or unsaved-changes sheet in progress.
+    var newFileStateAllows: Bool {
+        root != nil && !isLoading && !tree.rootUnreadable && naming == nil && !isChangingFiles && pendingAction == nil
+    }
+
+    /// File > New Markdown File is enabled (M01, N05): the state allows it and the selected row's folder can be changed.
+    var canCreateNewFile: Bool { newFileStateAllows && newFileTargetWritable }
+
+    /// N05: checks off the main thread whether the folder New would use now can be changed. The newest check wins.
+    func updateNewFileAvailability() {
+        availabilityRequest += 1
+        let request = availabilityRequest
+        guard let root, let folder = newFileTarget(forRow: sidebarSelection)?.url else {
+            newFileTargetWritable = false
+            return
+        }
+        availabilityTask = Task { [weak self] in
+            let writable = await Task.detached(priority: .userInitiated) {
+                WorkspaceFileOperations.canCreateItems(in: folder, inside: root)
+            }.value
+            guard let self, request == self.availabilityRequest else { return }
+            self.newFileTargetWritable = writable
+        }
+    }
+
+    /// File > New Markdown File (M01): in the folder of the selected row (T01).
+    func newMarkdownFile() { newMarkdownFile(forRow: sidebarSelection) }
+
+    /// New Markdown File for the sidebar row `id`, or for the workspace root when `id` is nil (T01, context menus).
+    /// The new file opens in the window, so with unsaved edits the Save / Don't Save / Cancel sheet comes first;
+    /// Cancel creates nothing.
+    func newMarkdownFile(forRow id: String?) {
+        guard newFileStateAllows, let target = newFileTarget(forRow: id) else { return }
+        if isEdited {
+            ask(.newMarkdownFile(folder: target.url, relativePath: target.relativePath))
+            return
+        }
+        createMarkdownFile(in: target.url, relativePath: target.relativePath)
+    }
+
+    /// N01, N02: the core makes one empty "Untitled.md" (or the next free number) off the main thread. Then the
+    /// sidebar is listed again, the new row is shown, selected and opened, and its name step starts (steps 2 to 4).
+    func createMarkdownFile(in folder: URL, relativePath: String) {
+        guard let root, !isChangingFiles else { return }
+        isChangingFiles = true
+        fileTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                WorkspaceModel.run(item: folder.lastPathComponent) {
+                    try WorkspaceFileOperations().newMarkdownFile(in: folder, inside: root)
+                }
+            }.value
+            await self?.finishCreate(result, folder: folder, folderPath: relativePath, root: root)
+        }
+    }
+
+    private func finishCreate(_ result: Result<URL, FileOperationError>, folder: URL, folderPath: String,
+                              root: URL) async {
+        defer { changeEnded() }
+        guard root == self.root else { return }  // another folder was opened meanwhile
+        refresh()  // on failure too: the sidebar matches the disk (N07)
+        let url: URL
+        switch result {
+        case .failure(let error):
+            showFileError(error)
+            return
+        case .success(let created):
+            url = created
+        }
+        await loadTask?.value
+        guard root == self.root else { return }
+        let id = folderPath.isEmpty ? url.lastPathComponent : folderPath + "/" + url.lastPathComponent
+        // T02: open the target folder and the folders above it, so the new row shows.
+        var path = folderPath
+        while !path.isEmpty {
+            expandedFolders.insert(path)
+            path = (path as NSString).deletingLastPathComponent
+        }
+        select(WorkspaceFile(relativePath: id, url: url))  // S20: the empty document opens (step 4)
+        guard selection?.url == url else { return }  // could not open it; the error says why
+        naming = NewFileNaming(id: id, url: url)
+        nameDraft = url.lastPathComponent
+        nameCommitError = nil
+        let place = folderPath.isEmpty ? root.lastPathComponent : folder.lastPathComponent
+        announceNow("New file \(url.lastPathComponent) created in \(place). Editing name.")  // N08
+    }
+
+    /// N03: the name a commit writes now, or nil when the field is empty (NR01: keep the name).
+    var proposedName: String? {
+        let name = FileNames.markdownName(fromTyped: nameDraft)
+        return name.isEmpty ? nil : name
+    }
+
+    /// N04, NR02..NR04, NR06, R03: the red message under the field. Return does nothing while it shows.
+    var nameError: String? {
+        guard naming != nil, let name = proposedName else { return nil }
+        return FileNames.problem(in: name)?.message ?? nameCommitError
+    }
+
+    /// NR05: the yellow warning under the field; Return still commits.
+    var nameWarning: String? {
+        guard naming != nil, let name = proposedName else { return nil }
+        return FileNames.warning(for: name)
+    }
+
+    /// N03: shown while the field has focus and the typed name ends in another extension ("notes.txt").
+    var extensionNote: String? {
+        guard naming != nil else { return nil }
+        let ext = (FileNames.trimmed(nameDraft) as NSString).pathExtension
+        return ext.isEmpty || ext.lowercased() == "md" ? nil : Self.markdownExtensionNote
+    }
+
+    /// Return (`fieldHasFocus` true) or a click elsewhere (false) commits the name (step 5). An empty name or the
+    /// same name keeps the file as it is (NR01). With a bad name, Return does nothing (N04) and a click elsewhere
+    /// keeps the old name. The rename runs off the main thread; a clash found then stays under the field (R03),
+    /// or shows as a sheet when the field no longer has focus. Returns false when the field stays open.
+    @discardableResult
+    func commitName(fieldHasFocus: Bool) -> Bool {
+        guard let naming else { return true }
+        guard !isChangingFiles else { return false }
+        guard let name = proposedName, name != naming.name else {
+            endNaming()
+            return true
+        }
+        if nameError != nil {
+            guard !fieldHasFocus else { return false }
+            endNaming()
+            return true
+        }
+        guard let root else { return true }
+        isChangingFiles = true
+        let url = naming.url
+        fileTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                WorkspaceModel.run(item: url.lastPathComponent) {
+                    try WorkspaceFileOperations().rename(url, to: name, inside: root)
+                }
+            }.value
+            self?.finishRename(naming, result, fieldHasFocus: fieldHasFocus)
+        }
+        return false
+    }
+
+    /// Esc keeps the default name: the file already exists, and Esc never deletes it (step 5).
+    func cancelNaming() {
+        guard naming != nil, !isChangingFiles else { return }
+        endNaming()
+    }
+
+    private func finishRename(_ named: NewFileNaming, _ result: Result<URL, FileOperationError>, fieldHasFocus: Bool) {
+        defer { changeEnded() }
+        guard naming == named else { return }  // the step ended meanwhile (another folder was opened)
+        switch result {
+        case .success(let newURL):
+            let parent = (named.id as NSString).deletingLastPathComponent
+            let newID = parent.isEmpty ? newURL.lastPathComponent : parent + "/" + newURL.lastPathComponent
+            if selection?.url == named.url {
+                // The open document is the renamed file: its text, edits and disk baseline stay. A disk check that
+                // started with the old name is dropped, and a "moved or deleted" banner it showed is taken away.
+                selection = WorkspaceFile(relativePath: newID, url: newURL)
+                sidebarSelection = newID
+                documentGeneration += 1
+                if externalChange == .deleted { externalChange = nil }
+            }
+            endNaming()
+            refresh()
+            announceNow("Renamed to \(newURL.lastPathComponent).")  // N08
+        case .failure(let error):
+            switch error {
+            case .nameTaken, .invalidName:
+                if fieldHasFocus {
+                    nameCommitError = error.message.isEmpty ? error.title : "\(error.title) \(error.message)"
+                    return
+                }
+            default:
+                break
+            }
+            endNaming()
+            refresh()
+            showFileError(error)
+        }
+    }
+
+    /// The create or rename is over: a save asked meanwhile runs now, after the selection follows the new name.
+    private func changeEnded() {
+        isChangingFiles = false
+        if saveWhenChangeEnds {
+            saveWhenChangeEnds = false
+            save()
+        }
+    }
+
+    private func endNaming() {
+        naming = nil
+        nameDraft = ""
+        nameCommitError = nil
+        documentFocusRequest += 1  // A01: a file's name step ends in the document
+    }
+
+    /// Section 7: a sheet with the item and the reason in plain words.
+    private func showFileError(_ error: FileOperationError) {
+        errorTitle = error.title
+        errorMessage = error.message
+    }
+
+    private func announceNow(_ text: String) {
+        announcement = Announcement(id: (announcement?.id ?? 0) + 1, text: text)
+    }
+
+    /// Runs a core file operation and turns any error into a `FileOperationError` for the sheet.
+    nonisolated private static func run(item: String,
+                                        _ operation: () throws -> URL) -> Result<URL, FileOperationError> {
+        do {
+            return .success(try operation())
+        } catch let error as FileOperationError {
+            return .failure(error)
+        } catch {
+            return .failure(.failed(item: item, reason: error.localizedDescription))
         }
     }
 }

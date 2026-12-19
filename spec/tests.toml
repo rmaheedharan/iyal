@@ -1396,7 +1396,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002"]
-cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsOnlyRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testNoRenameDeleteOrNewItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
+cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsNewAndRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testNoRenameOrTrashItemsYet", "SidebarContextMenuTests.testSeparatorAfterNewAndBeforeFinderItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1450,6 +1450,25 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-006"]
 cases = ["ExternalChangeTests.testCleanDocumentReloadsWithNotice", "ExternalChangeTests.testWatcherReloadsTheOpenFile", "ExternalChangeTests.testCleanDocumentWithUndoHistoryShowsBanner", "ExternalChangeTests.testEditedDocumentKeepsEditsAndSaveDoesNotOverwrite", "ExternalChangeTests.testSaveCatchesAChangeBeforeTheWatcherReportsIt", "ExternalChangeTests.testSaveRefusedWhenDiskCannotBeRead", "ExternalChangeTests.testKeepMyVersionOnCleanWindowMarksItEdited", "ExternalChangeTests.testReloadOverEditsKeepsThemReachable", "ExternalChangeTests.testTypingAfterReloadDropsRestorePoint", "ExternalChangeTests.testBinaryChangeIsNotLoaded", "ExternalChangeTests.testOwnSaveIsNotReported", "ExternalChangeTests.testDeletedCleanFileKeepsCopyAndCloses", "ExternalChangeTests.testDeletedEditedFileAsksAndSaveWritesItBack", "ExternalChangeTests.testFileReplacedByFolderIsShownAsDeleted", "ExternalChangeTests.testFileBackAsItWasClearsBanner", "ExternalChangeTests.testAtMostOneAnnouncementPerThreeSeconds", "ExternalChangeTests.testReloadWithEditsNeverSkipsTheQuestion", "ExternalChangeTests.testBannerMessages", "ExternalChangeTests.testUnreadableFileShowsBannerAndTryAgainClearsIt", "ExternalChangeTests.testKeepMyTextHidesBannerUntilFileIsReadableAgain", "ExternalChangeTests.testSaveOnUnreadableFileShowsBanner", "ExternalChangeTests.testCloseUnreadableEditedFileAsksAndDontSaveWritesNothing", "ExternalChangeTests.testCloseUnreadableCleanFileClosesAtOnce"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# SHIP-11 part b (Aravind): New Markdown File menu and inline name step (FR-WS-003; UXC-FILEOPS-01 T01, T02,
+# M01, N01, N03..N05, N07, N08, NR01, NR02, NR05, NR07, R03, E04, A01). Only the one new file changes in the folder.
+[[test]]
+test_id = "APP-SHELL-011"
+name = "NewMarkdownFileTests.swift"
+path = "Apps/macOS/IYALTests/NewMarkdownFileTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007", "AC-WORK-008"]
+cases = ["NewMarkdownFileTests.testTargetFolderFollowsTheRow", "NewMarkdownFileTests.testFileMenuCreatesOneEmptyFileAndStartsNaming", "NewMarkdownFileTests.testReturnRenamesAndKeepsTheDocumentOpen", "NewMarkdownFileTests.testEmptyNameAndEscapeKeepTheDefaultName", "NewMarkdownFileTests.testBadNameBlocksReturn", "NewMarkdownFileTests.testClashStaysUnderTheField", "NewMarkdownFileTests.testSaveDuringRenameWritesToTheNewName", "NewMarkdownFileTests.testExtensionNoteAndHiddenWarning", "NewMarkdownFileTests.testEditedDocumentAsksBeforeCreating", "NewMarkdownFileTests.testReadOnlyFolderDisablesNew", "NewMarkdownFileTests.testMissingFolderShowsTheErrorAndLeavesNoRow"]
 fixtures = []
 required = true
 profiles = ["pr"]
