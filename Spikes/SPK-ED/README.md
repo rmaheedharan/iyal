@@ -63,7 +63,7 @@ cannot show a speed regression. Read `all_pass` in `SPK-ED-03-typing-speed.json`
 
 ## ADR draft: TD-003 editor surface (PROPOSED)
 
-- **Status:** PROPOSED by Aravind, 2026-12-19. Needs review (Vignesh) and the owner's decision (TD-003 is reserved for the owner).
+- **Status:** ACCEPTED by the owner, 2026-12-19 (EDITOR-TK2-001), with conditions 1 and 3 to 7. Condition 2 is replaced by TEXTSUBST-001. Proposed by Aravind, 2026-12-19.
 - **Context:** IYAL must keep user Markdown byte-exact (AC-DOC-006/007/008), type fast on large files (AC-NFR-001), and
   work with input methods including Tamil. EDITOR-SPIKE-001 limited the spike to TextKit 2 with no new dependency.
 - **Decision (proposed):** The M1 editor surface is a native AppKit `NSTextView` on TextKit 2 (`NSTextLayoutManager`),
@@ -78,7 +78,7 @@ cannot show a speed regression. Read `all_pass` in `SPK-ED-03-typing-speed.json`
   cycles, typing while background parsing runs, real frame latency, block visuals.
 - **Conditions before M1 editor work is called done:**
   1. Return and paste insert the file's own line ending (finding 1), with a test.
-  2. Source-editor defaults: automatic quote, dash, text replacement and spelling correction OFF (owner default, UX from Nila).
+  2. ~~Source-editor defaults: automatic quote, dash, text replacement and spelling correction OFF.~~ Replaced 2026-12-19 by TEXTSUBST-001: these are ON by default, as in other Mac apps; a guard for Markdown-breaking places is task M1-33.
   3. Manual Mac check with real Tamil, Japanese, Chinese, Korean input sources and the emoji picker (Mac runner queue entry
      only if a GitHub runner cannot do it).
   4. VoiceOver and keyboard-only script (AC-UX-001/002, AC-DOC-009) on the real editor.

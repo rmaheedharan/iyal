@@ -234,18 +234,11 @@ Spare, if a slot frees: M1-15 isolation harness part 2 (Karthik; `WorkspaceIsola
 | ID | Follow-up | From | Takes it / needs |
 |---|---|---|---|
 | SHIP-11b-F1 | The context-menu New check (`canCreateItems`) runs on the main thread; move it to the async path or cache it | Yazhini N1, Vignesh 1 | Aravind; fits the hot-file chain (M1-11 or its own small task) |
-| SHIP-11b-F2 | Direction-override (Cf) look-alike characters in names: allow or refuse? | Yazhini N2 | **Owner decision** (owner question 5); then Karthik |
+| SHIP-11b-F2 | Direction-override (Cf) look-alike characters in names: allow or refuse? | Yazhini N2 | Decided 2026-12-19: refuse (NAME-BIDI-001); Karthik, task M1-34 |
 | SHIP-11b-F3 | An empty `Untitled.md` stays after Esc; Undo of New comes with SHIP-12 | Yazhini N3 | SHIP-12 |
 | SHIP-11b-F4 | Mac check of the N05 tooltip on menu buttons, focus order when the new document opens, stem selection and A01 focus move | Vignesh 2, 3 | Iniya, M1-25 UI tests |
 | SHIP-11b-F5 | Tests for click-away paths (name clash with focus lost; selection moved during the name step) | Vignesh 4 | Iniya or Aravind; M1-25 |
 | SHIP-11b-F6 | N03 note timing against the contract wording | Vignesh 5 | Nila checks the wording; Aravind fixes if needed |
 | SHIP-11b-F7 | A short message when a Save answer is held because a rename is running | Vignesh 6 | Aravind; with M1-09 (close guard and quit) |
 
-**Open owner questions (one batch, recommended choice first in each):**
-1. **Q-SBX-1** sandbox ON and the quarantine mark on saved scripts (`Spikes/SPK-SBX/NOTE.md`).
-2. **TD-003** accept the TextKit 2 editor ADR (with conditions 1 to 7).
-3. **Smart substitutions default** in the editor (TD-003 condition 2): recommended OFF.
-4. **UXC-FILEOPS Q1 to Q5:** Q1 Open Folder panel is enough for "create a workspace"; Q2 no Replace on a name clash; Q3 identify links, do not rewrite; Q4 add Move To...; Q5 keep the Trash confirmation and support Undo.
-5. **Look-alike direction characters in names (SHIP-11b-F2).** Should file and folder names be allowed to contain direction-override characters (for example U+202E, which can make `abc.md` look like a different name)? Recommended: refuse them, as we already refuse other invisible characters, and show a short message. Other choices: allow them, or allow them but show the real name in a warning. This is a naming rule, so the owner decides.
-6. **Autosave and crash recovery** (M1-24; backlog section 7, question 1).
-7. **Bare `@rpath` in DYLIB_INSTALL_NAME_BASE** for framework targets (backlog section 7, question 2).
+**Owner answers of 2026-12-19** (all 11 recorded in `project/DECISION_LOG.md` and `spec/decisions.toml`; "1 B, 2 A, 3 A, 4 B, 5 A, 6 A, 7 A, 8 A, 9 A, 10 A, 11 B"): AUTOSAVE-001 (autosave into the file), XC-RPATH-001, EDITOR-TK2-001, TEXTSUBST-001 (automatic text changes on), FILEOPS-WS/CLASH/LINKS/MOVETO/DELETE-001, NAME-BIDI-001, SBX-OFF-001 (sandbox off for the direct-download build). Follow-up tasks M1-30 to M1-35 are in `implementation/M1_BACKLOG.md`. These decisions must reach `main` before the PRs that depend on them (M1-17, M1-21, M1-24, SHIP-12 and the file-operations UI).
