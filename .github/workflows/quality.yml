@@ -372,8 +372,11 @@ jobs:
 
   # O-3: ThreadSanitizer job. NOT a required check. Unit tests first; UI tests are tried in a
   # separate step that may fail without failing the job, so we learn whether XCUITest works under TSan.
+  # CI-RUNNER-01 (owner, 2026-12-16): Mac runners are scarce, so TSan runs only on the daily PR to main
+  # and on push to main. Task PRs to release/** skip it (a skipped job is not a required check here).
   macos-tsan:
     name: macos-tsan
+    if: ${{ github.event_name == 'push' || github.base_ref == 'main' }}
     runs-on: macos-26
     timeout-minutes: 45
     env:
