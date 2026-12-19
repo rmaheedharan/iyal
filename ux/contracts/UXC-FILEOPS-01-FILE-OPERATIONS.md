@@ -13,7 +13,7 @@
 
 ## 1. Owner questions (answer once, as a batch)
 
-Recommended choice is first. Nothing in the contract below is final for these until the owner answers. Where I had to write something, the recommended choice is written in the contract and tagged `[Q#]`.
+**Answered 2026-12-19: Q1 A, Q2 A, Q3 A, Q4 A, Q5 A** (FILEOPS-WS-001, FILEOPS-CLASH-001, FILEOPS-LINKS-001, FILEOPS-MOVETO-001, FILEOPS-DELETE-001). The contract below stands as written. Recommended choice is first in the table. Where I had to write something, the recommended choice is written in the contract and tagged `[Q#]`.
 
 | # | Question | Choices |
 |---|---|---|

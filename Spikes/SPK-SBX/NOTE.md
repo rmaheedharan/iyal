@@ -44,6 +44,8 @@ Checks that the probe was really sandboxed: `APP_SANDBOX_CONTAINER_ID` was set a
 
 ## Questions for the owner (not decided here; they change D-06 / sandbox and permission defaults)
 
+**Answered 2026-12-19: option 2, turn the sandbox OFF for the direct-download build (SBX-OFF-001).** Follow-up task M1-35.
+
 Q-SBX-1. With the sandbox ON, IYAL cannot stop the quarantine mark, and scripts it saves cannot be run directly from Terminal. What should we do?
 1. **(Recommended) Keep the sandbox ON (XC-REAL-001).** Accept the mark for documents. Add a follow-up: Nila designs a clear notice when the user saves an executable file in IYAL, and the help text explains the fix (`xattr -d com.apple.quarantine <file>`, or run it with `sh <file>`). No entitlement change.
 2. Turn the sandbox OFF for the direct-download build (D-06). No mark at all, scripts keep working, but we lose sandbox safety for every file on the Mac.
