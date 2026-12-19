@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last updated:** 2026-12-19 (board and handoff update by Kaviya, daily branch `release/2026-12-19`)
+**Last updated:** 2026-12-19, later (board and handoff update by Kaviya, daily branch `release/2026-12-19`, head a51feca)
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
@@ -50,6 +50,8 @@ Gate later-round scope (recorded in `implementation/audit/GATE-OD-001-XCODE-CHEC
 Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE for framework targets. Both reviewers recommend allowing exactly `@rpath` there only, still S-XC-001 on change.
 
 ## Not finished (in order; session 4 list, replaces the session-3 list)
+
+**DONE 2026-12-19, last (daily branch `release/2026-12-19`, head a51feca):** PRs #57 (M1-03 re-run artifacts), #58 (M1-07 deleted banner), #59 (M1-14 offline test), #60 (flaky read-only folder test), #61 (M1-12 shell check), #62 (M1-15 isolation harness part 2), #64 (the owner's 11 answers of 2026-12-19 as decisions AUTOSAVE-001, XC-RPATH-001, EDITOR-TK2-001, TEXTSUBST-001, FILEOPS-WS/CLASH/LINKS/MOVETO/DELETE-001, NAME-BIDI-001, SBX-OFF-001) and #65 (M1-17 depends on M1-32) merged into the daily branch. Follow-ups: team board, section "Update — daily branch release/2026-12-19, later" (M1-03-NB1/NB2, M1-07-F1..F5, M1-14-F1..F4, PR 60 items 1 to 3, M1-12a..l, M1-15-F1..F4) and new tasks M1-30 to M1-35 in `implementation/M1_BACKLOG.md`. Open with the owner: AC-DOC-010 against autosave into the file (M1-30). Next: the daily PR to `main` (owner merges; the decisions must land before their dependent PRs), then M1-08, M1-09, M1-10, M1-11 and the hot-file chain; M1-32 before M1-17.
 
 **DONE 2026-12-19, later (daily branch `release/2026-12-19`, head 561a1bc):** PR #54 (M1-06 an unreadable file has a way out; closes SHIP-10-F9) and PR #55 (SHIP-11(b) New Markdown File menu and inline name step; Yazhini B1 fixed on the same branch) merged. New follow-ups SHIP-11b-F1..F7 (team board). F2 (direction-override characters in names) is owner question 5. No PR is open. Next: M1-07, M1-03 and M1-14 in parallel (team board, "Next"); the daily PR to `main` waits for the owner.
 
