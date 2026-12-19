@@ -313,3 +313,11 @@ approved_by = "human product owner"
 date = "2026-12-16"
 summary = "A PR that changes only docs or decision records skips the Mac build and test job; the quality gate allows this by a strict path allowlist that the gate checks itself (Markdown files in the docs folders and at the top level, and spec/decisions.toml). Any other change (Swift, Xcode, workflow, tooling, spec, test or fixture) always needs the Mac build and tests. Gate change reviewed by Vignesh and Yazhini; gate-parity must be green."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "EXTCHG-DIRTY-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "When the open file changes on disk while the document has unsaved edits, the banner offers \"Keep My Version\" or \"Reload\". \"Reload\" first asks \"Discard your changes?\" and Cancel is the default button. Nothing is overwritten or discarded without that confirm. For SHIP-10."
+source = "project/DECISION_LOG.md"
