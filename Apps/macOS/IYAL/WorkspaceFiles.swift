@@ -428,3 +428,286 @@ struct SafeSave {
         }
     }
 }
+
+// MARK: - New Markdown file (SHIP-11 part a)
+// FR-WS-003, AC-WORK-007, AC-WORK-008, AC-WORK-009; UXC-FILEOPS-01 N01, N02, N05, R02, R03, R08, NR01..NR06, Y01, Y02,
+// E01..E07; SYMLINK-001. Core only: the menu, the inline name field and undo come in SHIP-11 part b.
+
+/// A name the user typed that the disk or the contract does not allow (UXC-FILEOPS-01 section 6).
+/// `message` is the text shown under the name field.
+enum FileNameProblem: Equatable, Sendable {
+    case empty              // NR01
+    case slashOrColon       // NR02
+    case notAllowed         // NR03 ("." or ".."), NR06 (control characters)
+    case tooLong            // NR04
+
+    var message: String {
+        switch self {
+        case .empty: return "Enter a name."
+        case .slashOrColon: return "A name can't contain / or :."
+        case .notAllowed: return "That name isn't allowed."
+        case .tooLong: return "That name is too long."
+        }
+    }
+}
+
+/// Name rules for items the user creates or names (UXC-FILEOPS-01 section 6). Pure functions; no disk access.
+enum FileNames {
+    /// NR04: the disk limit for one name, in UTF-8 bytes, extension included.
+    static let maxBytes = 255
+    /// NR05: a warning only; the name is still allowed.
+    static let hiddenWarning = "Names that start with a dot are hidden in Finder."
+
+    /// R08, NR01: leading and trailing spaces are not part of a name.
+    static func trimmed(_ typed: String) -> String { typed.trimmingCharacters(in: .whitespaces) }
+
+    /// NR01..NR04, NR06 for the whole name as it will be written (after trimming, and after N03 adds ".md").
+    static func problem(in name: String) -> FileNameProblem? {
+        if name.isEmpty { return .empty }
+        if name == "." || name == ".." { return .notAllowed }
+        if name.contains("/") || name.contains(":") { return .slashOrColon }
+        if name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) { return .notAllowed }
+        if name.utf8.count > maxBytes { return .tooLong }
+        return nil
+    }
+
+    /// NR05.
+    static func warning(for name: String) -> String? { name.hasPrefix(".") ? hiddenWarning : nil }
+
+    /// N03: the name to write for a new Markdown file. It always ends in ".md"; a typed name without it gets it
+    /// ("notes" and "notes.txt" become "notes.md" and "notes.txt.md"). The text is otherwise kept as typed (NR07).
+    static func markdownName(fromTyped typed: String) -> String {
+        let name = trimmed(typed)
+        return name.isEmpty || name.lowercased().hasSuffix(".md") ? name : name + ".md"
+    }
+
+    /// The form used to compare names: a Mac disk can treat names that differ only in upper and lower case, or in
+    /// Unicode form, as the same name (N02, R03).
+    static func folded(_ name: String) -> String {
+        name.folding(options: [.caseInsensitive], locale: nil).decomposedStringWithCanonicalMapping
+    }
+
+    /// N02: "Untitled.md", then "Untitled 2.md", "Untitled 3.md" and so on.
+    static func untitledName(_ number: Int) -> String { number <= 1 ? "Untitled.md" : "Untitled \(number).md" }
+}
+
+/// Errors of file operations (UXC-FILEOPS-01 section 7). The UI shows `title` and `message` in a sheet with one
+/// OK button, except `invalidName` and `nameTaken`, which stay under the name field. After any of these errors
+/// nothing was created, renamed or replaced.
+enum FileOperationError: LocalizedError, Equatable {
+    case invalidName(FileNameProblem)
+    /// R03: another item in the folder has this name, ignoring case and Unicode form.
+    case nameTaken(name: String)
+    /// E01. `item` is the folder that could not be changed.
+    case noPermission(item: String)
+    /// E02.
+    case diskFull(item: String)
+    /// E03.
+    case itemMissing(item: String)
+    /// E04.
+    case folderMissing(folder: String)
+    /// E05 (SYMLINK-001): the folder or item is a link to a place outside the workspace, or to nothing.
+    case linkOutsideWorkspace(item: String)
+    /// E07.
+    case failed(item: String, reason: String)
+
+    var title: String {
+        switch self {
+        case .invalidName(let problem): return problem.message
+        case .nameTaken(let name): return "An item named \"\(name)\" already exists in this folder."
+        case .noPermission(let item), .linkOutsideWorkspace(let item), .failed(let item, _):
+            return "\"\(item)\" can't be changed."
+        case .diskFull(let item): return "\"\(item)\" can't be created."
+        case .itemMissing(let item): return "\"\(item)\" is no longer there."
+        case .folderMissing(let folder): return "The folder \"\(folder)\" is no longer there."
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .invalidName: return ""
+        case .nameTaken: return "Choose a different name."
+        case .noPermission: return "You don't have permission to change this folder."
+        case .diskFull: return "The disk is full."
+        case .itemMissing: return "It was moved or deleted outside IYAL. The sidebar has been updated."
+        case .folderMissing: return "Nothing was changed."
+        case .linkOutsideWorkspace: return "This is a link to something outside the workspace. IYAL does not follow it."
+        case .failed(_, let reason): return reason
+        }
+    }
+
+    var errorDescription: String? { message.isEmpty ? title : "\(title) \(message)" }
+
+    /// Plain words for a failed system call on `item` in `folder`.
+    static func from(errno code: Int32, item: String, folder: String) -> FileOperationError {
+        switch code {
+        case EACCES, EPERM: return .noPermission(item: folder)
+        case ENOSPC, EDQUOT: return .diskFull(item: item)
+        case EROFS: return .failed(item: item, reason: "The disk is read-only.")
+        case ENAMETOOLONG: return .invalidName(.tooLong)
+        default: return .failed(item: item, reason: String(cString: strerror(code)))
+        }
+    }
+}
+
+/// A workspace folder opened for a change (SYMLINK-001, UXC-FILEOPS-01-Y02). It may be the root itself or reached
+/// through links, but its real path must be inside the root. The check is made again on the open descriptor, so a
+/// folder swapped for a link after the first check is refused; every change is then made relative to that descriptor.
+private struct OpenWorkspaceFolder {
+    let fd: Int32
+    /// The folder's name as the caller gave it, for messages.
+    let name: String
+
+    init(_ folder: URL, inside root: URL) throws {
+        name = folder.lastPathComponent
+        guard let real = WorkspacePath.realPath(folder.path) else {
+            if WorkspacePath.isSymbolicLink(folder.path) { throw FileOperationError.linkOutsideWorkspace(item: name) }
+            throw FileOperationError.folderMissing(folder: name)
+        }
+        guard let rootPath = Self.descriptorPath(root.path), let realRoot = WorkspacePath.realPath(root.path),
+              real == realRoot || real.hasPrefix(realRoot.hasSuffix("/") ? realRoot : realRoot + "/") else {
+            throw FileOperationError.linkOutsideWorkspace(item: name)
+        }
+        let fd = open(real, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        if fd < 0 {
+            let code = errno
+            switch code {
+            case ENOENT: throw FileOperationError.folderMissing(folder: name)
+            case ELOOP: throw FileOperationError.linkOutsideWorkspace(item: name)
+            case ENOTDIR: throw FileOperationError.failed(item: name, reason: "This is not a folder.")
+            default: throw FileOperationError.from(errno: code, item: name, folder: name)
+            }
+        }
+        // Both paths come from the kernel the same way, so firmlinks and "/private" cannot make them differ.
+        guard let opened = Self.path(of: fd),
+              opened == rootPath || opened.hasPrefix(rootPath.hasSuffix("/") ? rootPath : rootPath + "/") else {
+            _ = Darwin.close(fd)
+            throw FileOperationError.linkOutsideWorkspace(item: name)
+        }
+        self.fd = fd
+    }
+
+    func close() { _ = Darwin.close(fd) }
+
+    /// Names in the folder, in the folded form of `FileNames.folded`. Hidden names are included.
+    func foldedNames() throws -> Set<String> {
+        guard let path = Self.path(of: fd) else { throw FileOperationError.folderMissing(folder: name) }
+        do {
+            return Set(try FileManager.default.contentsOfDirectory(atPath: path).map(FileNames.folded))
+        } catch {
+            throw FileOperationError.noPermission(item: name)
+        }
+    }
+
+    func canCreate() -> Bool { faccessat(fd, ".", W_OK | X_OK, 0) == 0 }
+
+    /// Makes the new directory entry durable. Best effort: the change already happened.
+    func flush() { if fcntl(fd, F_FULLFSYNC) != 0 { _ = fsync(fd) } }
+
+    private static func path(of fd: Int32) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(fd, F_GETPATH, &buffer) == 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    private static func descriptorPath(_ path: String) -> String? {
+        let fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        defer { _ = Darwin.close(fd) }
+        return Self.path(of: fd)
+    }
+}
+
+/// Creates and names items in the workspace (SHIP-11 part a). A create adds exactly one item and never replaces
+/// or opens an existing one (AC-WORK-007, 008, 009). Nothing else is written in the workspace: no marker, no hidden
+/// file, no temporary copy. Blocking file-system work: call it off the main thread.
+///
+/// Known limit: on a case-sensitive disk, another app can create "untitled.md" after IYAL lists the folder and
+/// before it creates "Untitled.md". Both files then exist; neither is overwritten.
+struct WorkspaceFileOperations {
+    /// Test seam (UXC-FILEOPS-01-N02): runs just before each exclusive create, with the name about to be tried.
+    /// A test makes that name here to act as another app that wins the race.
+    var beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)?
+
+    /// The highest N tried for "Untitled N.md".
+    static let maxUntitledNumber = 9_999
+
+    init(beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)? = nil) {
+        self.beforeCreate = beforeCreate
+    }
+
+    /// UXC-FILEOPS-01-N05: whether New may be offered for `folder` (inside the workspace by SYMLINK-001, and writable).
+    static func canCreateItems(in folder: URL, inside root: URL) -> Bool {
+        guard let dir = try? OpenWorkspaceFolder(folder, inside: root) else { return false }
+        defer { dir.close() }
+        return dir.canCreate()
+    }
+
+    /// N01, N02: creates an empty (zero-byte) "Untitled.md" in `folder`, or the first free "Untitled N.md".
+    /// Names are compared ignoring case and Unicode form. The create is exclusive (`O_CREAT | O_EXCL`), so if another
+    /// app makes the same name first, the next number is used. Returns `folder` plus the new name.
+    func newMarkdownFile(in folder: URL, inside root: URL) throws -> URL {
+        let dir = try OpenWorkspaceFolder(folder, inside: root)
+        defer { dir.close() }
+        var taken = try dir.foldedNames()
+        for number in 1...Self.maxUntitledNumber {
+            let name = FileNames.untitledName(number)
+            if taken.contains(FileNames.folded(name)) { continue }
+            try beforeCreate?(folder, name)
+            let fd = openat(dir.fd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o666)
+            if fd < 0 {
+                let code = errno
+                if code == EEXIST { taken.insert(FileNames.folded(name)); continue }
+                if code == ENOENT { throw FileOperationError.folderMissing(folder: dir.name) }
+                throw FileOperationError.from(errno: code, item: name, folder: dir.name)
+            }
+            _ = Darwin.close(fd)
+            dir.flush()
+            return folder.appendingPathComponent(name)
+        }
+        throw FileOperationError.failed(item: dir.name, reason: "There are too many untitled files in this folder.")
+    }
+
+    /// Names an item in its own folder: the name step after New (UXC-FILEOPS-01 section 4, step 5). SHIP-12 adds the
+    /// rest of Rename (extension sheet, links, open files, undo). The name is trimmed (R08) and checked (NR01..NR06).
+    /// It never replaces another item: a name that another item in the folder has, ignoring case and Unicode form,
+    /// is refused (R03). A change of only case or Unicode form of the same item works (R02); the same name does
+    /// nothing. A link is renamed itself, never its target (Y01). Returns the item's new URL.
+    func rename(_ item: URL, to typed: String, inside root: URL) throws -> URL {
+        let name = FileNames.trimmed(typed)
+        if let problem = FileNames.problem(in: name) { throw FileOperationError.invalidName(problem) }
+        let old = item.lastPathComponent
+        let folder = item.deletingLastPathComponent()
+        if name == old { return item }
+        let dir = try OpenWorkspaceFolder(folder, inside: root)
+        defer { dir.close() }
+        var itemInfo = stat()
+        guard fstatat(dir.fd, old, &itemInfo, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw FileOperationError.itemMissing(item: old)
+        }
+        let sameItem = FileNames.folded(name) == FileNames.folded(old)
+        var flags = UInt32(RENAME_EXCL)
+        if sameItem {
+            // R02: on a case-insensitive disk the new name is the item itself, so RENAME_EXCL would refuse it.
+            // On a case-sensitive disk another item may have exactly the new name: never replace it.
+            var other = stat()
+            if fstatat(dir.fd, name, &other, AT_SYMLINK_NOFOLLOW) == 0,
+               other.st_ino != itemInfo.st_ino || other.st_dev != itemInfo.st_dev {
+                throw FileOperationError.nameTaken(name: name)
+            }
+            flags = 0
+        } else if try dir.foldedNames().contains(FileNames.folded(name)) {
+            throw FileOperationError.nameTaken(name: name)
+        }
+        if renameatx_np(dir.fd, old, dir.fd, name, flags) != 0 {
+            let code = errno
+            switch code {
+            case EEXIST: throw FileOperationError.nameTaken(name: name)
+            case ENOENT: throw FileOperationError.itemMissing(item: old)
+            default: throw FileOperationError.from(errno: code, item: old, folder: dir.name)
+            }
+        }
+        dir.flush()
+        return folder.appendingPathComponent(name)
+    }
+}

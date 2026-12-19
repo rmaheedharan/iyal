@@ -399,6 +399,170 @@ final class WorkspaceFilesTests: XCTestCase {
         XCTAssertEqual(try bytes("gone.md"), Data("kept".utf8))
     }
 
+    // SHIP-11 part a: New Markdown file core (FR-WS-003; AC-WORK-007, 008, 009 support; UXC-FILEOPS-01 N01, N02,
+    // N05, R02, R03, R08, NR01..NR06, Y01, Y02, E01, E04, E05; SYMLINK-001).
+
+    private let ops = WorkspaceFileOperations()
+
+    /// N01: the file is empty and is the only change to the folder.
+    func testNewMarkdownFileIsEmptyAndTheOnlyChange() throws {
+        try write("a.md", "# A\n"); try write("sub/b.md", "B")
+        let before = try snapshot()
+        let url = try ops.newMarkdownFile(in: dir, inside: dir)
+        XCTAssertEqual(url, dir.appendingPathComponent("Untitled.md"))
+        var after = try snapshot()
+        XCTAssertEqual(after.removeValue(forKey: url.path), Data())
+        XCTAssertEqual(after, before)
+    }
+
+    /// N02: names are compared ignoring case and Unicode form; the next free number is used.
+    func testNewMarkdownFilePicksNextFreeNameIgnoringCase() throws {
+        try write("untitled.md", "mine"); try write("UNTITLED 2.MD", "mine too")
+        let url = try ops.newMarkdownFile(in: dir, inside: dir)
+        XCTAssertEqual(url.lastPathComponent, "Untitled 3.md")
+        XCTAssertEqual(try bytes("untitled.md"), Data("mine".utf8))
+        XCTAssertEqual(try ops.newMarkdownFile(in: dir, inside: dir).lastPathComponent, "Untitled 4.md")
+        XCTAssertTrue(FileNames.folded("caf\u{E9}.md") == FileNames.folded("CAFE\u{301}.MD"))
+    }
+
+    /// N02: another app that makes the same name first is never overwritten; IYAL takes the next name.
+    func testNewMarkdownFileNeverOverwritesWhenAnotherAppWinsTheRace() throws {
+        var tried: [String] = []
+        let racing = WorkspaceFileOperations(beforeCreate: { folder, name in
+            tried.append(name)
+            if name == "Untitled.md" { try Data("theirs".utf8).write(to: folder.appendingPathComponent(name)) }
+        })
+        let url = try racing.newMarkdownFile(in: dir, inside: dir)
+        XCTAssertEqual(tried, ["Untitled.md", "Untitled 2.md"])
+        XCTAssertEqual(url.lastPathComponent, "Untitled 2.md")
+        XCTAssertEqual(try bytes("Untitled.md"), Data("theirs".utf8))
+        XCTAssertEqual(try bytes("Untitled 2.md"), Data())
+    }
+
+    func testNewMarkdownFileGoesInTheGivenSubfolder() throws {
+        try write("notes/deep/x.md")
+        let folder = dir.appendingPathComponent("notes/deep")
+        let url = try ops.newMarkdownFile(in: folder, inside: dir)
+        XCTAssertEqual(url, folder.appendingPathComponent("Untitled.md"))
+        XCTAssertEqual(try bytes("notes/deep/Untitled.md"), Data())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Untitled.md").path))
+    }
+
+    /// Y02: a folder reached through a link is allowed when its real folder is inside the workspace.
+    func testNewMarkdownFileThroughLinkToFolderInsideIsAllowed() throws {
+        try write("real/x.md")
+        let link = dir.appendingPathComponent("shortcut")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "real")
+        XCTAssertTrue(WorkspaceFileOperations.canCreateItems(in: link, inside: dir))
+        _ = try ops.newMarkdownFile(in: link, inside: dir)
+        XCTAssertEqual(try bytes("real/Untitled.md"), Data())
+    }
+
+    /// Y02, E05: a link to a folder outside the workspace, or to nothing, is refused and nothing is made.
+    func testNewMarkdownFileThroughLinkOutsideOrDanglingIsRefused() throws {
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-outside-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let away = dir.appendingPathComponent("away")
+        try FileManager.default.createSymbolicLink(atPath: away.path, withDestinationPath: outside.path)
+        let gone = dir.appendingPathComponent("gone")
+        try FileManager.default.createSymbolicLink(atPath: gone.path, withDestinationPath: "missing-folder")
+        for (folder, name) in [(away, "away"), (gone, "gone")] {
+            XCTAssertFalse(WorkspaceFileOperations.canCreateItems(in: folder, inside: dir))
+            XCTAssertThrowsError(try ops.newMarkdownFile(in: folder, inside: dir)) { error in
+                XCTAssertEqual(error as? FileOperationError, .linkOutsideWorkspace(item: name))
+            }
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
+        XCTAssertEqual(try allNames(), ["away", "gone"])
+    }
+
+    /// N05, E01: a folder that cannot be changed gives a plain permission error and stays as it was.
+    func testNewMarkdownFileInLockedFolderFailsAndLeavesNothing() throws {
+        try write("locked/keep.md")
+        let locked = dir.appendingPathComponent("locked")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        XCTAssertFalse(WorkspaceFileOperations.canCreateItems(in: locked, inside: dir))
+        XCTAssertThrowsError(try ops.newMarkdownFile(in: locked, inside: dir)) { error in
+            XCTAssertEqual(error as? FileOperationError, .noPermission(item: "locked"))
+            XCTAssertEqual(error.localizedDescription,
+                           "\"locked\" can't be changed. You don't have permission to change this folder.")
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: locked.path), ["keep.md"])
+    }
+
+    /// E04.
+    func testNewMarkdownFileInMissingFolderSaysSo() throws {
+        XCTAssertThrowsError(try ops.newMarkdownFile(in: dir.appendingPathComponent("vanished"), inside: dir)) { error in
+            XCTAssertEqual(error as? FileOperationError, .folderMissing(folder: "vanished"))
+        }
+        XCTAssertEqual(try allNames(), [])
+    }
+
+    /// NR01..NR06 and N03, including the 255-byte boundary with Tamil letters (3 bytes each).
+    func testNameRulesAndMarkdownExtension() throws {
+        XCTAssertEqual(FileNames.problem(in: FileNames.trimmed("   ")), .empty)
+        XCTAssertEqual(FileNames.problem(in: "a/b.md"), .slashOrColon)
+        XCTAssertEqual(FileNames.problem(in: "a:b.md"), .slashOrColon)
+        XCTAssertEqual(FileNames.problem(in: "."), .notAllowed)
+        XCTAssertEqual(FileNames.problem(in: ".."), .notAllowed)
+        XCTAssertEqual(FileNames.problem(in: "a\nb.md"), .notAllowed)
+        let stem = String(repeating: "த", count: 84)
+        XCTAssertNil(FileNames.problem(in: FileNames.markdownName(fromTyped: stem)), "252 + 3 = 255 bytes")
+        XCTAssertEqual(FileNames.problem(in: FileNames.markdownName(fromTyped: stem + "a")), .tooLong)
+        XCTAssertNil(FileNames.problem(in: ".plan.md"))
+        XCTAssertEqual(FileNames.warning(for: ".plan.md"), FileNames.hiddenWarning)
+        XCTAssertEqual(FileNames.markdownName(fromTyped: "  notes "), "notes.md")
+        XCTAssertEqual(FileNames.markdownName(fromTyped: "notes.txt"), "notes.txt.md")
+        XCTAssertEqual(FileNames.markdownName(fromTyped: "Notes.MD"), "Notes.MD")
+        XCTAssertEqual(FileNames.markdownName(fromTyped: "குறிப்பு 🌱"), "குறிப்பு 🌱.md")
+    }
+
+    /// Section 4 step 5: the new file gets the typed name, trimmed (R08); nothing else changes.
+    func testRenameNewFileGivesItTheTypedName() throws {
+        let url = try ops.newMarkdownFile(in: dir, inside: dir)
+        let renamed = try ops.rename(url, to: "  குறிப்பு.md ", inside: dir)
+        XCTAssertEqual(renamed, dir.appendingPathComponent("குறிப்பு.md"))
+        XCTAssertEqual(try allNames().map(\.precomposedStringWithCanonicalMapping),
+                       ["குறிப்பு.md".precomposedStringWithCanonicalMapping])
+        XCTAssertEqual(try ops.rename(renamed, to: "குறிப்பு.md", inside: dir), renamed, "same name does nothing")
+    }
+
+    /// R03: a name another item has, ignoring case, is refused and nothing is replaced. Bad names are refused too.
+    func testRenameNeverReplacesAnotherItem() throws {
+        try write("Plan.md", "keep me")
+        let url = try ops.newMarkdownFile(in: dir, inside: dir)
+        XCTAssertThrowsError(try ops.rename(url, to: "plan.MD", inside: dir)) { error in
+            XCTAssertEqual(error as? FileOperationError, .nameTaken(name: "plan.MD"))
+        }
+        XCTAssertThrowsError(try ops.rename(url, to: "a/b.md", inside: dir)) { error in
+            XCTAssertEqual(error as? FileOperationError, .invalidName(.slashOrColon))
+        }
+        XCTAssertEqual(try bytes("Plan.md"), Data("keep me".utf8))
+        XCTAssertEqual(try allNames(), ["Plan.md", "Untitled.md"])
+    }
+
+    /// R02: changing only upper and lower case of the same item works on a case-insensitive disk.
+    func testRenameChangesOnlyCase() throws {
+        let url = try ops.newMarkdownFile(in: dir, inside: dir)
+        let renamed = try ops.rename(url, to: "untitled.md", inside: dir)
+        XCTAssertEqual(renamed.lastPathComponent, "untitled.md")
+        XCTAssertEqual(try allNames(), ["untitled.md"])
+    }
+
+    /// Y01: a link is renamed itself; its target keeps its name. E03 when the item is gone.
+    func testRenameOfLinkRenamesTheLinkAndMissingItemSaysSo() throws {
+        try write("target.md", "t")
+        let link = dir.appendingPathComponent("link.md")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "target.md")
+        let renamed = try ops.rename(link, to: "other.md", inside: dir)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: renamed.path), "target.md")
+        XCTAssertEqual(try allNames(), ["other.md", "target.md"])
+        XCTAssertThrowsError(try ops.rename(link, to: "again.md", inside: dir)) { error in
+            XCTAssertEqual(error as? FileOperationError, .itemMissing(item: "link.md"))
+        }
+    }
+
     private func snapshot() throws -> [String: Data] {
         var out: [String: Data] = [:]
         let e = try XCTUnwrap(FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil))
