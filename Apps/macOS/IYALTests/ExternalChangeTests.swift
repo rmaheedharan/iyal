@@ -151,6 +151,23 @@ final class ExternalChangeTests: XCTestCase {
         XCTAssertNotNil(model.externalChange)
     }
 
+    /// SHIP-10-F3: when the disk cannot be read, Save does not write; the edits and the Edited mark stay.
+    func testSaveRefusedWhenDiskCannotBeRead() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "old")
+        let model = try await openFile(dir, "a.md")
+        model.text = "mine"
+        let path = dir.appendingPathComponent("a.md").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o200], ofItemAtPath: path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }
+        model.save()
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+        XCTAssertEqual(try onDisk(dir, "a.md"), "old")
+        XCTAssertEqual(model.text, "mine")
+        XCTAssertTrue(model.isEdited)
+        XCTAssertTrue(model.errorMessage?.contains("could not read the file on disk") == true, model.errorMessage ?? "")
+    }
+
     /// Keep My Version on a clean window marks it Edited, so a later Save is the user's choice.
     func testKeepMyVersionOnCleanWindowMarksItEdited() async throws {
         let dir = try makeDir()
