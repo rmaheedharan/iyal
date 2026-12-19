@@ -111,9 +111,13 @@ let POSIX_SPAWN_SETSID: Int32 = 0x80
 #if canImport(Darwin)
 typealias SpawnAttr = posix_spawnattr_t?
 typealias SpawnActions = posix_spawn_file_actions_t?
+func blankAttr() -> SpawnAttr { nil }
+func blankActions() -> SpawnActions { nil }
 #else
 typealias SpawnAttr = posix_spawnattr_t
 typealias SpawnActions = posix_spawn_file_actions_t
+func blankAttr() -> SpawnAttr { posix_spawnattr_t() }
+func blankActions() -> SpawnActions { posix_spawn_file_actions_t() }
 #endif
 
 func setWinsize(_ fd: Int32, rows: UInt16, cols: UInt16) -> Int32 {
@@ -147,8 +151,8 @@ final class PTYSession {
             _ = tcsetattr(s, TCSANOW, &t)
         }
 
-        var attr = SpawnAttr()
-        var acts = SpawnActions()
+        var attr: SpawnAttr = blankAttr()
+        var acts: SpawnActions = blankActions()
         posix_spawnattr_init(&attr)
         posix_spawn_file_actions_init(&acts)
         defer { posix_spawnattr_destroy(&attr); posix_spawn_file_actions_destroy(&acts) }

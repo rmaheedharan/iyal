@@ -3,7 +3,8 @@
 # Builds the FX-TERM-TUI fixture and the Swift probe, makes two ad-hoc signed app copies (sandbox OFF with hardened
 # runtime, and sandbox ON with IYAL's real entitlements), and runs the same checks in both.
 # Writes only under $OUT (default: $RUNNER_TEMP/spk-term) and /private/tmp/iyal-spk-term. Never in the checkout.
-# For the login-shell check it appends one marker line to ~/.zprofile on the (throw-away) runner and restores it.
+# For the login-shell check it appends one marker line to ~/.zprofile and ~/.bash_profile on the (throw-away) runner
+# and restores them.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${OUT:-${RUNNER_TEMP:-/tmp}/spk-term}
@@ -18,10 +19,16 @@ echo "user shell (dscl): $(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null
 cc -O2 -Wall -Wextra -o "$OUT/fx-term-tui" "$REPO/Spikes/SPK-TERM/fixture/fx-term-tui.c"
 swiftc -O -o "$OUT/probe" "$REPO/Spikes/SPK-TERM/probe/main.swift"
 
-ZP="$HOME/.zprofile"
-if [ -e "$ZP" ]; then cp -p "$ZP" "$OUT/zprofile.backup"; fi
-echo 'export IYAL_SPK_RC_MARK=read-by-login-shell' >> "$ZP"
-restore() { if [ -e "$OUT/zprofile.backup" ]; then cp -p "$OUT/zprofile.backup" "$ZP"; else rm -f "$ZP"; fi; }
+# Marker in the login files of zsh and bash (the runner user shell may be either); restored on exit.
+for f in .zprofile .bash_profile; do
+  if [ -e "$HOME/$f" ]; then cp -p "$HOME/$f" "$OUT/$f.backup"; fi
+  echo 'export IYAL_SPK_RC_MARK=read-by-login-shell' >> "$HOME/$f"
+done
+restore() {
+  for f in .zprofile .bash_profile; do
+    if [ -e "$OUT/$f.backup" ]; then cp -p "$OUT/$f.backup" "$HOME/$f"; else rm -f "$HOME/$f"; fi
+  done
+}
 trap restore EXIT
 
 make_app() { # name sandbox(0/1)
