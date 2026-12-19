@@ -497,6 +497,10 @@ final class WorkspaceFilesTests: XCTestCase {
             XCTAssertEqual(error as? FileOperationError, .folderMissing(folder: "vanished"))
         }
         XCTAssertEqual(try allNames(), [])
+        let goneRoot = dir.appendingPathComponent("old-root")
+        XCTAssertThrowsError(try ops.newMarkdownFile(in: dir, inside: goneRoot)) { error in
+            XCTAssertEqual(error as? FileOperationError, .folderMissing(folder: "old-root"))
+        }
     }
 
     /// NR01..NR06 and N03, including the 255-byte boundary with Tamil letters (3 bytes each).

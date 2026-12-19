@@ -564,8 +564,10 @@ private struct OpenWorkspaceFolder {
             if WorkspacePath.isSymbolicLink(folder.path) { throw FileOperationError.linkOutsideWorkspace(item: name) }
             throw FileOperationError.folderMissing(folder: name)
         }
-        guard let rootPath = Self.descriptorPath(root.path), let realRoot = WorkspacePath.realPath(root.path),
-              real == realRoot || real.hasPrefix(realRoot.hasSuffix("/") ? realRoot : realRoot + "/") else {
+        guard let rootPath = Self.descriptorPath(root.path), let realRoot = WorkspacePath.realPath(root.path) else {
+            throw FileOperationError.folderMissing(folder: root.lastPathComponent)
+        }
+        guard real == realRoot || real.hasPrefix(realRoot.hasSuffix("/") ? realRoot : realRoot + "/") else {
             throw FileOperationError.linkOutsideWorkspace(item: name)
         }
         let fd = open(real, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -599,7 +601,8 @@ private struct OpenWorkspaceFolder {
         }
     }
 
-    func canCreate() -> Bool { faccessat(fd, ".", W_OK | X_OK, 0) == 0 }
+    /// Read is needed too: the free-name check lists the folder (Vignesh PR 52 note 4).
+    func canCreate() -> Bool { faccessat(fd, ".", R_OK | W_OK | X_OK, 0) == 0 }
 
     /// Makes the new directory entry durable. Best effort: the change already happened.
     func flush() { if fcntl(fd, F_FULLFSYNC) != 0 { _ = fsync(fd) } }
@@ -673,6 +676,8 @@ struct WorkspaceFileOperations {
     /// It never replaces another item: a name that another item in the folder has, ignoring case and Unicode form,
     /// is refused (R03). A change of only case or Unicode form of the same item works (R02); the same name does
     /// nothing. A link is renamed itself, never its target (Y01). Returns the item's new URL.
+    /// An empty name throws `invalidName(.empty)`; the caller (SHIP-11 part b) turns an empty commit into "keep the
+    /// name" before calling, as NR01 says.
     func rename(_ item: URL, to typed: String, inside root: URL) throws -> URL {
         let name = FileNames.trimmed(typed)
         if let problem = FileNames.problem(in: name) { throw FileOperationError.invalidName(problem) }
@@ -689,13 +694,15 @@ struct WorkspaceFileOperations {
         var flags = UInt32(RENAME_EXCL)
         if sameItem {
             // R02: on a case-insensitive disk the new name is the item itself, so RENAME_EXCL would refuse it.
-            // On a case-sensitive disk another item may have exactly the new name: never replace it.
+            // On a case-sensitive disk another item may have exactly the new name: never replace it. Flags 0 only
+            // when the exact new name is the item itself; otherwise keep RENAME_EXCL (Yazhini PR 52 N1, Vignesh 3).
             var other = stat()
-            if fstatat(dir.fd, name, &other, AT_SYMLINK_NOFOLLOW) == 0,
-               other.st_ino != itemInfo.st_ino || other.st_dev != itemInfo.st_dev {
-                throw FileOperationError.nameTaken(name: name)
+            if fstatat(dir.fd, name, &other, AT_SYMLINK_NOFOLLOW) == 0 {
+                guard other.st_ino == itemInfo.st_ino && other.st_dev == itemInfo.st_dev else {
+                    throw FileOperationError.nameTaken(name: name)
+                }
+                flags = 0
             }
-            flags = 0
         } else if try dir.foldedNames().contains(FileNames.folded(name)) {
             throw FileOperationError.nameTaken(name: name)
         }
