@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-19 (board and handoff update by Kaviya, daily branch `release/2026-12-19`)
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
@@ -51,7 +51,9 @@ Owner question for M1 (not yet asked): bare `@rpath` in DYLIB_INSTALL_NAME_BASE 
 
 ## Not finished (in order; session 4 list, replaces the session-3 list)
 
-**DONE 2026-12-19 (daily branch `release/2026-12-17`):** PRs #38, #39, #41, #42, #43, #44 and #45 merged into the daily branch: SHIP-10 changed-on-disk notice (AC-WORK-006), decisions EXTCHG-DIRTY-001 and CI-DOCS-SKIP-001, CI-RUNNER-01, flaky test fixes SHIP-07-F and SHIP-06-F. Daily PR #46 to `main` waits for the owner (merge commit; `release:minor`, v0.2.0). New owner rule: the team merges release-branch PRs itself; the code-owner review rule is off on `release-daily`. Open: PR #34 (M0-11i). Follow-ups SHIP-10-F1..F8: team board, section "daily branch `release/2026-12-17`".
+**DONE 2026-12-19 (daily branch `release/2026-12-19`, head 0b87443):** v0.2.0 released from daily PR #46. Merged into the daily branch: PR #48 (SHIP-10-F3, F4 save safety), #49 (M1 backlog), #34 (sandbox spike), #51 (UXC-FILEOPS-01 file-operations UX), #50 (TextKit 2 editor spike; ADR TD-003 PROPOSED), #52 (SHIP-11(a) safe core for New Markdown file, CI run 50476070707). New follow-ups: SHIP-10-F9, F10; Yazhini's 5 on PR #34 (a file saved again after outside deletion gets mode 600, for Karthik); Iniya's 5 to 10 on PR #51; TD-003 conditions 1 to 7 and Vignesh N7. Nothing in flight at the time of writing. Details and the owner question list: team board, section "daily branch `release/2026-12-19`". Next: M1-06 and SHIP-11(b) in the hot-file order of `implementation/M1_BACKLOG.md`; owner answers to the question batch.
+
+**DONE 2026-12-19 (daily branch `release/2026-12-17`):** PRs #38, #39, #41, #42, #43, #44 and #45 merged into the daily branch: SHIP-10 changed-on-disk notice (AC-WORK-006), decisions EXTCHG-DIRTY-001 and CI-DOCS-SKIP-001, CI-RUNNER-01, flaky test fixes SHIP-07-F and SHIP-06-F. Daily PR #46 to `main` waits for the owner (merge commit; `release:minor`, v0.2.0). New owner rule: the team merges release-branch PRs itself; the code-owner review rule is off on `release-daily`. Follow-ups SHIP-10-F1..F8: team board, section "daily branch `release/2026-12-17`".
 
 **DONE 2026-12-16 (daily branch `release/2026-12-16`):** PRs #22–#33 and #35 merged into the daily branch: SHIP-05 unsaved edits, SHIP-06 safe save, SHIP-07 reopen last folder, SHIP-08 live folder updates, SHIP-09 sidebar menu, M0-15 Markdown profile (approved), M0-18 fixtures, M0-19 isolation check (part 1), Xcode synchronized folders (XC-SYNC-001), and decision records SYMLINK-001, ENT-BOOKMARK-001, READONLY-SAVE-001, MD-PROFILE-001, DR-K4-001. Details and follow-ups: team board, section "daily branch `release/2026-12-16`". Open: PR #34 (M0-11i sandbox spike). Next: the daily PR to `main` (owner merges with a merge commit), then SHIP-10.
 

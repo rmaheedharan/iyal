@@ -4,7 +4,7 @@
 **Coordinator:** Arul
 **Baseline:** Product handoff as committed at `6a7e07a`. The baseline version is disputed (v0.5, v0.7, v0.9 and v1.0 are all cited); see D-02.
 **Current milestone:** M0 — Implementation readiness and architecture spikes
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-19
 **Board status:** M0 Wave 1 (cloud session 3, 2026-12-06): gate fixes implemented and re-review round 2 in progress. The latest update is the last section of this file.
 
 ## Team roster (session of 2026-12-06)
@@ -199,3 +199,29 @@ Branch made from `main` after the daily PR #37 (v0.1.0). Every task PR below tar
 | M0-11i | Sandbox spike, quarantine mark on saved files | Aravind | IN REVIEW | PR #34 (open; moves to the next daily branch) | — |
 
 **Next:** after the owner merges #46: check `main` CI and the v0.2.0 release, make today's daily branch from `main`, move PR #34 onto it, and start the next backlog tasks (at most 3 threads).
+
+## Update — daily branch `release/2026-12-19` (Kaviya, 2026-12-19)
+
+**Released:** v0.2.0 from daily PR #46 (`release/2026-12-17` to `main`, merge 8684514, owner merged).
+
+Task PRs merged into `release/2026-12-19` so far (head of the branch: 0b87443).
+
+| Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| SHIP-10-F3, F4 | Do not save over an unreadable or changed file; the check is inside SafeSave | Karthik; Vignesh (B1 fixed on the same branch), Yazhini | DONE | PR #48, 14d56e6 | SHIP-10-F9 an unreadable file has no way out in the UI (M1-06); SHIP-10-F10 the "deleted" banner waits for the watcher (M1-07) |
+| M0-20 | M1 backlog `implementation/M1_BACKLOG.md` | Kaviya; reviewed | DONE | PR #49, 579c1aa | Today: hot-file order has M1-21 after M1-19 and before M1-22; Tab-key row added to M1-11 |
+| M0-11i | Sandbox spike, quarantine mark on saved files (`Spikes/SPK-SBX`) | Aravind; Yazhini | DONE | PR #34, 5b180e4 | Yazhini's 5: (1) the help text must say the mark also hits scripts, shebang files and Git hooks, not only "executable files"; (2) check on the owner's Mac through the open and save panels; (3) add a source for the Apple DTS claim or soften it; (4) **a file saved again after it was deleted outside gets mode 600** (task for Karthik); (5) no exploit detail in the public repo (no action). Owner question Q-SBX-1 |
+| NILA-02 (M1-02) | File-operations UX contract `ux/contracts/UXC-FILEOPS-01-FILE-OPERATIONS.md` | Nila; Iniya | DONE | PR #51, 4135f8d | Iniya 5 New position with many rows selected; 6 per-row Test column for E01..E08; 7 L01 folder-rename example; 8 Tab key in M1-11 (done in the backlog today); 9 AC-WORK-007 row in `acceptance/TEST_MAPPING_AND_COVERAGE.md` with the first SHIP-11 test task; 10 tests for N01..N08, V04, D02, D04, D06 wait for owner answers Q1 to Q5 |
+| M0-11b (TD-003) | TextKit 2 editor spike (`Spikes/SPK-ED`), non-required workflow `spike-editor` | Aravind; Vignesh (B1, N1..N6 fixed) | DONE. ADR TD-003 is **PROPOSED**, not accepted | PR #50, c0a600f | ADR conditions 1 to 7 (below); Vignesh N7 Tamil Backspace UX (Nila) |
+| SHIP-11(a) | Safe core for New Markdown file (refuses to overwrite, name clash, symlink rule SYMLINK-001); no UI yet | Karthik; Vignesh, Yazhini | DONE | PR #52, 0b87443 (head aed8d34; CI run 50476070707, 119 passed) | SHIP-11(b) UI and menu next (Aravind; hot-file order in `implementation/M1_BACKLOG.md`) |
+
+**TD-003 conditions** (`Spikes/SPK-ED/README.md`; each becomes a task before the M1 editor is called done): 1 Return and paste use the file's own line ending (CRLF Return), with a test; 2 editor text defaults, smart quotes, dashes, text replacement and spelling correction OFF; 3 real input-method check on a Mac (Tamil, Japanese, Chinese, Korean, emoji picker); 4 VoiceOver and keyboard-only script; 5 block visuals spike (tables, code, Mermaid, images); 6 the edit hook checks `hasMarkedText()` and holds marked edits, with a test at the hook's level; 7 undo with real grouping, undo after an external reload, Cmd-V paste with RTF plus plain text.
+
+**Open owner questions (one batch, recommended choice first in each):**
+1. **Q-SBX-1** sandbox ON and the quarantine mark on saved scripts (`Spikes/SPK-SBX/NOTE.md`).
+2. **TD-003** accept the TextKit 2 editor ADR (with conditions 1 to 7).
+3. **Smart substitutions default** in the editor (TD-003 condition 2): recommended OFF.
+4. **UXC-FILEOPS Q1 to Q5:** Q1 Open Folder panel is enough for "create a workspace"; Q2 no Replace on a name clash; Q3 identify links, do not rewrite; Q4 add Move To...; Q5 keep the Trash confirmation and support Undo.
+5. **Invisible characters in file and folder names** (gate and file-operations naming rule; to confirm the exact question in the first SHIP-11 task).
+6. **Autosave and crash recovery** (M1-24; backlog section 7, question 1).
+7. **Bare `@rpath` in DYLIB_INSTALL_NAME_BASE** for framework targets (backlog section 7, question 2).
