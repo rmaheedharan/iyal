@@ -204,7 +204,7 @@ Branch made from `main` after the daily PR #37 (v0.1.0). Every task PR below tar
 
 **Released:** v0.2.0 from daily PR #46 (`release/2026-12-17` to `main`, merge 8684514, owner merged).
 
-Task PRs merged into `release/2026-12-19` so far (head of the branch: 0b87443).
+Task PRs merged into `release/2026-12-19` so far (head of the branch: 561a1bc).
 
 | Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
 |---|---|---|---|---|---|
@@ -214,14 +214,38 @@ Task PRs merged into `release/2026-12-19` so far (head of the branch: 0b87443).
 | NILA-02 (M1-02) | File-operations UX contract `ux/contracts/UXC-FILEOPS-01-FILE-OPERATIONS.md` | Nila; Iniya | DONE | PR #51, 4135f8d | Iniya 5 New position with many rows selected; 6 per-row Test column for E01..E08; 7 L01 folder-rename example; 8 Tab key in M1-11 (done in the backlog today); 9 AC-WORK-007 row in `acceptance/TEST_MAPPING_AND_COVERAGE.md` with the first SHIP-11 test task; 10 tests for N01..N08, V04, D02, D04, D06 wait for owner answers Q1 to Q5 |
 | M0-11b (TD-003) | TextKit 2 editor spike (`Spikes/SPK-ED`), non-required workflow `spike-editor` | Aravind; Vignesh (B1, N1..N6 fixed) | DONE. ADR TD-003 is **PROPOSED**, not accepted | PR #50, c0a600f | ADR conditions 1 to 7 (below); Vignesh N7 Tamil Backspace UX (Nila) |
 | SHIP-11(a) | Safe core for New Markdown file (refuses to overwrite, name clash, symlink rule SYMLINK-001); no UI yet | Karthik; Vignesh, Yazhini | DONE | PR #52, 0b87443 (head aed8d34; CI run 50476070707, 119 passed) | SHIP-11(b) UI and menu next (Aravind; hot-file order in `implementation/M1_BACKLOG.md`) |
+| M1-06 | An unreadable file has a way out: why, how to fix it, Try Again, Keep My Text, Close (closes SHIP-10-F9) | Aravind; reviewed | DONE | PR #54, f20efd3 | — |
+| SHIP-11(b) | New Markdown File menu (File menu and sidebar menu) and the inline name step | Aravind; Vignesh, Yazhini (B1 fixed on the same branch) | DONE | PR #55, 561a1bc (head cacee44) | SHIP-11b-F1..F7 below |
 
 **TD-003 conditions** (`Spikes/SPK-ED/README.md`; each becomes a task before the M1 editor is called done): 1 Return and paste use the file's own line ending (CRLF Return), with a test; 2 editor text defaults, smart quotes, dashes, text replacement and spelling correction OFF; 3 real input-method check on a Mac (Tamil, Japanese, Chinese, Korean, emoji picker); 4 VoiceOver and keyboard-only script; 5 block visuals spike (tables, code, Mermaid, images); 6 the edit hook checks `hasMarkedText()` and holds marked edits, with a test at the hook's level; 7 undo with real grouping, undo after an external reload, Cmd-V paste with RTF plus plain text.
+
+**Next (proposed by Kaviya, 2026-12-19, after PR #55):** the hot-file chain is now at step 5. Three tasks that can run at the same time because their files do not overlap:
+
+| ID | Owner; review | Req / AC IDs | Files it may touch | Depends on | Risk |
+|---|---|---|---|---|---|
+| M1-07 deleted banner shows at once; SHIP-10-F2 500 ms retry | Aravind; Vignesh, Yazhini | AC-WORK-006, UXC-SHELL-01-X05 | `WorkspaceModel.swift`, `ExternalChangeBanner.swift`, `WorkspaceWatcher.swift` (read only), `ExternalChangeTests.swift`, `spec/tests.toml` | M1-06 and SHIP-11(b) merged (done) | R |
+| M1-03 re-run of failed jobs works (no `run_attempt` in artifact names; RELEASE-01-F1 = SHIP-10-F8) | Aravind; Yazhini | REL-GATE-001, RELEASE-001..003 | `.github/workflows/quality.yml`, `release.yml` | none | R |
+| M1-14 offline check: core operations make no network call | Iniya; Yazhini | AC-WORK-004 | one new test file in `Apps/macOS/IYALTests/`, `spec/tests.toml` | none | R |
+
+Spare, if a slot frees: M1-15 isolation harness part 2 (Karthik; `WorkspaceIsolationTests.swift`, `WorkspaceIsolationAllowList.swift`) and M1-12 shell check against UXC-SHELL-01 (Nila; note only). `spec/tests.toml` is shared, so the later PR merges the release branch first. M1-17 (parser) waits for owner question 7 (`@rpath`).
+
+**SHIP-11(b) follow-ups** (from the two reviews on PR #55; all non-blocking; source: https://github.com/rmaheedharan/iyal/pull/55#issuecomment-7868721536):
+
+| ID | Follow-up | From | Takes it / needs |
+|---|---|---|---|
+| SHIP-11b-F1 | The context-menu New check (`canCreateItems`) runs on the main thread; move it to the async path or cache it | Yazhini N1, Vignesh 1 | Aravind; fits the hot-file chain (M1-11 or its own small task) |
+| SHIP-11b-F2 | Direction-override (Cf) look-alike characters in names: allow or refuse? | Yazhini N2 | **Owner decision** (owner question 5); then Karthik |
+| SHIP-11b-F3 | An empty `Untitled.md` stays after Esc; Undo of New comes with SHIP-12 | Yazhini N3 | SHIP-12 |
+| SHIP-11b-F4 | Mac check of the N05 tooltip on menu buttons, focus order when the new document opens, stem selection and A01 focus move | Vignesh 2, 3 | Iniya, M1-25 UI tests |
+| SHIP-11b-F5 | Tests for click-away paths (name clash with focus lost; selection moved during the name step) | Vignesh 4 | Iniya or Aravind; M1-25 |
+| SHIP-11b-F6 | N03 note timing against the contract wording | Vignesh 5 | Nila checks the wording; Aravind fixes if needed |
+| SHIP-11b-F7 | A short message when a Save answer is held because a rename is running | Vignesh 6 | Aravind; with M1-09 (close guard and quit) |
 
 **Open owner questions (one batch, recommended choice first in each):**
 1. **Q-SBX-1** sandbox ON and the quarantine mark on saved scripts (`Spikes/SPK-SBX/NOTE.md`).
 2. **TD-003** accept the TextKit 2 editor ADR (with conditions 1 to 7).
 3. **Smart substitutions default** in the editor (TD-003 condition 2): recommended OFF.
 4. **UXC-FILEOPS Q1 to Q5:** Q1 Open Folder panel is enough for "create a workspace"; Q2 no Replace on a name clash; Q3 identify links, do not rewrite; Q4 add Move To...; Q5 keep the Trash confirmation and support Undo.
-5. **Invisible characters in file and folder names** (gate and file-operations naming rule; to confirm the exact question in the first SHIP-11 task).
+5. **Look-alike direction characters in names (SHIP-11b-F2).** Should file and folder names be allowed to contain direction-override characters (for example U+202E, which can make `abc.md` look like a different name)? Recommended: refuse them, as we already refuse other invisible characters, and show a short message. Other choices: allow them, or allow them but show the real name in a warning. This is a naming rule, so the owner decides.
 6. **Autosave and crash recovery** (M1-24; backlog section 7, question 1).
 7. **Bare `@rpath` in DYLIB_INSTALL_NAME_BASE** for framework targets (backlog section 7, question 2).
