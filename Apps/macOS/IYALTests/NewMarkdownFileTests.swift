@@ -238,6 +238,22 @@ final class NewMarkdownFileTests: XCTestCase {
         XCTAssertFalse(model.canCreateNewFile)
     }
 
+    /// N05: a newer availability check (here a listing started by the watcher) replaces the one a caller awaits.
+    /// The older task ends only after the newest check, so the caller still sees the read-only folder.
+    func testAwaitingAReplacedAvailabilityCheckSeesTheNewestAnswer() async throws {
+        let dir = try makeDir(["locked/a.md": "a"])
+        let locked = dir.appendingPathComponent("locked")
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let model = await openModel(dir)
+        model.selectRow("locked")
+        let first = model.availabilityTask
+        model.updateNewFileAvailability()  // what a finished watcher listing does
+        XCTAssertNotNil(first)
+        await first?.value
+        XCTAssertFalse(model.canCreateNewFile)
+    }
+
     /// E04, N07: the target folder is gone. A sheet names it, and no row is left behind.
     func testMissingFolderShowsTheErrorAndLeavesNoRow() async throws {
         let dir = try makeDir(["a.md": "a"])
