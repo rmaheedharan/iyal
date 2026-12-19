@@ -224,7 +224,7 @@ Task PRs merged into `release/2026-12-19` so far (head of the branch: 561a1bc).
 | ID | Owner; review | Req / AC IDs | Files it may touch | Depends on | Risk |
 |---|---|---|---|---|---|
 | M1-07 deleted banner shows at once; SHIP-10-F2 500 ms retry | Aravind; Vignesh, Yazhini | AC-WORK-006, UXC-SHELL-01-X05 | `WorkspaceModel.swift`, `ExternalChangeBanner.swift`, `WorkspaceWatcher.swift` (read only), `ExternalChangeTests.swift`, `spec/tests.toml` | M1-06 and SHIP-11(b) merged (done) | R |
-| M1-03 re-run of failed jobs works (no `run_attempt` in artifact names; RELEASE-01-F1 = SHIP-10-F8) | Aravind; Yazhini | REL-GATE-001, RELEASE-001..003 | `.github/workflows/quality.yml`, `release.yml` | none | R |
+| M1-03 re-run of failed jobs works (no `run_attempt` in artifact names; RELEASE-01-F1 = SHIP-10-F8) | Aravind; Yazhini | REL-GATE-001, RELEASE-001..003 | `.github/workflows/quality.yml`, `release.yml` (and `Tests/Gate/**` only if the gate needs a new case) | none | R |
 | M1-14 offline check: core operations make no network call | Iniya; Yazhini | AC-WORK-004 | one new test file in `Apps/macOS/IYALTests/`, `spec/tests.toml` | none | R |
 
 Spare, if a slot frees: M1-15 isolation harness part 2 (Karthik; `WorkspaceIsolationTests.swift`, `WorkspaceIsolationAllowList.swift`) and M1-12 shell check against UXC-SHELL-01 (Nila; note only). `spec/tests.toml` is shared, so the later PR merges the release branch first. M1-17 (parser) waits for owner question 7 (`@rpath`).
