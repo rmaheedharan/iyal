@@ -1,0 +1,242 @@
+# UXC-FILEOPS-01: File Operations UX Contract
+
+**Author:** Nila (UX). **Task:** NILA-02 / M1-02. **Status:** DRAFT for review (Iniya: testability; Aravind and Karthik: feasibility). **Date:** 2026-12-19.
+**Feeds:** SHIP-11 (New Markdown file), SHIP-12 (rename, move, delete), M1-11 (sidebar polish). **Builds on:** UXC-SHELL-01 (sidebar, menus), UXC-EDIT-01 (unsaved edits), SYMLINK-001.
+
+## 0. Read first
+
+- This is a **UX contract**, not an acceptance specification. No `acceptance/**` text changes. Every `UXC-FILEOPS-01-xxx` ID is a UX item. Where it supports an AC, the AC ID is traceability only (D-02).
+- It adds the "arrives with UX-21" content that UXC-SHELL-01 left out (S12, section 8.2 omitted items). It is the file-operations contract that name stands for.
+- Fact labels: **[HIG: page]** = a Human Interface Guidelines habit from working knowledge, **UNVERIFIED** until a Mac with the macOS 26 SDK checks it. I used no network source. No HIG fact here is marked verified.
+- Words follow the owner's rule: simple English. The quoted text in this contract is the UI text. Copy review may change words, not meaning.
+- **Never** create files in the workspace other than the one the user asked for (AC-WORK-008, 009). A create adds exactly one file or folder. A rename, move or delete touches only the named items. No hidden files, no markers, no `.gitignore` change.
+
+## 1. Owner questions (answer once, as a batch)
+
+Recommended choice is first. Nothing in the contract below is final for these until the owner answers. Where I had to write something, the recommended choice is written in the contract and tagged `[Q#]`.
+
+| # | Question | Choices |
+|---|---|---|
+| Q1 | **AC-WORK-001, "create a workspace".** Is the open folder panel with its **New Folder** button enough? | A (recommended): Yes. "Open Folder..." uses the system panel with New Folder enabled. The user makes a new empty folder there and opens it. No second flow. B: Add a separate "New Workspace..." step that asks for a name and a place, then makes the folder. More to build; one more thing to learn. |
+| Q2 | **Name clash on move (and on drop).** Finder offers "Replace". Replace destroys a file. | A (recommended): No Replace in IYAL for now. The sheet offers **Keep Both** (adds " 2") and **Cancel**. B: Offer Replace, which moves the old item to the Trash first (recoverable). C: Offer Replace and delete it for good. (Not recommended; data loss.) |
+| Q3 | **Links to a file that is renamed or moved** (AC-WORK-007: keep references, or clearly identify them). | A (recommended): **Identify, do not rewrite.** Before the change, the sheet says "N documents link to this file" and lists them. IYAL does not edit any other document. B: Rewrite the links in those documents (typed, reviewable and reversible like an AI change). Larger and touches the user's other files. |
+| Q4 | **Move To... menu item.** Finder has drag only (plus Cut and Paste in newer versions, UNVERIFIED). Drag does not work well for VoiceOver and Full Keyboard Access users. | A (recommended): Add **Move To...** (system folder panel, limited to the workspace) as well as drag. B: Drag only in M1. (The keyboard and VoiceOver path then does not exist for move; I advise against it.) |
+| Q5 | **Delete confirmation.** Finder moves to the Trash without asking and relies on Undo. AC-WORK-007 says destructive actions have a confirmation and a way to recover. | A (recommended): Keep the confirmation sheet (required by the AC) **and** support Undo. B: Confirm only for folders and for open or edited files. (Changes the AC reading; needs owner approval.) |
+
+## 2. Where things happen: target folder and selection
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-T01 | **Target folder for New.** If a folder row is selected, the new item goes in that folder. If a file row is selected, it goes in that file's parent folder. If nothing is selected, or the selection is empty, it goes in the workspace root. From the sidebar's empty area, it always goes in the root. | UI | FR-WS-003 |
+| UXC-FILEOPS-01-T02 | The target folder is shown before the user commits anything: the new row appears inside that folder, which is expanded, and the row scrolls into view. No hidden target. | UI | AC-UX-003 |
+| UXC-FILEOPS-01-T03 | Rename needs exactly one row. Move and Move to Trash accept one or many rows. With many rows selected, Rename is disabled (menu item present, greyed). | UI | |
+| UXC-FILEOPS-01-T04 | The workspace root row cannot be renamed, moved or trashed from IYAL. The items are disabled with a tooltip: "This is the workspace folder. Use Finder to change it." | UI | |
+| UXC-FILEOPS-01-T05 | **Menu items stay visible and are disabled when they cannot apply** (they exist in the product now, so M00a "never hide when unavailable" applies, unlike UXC-SHELL-01 section 8.2). | UI | |
+
+## 3. Commands, menus and shortcuts
+
+Amends UXC-SHELL-01 section 8.2 (File menu) and S23 (context menu), S12 (removed: "not available in this slice"), K14 (Return).
+
+| ID | Item | Where | Shortcut | Enabled when | Test |
+|---|---|---|---|---|---|
+| UXC-FILEOPS-01-M01 | **New Markdown File** | File menu (first group), sidebar context menu, empty-area context menu | Cmd+N | a workspace window is key  UI | UI |
+| UXC-FILEOPS-01-M02 | **New Folder** | File menu, same context menus | Shift+Cmd+N (same as Finder) | a workspace window is key  UI | UI |
+| UXC-FILEOPS-01-M03 | **Rename** | File menu, row context menu | Return when the sidebar has focus (same as Finder). Also F2 is **not** used. | exactly one non-root row  UI | UI |
+| UXC-FILEOPS-01-M04 | **Move To...** `[Q4]` | File menu, row context menu | none | one or more non-root rows  UI | UI |
+| UXC-FILEOPS-01-M05 | **Move to Trash** | File menu, row context menu | Cmd+Delete (same as Finder) | one or more non-root rows  UI | UI |
+| UXC-FILEOPS-01-M06 | Edit > **Undo** and **Redo** name the last file action: "Undo New Folder", "Undo Rename", "Undo Move", "Undo Move to Trash". | Edit menu | Cmd+Z, Shift+Cmd+Z | when the sidebar has focus and an undoable action exists | UI |
+
+Rules:
+
+- Cmd+N means **New Markdown File** in IYAL. Native document apps use Cmd+N for "new document", and in IYAL a document is a file in the folder. A new window is made with Open Workspace (Cmd+O), not Cmd+N. Cmd+N is not used anywhere else in UXC-SHELL-01 (checked section 16.2). **UNVERIFIED** against the final shortcut map on a Mac.
+- Return changes meaning in the sidebar from "move focus to content" to "rename" for a file row, as UXC-SHELL-01 K14 already said it would. **This is the amendment K14 asked for.** To move focus to the content, use Tab (the exact key is chosen in M1-11 by Aravind and Nila). Double-click and Space keep their UXC-SHELL-01 meaning. On a folder row Return renames; expand and collapse stay on Right and Left arrows.
+- The context menu on a row keeps S23 items (Reveal in Finder, Copy Path, Copy Relative Path, Open with Default Application) and puts the new items first, a separator, then S23 items, then **Move to Trash** last, below a separator.
+- Every item above also appears in the File menu so the keyboard and VoiceOver path does not depend on the right-click menu.
+- Nothing here needs the mouse. Each action has a menu item and a shortcut path.
+
+## 4. New Markdown File and New Folder
+
+Flow (Finder "new folder" style, **create first, then name**). This is the choice UXC-SHELL-01 section 17 recommended (the file exists on disk from the first moment, so there is no "never saved" state).
+
+1. The user chooses New Markdown File (or New Folder).
+2. IYAL creates the item in the target folder at once, named **"Untitled.md"** (or **"untitled folder"** for a folder). If that name is taken, IYAL uses "Untitled 2.md", "Untitled 3.md" and so on (folder: "untitled folder 2"). The check ignores upper and lower case and Unicode form, because a Mac disk can treat them as the same name.
+3. The new row is selected and appears with the **name in edit mode** (inline, in the sidebar). For a file only the part before ".md" is selected, so typing replaces the name and keeps the extension.
+4. For a **file**, the empty document is opened in the content area and shown at once (selection drives content, S20). Keyboard focus stays in the name field until the user commits.
+5. **Return** commits the name. **Esc** keeps the default name (the item already exists; Esc never deletes it). Clicking elsewhere commits. Empty name on commit means "keep the previous name".
+6. After commit, for a file, keyboard focus moves to the document content so the user can type. For a folder, focus stays on the folder row.
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-N01 | The file is created **empty** (zero bytes). No front matter, no heading, no template. A single new file is the only change to the folder (AC-WORK-008, 009). | UNIT/UI* (listing and `git status --porcelain` before and after: the only difference is one untracked new file) | AC-WORK-008, 009 |
+| UXC-FILEOPS-01-N02 | Creation **never overwrites** and never opens an existing file as if new. If another process made the same name first, IYAL picks the next free name and the user sees that name. (Core rule for Karthik: create with exclusive-create behavior.) | UNIT (race fake) | AC-WORK-007 |
+| UXC-FILEOPS-01-N03 | A new file's name always ends in ".md". If the user types a name without an extension, ".md" is added. If the user types a different extension ("notes.txt"), the name becomes "notes.txt.md" and a short note under the field says so ("Markdown files end in .md.") **while the field has focus; it is removed when the name is committed or cancelled** (the test reads the note text from the field while focused, then checks it is gone after Return). No sheet. | UI | FR-WS-003 |
+| UXC-FILEOPS-01-N04 | A name is checked **as the user types** with the rules in section 6. A bad name shows a short red message under the field and the Return key does nothing until the name is fixed or Esc is pressed. | UI | |
+| UXC-FILEOPS-01-N05 | New items are made only where SYMLINK-001 allows (section 9). If the target folder is read-only, New is **disabled** with the tooltip "This folder can't be changed." | UI* | SYMLINK-001 |
+| UXC-FILEOPS-01-N06 | Undo (Cmd+Z) after New is offered **only while the new item is still empty and unedited** (a file of zero bytes, or a folder with no children). It moves the item to the Trash. If the user typed anything, undo is not offered for the create. | UNIT | AC-WORK-007 |
+| UXC-FILEOPS-01-U01 | **Undo Rename** puts the old name back. It is offered only if the item is still at the new name in the same folder, the old name is free (ignoring case and Unicode form), and the file has not been changed on disk since the rename (size and modified time equal to those right after the rename). Unsaved edits in the window do not block it (the edits stay). **Undo Move** puts the items back in their old folders. It is offered only if every item is still where the move put it, the old folder still exists, and no item there has the old name. Otherwise the Undo item is greyed and reads "Can't Undo Move" / "Can't Undo Rename". It never overwrites, never asks. **Redo** follows the same checks. Undo is kept for the window's session only (not stored in the workspace). | UNIT, UI | AC-WORK-007 |
+| UXC-FILEOPS-01-N07 | If the create fails (section 7), no row is left behind and the sidebar looks as before. | UI | |
+| UXC-FILEOPS-01-N08 | VoiceOver: on create, announce politely "New file Untitled.md created in <folder>. Editing name." On commit announce "Renamed to <name>." (one announcement per action, F25). | MAN | UXC-SHELL-01-A |
+
+## 5. Rename, Move and Move to Trash
+
+### 5.1 Rename
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-R01 | Rename uses the same inline field as New. A file selects the name without the extension. Return commits, Esc cancels and restores the old name. | UI | |
+| UXC-FILEOPS-01-R02 | Renaming to the same name does nothing and shows no message. Renaming to a name that differs only by upper and lower case **is allowed** and works (the Mac disk is case-insensitive; the core must use a real rename and not "see a clash with itself"). | UNIT, UI | AC-WORK-007 |
+| UXC-FILEOPS-01-R03 | **Clash:** if another item in the same folder already has the new name (compared ignoring case and Unicode form), the field stays open with the message "An item named "<name>" already exists in this folder. Choose a different name." Nothing is renamed, nothing is replaced. | UI | AC-WORK-007 |
+| UXC-FILEOPS-01-R04 | **Changing the extension** of a file (the typed name ends with another extension, or the extension is removed): a sheet asks "Change the extension from .md to .<ext>?" with **Keep .md** (default, Return), and **Use .<ext>**. Text: "The file may no longer open as a Markdown document." Esc = Keep .md. | UI | [HIG: Managing files, UNVERIFIED] |
+| UXC-FILEOPS-01-R05 | **The renamed file is open and clean:** it stays open, the window title and proxy icon update, the selection follows the row, and no banner shows (this is IYAL's own action; it must not look like the X05 "moved or deleted" banner). | UI | UXC-SHELL-01-X05 |
+| UXC-FILEOPS-01-R06 | **The renamed file is open with unsaved edits:** the rename goes ahead and the edits stay in the window, now tied to the new name; the Edited mark stays. The next Save writes to the new name. (No save sheet for rename.) | UI, UNIT | UXC-EDIT-01 |
+| UXC-FILEOPS-01-R07 | **A folder is renamed or moved while a file inside it is open:** the open file stays open and keeps its text and mark, tied to its new path. | UI | |
+| UXC-FILEOPS-01-R08 | The name rules of section 6 apply. A name that is only changed by trailing spaces or a leading space is trimmed before the clash check. | UNIT | |
+
+### 5.2 Move
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-V01 | **Drag and drop inside the sidebar** moves the dragged row(s) into the folder row under the pointer (or the workspace root when dropped on empty space below the list). This **amends UXC-SHELL-01 S26 and P-5**, which rejected drag **into** the sidebar for the slice. The default drag is a **move** inside the workspace. Dragging **out** (S26) is unchanged. Dropping files from Finder into the sidebar (a copy from outside) is **not** in this contract (see section 11). | MAN (real pointer) | UXC-SHELL-01 S26, P-5 |
+| UXC-FILEOPS-01-V02 | While dragging, the folder under the pointer is highlighted by the system drop target look, and a folder opens after the system hover delay. A folder that cannot accept the item (the item itself, or a folder inside the item, or a read-only folder) shows the not-allowed cursor. | MAN | |
+| UXC-FILEOPS-01-V03 | **Move To...** `[Q4]` opens the system folder panel as a sheet, starting in the item's parent folder, **limited to the open workspace**. Prompt button: "Move". A choice outside the workspace is refused with the message: "IYAL can only move items inside the workspace. Use Finder to move them out." | UI* | SYMLINK-001, AC-WORK-007 |
+| UXC-FILEOPS-01-V04 | **Clash on move or drop** `[Q2]`: a sheet appears: Title "An item named "<name>" already exists in "<folder>"." Text "IYAL does not replace items. You can keep both." Buttons **Keep Both** (adds " 2" before the extension), **Cancel** (default, Esc). With many items, the sheet shows once per clash and has "Apply to All" only for Keep Both. | UI | AC-WORK-007 |
+| UXC-FILEOPS-01-V05 | A move into the folder it is already in does nothing and shows nothing. A move of a folder into itself or into its own child is refused with: "A folder can't be moved into itself." | UNIT | |
+| UXC-FILEOPS-01-V06 | After a move the moved rows stay selected in their new place, their new parent is expanded, and the first moved row scrolls into view. VoiceOver says "Moved <name> to <folder>." (several: "Moved N items to <folder>."). | UI, MAN | |
+
+### 5.3 Move to Trash
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-D01 | Delete means **Move to Trash** only. IYAL never deletes for good and has no "Delete Immediately". The item goes to the user's Trash (the system trash), so Finder's **Put Back** works. | UNIT/UI* (macOS) | AC-WORK-007 |
+| UXC-FILEOPS-01-D02 | A **confirmation sheet** is shown on the window `[Q5]`. Title: `Move "<name>" to the Trash?` (many: `Move N items to the Trash?`). Text: "You can get it back from the Trash." For a folder: "This folder and the N items inside it will be moved." Buttons: **Cancel** (default, Return and Esc) and **Move to Trash** (destructive style). The destructive button is not the default, so a fast Return does nothing harmful. Cmd+Delete on the sheet also confirms. | UI | AC-WORK-007; [HIG: Alerts, UNVERIFIED] |
+| UXC-FILEOPS-01-D03 | The sheet **lists the links** that point at the item `[Q3]` (see section 8). | UI | AC-WORK-007 |
+| UXC-FILEOPS-01-D04 | **An open document is trashed:** if it is clean, it closes and the content area shows "No Document Selected". If it has **unsaved edits**, the sheet adds the line "It has unsaved changes. They will be lost." The buttons stay **Cancel** (default) and **Move to Trash**; there is no third button. (This is the one place a user can lose typed text. If the owner wants a stronger guard, add UXC-EDIT-01's three-button sheet first. Flagged for Q5.) | UI | UXC-EDIT-01 |
+| UXC-FILEOPS-01-D05 | After a trash the nearest row (the next one, else the previous one, else the parent) is selected, so keyboard use is not lost. | UI | |
+| UXC-FILEOPS-01-D06 | **Undo** (Cmd+Z, "Undo Move to Trash") moves the items back to their old places. If the old folder is gone, or a new item now has the old name, undo is **not offered** (item greyed) and the user is told nothing; the Trash still holds the item. | UNIT | AC-WORK-007 |
+| UXC-FILEOPS-01-D07 | Items that macOS cannot move to the Trash (for example on a volume with no Trash): a sheet "This item can't be moved to the Trash." with the reason, one button **OK**. IYAL does not offer to delete for good as a fallback. | UI* | |
+
+## 6. Name rules (one table)
+
+Applies to New, Rename, Keep Both and any typed name. Enforced in the core, shown in the field.
+
+| ID | Rule | Message under the field | Test |
+|---|---|---|---|
+| UXC-FILEOPS-01-NR01 | Not empty after trimming leading and trailing spaces. | "Enter a name." (for Return on empty text in New or Rename: keep the old name instead, no message) | UNIT, UI |
+| UXC-FILEOPS-01-NR02 | No "/" character. A ":" is allowed by the disk but Finder shows it as "/", so it is refused too. | "A name can't contain / or :." | UNIT, UI |
+| UXC-FILEOPS-01-NR03 | Not "." or "..". | "That name isn't allowed." | UNIT, UI |
+| UXC-FILEOPS-01-NR04 | At most 255 bytes in UTF-8 for the **whole name including the extension** (so the ".md" that N03 adds counts, 3 bytes). The disk limit; Tamil letters use 3 bytes each. Boundary: a full name of 255 bytes is accepted, 256 is refused. If typing a stem and adding ".md" makes it 256 or more, the name is refused too and the message shows. The field counts bytes, not letters, and the message says it in letters. | "That name is too long." | UNIT, UI |
+| UXC-FILEOPS-01-NR05 | A name that starts with "." is allowed but warned (it will be hidden in Finder and probably in the sidebar). The warning is in yellow, and Return still commits. | "Names that start with a dot are hidden in Finder." | UNIT, UI |
+| UXC-FILEOPS-01-NR06 | Control characters (including new lines) are refused. | "That name isn't allowed." | UNIT, UI |
+| UXC-FILEOPS-01-NR07 | Tamil, emoji and other scripts are accepted as typed. Input methods (marked text) are not interrupted: the check waits until the marked text is committed. No change of Unicode form is made to what the user typed (display only follows S10). | MAN (Tamil input), UI |
+
+## 7. Errors
+
+All errors name the item and give the reason in plain words. They show as a **sheet on the window** with one button **OK** (default), except name problems, which stay in the field. Nothing is left half done: after an error the sidebar matches the disk. The "Details" text is optional and holds the system reason.
+
+| ID | Case | Title | Text |
+|---|---|---|---|
+| UXC-FILEOPS-01-E01 | No permission | `"<name>" can't be changed.` | "You don't have permission to change this folder." Button **OK**; second button **Open Privacy Settings** only if the folder is protected by macOS (same as P15). |
+| UXC-FILEOPS-01-E02 | Disk full | `"<name>" can't be created.` | "The disk is full." |
+| UXC-FILEOPS-01-E03 | Source vanished (deleted or moved by another program) | `"<name>" is no longer there.` | "It was moved or deleted outside IYAL. The sidebar has been updated." |
+| UXC-FILEOPS-01-E04 | Target folder vanished | `The folder "<folder>" is no longer there.` | "Nothing was changed." |
+| UXC-FILEOPS-01-E05 | Link points outside the folder (SYMLINK-001) | `"<name>" can't be changed.` | "This is a link to something outside the workspace. IYAL does not follow it." |
+| UXC-FILEOPS-01-E06 | File is not downloaded (cloud placeholder) | `"<name>" is not on this Mac yet.` | "Download it first, then try again." |
+| UXC-FILEOPS-01-E07 | Anything else | `"<name>" can't be changed.` | The system's reason in plain words, or "Something went wrong." with **Details**. |
+| UXC-FILEOPS-01-E08 | Many items, some fail | `N of M items could not be moved.` | A list of the names that failed with the reason. The ones that worked stay done. Undo applies to those that worked. |
+
+| ID | Statement | Test |
+|---|---|---|
+| UXC-FILEOPS-01-E09 | An error never moves keyboard focus away from where it was. After OK, focus returns to the row (or to the name field, for a name problem). | UI |
+| UXC-FILEOPS-01-E10 | VoiceOver reads the sheet title and text when the sheet opens (system behaviour for sheets). | MAN |
+
+## 8. Links and references (AC-WORK-007) `[Q3]`
+
+AC-WORK-007 asks that rename, move and delete "preserve referential integrity or clearly identify affected references". This contract uses **identify** (Q3 choice A).
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-L01 | Before **Move** and **Move to Trash** of a file or a folder, and before a **Rename that changes the path of other items**, IYAL looks through the Markdown documents in the workspace for links and images that point at the item (or at anything inside a folder). If it finds any, the confirmation sheet shows "N documents link to this." and a list of up to 5 document names with "and N more". For Rename the sheet is shown **only if links exist**; otherwise the rename runs with no extra step. | UNIT (fixture with known links), UI | AC-WORK-007 |
+| UXC-FILEOPS-01-L02 | The sheet for a Rename or Move with links. **Rename:** Title `Rename "<name>"?` Text "N documents link to this file. IYAL does not change the links. You will need to update them." Buttons **Rename** (default) and **Cancel**. **Move:** Title `Move "<name>" to "<folder>"?` (many: `Move N items to "<folder>"?`) Text "N documents link to this. IYAL does not change the links. You will need to update them." Buttons **Move** (default) and **Cancel**. (For Trash the same text goes inside the D02 sheet, and the default stays Cancel.) | UI | |
+| UXC-FILEOPS-01-L03 | The scan only reads. It follows SYMLINK-001, does not follow links out of the workspace, and has a time limit: if it is not done after 2 seconds the sheet says "IYAL could not check every document for links." (honest) and still lets the user continue. A rename or move is never blocked by the scan. | UNIT | SYMLINK-001 |
+| UXC-FILEOPS-01-L04 | **Done rule for SHIP-12:** SHIP-12 cannot be called done for AC-WORK-007 unless L01 works for Markdown links and images with relative paths. If the scan cannot be built in SHIP-12, the task is split and AC-WORK-007 stays open; the UI must not show the sheet text "no links found" when it did not check. | Process | AC-WORK-007 |
+| UXC-FILEOPS-01-L05 | Link parsing for the scan uses the same Markdown profile as the editor (ADR-007, parser conditions), so a link inside a code block is not counted. Before the parser is in the product (M1-17), SHIP-12 may use a documented simple pattern and says so in its notes. | UNIT | ADR-007 |
+
+## 9. Symbolic links (SYMLINK-001)
+
+| ID | Statement | Test |
+|---|---|---|
+| UXC-FILEOPS-01-Y01 | **Rename** and **Move to Trash** of a link row act on **the link itself**, never on its target. Trashing a link does not trash the file it points to. | UNIT |
+| UXC-FILEOPS-01-Y02 | **New** inside a folder reached through a link is allowed only when the final target of that folder is inside the workspace. Otherwise E05 and the New items are disabled for that folder. | UNIT |
+| UXC-FILEOPS-01-Y03 | **Move** into a link-to-folder is judged by the final target of the link; a target outside the workspace is refused with E05. A link that points at nothing is refused too. | UNIT |
+| UXC-FILEOPS-01-Y04 | Links that leave the workspace stay visible with the S09 badge but their rows disable New, Move To and Rename-inside. Trash of the link itself is allowed. | UI |
+
+## 10. Focus and accessibility
+
+| ID | Statement | Test |
+|---|---|---|
+| UXC-FILEOPS-01-A01 | **Focus order for New:** sidebar row (new item) in name edit mode. After commit: file, content area; folder, the folder row. After Esc: same as commit (the item exists). | UI |
+| UXC-FILEOPS-01-A02 | **Focus order for Rename:** name field. After Return or Esc, focus returns to the same row. | UI |
+| UXC-FILEOPS-01-A03 | **After a sheet:** focus returns to the row (or the new row) that started the action. After Move to Trash it goes to the next row (D05). | UI |
+| UXC-FILEOPS-01-A04 | The inline name field has the accessibility label "Name", value = the current text, and help "Press Return to save the name, Escape to keep the old name." (for a new item: "...to keep the default name.") | MAN |
+| UXC-FILEOPS-01-A05 | VoiceOver announcements (polite, one per action, F25): create, rename, move and trash as in N08, V06 and "Moved N items to the Trash." Error text is read as part of the sheet. Name field messages (section 6) are announced when they appear. | MAN |
+| UXC-FILEOPS-01-A06 | Every action works with the keyboard alone and with VoiceOver without drag (menus, shortcuts, Move To... if Q4 = A). | MAN |
+| UXC-FILEOPS-01-A07 | Reduce Motion: new rows appear and disappear with no animation. Increase Contrast: the red and yellow field messages also carry an SF Symbol (so colour is never the only signal). | MAN |
+| UXC-FILEOPS-01-A08 | Full Keyboard Access: Tab can reach the sheet buttons; Return and Esc work as stated per sheet. | MAN |
+
+## 11. Out of scope here (and where it goes)
+
+- **Copy and Duplicate**, Cut/Paste of files, and **dropping files from Finder into the sidebar** (copy from outside): not in M1-02. A dropped outside file stays rejected (S26, P-5). Kaviya may add a task.
+- **Delete of the workspace folder itself**, multi-root, and **Trash emptying**: not in the app.
+- **Tabs and many open documents** (M1-13): this contract only says what happens to the one open document (R05, R06, D04). M1-13 must revisit D04 and R05 for several open documents.
+- **Rewriting links** (Q3 B): not in this contract unless the owner chooses it.
+- **Git:** IYAL does not run Git. A new, renamed or trashed file shows in Git as the user would expect (new file, rename or delete). That is the user's content changing, not an app file.
+
+## 12. Answer to M1-02: "create a workspace" (AC-WORK-001)
+
+`[Q1]` Recommended: **yes, a New Folder step in the open panel is enough.**
+
+- The Open Folder panel (UXC-SHELL-01 P02, `NSOpenPanel`) already supports **canCreateDirectories** (shows the system "New Folder" button). Set it **true**. The user makes a folder and opens it. This is a small amendment to P02 ("native panel only" stays true).
+- AC-WORK-001 says "create a workspace and select a local folder" and then "opens that folder as a workspace". A new empty folder opened this way meets it: IYAL shows the empty-folder state (P13) and the user can use New Markdown File.
+- IYAL writes nothing in the new folder when it opens it (P04, AC-WORK-008).
+- The welcome window text stays "Open Folder...". It may add one line: "To start fresh, choose New Folder in the panel." (copy to be decided by review.)
+- If the owner chooses B in Q1, this contract needs a new section (a "New Workspace..." step). No other part of this contract changes.
+
+## 13. Native Mac UX: what departs and what does not
+
+Nothing here is a material departure that I decided alone. The items that differ from Finder are listed so the owner sees them:
+
+| Item | Finder / system habit | This contract | Where |
+|---|---|---|---|
+| Replace on name clash | Offered | Not offered (Keep Both or Cancel) | Q2 |
+| Confirmation before Trash | None (Undo only) | Sheet, Cancel is default | Q5 |
+| Cmd+N | New window, or new document | New Markdown File | section 3 |
+| Return in the sidebar | Rename | Rename (a change from UXC-SHELL-01 K14 "go to content") | section 3 |
+| Move To... | Not in Finder | Added | Q4 |
+| New item | Create first, then name | Same | section 4 |
+
+## 14. Test responsibility summary (for Iniya)
+
+| Type | IDs |
+|---|---|
+| UNIT (core rules, no UI) | N01, N02, N06, U01, R02, R06, R08, V05, D01, D06, NR01..NR06, L01, L03, L05, Y01..Y03 |
+| UI (XCUITest on the macOS runner) | T01..T05, M01..M06, N03..N05, N07, U01, R01..R03, R04..R07, V03, V04, V06, D02..D05, D07, E01..E09, L01, L02, Y04, NR01..NR07, A01..A03 |
+| MAN (Mac only, VoiceOver, drag) | V01, V02, A04..A08, E10, N08, NR07 (Tamil) |
+| Process | L04 |
+
+`*` after a type (for example UI*) means the test runs only on the macOS runner or a Mac, and needs the real system (panels, Trash, volumes); it is not run on Linux. An ID with two types (UNIT, UI) has both tests. Each ID is listed above under every type its row names. A MAN item is never reported as passed from a Linux run.
+
+## 15. Open items and risks
+
+- **Return key meaning (K14 amendment):** the key that moves focus to the document must be chosen in M1-11. Until then, Tab from the sidebar is the working path. Owner approval is not needed (it is a shell detail), Aravind confirms feasibility.
+- **Undo across a save:** undo of a Trash or a move after the file was edited elsewhere is "not offered" (D06). Karthik confirms the system gives the trashed URL needed to move it back.
+- **Link scan cost** (L01) on big workspaces: 2 s time limit is a proposal; Karthik tests it on a fixture of 5,000 files.
+- **Case-only rename on a case-insensitive disk** (R02): needs a real test on macOS CI. Tests must build case-only paths in the git index, not on disk.
+
+## 16. Finding classification
+
+| Class | Items |
+|---|---|
+| Confirmed existing requirement | FR-WS-003, AC-WORK-007, AC-WORK-001, AC-WORK-008, AC-WORK-009, SYMLINK-001 |
+| Technical recommendation | T01..T05, N01..N08, R01..R08, V01..V06, D01..D07, NR01..NR07, E01..E10, Y01..Y04, A01..A08 |
+| Proposed product change (owner question) | Q1..Q5 |
+| Deferred decision | Copy/Duplicate and drops from Finder, tabs (M1-13), return-key focus path (M1-11) |
