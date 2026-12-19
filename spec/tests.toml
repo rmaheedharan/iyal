@@ -1439,6 +1439,25 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+# SHIP-10 (Aravind): the open file changed, moved or was deleted on disk (AC-WORK-006; UXC-SHELL-01-X01..X06,
+# X13, X15; decision P-1). The app never writes over another app's version unless the user chooses to.
+[[test]]
+test_id = "APP-SHELL-010"
+name = "ExternalChangeTests.swift"
+path = "Apps/macOS/IYALTests/ExternalChangeTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006"]
+cases = ["ExternalChangeTests.testCleanDocumentReloadsWithNotice", "ExternalChangeTests.testWatcherReloadsTheOpenFile", "ExternalChangeTests.testCleanDocumentWithUndoHistoryShowsBanner", "ExternalChangeTests.testEditedDocumentKeepsEditsAndSaveDoesNotOverwrite", "ExternalChangeTests.testSaveCatchesAChangeBeforeTheWatcherReportsIt", "ExternalChangeTests.testKeepMyVersionOnCleanWindowMarksItEdited", "ExternalChangeTests.testReloadOverEditsKeepsThemReachable", "ExternalChangeTests.testTypingAfterReloadDropsRestorePoint", "ExternalChangeTests.testBinaryChangeIsNotLoaded", "ExternalChangeTests.testOwnSaveIsNotReported", "ExternalChangeTests.testDeletedCleanFileKeepsCopyAndCloses", "ExternalChangeTests.testDeletedEditedFileAsksAndSaveWritesItBack", "ExternalChangeTests.testFileReplacedByFolderIsShownAsDeleted", "ExternalChangeTests.testFileBackAsItWasClearsBanner", "ExternalChangeTests.testAtMostOneAnnouncementPerThreeSeconds", "ExternalChangeTests.testReloadWithEditsNeverSkipsTheQuestion", "ExternalChangeTests.testBannerMessages"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 # M0-18 (Iniya): the fixture corpus is complete, unchanged and has the properties its manifests state.
 # Maps to ENG-BOOT-003 (fixture references and hashes are validated); it checks fixtures, not app behaviour.
 [[test]]
