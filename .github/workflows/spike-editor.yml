@@ -1,0 +1,85 @@
+# SPK-ED (M0-11b, TD-003, EDITOR-SPIKE-001): TextKit 2 editor spike on a GitHub-hosted macOS runner.
+# NOT a required check. Routine job: read-only token, no secrets, no signing, no AI keys, no network use by the tests.
+# Runs only when the spike or this file changes. Evidence (JSON per check + test log) is uploaded as an artifact.
+# Lint rules: tooling/spec/static_checks.py (S-WF-*). Note: Spikes/SPK-ED/README.md.
+name: spike-editor
+
+on:
+  pull_request:
+    branches:
+      - main
+      - 'release/**'
+    paths:
+      - 'Spikes/SPK-ED/**'
+      - '.github/workflows/spike-editor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-editor-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  textkit2:
+    name: spk-ed-textkit2
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+    steps:
+      # actions/checkout v6.1.0 (same pin as quality.yml)
+      - name: Check out exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Select Xcode and record environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$XCODE_APP"
+          mkdir -p "$RUNNER_TEMP/spk-ed"
+          {
+            git rev-parse HEAD
+            xcodebuild -version
+            sw_vers
+            uname -m
+            sysctl -n machdep.cpu.brand_string || true
+            swift --version
+          } 2>&1 | tee "$RUNNER_TEMP/spk-ed/environment.txt"
+
+      # Build products go to RUNNER_TEMP, so the checkout stays clean.
+      - name: Run SPK-ED tests and keep the evidence
+        shell: bash
+        run: |
+          set -o pipefail
+          SPK_ED_OUT="$RUNNER_TEMP/spk-ed" swift test \
+            --package-path Spikes/SPK-ED \
+            --scratch-path "$RUNNER_TEMP/spk-ed-build" \
+            2>&1 | tee "$RUNNER_TEMP/spk-ed/swift-test.log"
+
+      # actions/upload-artifact v7.0.2 (same pin as quality.yml)
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spk-ed-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/spk-ed
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Assert checkout is clean (including ignored files)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=$(git status --porcelain --ignored)
+          if [ -n "$out" ]; then
+            echo "::error::working tree not clean after spike run"
+            echo "$out"
+            exit 1
+          fi
