@@ -2,6 +2,7 @@
 // Changed on disk (SHIP-10): UXC-SHELL-01-X01, X02 (retry part), X04, X05, X13, X15; decision P-1 / D9(b).
 // The app never writes over a version another app wrote unless the user chooses Keep My Version and saves.
 // Unreadable file (M1-06, SHIP-10-F9): DR-K4-001; UXC-SHELL-01-X16, X17.
+// Deleted banner at once and the 500 ms retry for a short "missing" state (M1-07, SHIP-10-F2, F10): X02, X05.
 import XCTest
 @testable import IYAL
 
@@ -302,6 +303,66 @@ final class ExternalChangeTests: XCTestCase {
         try write(dir, "a.md", "same")
         await check(model)
         XCTAssertNil(model.externalChange)
+    }
+
+    /// M1-07 (SHIP-10-F10): a save that finds the file's folder gone shows the banner at once, without waiting for
+    /// the watcher. Nothing is written, and the edits and the Edited mark stay.
+    func testSaveShowsDeletedBannerAtOnceWhenTheFileIsGone() async throws {
+        let dir = try makeDir()
+        let sub = dir.appendingPathComponent("sub")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: false)
+        try write(dir, "sub/a.md", "old")
+        let model = try await openFile(dir, "sub/a.md")
+        model.text = "mine"
+        try FileManager.default.removeItem(at: sub)
+
+        model.save()  // no await: the banner must be there when save returns
+        XCTAssertEqual(model.externalChange, .deleted)
+        XCTAssertEqual(model.announcement?.text, "a.md was moved or deleted")
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.text, "mine")
+        XCTAssertTrue(model.isEdited)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sub.path), "the save must not make the folder again")
+
+        let announced = model.announcement
+        await check(model)
+        XCTAssertEqual(model.externalChange, .deleted, "a later check keeps the banner")
+        XCTAssertEqual(model.announcement, announced, "announced once")
+    }
+
+    /// Removes `rel` while a check runs and puts `text` back before the 500 ms retry (another app that removes the
+    /// file and then writes the new one).
+    private func removeAndPutBack(_ model: WorkspaceModel, _ dir: URL, _ rel: String, _ text: String) async throws {
+        try FileManager.default.removeItem(at: dir.appendingPathComponent(rel))
+        model.checkOpenDocument()
+        try await Task.sleep(for: .milliseconds(150))  // the first read sees the file missing
+        try write(dir, rel, text)
+        while let task = model.diskCheckTask {
+            await task.value
+            if model.diskCheckTask == task { break }
+        }
+    }
+
+    /// SHIP-10-F2 (X02): a file that is missing for a moment and comes back as it was shows no banner.
+    func testShortMissingStateShowsNoBanner() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "same")
+        let model = try await openFile(dir, "a.md")
+        try await removeAndPutBack(model, dir, "a.md", "same")
+        XCTAssertNil(model.externalChange)
+        XCTAssertNil(model.announcement, "nothing to announce")
+        XCTAssertEqual(model.text, "same")
+    }
+
+    /// SHIP-10-F2: remove-then-write by another app is a change, not a deletion: a clean window reloads.
+    func testRemoveThenWriteReloadsCleanDocument() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "old")
+        let model = try await openFile(dir, "a.md")
+        try await removeAndPutBack(model, dir, "a.md", "new")
+        XCTAssertNil(model.externalChange)
+        XCTAssertEqual(model.text, "new")
+        XCTAssertEqual(model.announcement?.text, "a.md updated from disk")
     }
 
     // MARK: Unreadable file (M1-06)
