@@ -104,6 +104,9 @@ final class WorkspaceModel {
     private(set) var nameCommitError: String?
     /// True while a create or a rename runs off the main thread; New and a second commit wait for it.
     private(set) var isChangingFiles = false
+    /// Save was asked while a create or rename ran: it runs when that ends, against the file's new name
+    /// (Yazhini PR 55 B1: a save in that window would put the old name back on disk).
+    @ObservationIgnored private var saveWhenChangeEnds = false
     /// The create or name step in progress; tests await it.
     @ObservationIgnored private(set) var fileTask: Task<Void, Never>?
     /// N05: the folder that New would use now can be changed. Checked off the main thread.
@@ -368,6 +371,10 @@ final class WorkspaceModel {
 
     func save() {
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
+        guard !isChangingFiles else {
+            saveWhenChangeEnds = true  // the quit guard then sees the edits and cancels the quit
+            return
+        }
         // AC-WORK-006: never save over a version another app wrote that the user has not seen. SafeSave compares
         // the disk with the baseline right before its swap (SHIP-10-F4), so a change the watcher has not reported
         // yet is still caught, and a file it cannot read is not saved over (SHIP-10-F3).
@@ -802,7 +809,7 @@ extension WorkspaceModel {
 
     private func finishCreate(_ result: Result<URL, FileOperationError>, folder: URL, folderPath: String,
                               root: URL) async {
-        defer { isChangingFiles = false }
+        defer { changeEnded() }
         guard root == self.root else { return }  // another folder was opened meanwhile
         refresh()  // on failure too: the sidebar matches the disk (N07)
         let url: URL
@@ -894,7 +901,7 @@ extension WorkspaceModel {
     }
 
     private func finishRename(_ named: NewFileNaming, _ result: Result<URL, FileOperationError>, fieldHasFocus: Bool) {
-        isChangingFiles = false
+        defer { changeEnded() }
         guard naming == named else { return }  // the step ended meanwhile (another folder was opened)
         switch result {
         case .success(let newURL):
@@ -924,6 +931,15 @@ extension WorkspaceModel {
             endNaming()
             refresh()
             showFileError(error)
+        }
+    }
+
+    /// The create or rename is over: a save asked meanwhile runs now, after the selection follows the new name.
+    private func changeEnded() {
+        isChangingFiles = false
+        if saveWhenChangeEnds {
+            saveWhenChangeEnds = false
+            save()
         }
     }
 

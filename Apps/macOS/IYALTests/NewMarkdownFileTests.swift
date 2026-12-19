@@ -1,7 +1,8 @@
 // covers: AC-WORK-007
 // covers: AC-WORK-008
 // New Markdown file, menu and name step (SHIP-11 part b): FR-WS-003; UXC-FILEOPS-01 T01, T02, M01, N01, N03, N04,
-// N05, N07, N08, NR01, NR02, NR05, NR07, R03, E04, A01, and the unsaved-edits sheet before a new file opens.
+// N05, N07, N08, NR01, NR02, NR05, NR07, R03, E04, A01, the unsaved-edits sheet before a new file opens, and a
+// save during the rename (PR 55 B1).
 import XCTest
 @testable import IYAL
 
@@ -161,6 +162,26 @@ final class NewMarkdownFileTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("Plan.md"), encoding: .utf8), "keep me")
         model.nameDraft = "plan2"
         XCTAssertNil(model.nameError)
+    }
+
+    /// Yazhini PR 55 B1: a save while the rename runs waits for it and writes to the new name. The old name is not
+    /// put back, and the quit guard does not quit while the save waits.
+    func testSaveDuringRenameWritesToTheNewName() async throws {
+        let dir = try makeDir()
+        let model = await openModel(dir)
+        await newFile(model, row: nil)
+        model.nameDraft = "Plan"
+        model.text = "hello"
+        model.commitName(fieldHasFocus: false)
+        XCTAssertTrue(model.isChangingFiles)
+        XCTAssertFalse(model.saveForQuit())
+        model.save()
+        await model.fileTask?.value
+
+        XCTAssertEqual(try entries(dir), ["Plan.md"])
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("Plan.md"), encoding: .utf8), "hello")
+        XCTAssertEqual(model.selection?.relativePath, "Plan.md")
+        XCTAssertFalse(model.isEdited)
     }
 
     /// N03 and NR05: the notes under the field that do not block Return.
