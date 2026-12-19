@@ -125,6 +125,7 @@ final class WorkspaceModelTests: XCTestCase {
         model.open(folder: dir)
         await model.loadTask?.value
         model.selectRow(rel)
+        XCTAssertEqual(model.selection?.relativePath, rel, "setup: the file must be listed and open before the edit")
         model.text = edit
         return (dir, model)
     }
@@ -271,6 +272,45 @@ final class WorkspaceModelTests: XCTestCase {
         model.errorMessage = nil
         XCTAssertFalse(model.requestClose())
         XCTAssertNil(model.resolvePending(.save), "a failed save must not close the window")
+    }
+
+    /// SHIP-06-F: the folder watcher (SHIP-08) can start a new listing while the first one runs, for example after
+    /// the test's own file writes. Awaiting the first listing must still give a listed sidebar, so the file can be
+    /// selected, edited and a failed save reported. Before SHIP-07-F the first task ended early with an empty
+    /// sidebar: selection stayed nil and no save error was shown (flaky failure of
+    /// testFailedSaveKeepsEditsAndCancelsAction in run 49871940798). `refresh()` here is exactly what the watcher calls.
+    func testFailedSaveAfterWatcherRefreshDuringFirstListing() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "A")
+        try write(dir, "b.md", "B")
+        let model = WorkspaceModel()
+        model.open(folder: dir)
+        let firstListing = try XCTUnwrap(model.loadTask)
+        model.refresh()
+        await firstListing.value
+
+        XCTAssertEqual(model.files.map(\.relativePath), ["a.md", "b.md"])
+        model.selectRow("a.md")
+        XCTAssertEqual(model.selection?.relativePath, "a.md")
+        model.text = "A edited"
+        XCTAssertTrue(model.isEdited)
+
+        let fm = FileManager.default
+        let file = dir.appendingPathComponent("a.md")
+        try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: dir.path)
+        defer {
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dir.path)
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+            try? fm.removeItem(at: dir)
+        }
+        model.selectRow("b.md")
+        XCTAssertEqual(model.pendingAction, .selectFile(try XCTUnwrap(model.files.last)))
+        XCTAssertNil(model.resolvePending(.save))
+        XCTAssertEqual(model.selection?.relativePath, "a.md")
+        XCTAssertTrue(model.isEdited)
+        XCTAssertEqual(model.errorTitle, "The document \u{201C}a.md\u{201D} could not be saved.")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "A")
     }
 
     /// L04: quit answers.

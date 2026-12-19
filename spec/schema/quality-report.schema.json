@@ -28,7 +28,7 @@
         "type": "object",
         "required": ["id", "kind", "status", "test_ids", "evidence"],
         "properties": {"status": {"enum": ["PASS", "FAIL", "BLOCKED", "NOT_RUN", "DEFERRED_TO_CI", "SKIPPED",
-                                            "QUARANTINED", "WAIVED", "KNOWN_GAP"]}}
+                                            "QUARANTINED", "WAIVED", "KNOWN_GAP", "NOT_NEEDED"]}}
       }
     },
     "findings": {

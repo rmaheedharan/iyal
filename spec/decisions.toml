@@ -267,6 +267,22 @@ summary = "Symbolic links in a workspace: read and save follow a link only when 
 source = "project/DECISION_LOG.md"
 
 [[decision]]
+id = "MD-PROFILE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Markdown compatibility profile approved for M1 as written in product/MARKDOWN_COMPATIBILITY_PROFILE.md (D-16(b), FR-EXP-002): GFM base; supported and preserved construct lists in sections 3 and 4. Owner chose the recommended option on all six questions: (Q3) tables stay plain GFM and column widths are kept outside the workspace, so they are lost when the file is opened elsewhere; (Q4) IYAL writes only Mermaid flowcharts in M1, other diagram types are kept as they are; (Q5) footnotes and math are kept exactly and not editable in M1; (Q6) new files use LF, existing files keep their own line ending. Changing the profile later needs owner approval."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DR-K4-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "Files that are not valid UTF-8 (Latin-1, UTF-16, broken UTF-8, NUL byte) open read-only with a notice and are never rewritten (DR-K4, ADR-007). Widening this later needs owner approval."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
 id = "ENT-BOOKMARK-001"
 status = "ACCEPTED"
 approved_by = "human product owner"
@@ -280,4 +296,28 @@ status = "ACCEPTED"
 approved_by = "human product owner"
 date = "2026-12-16"
 summary = "Saving a read-only file: safe save keeps refusing. It does not change permissions or write through; it shows \"The file is read-only. The file on disk was not changed.\" and the edits stay in the window. For SHIP-06 safe save (PR 22)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-SYNC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-15"
+summary = "Xcode project uses synchronized folders (PBXFileSystemSynchronizedRootGroup) for IYAL, IYALTests and IYALUITests, so new Swift files no longer edit project.pbxproj. One-time pbxproj change in one PR (Vignesh and Yazhini review, owner code-owner review). Build settings, signing, entitlements and XC-REAL-001 approvals unchanged; CODEOWNERS-004 owner review and the gate's Xcode checks stay for any later pbxproj change."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CI-DOCS-SKIP-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "A PR that changes only docs or decision records skips the Mac build and test job; the quality gate allows this by a strict path allowlist that the gate checks itself (Markdown files in the docs folders and at the top level, and spec/decisions.toml). Any other change (Swift, Xcode, workflow, tooling, spec, test or fixture) always needs the Mac build and tests. Gate change reviewed by Vignesh and Yazhini; gate-parity must be green."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "EXTCHG-DIRTY-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-16"
+summary = "When the open file changes on disk while the document has unsaved edits, the banner offers \"Keep My Version\" or \"Reload\". \"Reload\" first asks \"Discard your changes?\" and Cancel is the default button. Nothing is overwritten or discarded without that confirm. For SHIP-10."
 source = "project/DECISION_LOG.md"

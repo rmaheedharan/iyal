@@ -154,6 +154,27 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
         XCTAssertEqual(try snapshot(ws), before)
     }
 
+    /// SHIP-07-F: the folder watcher (SHIP-08) can start a new listing while the first one runs. The first listing
+    /// task then must not end before the folder is listed and remembered, or a relaunch finds no recent folder
+    /// (the flaky macos-tsan failure of testNextLaunchReopensLastFolder in run 49848619579). `refresh()` here is
+    /// exactly what the watcher calls.
+    func testListingReplacedByWatcherRefreshStillRemembersFolder() async throws {
+        let storeDir = try makeDir("store")
+        let ws = try makeDir("ws")
+        try Data("one".utf8).write(to: ws.appendingPathComponent("n.md"))
+
+        let model = WorkspaceModel(recentStore: makeStore(storeDir))
+        model.open(folder: ws)
+        let firstListing = try XCTUnwrap(model.loadTask)
+        model.refresh()
+        await firstListing.value
+
+        XCTAssertEqual(model.recentFolders.map(\.path), [ws.path])
+        XCTAssertEqual(makeStore(storeDir).recents.map(\.path), [ws.path], "saved, so the next launch finds it")
+        XCTAssertEqual(model.files.map(\.relativePath), ["n.md"])
+        XCTAssertFalse(model.isLoading)
+    }
+
     /// P17 at launch: shown in the window, nothing written, and Locate Folder opens the new place.
     func testMissingFolderAtLaunchShowsStateAndLocateOpens() async throws {
         let storeDir = try makeDir("store")
@@ -249,6 +270,47 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
         XCTAssertEqual(store.last?.path, old.path)
         XCTAssertNotEqual(store.last?.bookmark, old.bookmark, "a stale bookmark must be replaced")
         XCTAssertEqual(WorkspaceBookmarkStore(directory: storeDir).recents.first?.bookmark, store.last?.bookmark)
+    }
+
+    /// SHIP-07 review follow-up (SHIP-08): a folder enters Open Recent only after its listing succeeds, so a
+    /// folder the app cannot read is not remembered.
+    func testFolderIsRememberedOnlyAfterItsListingSucceeds() async throws {
+        let storeDir = try makeDir("store")
+        let ws = try makeDir("ws")
+        let locked = try makeDir("locked")
+        let model = WorkspaceModel(recentStore: makeStore(storeDir))
+        model.open(folder: ws)
+        XCTAssertTrue(model.recentFolders.isEmpty, "not before the listing finishes")
+        await model.loadTask?.value
+        XCTAssertEqual(model.recentFolders.map(\.name), ["ws"])
+
+        XCTAssertEqual(chmod(locked.path, 0), 0)
+        defer { chmod(locked.path, 0o755) }
+        model.open(folder: locked)
+        await model.loadTask?.value
+        XCTAssertTrue(model.tree.rootUnreadable)
+        XCTAssertEqual(model.recentFolders.map(\.name), ["ws"], "an unreadable folder is not remembered")
+        XCTAssertEqual(makeStore(storeDir).recents.map(\.name), ["ws"])
+    }
+
+    /// SHIP-07 review follow-up 1 (Vignesh): a recent-folder check that ends after the user opened another
+    /// folder does not replace it.
+    func testLateRecentCheckDoesNotReplaceFolderOpenedMeanwhile() async throws {
+        let storeDir = try makeDir("store")
+        let old = try makeDir("old")
+        let chosen = try makeDir("chosen")
+        let first = WorkspaceModel(recentStore: makeStore(storeDir))
+        first.open(folder: old)
+        await first.loadTask?.value
+
+        let model = WorkspaceModel(recentStore: makeStore(storeDir))
+        model.openRecent(try XCTUnwrap(model.recentFolders.first))
+        model.open(folder: chosen)  // the user chose a folder before the check finished
+        await model.recentTask?.value
+        await model.loadTask?.value
+        XCTAssertEqual(model.root, chosen)
+        XCTAssertNil(model.missingFolder)
+        XCTAssertNil(model.pendingAction)
     }
 
     func testModelWithoutStoreRemembersNothing() throws {

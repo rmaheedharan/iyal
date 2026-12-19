@@ -3,6 +3,9 @@
 // Unsaved edits (SHIP-05): FR-WS-005 (visible state, part), AC-DOC-006; UXC-EDIT-01 E01, E02, S01..S06, L01..L05, F01, F02.
 // One model per window (PR #6 item 6). The window shows the sheet; this model decides what each answer does.
 // Reopen last folder (SHIP-07): FR-WS-006 (FR-WS-006-AC-001), AC-WORK-010; UXC-SHELL-01-P06, P17..P19, R03.
+// Live folder updates (SHIP-08): FR-WS-002, AC-WORK-006 (part); UXC-SHELL-01-S24. See WorkspaceWatcher.
+// Changed on disk (SHIP-10): AC-WORK-006; UXC-SHELL-01-X01..X06, X11, X13; decision P-1 / D9(b). See the
+// "Changes on disk" extension below and ExternalChangeBanner.
 import Foundation
 import Observation
 
@@ -11,6 +14,8 @@ enum LosingAction: Equatable, Sendable {
     case selectFile(WorkspaceFile)
     case openFolder(URL)
     case closeWindow
+    /// Close on the "moved or deleted" banner (UXC-SHELL-01-X05): back to the placeholder.
+    case closeDocument
 }
 
 /// The three answers of the Save / Don't Save / Cancel sheet (UXC-EDIT-01 section 3).
@@ -35,8 +40,38 @@ final class WorkspaceModel {
     /// The task listing the folder; tests await it.
     private(set) var loadTask: Task<Void, Never>?
     private var loadGeneration = 0
-    var text: String = ""
+    var text: String = "" {
+        didSet {
+            // A change that did not come from loading a file is a user edit: it makes undo history (P-1), and
+            // Undo Reload from Disk would now drop that typing, so the restore point is dropped instead.
+            guard !loadingText, text != oldValue else { return }
+            hasUndoHistory = true
+            textBeforeReload = nil
+        }
+    }
     private var savedText: String = ""
+    @ObservationIgnored private var loadingText = false
+    /// The user has changed the text since the file was loaded (P-1: "the undo stack is empty").
+    @ObservationIgnored private(set) var hasUndoHistory = false
+    /// The bytes the app last read or wrote for the open file. A save checks the disk against them first.
+    @ObservationIgnored private var diskBaseline: Data?
+    /// The user chose Keep My Version: the window differs from the disk even if the text equals what was loaded.
+    private var keptOverDisk = false
+    /// Bumped whenever the open document is loaded or saved; a disk check started before is dropped.
+    @ObservationIgnored private var documentGeneration = 0
+    @ObservationIgnored private var diskCheckRequest = 0
+    /// The disk check in progress (SHIP-10); tests await it.
+    @ObservationIgnored private(set) var diskCheckTask: Task<Void, Never>?
+    /// The open file changed on disk and the user must choose, or it was moved or deleted (banner).
+    private(set) var externalChange: ExternalChange?
+    /// Short status shown as the window subtitle, such as "Updated from disk" (UXC-SHELL-01-X01).
+    private(set) var statusNotice: String?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    /// Text for VoiceOver to announce politely; the view posts it (X01, X06).
+    private(set) var announcement: Announcement?
+    @ObservationIgnored private var lastAnnouncement: (path: String, at: Date)?
+    /// The window text just before a reload from disk, for Edit > Undo Reload from Disk (P-1 restore command).
+    private(set) var textBeforeReload: String?
     var errorMessage: String?
     /// Title of the error alert; nil uses the app name.
     var errorTitle: String?
@@ -52,6 +87,18 @@ final class WorkspaceModel {
     private(set) var missingFolder: MissingFolder?
     /// The Open Recent check in progress; tests await it.
     private(set) var recentTask: Task<Void, Never>?
+    /// Watches the open folder for changes made outside the app (SHIP-08). Nil when no folder is open.
+    @ObservationIgnored
+    private(set) var watcher: WorkspaceWatcher?
+    /// Number of listings published after a change on disk; tests read it.
+    private(set) var liveRefreshCount = 0
+    /// The folder to add to Open Recent once its first listing succeeds (SHIP-07 follow-up: a folder that
+    /// cannot be listed is not remembered).
+    @ObservationIgnored
+    private var folderToRemember: URL?
+    /// Bumped by every Open Recent and every folder open; a recent-folder check that finishes later is dropped.
+    @ObservationIgnored
+    private var recentRequest = 0
 
     init(recentStore: WorkspaceBookmarkStore? = nil) {
         self.recentStore = recentStore
@@ -66,7 +113,7 @@ final class WorkspaceModel {
         return WorkspaceFiles.markdownExtensions.contains(selection.url.pathExtension.lowercased())
     }
 
-    var isEdited: Bool { selection != nil && text != savedText }
+    var isEdited: Bool { selection != nil && (text != savedText || keptOverDisk) }
 
     /// The name the window title shows for the document (UXC-EDIT-01 section 1).
     var documentName: String { selection?.relativePath ?? root?.lastPathComponent ?? missingFolder?.name ?? "IYAL" }
@@ -118,7 +165,7 @@ final class WorkspaceModel {
             if isEdited { sidebarRevision += 1; return nil }
         case .dontSave:
             // Nothing is written; the file on disk is untouched (S03).
-            text = savedText
+            load(savedText)
         }
         switch action {
         case .selectFile(let file):
@@ -129,6 +176,9 @@ final class WorkspaceModel {
             return nil
         case .closeWindow:
             return .closeWindow
+        case .closeDocument:
+            closeDocument()
+            return nil
         }
     }
 
@@ -146,40 +196,84 @@ final class WorkspaceModel {
             ask(.openFolder(folder))
             return
         }
+        recentRequest += 1
+        // Stop watching the old folder before its access ends, so the old stream never runs without access
+        // (Yazhini 4).
+        watcher = nil
         if let previous = scopedRoot, previousAccessGranted { previous.stopAccessingSecurityScopedResource() }
         previousAccessGranted = folder.startAccessingSecurityScopedResource()
         scopedRoot = folder
         root = folder
         missingFolder = nil
-        // The folder opens even if it cannot be remembered; the failure is logged, never hidden (Yazhini R1).
-        // This also makes a fresh bookmark each time, which replaces a stale one.
-        do {
-            try recentStore?.remember(folder)
-        } catch {
-            recentsLog.error("could not remember the folder: \(error.localizedDescription, privacy: .public)")
-        }
+        folderToRemember = folder
         selection = nil
         sidebarSelection = nil
-        text = ""
-        savedText = ""
+        load("")
+        // Watch first, then list: a change made while the first listing runs is not missed.
+        watcher = WorkspaceWatcher(root: folder) { [weak self] in
+            Task { @MainActor in self?.folderChangedOnDisk(folder) }
+        }
         reload()
+    }
+
+    /// The watcher saw a change below `folder` (SHIP-08). Ignored if another folder was opened since.
+    private func folderChangedOnDisk(_ folder: URL) {
+        guard folder == root else { return }
+        refresh()
+        checkOpenDocument()  // SHIP-10: the open file may be the one that changed.
+    }
+
+    /// Lists the open folder again without clearing the sidebar, so the rows, the selection and the scroll
+    /// position stay while the new listing is made (UXC-SHELL-01-S24). The selection is kept by path.
+    func refresh() {
+        list(clearing: false)
     }
 
     /// Lists the open folder on a background thread and publishes the result on the main actor.
     /// A newer request wins: results of an older one are dropped.
     func reload() {
+        list(clearing: true)
+    }
+
+    private func list(clearing: Bool) {
         guard let folder = root else { return }
         loadGeneration += 1
         let generation = loadGeneration
-        isLoading = true
-        tree = WorkspaceTree(nodes: [], rootUnreadable: false)
+        if clearing {
+            isLoading = true
+            tree = WorkspaceTree(nodes: [], rootUnreadable: false)
+        }
         loadTask = Task { [weak self] in
             let listed = await Task.detached(priority: .userInitiated) {
                 WorkspaceFiles.listTree(in: folder)
             }.value
-            guard let self, generation == self.loadGeneration else { return }
-            self.tree = listed
+            guard let self else { return }
+            guard generation == self.loadGeneration else {
+                // SHIP-07-F: a newer listing replaced this one (for example the watcher saw a change while this
+                // one ran). Its result is dropped, but this task ends only when the newest listing has ended, so
+                // whoever awaits any listing sees the folder listed and remembered, never a half-done state.
+                // Each newer task has a higher generation, so this chain always ends.
+                await self.loadTask?.value
+                return
+            }
+            // Same rows: no redraw (a Git command touching only .git, a save of the open file).
+            if listed != self.tree { self.tree = listed }
+            if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false
+            self.rememberAfterListing(folder, listed)
+        }
+    }
+
+    /// Adds the folder to Open Recent after its first listing succeeds. The folder opens even if it cannot be
+    /// remembered; the failure is logged, never hidden (Yazhini R1). This also makes a fresh bookmark each time,
+    /// which replaces a stale one. Security-scoped access is still held here, because `open` started it.
+    private func rememberAfterListing(_ folder: URL, _ listed: WorkspaceTree) {
+        guard folderToRemember == folder, !listed.rootUnreadable else { return }
+        folderToRemember = nil
+        do {
+            try recentStore?.remember(folder)
+        } catch {
+            recentsLog.error("could not remember the folder: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -213,21 +307,19 @@ final class WorkspaceModel {
             if let file { ask(.selectFile(file)) }
             return
         }
-        guard let file else { selection = nil; text = ""; savedText = ""; return }
+        guard let file else { selection = nil; load(""); return }
         guard WorkspaceFiles.markdownExtensions.contains(file.url.pathExtension.lowercased()) else {
             // Shown normally, opens to a placeholder (UXC-SHELL-01-S06); never read or written.
             selection = file
             sidebarSelection = file.relativePath
-            text = ""
-            savedText = ""
+            load("")
             return
         }
         do {
             let loaded = try WorkspaceFiles.read(file)
             selection = file
             sidebarSelection = file.relativePath
-            text = loaded
-            savedText = loaded
+            load(loaded)
         } catch {
             errorTitle = nil
             errorMessage = "Could not open \(file.relativePath): \(error.localizedDescription)"
@@ -236,9 +328,22 @@ final class WorkspaceModel {
 
     func save() {
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
+        // AC-WORK-006: never save over a version another app wrote that the user has not seen. The check is
+        // synchronous so a change the watcher has not reported yet is still caught.
+        if case .changed(let data) = Self.diskState(of: file, baseline: diskBaseline) {
+            noteChanged(file, data)
+            errorTitle = "The document \u{201C}\(displayName(file))\u{201D} was not saved."
+            errorMessage = "It changed on disk. Choose Keep My Version to save over it, or Reload to see the new "
+                + "version. Your changes are still in the window."
+            return
+        }
         do {
             try WorkspaceFiles.save(text, to: file)
             savedText = text
+            diskBaseline = Data(text.utf8)
+            keptOverDisk = false
+            externalChange = nil  // a moved or deleted file is now back where it was
+            documentGeneration += 1
         } catch {
             // UXC-EDIT-01-F01: the edits and the Edited mark stay.
             errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."
@@ -250,6 +355,190 @@ final class WorkspaceModel {
     func saveForQuit() -> Bool {
         save()
         return !isEdited
+    }
+}
+
+/// The open file and the disk disagree in a way the user must see (SHIP-10, AC-WORK-006).
+enum ExternalChange: Equatable, Sendable {
+    /// Another app changed the file and the window was not reloaded: the window has unsaved edits or undo
+    /// history (P-1). `diskText` is nil when the new content is not UTF-8 text, so it cannot be shown.
+    case changed(diskText: String?, diskData: Data)
+    /// The file was moved, deleted or replaced by a folder (UXC-SHELL-01-X05, X13, X15).
+    case deleted
+}
+
+/// One polite VoiceOver announcement. `id` makes two equal texts two announcements.
+struct Announcement: Equatable, Sendable {
+    let id: Int
+    let text: String
+}
+
+/// What the disk holds for the open file, compared with the bytes the app last read or wrote.
+enum DiskState: Equatable, Sendable {
+    case same
+    case changed(Data)
+    case missing
+    /// Could not be read now (permission, I/O, a link that leads outside); the display is kept.
+    case unreadable
+}
+
+// MARK: Changes on disk (SHIP-10)
+
+extension WorkspaceModel {
+    /// UXC-SHELL-01-X01: the subtitle shows the notice for 5 s.
+    static let noticeSeconds: Duration = .seconds(5)
+    /// UXC-SHELL-01-X04: at most one announcement per 3 s per document.
+    static let announcementGap: TimeInterval = 3
+    /// UXC-SHELL-01-X02: an empty or unreadable file may be in the middle of a write; read once more after this.
+    static let retryDelay: Duration = .milliseconds(500)
+
+    /// Puts a freshly read (or emptied) document in the window: no edits, no undo history, nothing pending.
+    func load(_ s: String) {
+        loadingText = true
+        text = s
+        loadingText = false
+        savedText = s
+        diskBaseline = Data(s.utf8)
+        hasUndoHistory = false
+        keptOverDisk = false
+        externalChange = nil
+        textBeforeReload = nil
+        documentGeneration += 1
+    }
+
+    func displayName(_ file: WorkspaceFile) -> String { file.url.lastPathComponent }
+
+    /// Reads the open file in the background and acts on what changed (called after every folder event).
+    /// The newest check wins, and a check is dropped if the document was loaded or saved while it ran.
+    func checkOpenDocument() {
+        guard let file = selection, selectionIsMarkdown else { return }
+        let baseline = diskBaseline
+        let generation = documentGeneration
+        diskCheckRequest += 1
+        let request = diskCheckRequest
+        diskCheckTask = Task { [weak self] in
+            var state = await Task.detached(priority: .userInitiated) {
+                WorkspaceModel.diskState(of: file, baseline: baseline)
+            }.value
+            if state == .unreadable || state == .changed(Data()) {
+                try? await Task.sleep(for: WorkspaceModel.retryDelay)
+                state = await Task.detached(priority: .userInitiated) {
+                    WorkspaceModel.diskState(of: file, baseline: baseline)
+                }.value
+            }
+            guard let self, request == self.diskCheckRequest, generation == self.documentGeneration,
+                  self.selection == file else { return }
+            self.apply(state, to: file)
+        }
+    }
+
+    /// Reads the file's bytes inside the workspace. Never writes.
+    nonisolated static func diskState(of file: WorkspaceFile, baseline: Data?) -> DiskState {
+        let fm = FileManager.default
+        guard let target = try? WorkspacePath.resolve(file.url, inside: file.root) else {
+            return fm.fileExists(atPath: file.url.path) ? .unreadable : .missing
+        }
+        var isFolder: ObjCBool = false
+        guard fm.fileExists(atPath: target.path, isDirectory: &isFolder) else { return .missing }
+        if isFolder.boolValue { return .missing }  // replaced by a folder: the "deleted" banner family (X15)
+        guard let data = try? Data(contentsOf: target) else { return .unreadable }
+        return data == baseline ? .same : .changed(data)
+    }
+
+    private func apply(_ state: DiskState, to file: WorkspaceFile) {
+        switch state {
+        case .unreadable:
+            return
+        case .same:
+            // The file came back as it was, or the other app undid its change: nothing to choose any more.
+            if externalChange != nil { externalChange = nil }
+        case .missing:
+            guard externalChange != .deleted else { return }
+            externalChange = .deleted
+            announce("\(displayName(file)) was moved or deleted", for: file)
+        case .changed(let data):
+            noteChanged(file, data)
+        }
+    }
+
+    /// P-1 / D9(b): a document with no edits and no undo history reloads by itself with a notice; any other
+    /// document keeps the window text and shows the banner. Nothing is ever written here.
+    func noteChanged(_ file: WorkspaceFile, _ data: Data) {
+        let diskText = String(validating: data, as: UTF8.self)
+        if let diskText, !isEdited, !hasUndoHistory, pendingAction == nil {
+            reload(with: diskText, file: file)
+            return
+        }
+        let change = ExternalChange.changed(diskText: diskText, diskData: data)
+        guard externalChange != change else { return }
+        externalChange = change
+        announce("\(displayName(file)) changed on disk", for: file)
+    }
+
+    private func reload(with diskText: String, file: WorkspaceFile) {
+        let before = text
+        load(diskText)
+        if before != diskText { textBeforeReload = before }
+        showNotice("Updated from disk")
+        announce("\(displayName(file)) updated from disk", for: file)
+    }
+
+    // MARK: Banner and menu actions
+
+    /// Reload on the banner. The view asks first when the window has unsaved edits. The window text before the
+    /// reload stays reachable with Edit > Undo Reload from Disk.
+    func reloadFromDisk() {
+        guard let file = selection, case .changed(let diskText?, _) = externalChange else { return }
+        reload(with: diskText, file: file)
+    }
+
+    /// Keep My Version on the banner: the window text stays and is marked Edited, so Save writes it over the
+    /// version on disk only when the user saves.
+    func keepMyVersion() {
+        guard case .changed(_, let data) = externalChange else { return }
+        diskBaseline = data
+        keptOverDisk = true
+        externalChange = nil
+        documentGeneration += 1
+    }
+
+    /// Close on the "moved or deleted" banner (X05). With unsaved edits the Save / Don't Save / Cancel sheet
+    /// comes first; Save writes the file back where it was.
+    func requestCloseDocument() {
+        if isEdited { ask(.closeDocument) } else { closeDocument() }
+    }
+
+    private func closeDocument() {
+        selection = nil
+        sidebarSelection = nil
+        load("")
+    }
+
+    /// Edit > Undo Reload from Disk: the text from before the last reload comes back as an unsaved edit.
+    func undoReloadFromDisk() {
+        guard let before = textBeforeReload else { return }
+        text = before
+        textBeforeReload = nil
+    }
+
+    // MARK: Notice and announcement
+
+    private func showNotice(_ notice: String) {
+        statusNotice = notice
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: WorkspaceModel.noticeSeconds)
+            guard !Task.isCancelled, let self, self.statusNotice == notice else { return }
+            self.statusNotice = nil
+        }
+    }
+
+    private func announce(_ text: String, for file: WorkspaceFile) {
+        let now = Date()
+        if let last = lastAnnouncement, last.path == file.relativePath,
+           now.timeIntervalSince(last.at) < Self.announcementGap { return }
+        lastAnnouncement = (file.relativePath, now)
+        announcement = Announcement(id: (announcement?.id ?? 0) + 1, text: text)
     }
 }
 
@@ -301,11 +590,16 @@ extension WorkspaceModel {
     func openRecent(_ entry: RecentFolder) {
         guard let store = recentStore else { return }
         let coder = store.bookmarkCoder
+        recentRequest += 1
+        let request = recentRequest
         recentTask = Task { [weak self] in
             let location = await Task.detached(priority: .userInitiated) {
                 WorkspaceBookmarkStore.locate(entry, coder: coder)
             }.value
-            self?.applyRecent(entry, at: location)
+            // SHIP-07 review follow-up 1 (Vignesh): the user opened another folder (or chose another recent one)
+            // while the check ran, so a late answer, such as a slow launch restore, must not replace it.
+            guard let self, request == self.recentRequest else { return }
+            self.applyRecent(entry, at: location)
         }
     }
 
