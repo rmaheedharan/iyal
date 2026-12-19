@@ -497,12 +497,14 @@ if FileManager.default.isExecutableFile(atPath: "/bin/zsh") {
         let ready = s.wait(for: "READY-5", timeoutMs: 5000)
         s.pump(ms: 200)
         s.send("cd /tmp && sleep 30\r")
-        Thread.sleep(forTimeInterval: 0.7)
-        s.pump(ms: 50)
-        let fg = tcgetpgrp(s.master)
+        var fg = tcgetpgrp(s.master)
+        let fgEnd = monotonicMs() + 4000
+        while (fg <= 0 || fg == s.pid) && monotonicMs() < fgEnd { s.pump(ms: 50); fg = tcgetpgrp(s.master) }
+        Thread.sleep(forTimeInterval: 0.2)
         let fgName = fg > 0 ? processName(fg) : "(tcgetpgrp \(errnoText(errno)))"
         report("foreground-process", fg > 0 && fg != s.pid && fgName == "sleep",
-               "zsh ready=\(ready); tcgetpgrp(master)=\(fg) name=\(fgName), shell pid \(s.pid)")
+               "zsh ready=\(ready); tcgetpgrp(master)=\(fg) name=\(fgName), shell pid \(s.pid)"
+               + (fgName == "sleep" ? "" : "; output tail: " + String(s.text.suffix(300)).debugDescription))
         let cwd = processCwd(s.pid)
         report("cwd-discovery", cwd.hasSuffix("/tmp"), "shell cwd by process inspection: \(cwd)")
         let mark = s.output.count
