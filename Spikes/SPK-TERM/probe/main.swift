@@ -87,7 +87,10 @@ func inheritedEnvironment() -> [String] {
 
 // MARK: - PTY session (spike shape of the future TerminalEngine backend)
 
-enum SpawnStyle: String { case inheritSlave = "dup2-slave", openSlaveInChild = "open-in-child" }
+enum SpawnStyle: String { case inheritSlave = "dup2-slave", openSlaveInChild = "open-in-child", helper = "helper" }
+
+/// pty-exec-helper next to the fixture: makes the slave the controlling terminal, then execs the real program.
+let helperPath = ((fixture as NSString).deletingLastPathComponent as NSString).appendingPathComponent("pty-exec-helper")
 
 enum SpawnError: Error, CustomStringConvertible {
     case pty(String), spawn(Int32)
@@ -133,7 +136,7 @@ final class PTYSession {
     private(set) var exitStatus: Int32? = nil
 
     init(argv: [String], env: [String], cwd: String? = nil, rows: UInt16 = 24, cols: UInt16 = 80,
-         style: SpawnStyle = .openSlaveInChild, path: String? = nil) throws {
+         style: SpawnStyle = .helper, path: String? = nil) throws {
         let m = posix_openpt(O_RDWR | O_NOCTTY)
         guard m >= 0 else { throw SpawnError.pty("posix_openpt \(errnoText(errno))") }
         guard grantpt(m) == 0, unlockpt(m) == 0, let namePtr = ptsname(m) else {
@@ -144,6 +147,7 @@ final class PTYSession {
         _ = setWinsize(m, rows: rows, cols: cols)
         let s = open(name, O_RDWR | O_NOCTTY | O_CLOEXEC)
         guard s >= 0 else { let e = errno; close(m); throw SpawnError.pty("open slave \(errnoText(e))") }
+        _ = setWinsize(s, rows: rows, cols: cols)  // macOS: a size set on the master before the slave opens is lost
         // termios defaults: UTF-8 input editing (IUTF8), everything else as the kernel default.
         var t = termios()
         if tcgetattr(s, &t) == 0 {
@@ -171,7 +175,7 @@ final class PTYSession {
         posix_spawnattr_setsigmask(&attr, &none)
 
         switch style {
-        case .inheritSlave:
+        case .inheritSlave, .helper:
             posix_spawn_file_actions_adddup2(&acts, s, 0)
             posix_spawn_file_actions_adddup2(&acts, s, 1)
             posix_spawn_file_actions_adddup2(&acts, s, 2)
@@ -189,11 +193,13 @@ final class PTYSession {
             #endif
         }
 
-        var cargv: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) } + [nil]
+        var exe = path ?? argv[0]
+        var fullArgv = argv
+        if style == .helper { fullArgv = [helperPath, exe] + argv; exe = helperPath }
+        var cargv: [UnsafeMutablePointer<CChar>?] = fullArgv.map { strdup($0) } + [nil]
         var cenv: [UnsafeMutablePointer<CChar>?] = env.map { strdup($0) } + [nil]
         defer { cargv.forEach { free($0) }; cenv.forEach { free($0) } }
         var p: pid_t = 0
-        let exe = path ?? argv[0]
         let rc = posix_spawn(&p, exe, &acts, &attr, &cargv, &cenv)
         close(s)  // the parent must not keep the slave open, or it never sees EOF
         guard rc == 0 else { close(m); throw SpawnError.spawn(rc) }
@@ -331,7 +337,7 @@ setenv("IYAL_SPIKE_CANARY", "spk-term-canary-not-a-secret", 1)
 signal(SIGPIPE, SIG_IGN)  // as a Foundation/AppKit app usually has; checks that the child does not inherit it
 
 // 1. Basic spawn, controlling terminal, session, fd hygiene, env allow-list, signal state (both spawn styles).
-for style in [SpawnStyle.inheritSlave, .openSlaveInChild] {
+for style in [SpawnStyle.inheritSlave, .openSlaveInChild, .helper] {
     let extraFd = open("/dev/null", O_RDONLY)  // NOT close-on-exec: must still not reach the child
     do {
         let s = try PTYSession(argv: [fixture, "report"], env: childEnvironment(), style: style)
@@ -344,7 +350,9 @@ for style in [SpawnStyle.inheritSlave, .openSlaveInChild] {
         let parts = ids.split(separator: " ")
         let sidOk = parts.count >= 8 && parts[1] == parts[3] && parts[3] == parts[5] && parts[5] == parts[7]
         report("spawn-\(style.rawValue)", exitedCleanly(st), "\(statusText(st)) tty=\(line(t, tag: "TTY") ?? "?")")
-        report("ctty-\(style.rawValue)", ctty == "CTTY yes" && sidOk, "\(ctty); \(ids) (want PID=SID=PGID=TPGID)")
+        // Only the helper style is expected to give a controlling terminal on macOS; the others are recorded facts.
+        let cttyOk = ctty == "CTTY yes" && sidOk
+        report("ctty-\(style.rawValue)", style == .helper ? cttyOk : nil, "\(ctty); \(ids) (want PID=SID=PGID=TPGID)")
         let fds = line(t, tag: "FDS") ?? "?"
         report("fd-hygiene-\(style.rawValue)", fds.contains("(extra 0)"), fds)
         let env = line(t, tag: "ENV") ?? "?"
@@ -383,7 +391,7 @@ do {
 
 // 3. Missing executable and permission denied are distinct errors (UX lifecycle states).
 do {
-    _ = try PTYSession(argv: ["/nonexistent/iyal-shell"], env: childEnvironment())
+    _ = try PTYSession(argv: ["/nonexistent/iyal-shell"], env: childEnvironment(), style: .inheritSlave)
     report("missing-executable", false, "spawn unexpectedly succeeded")
 } catch SpawnError.spawn(let e) {
     report("missing-executable", e == ENOENT, "posix_spawn returned \(errnoText(e))")
@@ -392,7 +400,7 @@ do {
     let p = scratch + "/not-executable.sh"
     _ = FileManager.default.createFile(atPath: p, contents: Data("#!/bin/sh\necho hi\n".utf8))
     chmod(p, 0o644)
-    let s = try PTYSession(argv: [p], env: childEnvironment())
+    let s = try PTYSession(argv: [p], env: childEnvironment(), style: .inheritSlave)
     // Some systems report EACCES from posix_spawn, others exit 127 in the child. Record both.
     let st = s.reap()
     report("permission-denied", nil, "spawn returned 0, child \(statusText(st))")
@@ -400,6 +408,15 @@ do {
 } catch SpawnError.spawn(let e) {
     report("permission-denied", e == EACCES, "posix_spawn returned \(errnoText(e))")
 } catch { report("permission-denied", false, "\(error)") }
+
+// 3b. Through the helper, a missing program is an exit code (127), so the app must check the path before spawning.
+do {
+    let s = try PTYSession(argv: ["/nonexistent/iyal-shell"], env: childEnvironment())
+    let st = s.reap()
+    report("missing-executable-helper", st.map { ($0 >> 8) & 0xff } == 127 && (st.map { $0 & 0x7f } == 0),
+           "child \(statusText(st)); helper message: \(s.text.trimmingCharacters(in: .whitespacesAndNewlines))")
+    s.closeMaster()
+} catch { report("missing-executable-helper", false, "\(error)") }
 
 // 4. Resize storm: 100 resizes in about 1 s; the child's last reported size equals the last size set.
 do {

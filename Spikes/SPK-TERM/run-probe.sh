@@ -17,6 +17,7 @@ LOG="$OUT/spk-term-log.txt"
 sw_vers; uname -m; swift --version 2>&1 | head -1
 echo "user shell (dscl): $(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null | awk '{print $2}')"
 cc -O2 -Wall -Wextra -o "$OUT/fx-term-tui" "$REPO/Spikes/SPK-TERM/fixture/fx-term-tui.c"
+cc -O2 -Wall -Wextra -o "$OUT/pty-exec-helper" "$REPO/Spikes/SPK-TERM/fixture/pty-exec-helper.c"
 swiftc -O -o "$OUT/probe" "$REPO/Spikes/SPK-TERM/probe/main.swift"
 
 # Marker in the login files of zsh and bash (the runner user shell may be either); restored on exit.
@@ -36,6 +37,7 @@ make_app() { # name sandbox(0/1)
   mkdir -p "$app/Contents/MacOS"
   cp "$OUT/probe" "$app/Contents/MacOS/probe"
   cp "$OUT/fx-term-tui" "$app/Contents/MacOS/fx-term-tui"
+  cp "$OUT/pty-exec-helper" "$app/Contents/MacOS/pty-exec-helper"
   {
     echo '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict>'
     echo "<key>CFBundleIdentifier</key><string>io.github.rmaheedharan.iyal.spk-term.$name</string>"
@@ -56,6 +58,7 @@ make_app() { # name sandbox(0/1)
   } > "$OUT/$name.entitlements"
   # The fixture is a child of the probe: in the sandbox it inherits the sandbox (it is signed without entitlements).
   codesign --force --sign - --options runtime "$app/Contents/MacOS/fx-term-tui"
+  codesign --force --sign - --options runtime "$app/Contents/MacOS/pty-exec-helper"
   codesign --force --sign - --options runtime --entitlements "$OUT/$name.entitlements" "$app"
   codesign -d --entitlements - "$app" 2>/dev/null | tr -d '\0' | { grep -o 'com.apple.security[a-z.-]*' || echo "(no entitlements)"; } | sort | tr '\n' ' '; echo
 }
