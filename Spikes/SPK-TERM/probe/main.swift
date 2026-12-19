@@ -491,14 +491,18 @@ do {
 if FileManager.default.isExecutableFile(atPath: "/bin/zsh") {
     do {
         let s = try PTYSession(argv: ["zsh", "-f", "-i"], env: childEnvironment(), cwd: scratch, path: "/bin/zsh")
-        s.pump(ms: 500)
+        // zsh drops typeahead while its line editor starts: wait until a first command has really run.
+        s.pump(ms: 300)
+        s.send("echo READY-$((2+3))\r")
+        let ready = s.wait(for: "READY-5", timeoutMs: 5000)
+        s.pump(ms: 200)
         s.send("cd /tmp && sleep 30\r")
         Thread.sleep(forTimeInterval: 0.7)
         s.pump(ms: 50)
         let fg = tcgetpgrp(s.master)
         let fgName = fg > 0 ? processName(fg) : "(tcgetpgrp \(errnoText(errno)))"
         report("foreground-process", fg > 0 && fg != s.pid && fgName == "sleep",
-               "tcgetpgrp(master)=\(fg) name=\(fgName), shell pid \(s.pid)")
+               "zsh ready=\(ready); tcgetpgrp(master)=\(fg) name=\(fgName), shell pid \(s.pid)")
         let cwd = processCwd(s.pid)
         report("cwd-discovery", cwd.hasSuffix("/tmp"), "shell cwd by process inspection: \(cwd)")
         let mark = s.output.count
