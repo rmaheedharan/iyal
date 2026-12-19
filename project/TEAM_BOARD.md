@@ -184,3 +184,18 @@ First day on the daily branch (RELEASE-002, RELEASE-003). Branch made from `main
 **Process notes from the first day:** (1) the `release-daily` ruleset needed `review-gate` added and "Do not require status checks on creation" ticked (owner did both). (2) A push after `review:approved` makes `review-gate` fail; Arul removes and adds the label again (merge-only pushes need no new review, Arul decides). (3) A cancelled Mac job needs a full re-run of all jobs, not "re-run failed jobs" (RELEASE-01-F1). (4) On 2026-12-16 from about 15:12 UTC, queued `macos-26` jobs got no runner and were cancelled after 15 minutes (PR 37 runs 49829503414 attempts 1–3; other PRs recovered at about 16:00). Follow-up CI-RUNNER-01 (Aravind): find why, and whether a fresh run works where a re-run does not. (5) `execution/RELEASE_AND_DAILY_BRANCH.md` still says "1 approval, up to date"; it should match RELEASE-003 (follow-up RELEASE-DOC-01, docs).
 
 **Next:** SHIP-10 "Changed on disk" notice (Aravind; risky: Vignesh and Yazhini). It depends on SHIP-08 (merged) and touches `WorkspaceModel.swift` and a new `ExternalChangeBanner.swift`; no open PR touches those files. In parallel without overlap: M0-11b editor spike (`Spikes/SPK-ED/**`), M0-20 M1 backlog (`implementation/M1_BACKLOG.md`).
+
+## Update — daily branch `release/2026-12-17` (2026-12-19)
+
+Branch made from `main` after the daily PR #37 (v0.1.0). Every task PR below targets `release/2026-12-17` and was merged by the team after its reviews by risk and green required checks (owner rule 2026-12-19: the team merges release-branch PRs; only PRs to `main` wait for the owner). The owner removed "Require review from Code Owners" from the `release-daily` ruleset on 2026-12-19. Daily PR to `main`: #46 (label `release:minor`, becomes v0.2.0).
+
+| Task ID | Task | Owner; review | Status | PR / merge on the daily branch | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| EXTCHG-DIRTY-001 | Decision record: changed-on-disk choice when there are unsaved edits | Kaviya; reviewed | DONE | PR #38, bf60ba0 | — |
+| SHIP-10 | The app notices when the open file changes on disk and offers Reload; with unsaved edits it always asks first (AC-WORK-006) | Aravind; Vignesh, Yazhini | DONE | PR #39, 619ab79 | SHIP-10-F1 keep the older restore point on a second reload; F2 500 ms retry for a short "missing" state; F3 do not save when the disk state is unreadable; F4 compare inside SafeSave to close the check-to-swap gap; F5 size limit on the disk check read; F6 more tests (deleted+Close+Save, quit-save refused, Keep Mine after non-UTF-8); F7 fresh read on Reload; F8 CI: re-run of failed jobs looks for the wrong attempt's artifact (same as RELEASE-01-F1) |
+| CI-DOCS-SKIP-001 / CI-RUNNER-01 | Docs-only PRs skip the Mac build (the gate checks the diff); TSan runs only on PRs to `main`; note on Mac runner cancels | Aravind; reviewed | DONE | PR #42 + #43, 167a480; PR #41, 3dfc5cf | — |
+| SHIP-07-F | Fix flaky reopen-last-folder test (a replaced listing waits for the newest) | Karthik; reviewed | DONE | PR #44, cbeed3b | — |
+| SHIP-06-F | Regression test for the flaky failed-save test | Karthik; Vignesh, Yazhini | DONE | PR #45, 24e96be | — |
+| M0-11i | Sandbox spike, quarantine mark on saved files | Aravind | IN REVIEW | PR #34 (open; moves to the next daily branch) | — |
+
+**Next:** after the owner merges #46: check `main` CI and the v0.2.0 release, make today's daily branch from `main`, move PR #34 onto it, and start the next backlog tasks (at most 3 threads).
