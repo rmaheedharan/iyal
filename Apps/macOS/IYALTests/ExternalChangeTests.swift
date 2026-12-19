@@ -1,6 +1,7 @@
 // covers: AC-WORK-006
 // Changed on disk (SHIP-10): UXC-SHELL-01-X01, X02 (retry part), X04, X05, X13, X15; decision P-1 / D9(b).
 // The app never writes over a version another app wrote unless the user chooses Keep My Version and saves.
+// Unreadable file (M1-06, SHIP-10-F9): DR-K4-001; UXC-SHELL-01-X16, X17.
 import XCTest
 @testable import IYAL
 
@@ -303,6 +304,116 @@ final class ExternalChangeTests: XCTestCase {
         XCTAssertNil(model.externalChange)
     }
 
+    // MARK: Unreadable file (M1-06)
+
+    /// Takes away read permission; gives it back at teardown so the folder can be removed.
+    private func makeUnreadable(_ dir: URL, _ rel: String) throws {
+        let path = dir.appendingPathComponent(rel).path
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        addTeardownBlock { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }
+    }
+
+    private func makeReadable(_ dir: URL, _ rel: String) throws {
+        try FileManager.default.setAttributes([.posixPermissions: 0o644],
+                                              ofItemAtPath: dir.appendingPathComponent(rel).path)
+    }
+
+    /// The banner says why (no permission), keeps the text, and goes away on Try Again once the file is fixed.
+    func testUnreadableFileShowsBannerAndTryAgainClearsIt() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "mine")
+        let model = try await openFile(dir, "a.md")
+        try makeUnreadable(dir, "a.md")
+        await check(model)
+        XCTAssertEqual(model.externalChange, .unreadable(noPermission: true))
+        XCTAssertEqual(model.text, "mine")
+        XCTAssertEqual(model.announcement?.text, "a.md can\u{2019}t be read")
+
+        try makeReadable(dir, "a.md")
+        model.tryReadAgain()
+        while let task = model.diskCheckTask {
+            await task.value
+            if model.diskCheckTask == task { break }
+        }
+        XCTAssertNil(model.externalChange)
+        XCTAssertEqual(model.text, "mine")
+        XCTAssertEqual(try onDisk(dir, "a.md"), "mine")
+    }
+
+    /// Keep My Text hides the banner; later background checks do not bring it back until the file was readable.
+    func testKeepMyTextHidesBannerUntilFileIsReadableAgain() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "mine")
+        let model = try await openFile(dir, "a.md")
+        model.text = "unsaved"
+        try makeUnreadable(dir, "a.md")
+        await check(model)
+        XCTAssertEqual(model.externalChange, .unreadable(noPermission: true))
+
+        model.keepMyText()
+        XCTAssertNil(model.externalChange)
+        XCTAssertEqual(model.text, "unsaved")
+        XCTAssertTrue(model.isEdited)
+        await check(model)
+        XCTAssertNil(model.externalChange, "no banner again for the same problem")
+
+        try makeReadable(dir, "a.md")
+        await check(model)
+        XCTAssertNil(model.externalChange)
+        try makeUnreadable(dir, "a.md")
+        await check(model)
+        XCTAssertEqual(model.externalChange, .unreadable(noPermission: true), "a new failure shows the banner")
+    }
+
+    /// Save on an unreadable file is refused (SHIP-10-F3); the banner comes back with the way out, even after
+    /// Keep My Text, and the file is not changed.
+    func testSaveOnUnreadableFileShowsBanner() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "on disk")
+        let model = try await openFile(dir, "a.md")
+        model.text = "unsaved"
+        try makeUnreadable(dir, "a.md")
+        await check(model)
+        model.keepMyText()
+
+        model.save()
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertEqual(model.externalChange, .unreadable(noPermission: true))
+        XCTAssertTrue(model.isEdited)
+        try makeReadable(dir, "a.md")
+        XCTAssertEqual(try onDisk(dir, "a.md"), "on disk")
+    }
+
+    /// Close with unsaved edits asks first; Don't Save closes and writes nothing.
+    func testCloseUnreadableEditedFileAsksAndDontSaveWritesNothing() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "on disk")
+        let model = try await openFile(dir, "a.md")
+        model.text = "unsaved"
+        try makeUnreadable(dir, "a.md")
+        await check(model)
+
+        model.requestCloseDocument()
+        XCTAssertEqual(model.pendingAction, .closeDocument)
+        XCTAssertNil(model.resolvePending(.dontSave))
+        XCTAssertNil(model.selection)
+        XCTAssertNil(model.externalChange)
+        try makeReadable(dir, "a.md")
+        XCTAssertEqual(try onDisk(dir, "a.md"), "on disk")
+    }
+
+    /// A clean document closes at once.
+    func testCloseUnreadableCleanFileClosesAtOnce() async throws {
+        let dir = try makeDir()
+        try write(dir, "a.md", "on disk")
+        let model = try await openFile(dir, "a.md")
+        try makeUnreadable(dir, "a.md")
+        await check(model)
+        model.requestCloseDocument()
+        XCTAssertNil(model.pendingAction)
+        XCTAssertNil(model.selection)
+    }
+
     // MARK: Announcements (X04) and banner text
 
     func testAtMostOneAnnouncementPerThreeSeconds() async throws {
@@ -345,5 +456,12 @@ final class ExternalChangeTests: XCTestCase {
             .contains("Reloading clears the undo history"))
         XCTAssertTrue(ExternalChangeBanner.message(for: .changed(diskText: nil, diskData: Data()), name: "a.md",
                                                     edited: false).contains("not text IYAL can show"))
+        let noPermission = ExternalChange.unreadable(noPermission: true)
+        XCTAssertTrue(ExternalChangeBanner.message(for: noPermission, name: "a.md", edited: false)
+            .contains("Sharing & Permissions"))
+        XCTAssertTrue(ExternalChangeBanner.message(for: noPermission, name: "a.md", edited: true)
+            .contains("Your unsaved changes are kept"))
+        XCTAssertTrue(ExternalChangeBanner.message(for: .unreadable(noPermission: false), name: "a.md",
+                                                    edited: false).hasSuffix("then choose Try Again."))
     }
 }
