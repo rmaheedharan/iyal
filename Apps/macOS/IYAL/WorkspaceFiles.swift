@@ -131,6 +131,13 @@ enum WorkspaceFiles {
         try save(text, to: file.url, inside: file.root)
     }
 
+    /// Saves only if the file on disk still holds `expected`, the bytes the app last read, wrote or chose to keep
+    /// over (SHIP-10-F3, F4; AC-WORK-006). The check runs inside `SafeSave`, next to the swap. See
+    /// `SafeSave.write(_:to:inside:expecting:)`.
+    static func save(_ text: String, to file: WorkspaceFile, expecting expected: Data) throws {
+        try SafeSave().write(Data(text.utf8), to: file.url, inside: file.root, expecting: expected)
+    }
+
     /// Reads exact UTF-8 text. The bytes are kept as they are: a byte order mark stays as U+FEFF at the start and
     /// CRLF, CR and LF line endings stay as they are, so saving without an edit writes the same bytes back. A file
     /// that is not valid UTF-8 is refused, never decoded with replacement characters. A symbolic link is read only
@@ -204,6 +211,9 @@ enum WorkspaceFileError: LocalizedError, Equatable {
     case readFailed(reason: String)
     /// The file on disk is unchanged when this error is thrown.
     case saveFailed(reason: String)
+    /// Another app changed the file since IYAL last read or wrote it (AC-WORK-006). Nothing was written.
+    /// `diskData` is what the disk holds now.
+    case changedOnDisk(diskData: Data)
 
     var errorDescription: String? {
         switch self {
@@ -219,6 +229,8 @@ enum WorkspaceFileError: LocalizedError, Equatable {
             return reason
         case .saveFailed(let reason):
             return "\(reason) The file on disk was not changed."
+        case .changedOnDisk:
+            return "The file changed on disk since IYAL last read it, so IYAL did not save over it. The file on disk was not changed."
         }
     }
 
@@ -266,20 +278,32 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 ///
 /// 5. The real path is checked again inside the coordinated block; if a link was changed in between, nothing is
 ///    written. After the swap the folder is flushed too (best effort).
+/// 6. With `expecting`, the file's bytes are read inside the coordinated block before staging, and once more
+///    after the new bytes are staged, just before the swap (SHIP-10-F4). If they differ, `changedOnDisk` is
+///    thrown; if they cannot be read, or the file vanished during the save, nothing is written (SHIP-10-F3).
+///    A file that was already missing when the save started is put back, as before.
 ///
-/// Known limits (follow-ups): a hard link to the file is split by the swap; an outside change to the file's bytes
-/// between the last read and the swap is not detected yet (SHIP-10); when the workspace is itself a volume root on
-/// an external disk, the system may put its replacement folder (`.TemporaryItems`) at that root (SPK-WS-01).
+/// Known limits (follow-ups): a hard link to the file is split by the swap; an app that writes without file
+/// coordination can still change the bytes in the very short time between the final read and the swap; when the
+/// workspace is itself a volume root on an external disk, the system may put its replacement folder
+/// (`.TemporaryItems`) at that root (SPK-WS-01).
 struct SafeSave {
     /// Test seam (PR #6 item 11): runs after the new bytes are staged and their metadata set, just before the swap.
     /// Throwing from it stops the save, as a failure at that point would.
     var beforeSwap: ((_ staged: URL) throws -> Void)?
+    /// Test seam (SHIP-10-F4): runs inside the coordinated block, after staging, just before the final disk check of
+    /// `expecting`. A test changes the file here to show that a late outside change is still caught.
+    var beforeDiskCheck: ((_ target: URL) throws -> Void)?
 
-    init(beforeSwap: ((_ staged: URL) throws -> Void)? = nil) {
+    init(beforeSwap: ((_ staged: URL) throws -> Void)? = nil,
+         beforeDiskCheck: ((_ target: URL) throws -> Void)? = nil) {
         self.beforeSwap = beforeSwap
+        self.beforeDiskCheck = beforeDiskCheck
     }
 
-    func write(_ data: Data, to url: URL, inside root: URL) throws {
+    /// Writes `data` safely. With `expected`, the save goes ahead only while the file still holds those bytes (or
+    /// was already missing when the save started); see step 6 above.
+    func write(_ data: Data, to url: URL, inside root: URL, expecting expected: Data? = nil) throws {
         let target: URL
         do {
             target = try WorkspacePath.resolve(url, inside: root)
@@ -303,7 +327,7 @@ struct SafeSave {
                 guard try WorkspacePath.resolve(url, inside: root).path == target.path else {
                     throw WorkspaceFileError.saveFailed(reason: "The file was moved or changed into a link while saving.")
                 }
-                try replace(coordinated, with: data, exists: exists)
+                try replace(coordinated, with: data, exists: exists, expected: expected)
             } catch {
                 failure = error
             }
@@ -314,8 +338,13 @@ struct SafeSave {
         }
     }
 
-    private func replace(_ target: URL, with data: Data, exists: Bool) throws {
+    private func replace(_ target: URL, with data: Data, exists: Bool, expected: Data?) throws {
         let fm = FileManager.default
+        if exists, let expected {
+            // First check: fail early, before any staging or metadata copy (an unreadable file would otherwise
+            // fail later with a less clear reason).
+            try checkDisk(target, holds: expected)
+        }
         let folder = target.deletingLastPathComponent()
         let staging = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                  appropriateFor: exists ? target : folder, create: true)
@@ -331,6 +360,11 @@ struct SafeSave {
         if exists {
             try copyMetadata(from: target, to: staged)
         }
+        if exists, let expected {
+            // Final check, right before the swap (F4).
+            try beforeDiskCheck?(target)
+            try checkDisk(target, holds: expected)
+        }
         try beforeSwap?(staged)
         if exists {
             _ = try fm.replaceItemAt(target, withItemAt: staged, backupItemName: nil, options: [])
@@ -339,6 +373,23 @@ struct SafeSave {
             try fm.moveItem(at: staged, to: target)
         }
         flushFolder(folder)
+    }
+
+    /// SHIP-10-F3, F4: the file must still hold `expected`. A file that cannot be read is never saved over, because
+    /// IYAL cannot tell whether another app changed it.
+    private func checkDisk(_ target: URL, holds expected: Data) throws {
+        let current: Data
+        do {
+            current = try Data(contentsOf: target)
+        } catch {
+            if !FileManager.default.fileExists(atPath: target.path) {
+                throw WorkspaceFileError.saveFailed(reason: "The file was moved or deleted while saving.")
+            }
+            throw WorkspaceFileError.saveFailed(
+                reason: "IYAL could not read the file on disk to check it for changes made by other apps."
+            )
+        }
+        if current != expected { throw WorkspaceFileError.changedOnDisk(diskData: current) }
     }
 
     /// Writes the bytes to a new file and flushes them to the disk before the swap (crash safety, AC-WORK-013).

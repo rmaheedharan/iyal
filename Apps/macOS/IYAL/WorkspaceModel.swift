@@ -328,22 +328,21 @@ final class WorkspaceModel {
 
     func save() {
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
-        // AC-WORK-006: never save over a version another app wrote that the user has not seen. The check is
-        // synchronous so a change the watcher has not reported yet is still caught.
-        if case .changed(let data) = Self.diskState(of: file, baseline: diskBaseline) {
-            noteChanged(file, data)
-            errorTitle = "The document \u{201C}\(displayName(file))\u{201D} was not saved."
-            errorMessage = "It changed on disk. Choose Keep My Version to save over it, or Reload to see the new "
-                + "version. Your changes are still in the window."
-            return
-        }
+        // AC-WORK-006: never save over a version another app wrote that the user has not seen. SafeSave compares
+        // the disk with the baseline right before its swap (SHIP-10-F4), so a change the watcher has not reported
+        // yet is still caught, and a file it cannot read is not saved over (SHIP-10-F3).
         do {
-            try WorkspaceFiles.save(text, to: file)
+            try WorkspaceFiles.save(text, to: file, expecting: diskBaseline ?? Data(savedText.utf8))
             savedText = text
             diskBaseline = Data(text.utf8)
             keptOverDisk = false
             externalChange = nil  // a moved or deleted file is now back where it was
             documentGeneration += 1
+        } catch WorkspaceFileError.changedOnDisk(let data) {
+            noteChanged(file, data)
+            errorTitle = "The document \u{201C}\(displayName(file))\u{201D} was not saved."
+            errorMessage = "It changed on disk. Choose Keep My Version to save over it, or Reload to see the new "
+                + "version. Your changes are still in the window."
         } catch {
             // UXC-EDIT-01-F01: the edits and the Edited mark stay.
             errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."

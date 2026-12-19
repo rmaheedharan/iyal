@@ -333,6 +333,72 @@ final class WorkspaceFilesTests: XCTestCase {
         XCTAssertEqual(try bytes("uchg.md"), Data("old".utf8))
     }
 
+    // SHIP-10-F3, F4 (AC-WORK-006 with AC-DOC-006): with `expecting`, SafeSave checks the disk right before its swap.
+
+    func testSaveExpectingSameBytesWrites() throws {
+        let url = try put("e.md", Data("old".utf8))
+        try SafeSave().write(Data("new".utf8), to: url, inside: dir, expecting: Data("old".utf8))
+        XCTAssertEqual(try bytes("e.md"), Data("new".utf8))
+        XCTAssertEqual(try allNames(), ["e.md"])
+    }
+
+    func testSaveExpectingRefusesWhenDiskChanged() throws {
+        let url = try put("e.md", Data("theirs".utf8))
+        let before = try snapshot()
+        XCTAssertThrowsError(try SafeSave().write(Data("mine".utf8), to: url, inside: dir, expecting: Data("old".utf8))) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .changedOnDisk(diskData: Data("theirs".utf8)))
+        }
+        XCTAssertEqual(try snapshot(), before)
+    }
+
+    /// F4: a change that lands after the save started (after staging, before the swap) is still caught.
+    func testLateOutsideChangeDuringSaveIsCaught() throws {
+        let url = try put("e.md", Data("old".utf8))
+        var stagedURL: URL?
+        let saver = SafeSave(
+            beforeSwap: { staged in stagedURL = staged },
+            beforeDiskCheck: { target in try Data("theirs".utf8).write(to: target) }
+        )
+        XCTAssertThrowsError(try saver.write(Data("mine".utf8), to: url, inside: dir, expecting: Data("old".utf8))) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .changedOnDisk(diskData: Data("theirs".utf8)))
+        }
+        XCTAssertNil(stagedURL, "the check runs before the swap step")
+        XCTAssertEqual(try bytes("e.md"), Data("theirs".utf8))
+        XCTAssertEqual(try allNames(), ["e.md"])
+    }
+
+    /// F3: a file IYAL cannot read is never saved over, because it cannot tell whether another app changed it.
+    func testUnreadableFileIsNotSavedOver() throws {
+        let url = try put("w.md", Data("old".utf8))
+        try FileManager.default.setAttributes([.posixPermissions: 0o200], ofItemAtPath: url.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+        XCTAssertThrowsError(try SafeSave().write(Data("new".utf8), to: url, inside: dir, expecting: Data("old".utf8))) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .saveFailed(
+                reason: "IYAL could not read the file on disk to check it for changes made by other apps."))
+            XCTAssertTrue(error.localizedDescription.hasSuffix("The file on disk was not changed."))
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+        XCTAssertEqual(try bytes("w.md"), Data("old".utf8))
+        XCTAssertEqual(try allNames(), ["w.md"])
+    }
+
+    func testFileRemovedDuringSaveIsNotWritten() throws {
+        let url = try put("e.md", Data("old".utf8))
+        let saver = SafeSave(beforeDiskCheck: { target in try FileManager.default.removeItem(at: target) })
+        XCTAssertThrowsError(try saver.write(Data("new".utf8), to: url, inside: dir, expecting: Data("old".utf8))) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .saveFailed(reason: "The file was moved or deleted while saving."))
+        }
+        XCTAssertEqual(try allNames(), [])
+    }
+
+    /// A file already missing when the save starts is put back, as without `expecting` (SHIP-06, X05).
+    func testSaveExpectingPutsBackFileMissingAtStart() throws {
+        let url = try put("gone.md", Data("old".utf8))
+        try FileManager.default.removeItem(at: url)
+        try SafeSave().write(Data("kept".utf8), to: url, inside: dir, expecting: Data("old".utf8))
+        XCTAssertEqual(try bytes("gone.md"), Data("kept".utf8))
+    }
+
     private func snapshot() throws -> [String: Data] {
         var out: [String: Data] = [:]
         let e = try XCTUnwrap(FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil))
