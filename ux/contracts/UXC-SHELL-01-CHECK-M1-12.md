@@ -17,9 +17,9 @@ Priority: **H** = user sees it on every launch. **M** = noticeable. **L** = poli
 | Task | Gap (contract ID) | Evidence | Owner | Pri |
 |---|---|---|---|---|
 | M1-12a | No welcome state with one default **Open Folder…** button (P01, P10, K20). Today the sidebar says "No Folder Open" and the content says "Select a file". Cmd+O works. | `SidebarView.swift` emptyState; `WorkspaceView.swift` detail | Aravind | H |
-| M1-12b | Open panel is app-modal (`runModal`). Contract: a sheet on the window when one exists (3.1 step 2, K05). | `presentOpenFolderPanel`, `presentLocateFolderPanel` | Aravind | M |
+| M1-12b | The quit alert (`IYALApp.swift`) is app-modal on purpose (UXC-EDIT-01 L04), so it is not a gap. Open panel is app-modal (`runModal`). Contract: a sheet on the window when one exists (3.1 step 2, K05). | `presentOpenFolderPanel`, `presentLocateFolderPanel` | Aravind | M |
 | M1-12c | Minimum size is 520 x 320. Contract W03/W05: default 1180 x 760, minimum 760 x 480, content never under 480. No default size is set. | `.frame(minWidth: 520, minHeight: 320)` | Aravind | M |
-| M1-12d | Title: contract W02 says file name as title and workspace name as subtitle. Today the title is the relative path (plus "— Edited"), and the subtitle is only used for the status notice. Decide with UXC-EDIT-01 E01 which wins; Nila will amend the older text. | `windowTitle` | Nila (decide), Aravind | M |
+| M1-12d | Title: contract W02 says file name as title and workspace name as subtitle. Today the title is the relative path (plus "— Edited"), and the subtitle is only used for the status notice. No real conflict: E01 only adds the Edited suffix. Follow W02 (file name as title, workspace name as subtitle) and keep the suffix. | `windowTitle` | Nila (decide), Aravind | M |
 | M1-12e | Placeholder wording: "Select a file" should be "No Document Selected" / "Select a Markdown file in the sidebar." (P12). Unsupported file: "IYAL can't display this type of file yet." with Open with Default Application and Reveal in Finder (D06). | `WorkspaceView.swift` | Aravind | L |
 | M1-12f | Read failure shows a modal alert "Could not open …". Contract D08: inline error with Try Again and Reveal in Finder, no modal. D04 (empty file), D07 (not UTF-8) and D09 (render failure) wording not seen in code. | `WorkspaceModel.swift:369-370` | Aravind | M |
 | M1-12g | Menus missing: Reveal in Finder, Open with Default Application, Close All, Copy Path / Copy Relative Path (M13..M15, M26). Already in M1-11 F3, so link, do not duplicate. View items missing: Focus Sidebar/Document (Cmd+1/2), Next/Previous Region, Text Bigger/Smaller/Actual Size (M33..M36, A34). Settings window (M02) missing. | `IYALApp.swift` commands | Aravind | M |
@@ -33,6 +33,8 @@ Note: the contract was written for a read-only slice. The app now edits (plain t
 ## 3. Review N4 from PR 58: save error sheet and banner together
 
 **Decision (Nila): keep both. Shorten the sheet text.**
+
+Before Aravind builds M1-12l, Nila amends UXC-EDIT-01 F01 in a small contract PR, because F01 fixes the sheet text today (Vignesh, PR 61).
 
 - The sheet is required by UXC-EDIT-01 F01. The user pressed Save, so they need an answer right now: "could not be saved, your changes are still here". A banner alone is easy to miss.
 - The banner is the lasting state. It says what happened to the file and what to do (Try Again, Close, or File > Save). It stays after the sheet is closed.
