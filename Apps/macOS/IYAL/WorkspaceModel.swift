@@ -765,6 +765,7 @@ extension WorkspaceModel {
         availabilityRequest += 1
         let request = availabilityRequest
         guard let root, let folder = newFileTarget(forRow: sidebarSelection)?.url else {
+            availabilityTask = nil
             newFileTargetWritable = false
             return
         }
@@ -772,7 +773,15 @@ extension WorkspaceModel {
             let writable = await Task.detached(priority: .userInitiated) {
                 WorkspaceFileOperations.canCreateItems(in: folder, inside: root)
             }.value
-            guard let self, request == self.availabilityRequest else { return }
+            guard let self else { return }
+            guard request == self.availabilityRequest else {
+                // A newer check replaced this one (for example the watcher listed the folder again while this one
+                // ran). Its result is dropped, but, as for listings (SHIP-07-F), this task ends only when the
+                // newest check has ended, so whoever awaits any check sees the newest answer. A newer request
+                // always sets a newer task or nil, never this one, so the chain ends.
+                await self.availabilityTask?.value
+                return
+            }
             self.newFileTargetWritable = writable
         }
     }
