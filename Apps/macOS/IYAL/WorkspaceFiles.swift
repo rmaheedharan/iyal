@@ -278,10 +278,10 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 ///
 /// 5. The real path is checked again inside the coordinated block; if a link was changed in between, nothing is
 ///    written. After the swap the folder is flushed too (best effort).
-/// 6. With `expecting`, the file's bytes are read again inside the coordinated block, after the new bytes are
-///    staged and just before the swap (SHIP-10-F4). If they differ, `changedOnDisk` is thrown; if they cannot be
-///    read, or the file vanished during the save, nothing is written (SHIP-10-F3). A file that was already missing
-///    when the save started is put back, as before.
+/// 6. With `expecting`, the file's bytes are read inside the coordinated block before staging, and once more
+///    after the new bytes are staged, just before the swap (SHIP-10-F4). If they differ, `changedOnDisk` is
+///    thrown; if they cannot be read, or the file vanished during the save, nothing is written (SHIP-10-F3).
+///    A file that was already missing when the save started is put back, as before.
 ///
 /// Known limits (follow-ups): a hard link to the file is split by the swap; an app that writes without file
 /// coordination can still change the bytes in the very short time between the final read and the swap; when the
@@ -291,7 +291,7 @@ struct SafeSave {
     /// Test seam (PR #6 item 11): runs after the new bytes are staged and their metadata set, just before the swap.
     /// Throwing from it stops the save, as a failure at that point would.
     var beforeSwap: ((_ staged: URL) throws -> Void)?
-    /// Test seam (SHIP-10-F4): runs inside the coordinated block, after staging, just before the disk check of
+    /// Test seam (SHIP-10-F4): runs inside the coordinated block, after staging, just before the final disk check of
     /// `expecting`. A test changes the file here to show that a late outside change is still caught.
     var beforeDiskCheck: ((_ target: URL) throws -> Void)?
 
@@ -340,6 +340,11 @@ struct SafeSave {
 
     private func replace(_ target: URL, with data: Data, exists: Bool, expected: Data?) throws {
         let fm = FileManager.default
+        if exists, let expected {
+            // First check: fail early, before any staging or metadata copy (an unreadable file would otherwise
+            // fail later with a less clear reason).
+            try checkDisk(target, holds: expected)
+        }
         let folder = target.deletingLastPathComponent()
         let staging = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                  appropriateFor: exists ? target : folder, create: true)
@@ -356,6 +361,7 @@ struct SafeSave {
             try copyMetadata(from: target, to: staged)
         }
         if exists, let expected {
+            // Final check, right before the swap (F4).
             try beforeDiskCheck?(target)
             try checkDisk(target, holds: expected)
         }
