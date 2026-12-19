@@ -20,7 +20,7 @@ Runner: GitHub-hosted `macos-26`, macOS 26.7.3, arm64. Evidence: job logs of the
    Without the helper the sandboxed child also cannot switch the tty to raw mode (flood bytes came back changed by
    output processing, input checksum failed), `git` fails (`xcrun: error: cannot be used within an App Sandbox`),
    `HOME` points to the app container and the user's `~/.bash_profile` / `~/.zprofile` is not read.
-   This is an owner decision (TD-015 / D-06, sandbox default), see the question at the end.
+   The owner has since turned the sandbox OFF for the direct-download build (SBX-OFF-001), see the end of this note.
 4. **I/O design holds:** non-blocking master + `DispatchSourceRead` + 1 MiB bounded buffer that suspends the source
    when full. 256 MiB and 64 MiB floods arrive byte-exact; during a 2 s consumer pause the reader is suspended and the
    child is blocked in `write` (alive), buffer never above 1 MiB. Throughput 33–46 MiB/s on the runner
@@ -76,17 +76,13 @@ Emulator conformance and throughput (SPK-TERM-02), terminal as external writer t
 No agent-to-app (MCP) channel. The session API shape here (spawn with explicit argv/env/cwd, foreground process
 detection) leaves room for it later if the owner decides.
 
-## Question for the owner (TD-015 / D-06; sandbox and permission defaults)
+## Owner decision (settled by SBX-OFF-001)
 
-Q-TERM-1. With the App Sandbox ON, the built-in terminal cannot be a real terminal (no Ctrl-C, resize, job control,
-`git`, your shell settings). What should we do?
-1. **(Recommended) Keep the app sandboxed and run terminal sessions in a small separate helper that is not sandboxed**
-   (an XPC service or login-item helper that owns the PTYs and talks to the app). The editor and file access stay
-   sandboxed; only the terminal, which the user drives directly, runs with the user's normal rights. Needs its own
-   design and security review (Yazhini) before M6 code.
-2. Turn the sandbox OFF for the direct-download build (D-06). Simplest; the whole app loses sandbox protection.
-3. Keep the sandbox ON and ship a limited terminal (no signals, no job control, no `git`). Breaks the product
-   invariant "the terminal is a real PTY", so not recommended.
+The owner turned the App Sandbox OFF for the direct-download build (SBX-OFF-001, 2026-12-19; task M1-35 makes the
+change). That is the configuration in which every check above passes, so no separate terminal question is needed.
+For M6: the terminal design assumes the unsandboxed build plus `pty-exec-helper`. If a sandboxed build (for example
+a Mac App Store build) is ever planned, a real terminal there needs a separate unsandboxed helper process; raise it
+then, with these results as evidence.
 
 ## Evidence (spk-term workflow runs)
 
