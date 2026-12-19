@@ -6,6 +6,8 @@
 // Live folder updates (SHIP-08): FR-WS-002, AC-WORK-006 (part); UXC-SHELL-01-S24. See WorkspaceWatcher.
 // Changed on disk (SHIP-10): AC-WORK-006; UXC-SHELL-01-X01..X06, X11, X13; decision P-1 / D9(b). See the
 // "Changes on disk" extension below and ExternalChangeBanner.
+// Unreadable file (M1-06, SHIP-10-F9): AC-WORK-006, DR-K4-001; UXC-SHELL-01-X16, X17. The banner says why and how
+// to fix it, and offers Try Again, Keep My Text and Close.
 import Foundation
 import Observation
 
@@ -57,6 +59,9 @@ final class WorkspaceModel {
     @ObservationIgnored private var diskBaseline: Data?
     /// The user chose Keep My Version: the window differs from the disk even if the text equals what was loaded.
     private var keptOverDisk = false
+    /// The user chose Keep My Text on the "can't be read" banner (M1-06). Background checks do not show it again
+    /// until the file can be read again, another document opens, or a save fails because of it.
+    @ObservationIgnored private var unreadableDismissed = false
     /// Bumped whenever the open document is loaded or saved; a disk check started before is dropped.
     @ObservationIgnored private var documentGeneration = 0
     @ObservationIgnored private var diskCheckRequest = 0
@@ -347,6 +352,11 @@ final class WorkspaceModel {
             // UXC-EDIT-01-F01: the edits and the Edited mark stay.
             errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."
             errorMessage = "\(error.localizedDescription) Your changes are still in the window."
+            // M1-06: when the reason is that the file cannot be read, the banner shows how to fix it.
+            if case .unreadable(let noPermission) = Self.diskState(of: file, baseline: diskBaseline) {
+                unreadableDismissed = false
+                showUnreadable(file, noPermission: noPermission)
+            }
         }
     }
 
@@ -364,6 +374,10 @@ enum ExternalChange: Equatable, Sendable {
     case changed(diskText: String?, diskData: Data)
     /// The file was moved, deleted or replaced by a folder (UXC-SHELL-01-X05, X13, X15).
     case deleted
+    /// The file is there but cannot be read now (M1-06; X16, X17). `noPermission` is true when the file's
+    /// permissions do not let this user read it; otherwise the reason is unknown (I/O error, a link that leads
+    /// outside the folder). The window text is kept; IYAL cannot save until it can read the file (SHIP-10-F3).
+    case unreadable(noPermission: Bool)
 }
 
 /// One polite VoiceOver announcement. `id` makes two equal texts two announcements.
@@ -378,7 +392,15 @@ enum DiskState: Equatable, Sendable {
     case changed(Data)
     case missing
     /// Could not be read now (permission, I/O, a link that leads outside); the display is kept.
-    case unreadable
+    case unreadable(noPermission: Bool)
+
+    /// UXC-SHELL-01-X02: an empty or unreadable file may be in the middle of a write by another app.
+    var mayBeMidWrite: Bool { isUnreadable || self == .changed(Data()) }
+
+    var isUnreadable: Bool {
+        if case .unreadable = self { return true }
+        return false
+    }
 }
 
 // MARK: Changes on disk (SHIP-10)
@@ -400,6 +422,7 @@ extension WorkspaceModel {
         diskBaseline = Data(s.utf8)
         hasUndoHistory = false
         keptOverDisk = false
+        unreadableDismissed = false
         externalChange = nil
         textBeforeReload = nil
         documentGeneration += 1
@@ -419,7 +442,7 @@ extension WorkspaceModel {
             var state = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.diskState(of: file, baseline: baseline)
             }.value
-            if state == .unreadable || state == .changed(Data()) {
+            if state.mayBeMidWrite {
                 try? await Task.sleep(for: WorkspaceModel.retryDelay)
                 state = await Task.detached(priority: .userInitiated) {
                     WorkspaceModel.diskState(of: file, baseline: baseline)
@@ -435,19 +458,22 @@ extension WorkspaceModel {
     nonisolated static func diskState(of file: WorkspaceFile, baseline: Data?) -> DiskState {
         let fm = FileManager.default
         guard let target = try? WorkspacePath.resolve(file.url, inside: file.root) else {
-            return fm.fileExists(atPath: file.url.path) ? .unreadable : .missing
+            return fm.fileExists(atPath: file.url.path) ? .unreadable(noPermission: false) : .missing
         }
         var isFolder: ObjCBool = false
         guard fm.fileExists(atPath: target.path, isDirectory: &isFolder) else { return .missing }
         if isFolder.boolValue { return .missing }  // replaced by a folder: the "deleted" banner family (X15)
-        guard let data = try? Data(contentsOf: target) else { return .unreadable }
+        guard let data = try? Data(contentsOf: target) else {
+            return .unreadable(noPermission: !fm.isReadableFile(atPath: target.path))
+        }
         return data == baseline ? .same : .changed(data)
     }
 
     private func apply(_ state: DiskState, to file: WorkspaceFile) {
+        if !state.isUnreadable { unreadableDismissed = false }  // readable again: a new failure shows the banner
         switch state {
-        case .unreadable:
-            return
+        case .unreadable(let noPermission):
+            showUnreadable(file, noPermission: noPermission)
         case .same:
             // The file came back as it was, or the other app undid its change: nothing to choose any more.
             if externalChange != nil { externalChange = nil }
@@ -458,6 +484,15 @@ extension WorkspaceModel {
         case .changed(let data):
             noteChanged(file, data)
         }
+    }
+
+    /// M1-06: the "can't be read" banner, unless the user chose Keep My Text. It replaces any other banner,
+    /// because while the file cannot be read, neither Reload nor Save can work.
+    func showUnreadable(_ file: WorkspaceFile, noPermission: Bool) {
+        let change = ExternalChange.unreadable(noPermission: noPermission)
+        guard !unreadableDismissed, externalChange != change else { return }
+        externalChange = change
+        announce("\(displayName(file)) can\u{2019}t be read", for: file)
     }
 
     /// P-1 / D9(b): a document with no edits and no undo history reloads by itself with a notice; any other
@@ -501,7 +536,22 @@ extension WorkspaceModel {
         documentGeneration += 1
     }
 
-    /// Close on the "moved or deleted" banner (X05). With unsaved edits the Save / Don't Save / Cancel sheet
+    /// Try Again on the "can't be read" banner (M1-06, X17): reads the file again. The banner goes away when the
+    /// file can be read; a change made meanwhile shows as usual.
+    func tryReadAgain() {
+        guard case .unreadable = externalChange else { return }
+        checkOpenDocument()
+    }
+
+    /// Keep My Text on the "can't be read" banner (M1-06): hides the banner and keeps the window text as it is.
+    /// Nothing is read or written. Save still checks the disk first, so it cannot save over a file IYAL cannot read.
+    func keepMyText() {
+        guard case .unreadable = externalChange else { return }
+        externalChange = nil
+        unreadableDismissed = true
+    }
+
+    /// Close on the "moved or deleted" or "can't be read" banner (X05, M1-06). With unsaved edits the Save / Don't Save / Cancel sheet
     /// comes first; Save writes the file back where it was.
     func requestCloseDocument() {
         if isEdited { ask(.closeDocument) } else { closeDocument() }

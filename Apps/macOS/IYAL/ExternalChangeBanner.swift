@@ -1,6 +1,7 @@
 // "Changed on disk" banner (SHIP-10): AC-WORK-006; UXC-SHELL-01-X05, X06, X13, X15; decision P-1 / D9(b).
 // Shown above the document. It is not modal and never takes focus (X06); the model asks VoiceOver to announce
 // it politely. Every choice keeps the user's text unless the user confirms a reload.
+// M1-06 (SHIP-10-F9): a file that cannot be read gets a way out: why, how to fix it, Try Again, Keep My Text, Close.
 import AppKit
 import SwiftUI
 
@@ -28,8 +29,11 @@ struct ExternalChangeBanner: View {
     }
 
     private var symbol: String {
-        if case .deleted = change { return "questionmark.folder" }
-        return "exclamationmark.triangle"
+        switch change {
+        case .deleted: return "questionmark.folder"
+        case .unreadable(noPermission: true): return "lock"
+        case .unreadable, .changed: return "exclamationmark.triangle"
+        }
     }
 
     var message: String { Self.message(for: change, name: name, edited: model.isEdited) }
@@ -44,6 +48,17 @@ struct ExternalChangeBanner: View {
                     + "Choose File > Save to save them where the file was."
             }
             return "\(quoted) was moved or deleted. This is a copy of what was last on disk."
+        case .unreadable(let noPermission):
+            let kept = edited
+                ? "Your unsaved changes are kept, but IYAL can\u{2019}t save until it can read the file."
+                : "This is a copy of what was last on disk."
+            if noPermission {
+                return "IYAL doesn\u{2019}t have permission to read \(quoted) now. \(kept) To fix this, select the "
+                    + "file in Finder, choose File > Get Info, and under Sharing & Permissions give yourself "
+                    + "Read & Write access. Then choose Try Again."
+            }
+            return "IYAL can\u{2019}t read \(quoted) now. \(kept) The disk may be busy or disconnected, or the "
+                + "file may be a link to a place outside the folder. Check the file in Finder, then choose Try Again."
         case .changed(nil, _):
             return "\(quoted) changed on disk and the new version is not text IYAL can show. Your text is kept."
         case .changed:
@@ -59,6 +74,10 @@ struct ExternalChangeBanner: View {
     @ViewBuilder private var buttons: some View {
         switch change {
         case .deleted:
+            Button("Close") { model.requestCloseDocument() }
+        case .unreadable:
+            Button("Try Again") { model.tryReadAgain() }
+            Button("Keep My Text") { model.keepMyText() }
             Button("Close") { model.requestCloseDocument() }
         case .changed(let diskText, _):
             if diskText != nil {
