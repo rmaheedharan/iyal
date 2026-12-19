@@ -18,6 +18,10 @@
 // .shared and sessions built after registration that copy them); the socket check sees sockets still open at the
 // end, not a socket opened and closed in between. Layer 2 covers both gaps: any such attempt fails in this
 // process. The OS-level guarantee depends on the entitlement check in layer 1 staying green.
+// So layers 1 and 2 are the guarantee; layer 3 is only a hint. A future call that fails and is swallowed (for
+// example NWConnection, or a URLSession built with its own configuration) is not seen by layer 3 (Yazhini, M1-14-F1).
+// When `network.client` is added for AI providers, split this test (a no-network build variant or an injected
+// offline transport); do not loosen these checks (M1-14-F2).
 import Darwin
 import Security
 import XCTest
