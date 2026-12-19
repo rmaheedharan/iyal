@@ -104,12 +104,17 @@ final class TamilInputTests: XCTestCase {
         XCTAssertEqual(bad, 0, "lost or duplicated characters in: \(badRows)")
         XCTAssertEqual(markedVisibleFailures, 0)
         XCTAssertEqual(leakedProvisional, 0)
+        // Vignesh B1: the check above only holds because didChangeNotification does not fire while text is
+        // marked. Assert that fact, so a macOS change turns this test red. Storage-level edits are recorded only.
+        XCTAssertEqual(h.changesWhileMarked, 0, "didChangeNotification fired while text was marked")
         XCTAssertTrue(h.usesTextKit2)
         Evidence.write("SPK-ED-03-tamil-compositions", [
             "compositions": compositions, "lost_or_duplicated": bad, "bad": badRows,
             "marked_text_not_visible": markedVisibleFailures, "provisional_text_seen_by_engine": leakedProvisional,
             "change_notifications_while_marked": h.changesWhileMarked,
             "change_notifications_committed": h.changesCommitted,
+            "storage_edits_while_marked": h.storageEditsWhileMarked,
+            "storage_edits_committed": h.storageEditsCommitted,
             "final_exact": finalExact, "undo_steps": undoSteps, "undo_all_exact": undoExact,
             "textkit2": h.usesTextKit2,
         ])

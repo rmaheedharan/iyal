@@ -16,7 +16,11 @@ public final class EditorHarness: NSObject, NSTextViewDelegate {
     /// Change notifications seen, split by whether marked (provisional IME) text was present.
     public private(set) var changesWhileMarked = 0
     public private(set) var changesCommitted = 0
-    /// The last text the "engine" would see: only taken when there is no marked text.
+    /// Text storage edits seen (NSTextStorage.didProcessEditingNotification), split the same way. A hook at this
+    /// level sees provisional input-method text unless it checks `hasMarkedText()` itself.
+    public private(set) var storageEditsWhileMarked = 0
+    public private(set) var storageEditsCommitted = 0
+    /// The last text a didChangeNotification-based hook would see: only taken when there is no marked text.
     public private(set) var lastCommittedText = ""
 
     private var observers: [NSObjectProtocol] = []
@@ -75,6 +79,13 @@ public final class EditorHarness: NSObject, NSTextViewDelegate {
                                             object: textView, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { self?.noteChange() }
         })
+
+        if let storage = textView.textStorage {
+            observers.append(center.addObserver(forName: NSTextStorage.didProcessEditingNotification,
+                                                object: storage, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.noteStorageEdit() }
+            })
+        }
 
         window.orderFrontRegardless()
         window.makeFirstResponder(textView)
@@ -149,6 +160,10 @@ public final class EditorHarness: NSObject, NSTextViewDelegate {
             changesCommitted += 1
             lastCommittedText = textView.string
         }
+    }
+
+    private func noteStorageEdit() {
+        if textView.hasMarkedText() { storageEditsWhileMarked += 1 } else { storageEditsCommitted += 1 }
     }
 
     // MARK: NSTextViewDelegate
