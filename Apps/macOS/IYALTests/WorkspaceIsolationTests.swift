@@ -425,6 +425,9 @@ final class IsolationLedger: @unchecked Sendable {
         stream = nil
         FSEventStreamStop(s)
         FSEventStreamInvalidate(s)
+        // Yazhini PR 62 finding 2: the callback holds `self` unretained. After invalidate no new callback starts;
+        // this waits for one that may still run, so `deinit` never frees memory a callback is using.
+        queue.sync {}
         FSEventStreamRelease(s)
     }
 
@@ -505,10 +508,16 @@ struct IsolationFixture {
             marks: parent.appendingPathComponent("marks"),
             appState: parent.appendingPathComponent("app-state")
         )
-        for dir in [fx.home, fx.scratch, fx.app, fx.withoutApp, fx.elsewhere, fx.marks] {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Yazhini PR 62 finding 1: a fixture that fails half-way is removed, not leaked.
+        do {
+            for dir in [fx.home, fx.scratch, fx.app, fx.withoutApp, fx.elsewhere, fx.marks] {
+                try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            }
+            for root in [fx.app, fx.withoutApp] { try fx.buildRepo(root) }
+        } catch {
+            fx.remove()
+            throw error
         }
-        for root in [fx.app, fx.withoutApp] { try fx.buildRepo(root) }
         return fx
     }
 
@@ -564,6 +573,7 @@ struct IsolationFixture {
             }
         }
         try? FileManager.default.removeItem(at: parent)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: parent.path), "fixture folder was not removed")
     }
 }
 
@@ -970,6 +980,9 @@ final class WorkspaceIsolationTests: XCTestCase {
         model.open(folder: fx.app)
         await model.loadTask?.value
         XCTAssertEqual(model.files.count, 5)
+        // Iniya PR 62 follow-up 1: the app's own record (outside the folder) now points at the new place.
+        XCTAssertEqual(store.last?.path, fx.app.resolvingSymlinksInPath().standardizedFileURL.path,
+                       "Open Recent is rebuilt for the new place")
         browse(model)
         XCTAssertEqual(try violations(), [])
         XCTAssertEqual(try fx.status(fx.app), [])

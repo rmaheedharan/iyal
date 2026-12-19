@@ -1513,6 +1513,7 @@ timeout_s = 120
 
 [[test]]
 test_id = "APP-ISO-001"
+# AC-WORK-012 and AC-WORK-015 are covered in part: no app upgrade or reinstall step yet (Iniya PR 62 follow-up 2).
 name = "WorkspaceIsolationTests.swift"
 path = "Apps/macOS/IYALTests/WorkspaceIsolationTests.swift"
 framework = "xctest"
