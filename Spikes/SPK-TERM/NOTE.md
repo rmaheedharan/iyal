@@ -17,14 +17,16 @@ Runner: GitHub-hosted `macos-26`, macOS 26.7.3, arm64. Evidence: job logs of the
    fork-in-a-threaded-Swift-process risk. Linux makes the opened slave the controlling terminal by itself; macOS does not.
 3. **With the sandbox ON (IYAL's real entitlements, XC-REAL-001) a real terminal is not possible.**
    `TIOCSCTTY` fails with `EPERM`, so no controlling terminal, so no Ctrl-C, resize signal or job control.
-   Without the helper the sandboxed child also cannot switch the tty to raw mode (flood bytes came back changed by
+   Measured with ad-hoc signing and a spike-only folder exception; re-check once on the real signed build (M1-35).
+   Without the helper (measured in run 50511219459; with the helper the sandboxed shell never starts) the sandboxed
+   child also cannot switch the tty to raw mode (flood bytes came back changed by
    output processing, input checksum failed), `git` fails (`xcrun: error: cannot be used within an App Sandbox`),
    `HOME` points to the app container and the user's `~/.bash_profile` / `~/.zprofile` is not read.
    The owner has since turned the sandbox OFF for the direct-download build (SBX-OFF-001), see the end of this note.
 4. **I/O design holds:** non-blocking master + `DispatchSourceRead` + 1 MiB bounded buffer that suspends the source
    when full. 256 MiB and 64 MiB floods arrive byte-exact; during a 2 s consumer pause the reader is suspended and the
    child is blocked in `write` (alive), buffer never above 1 MiB. Throughput 33–46 MiB/s on the runner
-   (Linux container: about 127 MiB/s). Below the 100 MiB/s proposal in M0-04, but far above what a screen can show;
+   (Linux container: about 127 MiB/s). Below the 100 MiB/s proposal in M0-04 (open until the Mac measurement), but far above what a screen can show;
    the emulator, not the PTY, will be the bottleneck. Measure again on a real Mac.
 
 ## What the probe measured (sandbox OFF, through the helper unless the row says otherwise)
@@ -90,5 +92,5 @@ then, with these results as evidence.
   sandbox ON without helper: raw mode, flood and input checksum fail, `git` blocked, `HOME` in the container.
 - 50524424849 (head 5b244e8): with the helper; sandbox OFF all checks pass except the zsh job-control check (the
   probe typed before zsh was ready); sandbox ON: helper `TIOCSCTTY failed: Operation not permitted`.
-- 50526017780 (head 3e2e1ac): sandbox OFF `fail=0` on every check (job passes); sandbox ON unchanged (`fail=21`, all
-  from the `TIOCSCTTY` `EPERM`).
+- 50526017780 (head 3e2e1ac): sandbox OFF `fail=0` on every check (job passes); sandbox ON unchanged (`fail=21`; all
+  follow from the helper's exit 126 after `TIOCSCTTY` `EPERM`, which 2 of the lines print).
