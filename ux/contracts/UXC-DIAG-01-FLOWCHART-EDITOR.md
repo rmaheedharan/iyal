@@ -12,7 +12,7 @@
 - DIAG-G01. A diagram is a normal Mermaid fenced block in the Markdown file. The view shows it as a picture inside the document; the user edits it **visually**, without typing Mermaid (AC-DIAG-001).
 - DIAG-G02. The saved text is standard Mermaid that GitHub renders (AC-DIAG-003). No IYAL-only syntax, no hidden comments, no position data in the file. If something the user does cannot be written in standard Mermaid, IYAL says so and does not save a non-standard form (UX-07 "Semantic integrity").
 - DIAG-G03. **Unknown or unsupported Mermaid text is kept exactly** (AC-DIAG-006, FR-DIAG-003). A block the editor cannot fully understand opens as a read-only picture (if it renders) or as source (if it does not), with the "Edit as Mermaid source" action. Nothing is rewritten unless the user edits that part, and then only the changed lines change.
-- DIAG-G04. Layout is automatic. The user does not place nodes by pixels; Mermaid decides positions. This is on purpose: positions are not stored (UX-07). Dragging a node is **not** a move; it is a way to connect or reorder (section 4).
+- DIAG-G04. Layout is automatic. The user does not place nodes by pixels; Mermaid decides positions. This is on purpose: positions are not stored (UX-07). Dragging from a node's handle connects it (section 4). Dragging the node itself does not move it.
 - DIAG-G05. Remote data: the diagram is drawn from local files only. No network call, no remote font or script is used to draw it.
 
 ## 2. Diagram in the document (CORE-D1, read only first)
@@ -33,16 +33,16 @@
 
 - DIAG-E01. **Where:** the editor opens **in place**: the picture grows to a canvas that fills the editor area below the toolbar, with the rest of the document scrolled out of view, and a header strip: the file name, **Done** (default, Return when no node is being edited; Cmd+Return always) and a Mermaid source toggle (Show Source). Esc **cancels the current gesture**, not the editor. It does not discard work: every change is already an undo step.
 - DIAG-E02. **Layout:** canvas in the centre; **inspector** (sidebar trailing, 240 pt, can be hidden with the standard inspector toggle) for the selected object; a small **tool bar** top of the canvas. An **outline list** is a second tab of the inspector (section 7, required by AC-DIAG-008).
-- DIAG-E03. **Toolbar items** (also menu items in a Diagram menu that exists only while an editor is open, never an empty menu):
+- DIAG-E03. **Toolbar items** (also menu items in a **Diagram** menu. The menu is always present once this feature ships; its items are disabled when no diagram editor is open, as in UXC-SHELL-01-M00):
 
 | ID | Item | Shortcut | Notes |
 |---|---|---|---|
-| DIAG-T01 | Add Node | **Return** with a node selected (adds a connected node after it); **Cmd+Return** is Done. Menu: Diagram > Add Node, Shift+Cmd+N | Adds a node with the label selected for typing. |
+| DIAG-T01 | Add Node | **Return** with a node selected (adds a connected node after it); **Cmd+Return** is Done. Menu: Diagram > Add Node, Option+Cmd+N (Shift+Cmd+N is New Folder, UXC-FILEOPS-01-M02) | Adds a node with the label selected for typing. |
 | DIAG-T02 | Add Connected Node | Tab with a node selected | New node plus an arrow from the selected one; focus in its label. |
 | DIAG-T03 | Connect | drag, or Diagram > Connect Selected Nodes | Section 4. |
 | DIAG-T04 | Delete | Delete or Backspace | Node (with its edges) or edge. Undo restores. |
 | DIAG-T05 | Direction | Diagram > Direction > Top to Bottom / Left to Right / Bottom to Top / Right to Left | Also in the inspector when nothing is selected. Maps to TD, LR, BT, RL. |
-| DIAG-T06 | Fit to Content | Cmd+0 | Also Zoom In Cmd+=, Zoom Out Cmd+-, pinch and Cmd+scroll. Pan with two-finger scroll or Space+drag. |
+| DIAG-T06 | Fit to Content | Cmd+0 | The View menu zoom items act on the focused area, so here they zoom the canvas. Also Zoom In Cmd+=, Zoom Out Cmd+-, pinch and Cmd+scroll. Pan with two-finger scroll or Space+drag. |
 | DIAG-T07 | Undo / Redo | Cmd+Z / Shift+Cmd+Z | Every change below is one step. (AC-DIAG-007) |
 | DIAG-T08 | Show Source / Hide Source | Option+Cmd+U (same as the document, DOC-G05) | A read-only side view of the Mermaid text that updates as the user edits. **Editing** the source is **Edit as Mermaid Source** (section 6). |
 
@@ -113,3 +113,5 @@ If the chosen way cannot give one of these, the spike reports it as a gap with a
 | G03, D07, D08, X01, X02, N08 | AC-DIAG-006, FR-DIAG-003 |
 | T07, S05 | AC-DIAG-007 |
 | A01..A07, D02 | AC-DIAG-008, A11Y-001 |
+
+Note for Kaviya and Iniya: AC-DIAG-007 uses the word "movement". Because layout is automatic (DIAG-G04), nodes are not moved by hand. How the word is read is to be written in the evidence table. The AC text is not changed.

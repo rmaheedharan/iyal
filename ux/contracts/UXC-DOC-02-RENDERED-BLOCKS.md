@@ -23,7 +23,7 @@ All sizes are the system text styles so they follow Text Bigger / Smaller / Actu
 | ID | Block | Look | Notes |
 |---|---|---|---|
 | DOC-B01 | Paragraph | Body text, 10 pt space after. | |
-| DOC-B02 | Headings 1 to 6 | Sizes 28, 22, 19, 17, 15, 15 pt. H1 to H4 semibold, H5 and H6 semibold with secondary colour for H6. Space above 18 pt, below 6 pt. | Level is stored by the Markdown heading level; the look never decides it. |
+| DOC-B02 | Headings 1 to 6 | Default sizes 28, 22, 19, 17, 15, 15 pt, defined as system text styles and scaled with Text Bigger/Smaller (not fixed points). H1 to H4 semibold, H5 and H6 semibold with secondary colour for H6. Space above 18 pt, below 6 pt. | Level is stored by the Markdown heading level; the look never decides it. |
 | DOC-B03 | Bold, italic, strikethrough | Bold weight, italic slant, line through. Nested bold + italic works. | Text colours do not change. |
 | DOC-B04 | Inline code | Monospaced, a light fill behind (secondary fill), 2 pt padding. | Copy keeps the text without backticks (plain copy) and with backticks when pasting into another Markdown app: see 6. |
 | DOC-B05 | Link | System link colour and underline. Cmd+click opens it (web link in the default browser; link to another file in the workspace opens that file, later). Plain click places the caret. | No tooltip with the marks. The URL is shown in a small popover when the caret is in the link (section 3, DOC-F05). |
@@ -48,7 +48,7 @@ Every item below exists as a **menu command with a shortcut** and, where it fits
 | DOC-F03 | Strikethrough | Shift+Cmd+X | Format menu, bar |
 | DOC-F04 | Inline Code | Cmd+E is taken by Find. Use **Shift+Cmd+K**. | Format menu, bar |
 | DOC-F05 | Add / Edit Link… | Cmd+K | Format menu, bar. Opens a small popover (not a sheet) with one URL field and **Done**, **Remove Link**. With text selected, the text stays; with none, a Text field also shows. A link in a document is edited the same way: place the caret in it and press Cmd+K. |
-| DOC-F06 | Heading 1..6, Paragraph | Cmd+1..6 are taken by the shell contract. Use **Option+Cmd+1..6** and **Option+Cmd+0** for Paragraph. | Format > Heading submenu, bar popup |
+| DOC-F06 | Heading 1..6, Paragraph | Cmd+1 and Cmd+2 are used by the shell contract (Focus Sidebar/Document); the rest are kept free here to avoid a half-used range. Use **Option+Cmd+1..6** and **Option+Cmd+0** for Paragraph. | Format > Heading submenu, bar popup |
 | DOC-F07 | Code Block | Shift+Option+Cmd+C | Format menu, bar. In a code block, the language popup is on the block. |
 | DOC-F08 | Bulleted List, Numbered List, Task List | Shift+Cmd+7, Shift+Cmd+8, Shift+Cmd+9 | Format > List submenu, bar |
 | DOC-F09 | Quote | Option+Cmd+. | Format menu, bar |
