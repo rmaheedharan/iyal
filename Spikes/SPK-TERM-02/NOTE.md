@@ -4,6 +4,8 @@ Owner: Aravind. IDs: SPK-TERM-02, TD-010 (emulator part), UXC-TERM-01 section 10
 003, 004, 005 (no AC changed). Time box: 1 day. Status: spike result. **No dependency is added to the app.**
 Code: `probe/ghostty-probe.c`, `swift-import-check/main.swift`, `run-probe.sh`; workflow `spk-ghostty` (not required).
 Runner: GitHub-hosted `macos-26`, macOS 26.7.3, arm64, Xcode 26.6. Evidence: run 50578690220 (head e568f55), `OVERALL PASS`.
+Final head 9a959ad also passed: run 50581107920 (31/31 for both builds, `SWIFT-IMPORT PASS`); later heads changed only
+this note, decision records and one probe timing fix.
 
 ## Short answer
 

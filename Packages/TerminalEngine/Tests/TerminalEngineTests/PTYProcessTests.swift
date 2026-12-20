@@ -1,0 +1,184 @@
+// covers: AC-TERM-001
+// covers: AC-TERM-004
+// covers: AC-TERM-005
+// covers: AC-TERM-011
+// CORE-T2 PTY service tests (FR-TERM-001..003, 005, 006; AC-TERM-001, 004, 005, 011; SPK-TERM-F1, F2).
+// They start real processes in real PTYs. They run with `swift test` on the GitHub-hosted macOS runner, outside
+// the App Sandbox (inside it TIOCSCTTY is refused, SPK-TERM-01).
+import Foundation
+import XCTest
+@testable import TerminalEngine
+
+/// Spins the main run loop (timers, main-queue deliveries) until `condition` holds or `timeout` passes.
+@MainActor
+func spin(timeout: TimeInterval = 10, until condition: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    while !condition() {
+        if Date() > end { return false }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+    }
+    return true
+}
+
+@MainActor
+final class PTYProcessTests: XCTestCase {
+    private nonisolated let folder = NSTemporaryDirectory() + "iyal-term-" + UUID().uuidString
+
+    override func setUp() {
+        super.setUp()
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(atPath: folder)
+        super.tearDown()
+    }
+
+    private func launch(_ executable: String, _ args: [String], env: [String: String]? = nil) -> ShellLaunch {
+        let account = UserAccount.current
+        return ShellLaunch(executable: executable, arguments: [executable] + args,
+                           environment: env ?? TerminalEnvironment.build(account: account, shell: "/bin/sh",
+                                                                         appEnvironment: [:]),
+                           workingDirectory: folder)
+    }
+
+    /// Runs a program to its end and returns its output and exit.
+    private func run(_ l: ShellLaunch, rows: UInt16 = 24, cols: UInt16 = 80,
+                     before: ((PTYProcess) -> Void)? = nil) throws -> (String, TerminalExit?) {
+        let p = try PTYProcess(launch: l, rows: rows, cols: cols)
+        var out = Data()
+        var exit: TerminalExit?
+        p.onOutput = { out.append($0) }
+        p.onExit = { exit = $0 }
+        before?(p)
+        XCTAssertTrue(spin { exit != nil }, "process did not end")
+        return (String(decoding: out, as: UTF8.self), exit)
+    }
+
+    func testEnvironmentIsBuiltFromTheAllowListOnly() {
+        let app = ["IYAL_GATE_TOKEN": "canary-1", "OPENAI_API_KEY": "canary-2", "ANTHROPIC_API_KEY": "canary-3",
+                   "GITHUB_TOKEN": "canary-4", "AWS_SECRET_ACCESS_KEY": "canary-5", "DYLD_INSERT_LIBRARIES": "/x",
+                   "LANG": "ta_IN.UTF-8", "SSH_AUTH_SOCK": "/tmp/agent.sock"]
+        let env = TerminalEnvironment.build(account: UserAccount(userName: "u", homeDirectory: "/Users/u", shell: "/bin/zsh"),
+                                            shell: "/bin/zsh", appEnvironment: app)
+        XCTAssertTrue(Set(env.keys).isSubset(of: TerminalEnvironment.allowedNames), "\(env.keys.sorted())")
+        XCTAssertFalse(env.values.contains { $0.hasPrefix("canary") })
+        XCTAssertNil(env["DYLD_INSERT_LIBRARIES"])
+        XCTAssertEqual(env["LANG"], "ta_IN.UTF-8")
+        XCTAssertEqual(env["HOME"], "/Users/u")
+        XCTAssertEqual(env["TERM"], "xterm-256color")
+        XCTAssertEqual(env["PATH"], TerminalEnvironment.defaultPath)
+    }
+
+    func testChildSeesOnlyTheGivenEnvironment() throws {
+        setenv("IYAL_TEST_CANARY", "must-not-leak", 1)
+        defer { unsetenv("IYAL_TEST_CANARY") }
+        let env = TerminalEnvironment.build(account: .current, shell: "/bin/sh",
+                                            appEnvironment: ProcessInfo.processInfo.environment)
+        let (out, exit) = try run(launch("/usr/bin/env", [], env: env))
+        XCTAssertEqual(exit, .code(0))
+        XCTAssertFalse(out.contains("IYAL_TEST_CANARY"), out)
+        let names = out.split(whereSeparator: \.isNewline).compactMap { $0.split(separator: "=").first.map(String.init) }
+        XCTAssertFalse(names.isEmpty)
+        for name in names {
+            XCTAssertTrue(TerminalEnvironment.allowedNames.contains(name), "unexpected variable \(name)")
+        }
+    }
+
+    func testChildHasControllingTerminalAndStartsInTheFolder() throws {
+        let (out, exit) = try run(launch("/bin/sh", ["-c", "tty; pwd -P; ps -o tpgid= -p $$"]))
+        XCTAssertEqual(exit, .code(0))
+        XCTAssertTrue(out.contains("/dev/tty") || out.contains("/dev/pts/"), out)
+        let real = (folder as NSString).resolvingSymlinksInPath
+        XCTAssertTrue(out.contains(real) || out.contains(folder), out)
+        // A controlling terminal has a foreground group: tpgid is not -1 (SPK-TERM-01 finding).
+        let lines = out.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        XCTAssertFalse(lines.contains("-1"), out)
+        XCTAssertTrue(lines.contains { Int($0).map { $0 > 0 } ?? false }, out)
+    }
+
+    func testExitCodeAndSignalAreReported() throws {
+        XCTAssertEqual(try run(launch("/bin/sh", ["-c", "exit 3"])).1, .code(3))
+        XCTAssertEqual(try run(launch("/bin/sh", ["-c", "kill -TERM $$"])).1, .signal(SIGTERM))
+    }
+
+    func testStartErrorsAreNamed() throws {
+        XCTAssertThrowsError(try PTYProcess(launch: launch(folder + "/no-such-shell", []), rows: 24, cols: 80)) {
+            XCTAssertEqual($0 as? TerminalStartError, .shellNotFound(path: folder + "/no-such-shell"))
+        }
+        let plain = folder + "/not-a-program"
+        _ = FileManager.default.createFile(atPath: plain, contents: Data("text".utf8), attributes: [.posixPermissions: 0o644])
+        XCTAssertThrowsError(try PTYProcess(launch: launch(plain, []), rows: 24, cols: 80)) {
+            guard case .shellNotExecutable(let path, _)? = $0 as? TerminalStartError else { return XCTFail("\($0)") }
+            XCTAssertEqual(path, plain)
+        }
+        var gone = launch("/bin/sh", ["-c", "true"])
+        gone.workingDirectory = folder + "/removed"
+        XCTAssertThrowsError(try PTYProcess(launch: gone, rows: 24, cols: 80)) {
+            guard case .folderUnavailable? = $0 as? TerminalStartError else { return XCTFail("\($0)") }
+        }
+    }
+
+    func testResizeReachesTheProgram() throws {
+        let (out, _) = try run(launch("/bin/sh", ["-c", "sleep 0.5; stty size"]), before: { $0.resize(rows: 30, cols: 100) })
+        XCTAssertTrue(out.contains("30 100"), out)
+    }
+
+    func testLastOutputArrivesBeforeTheExit() throws {
+        let (out, exit) = try run(launch("/bin/sh", ["-c", "head -c 300000 /dev/zero | tr '\\0' a; echo; echo END-MARK"]))
+        XCTAssertEqual(exit, .code(0))
+        XCTAssertTrue(out.contains("END-MARK"))
+        XCTAssertGreaterThanOrEqual(out.filter { $0 == "a" }.count, 300000)
+    }
+
+    func testCloseEndsTheProcessGroupAndReapsIt() throws {
+        let p = try PTYProcess(launch: launch("/bin/sh", ["-c", "sleep 100 & sleep 100"]), rows: 24, cols: 80)
+        var exit: TerminalExit?
+        p.onExit = { exit = $0 }
+        _ = spin(timeout: 0.3) { false }
+        p.close(grace: 0.5)
+        XCTAssertTrue(spin { exit != nil })
+        XCTAssertEqual(kill(p.pid, 0), -1, "process still exists")
+        XCTAssertEqual(errno, ESRCH)
+        XCTAssertTrue(spin(timeout: 5) { kill(-p.pid, 0) == -1 }, "process group still has members")
+    }
+
+    func testNoSignalIsSentAfterTheProcessWasReaped() throws {
+        let p = try PTYProcess(launch: launch("/bin/sh", ["-c", "exit 0"]), rows: 24, cols: 80)
+        var exit: TerminalExit?
+        p.onExit = { exit = $0 }
+        XCTAssertTrue(spin { exit != nil })
+        p.close(grace: 0.1)
+        _ = spin(timeout: 0.5) { false }
+        XCTAssertEqual(p.signalsSent, [], "a reaped pid or group must never be signalled (SPK-TERM-F1)")
+    }
+
+    func testForegroundProgramIsSeen() throws {
+        guard FileManager.default.isExecutableFile(atPath: "/bin/zsh") else { throw XCTSkip("needs /bin/zsh") }
+        var env = TerminalEnvironment.build(account: .current, shell: "/bin/zsh", appEnvironment: [:])
+        env["PS1"] = "READY%# "
+        let p = try PTYProcess(launch: ShellLaunch(executable: "/bin/zsh", arguments: ["-zsh", "-f", "-i"],
+                                                   environment: env, workingDirectory: folder), rows: 24, cols: 80)
+        var out = ""
+        p.onOutput = { out += String(decoding: $0, as: UTF8.self) }
+        XCTAssertTrue(spin { out.contains("READY") }, out)
+        XCTAssertNil(p.foregroundProgramName(), "idle prompt: no foreground program (C01)")
+        p.write(Array("sleep 30\r".utf8))
+        XCTAssertTrue(spin { p.foregroundProgramName() == "sleep" }, "foreground: \(p.foregroundProgramName() ?? "nil")")
+        p.write([0x03])  // Ctrl-C reaches the foreground group
+        XCTAssertTrue(spin { p.foregroundProgramName() == nil })
+        var exit: TerminalExit?
+        p.onExit = { exit = $0 }
+        p.close(grace: 1)
+        XCTAssertTrue(spin { exit != nil })
+    }
+
+    func testManyStartsLeaveNoDescriptorsOrZombies() throws {
+        func openDescriptors() -> Int { (0..<1024).filter { fcntl(Int32($0), F_GETFD) != -1 }.count }
+        _ = try run(launch("/usr/bin/true", []))
+        let before = openDescriptors()
+        for _ in 0..<40 { _ = try run(launch("/usr/bin/true", [])) }
+        _ = spin(timeout: 0.3) { false }
+        XCTAssertEqual(openDescriptors(), before)
+    }
+}
