@@ -55,6 +55,10 @@ public final class PTYProcess {
     #endif
     private var exitPoll: Timer?
     private var hangupTimer: Timer?
+    /// The foreground process group when the terminal was closed, if it was not the shell's own group.
+    private var foregroundGroup: pid_t = 0
+    /// Signals sent to that foreground group (tests check them).
+    public private(set) var foregroundSignalsSent: [Int32] = []
     /// Processes stay here until reaped, so a closed tab never leaves a zombie behind.
     private static var retained: [ObjectIdentifier: PTYProcess] = [:]
 
@@ -139,14 +143,28 @@ public final class PTYProcess {
     /// Closes the terminal: closes the master (hang-up to the session), sends SIGHUP to the shell's process group,
     /// and SIGKILL after `grace` seconds if it is still running. Every signal is sent only after a fresh check that
     /// the process was not reaped (SPK-TERM-F1: a reused pid or group is never hit).
+    /// A program the shell put in its own process group (job control) gets the hang-up from the kernel when the
+    /// master closes; its group is remembered here so a later SIGKILL reaches it too (Yazhini, PR #84).
     public func close(grace: TimeInterval = 3) {
         guard !isClosed else { return }
         isClosed = true
+        if exitStatus == nil {
+            let group = iyal_pty_foreground_pgrp(io.fd)
+            if group > 0, group != pid { foregroundGroup = group }
+        }
         io.close()
         signalGroupIfRunning(SIGHUP)
-        guard exitStatus == nil, grace.isFinite else { return }
-        hangupTimer = Timer.scheduledTimer(withTimeInterval: grace, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.signalGroupIfRunning(SIGKILL) }
+        guard !isFinished, grace.isFinite else { return }
+        hangupTimer = Timer.scheduledTimer(withTimeInterval: grace, repeats: false) {
+            [weak self, group = foregroundGroup, session = pid] _ in
+            MainActor.assumeIsolated {
+                if let self {
+                    self.killEverythingLeft()
+                } else {
+                    // The shell was reaped and this object is gone; a job that ignored the hang-up may remain.
+                    _ = Self.killGroup(group, ifInSession: session)
+                }
+            }
         }
     }
 
@@ -161,19 +179,43 @@ public final class PTYProcess {
             let end = Date().addingTimeInterval(seconds)
             while Date() < end {
                 processes.forEach { $0.reapIfExited() }
-                if processes.allSatisfy({ $0.exitStatus != nil }) { return }
+                if processes.allSatisfy(\.isFinished) { return }
                 usleep(20_000)
             }
         }
         waitForExit(wait)
-        let killed = processes.filter { $0.exitStatus == nil }
+        let killed = processes.filter { !$0.isFinished }
         for process in killed {
             process.hangupTimer?.invalidate()
             process.hangupTimer = nil
-            process.signalGroupIfRunning(SIGKILL)
+            process.killEverythingLeft()
         }
         if !killed.isEmpty { waitForExit(0.5) }
         return killed
+    }
+
+    /// The shell was reaped and no remembered foreground group is still in the shell's session.
+    var isFinished: Bool { exitStatus != nil && !foregroundGroupIsInSession }
+
+    /// The remembered foreground group still exists and its leader is in this terminal's session (sid == pid).
+    /// A pid is not reused while a session or group with that id exists, so a match cannot be an unrelated process.
+    /// If the leader already exited while other members remain, this is false and those members are not signalled.
+    private var foregroundGroupIsInSession: Bool { Self.groupIsInSession(foregroundGroup, session: pid) }
+
+    private static func groupIsInSession(_ group: pid_t, session: pid_t) -> Bool {
+        group > 0 && getsid(group) == session
+    }
+
+    /// SIGKILL to `group` only if its leader is still in `session`. Returns whether it was sent.
+    private static func killGroup(_ group: pid_t, ifInSession session: pid_t) -> Bool {
+        guard groupIsInSession(group, session: session) else { return false }
+        return kill(-group, SIGKILL) == 0
+    }
+
+    /// SIGKILL to the shell's group (if not reaped) and to the remembered foreground group (if still in the session).
+    private func killEverythingLeft() {
+        signalGroupIfRunning(SIGKILL)
+        if Self.killGroup(foregroundGroup, ifInSession: pid) { foregroundSignalsSent.append(SIGKILL) }
     }
 
     /// Sends `sig` to the process group led by the shell (setsid made pgid == pid) unless it was already reaped.
@@ -225,8 +267,11 @@ public final class PTYProcess {
         #endif
         exitPoll?.invalidate()
         exitPoll = nil
-        hangupTimer?.invalidate()
-        hangupTimer = nil
+        // Keep the timer while a remembered foreground job may still need its SIGKILL.
+        if foregroundGroup == 0 {
+            hangupTimer?.invalidate()
+            hangupTimer = nil
+        }
         // Output written just before the exit is still in the PTY: read it first, then report the exit, in order.
         io.drain { [weak self] in
             MainActor.assumeIsolated {
