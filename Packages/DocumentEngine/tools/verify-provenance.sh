@@ -30,7 +30,7 @@ fi
 [ "$(git -C "$up" rev-parse 'HEAD^{tree}')" = "$PIN_TREE" ] || err "upstream tree is not $PIN_TREE"
 
 # 4. non-regular and executable files
-bad=$(find "$ROOT" COPYING ! -type f ! -type d -print; find "$ROOT" COPYING -type f -perm /111 -print)
+bad=$(find "$ROOT" COPYING ! -type f ! -type d -print; find "$ROOT" COPYING -type f \( -perm -100 -o -perm -010 -o -perm -001 \) -print)  # BSD and GNU find (no GNU-only "/111")
 [ -z "$bad" ] || err "non-regular or executable files: $bad"
 
 # 4b. dot-files and dot-directories anywhere under the vendored tree
