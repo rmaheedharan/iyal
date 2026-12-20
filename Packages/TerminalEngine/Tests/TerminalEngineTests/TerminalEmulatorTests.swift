@@ -102,6 +102,22 @@ final class TerminalEmulatorTests: XCTestCase {
         XCTAssertEqual(replies.first.map { String(decoding: $0, as: UTF8.self) }, "\u{1b}[1;3R")
     }
 
+    /// Yazhini Y-1 (PR #81): a program sets a title, then asks for it back (CSI 21 t, also CSI 20 t for the icon
+    /// label). A reply would put program-chosen text into the shell's input, so there must be none. Title reports
+    /// stay off (GHOSTTY_TERMINAL_OPT_TITLE_REPORT is never set).
+    func testTitleQueriesGetNoReply() {
+        let e = TerminalEmulator(cols: 80, rows: 24)
+        var replies: [[UInt8]] = []
+        e.onWriteBack = { replies.append($0) }
+        e.feed("\u{1b}]2;rm -rf ~\u{07}")
+        XCTAssertEqual(e.title, "rm -rf ~")
+        e.feed("\u{1b}[21t")
+        e.feed("\u{1b}[20t")
+        let text = replies.map { String(decoding: $0, as: UTF8.self) }.joined()
+        XCTAssertFalse(text.contains("rm -rf"), "title echoed back to the shell: \(text.debugDescription)")
+        XCTAssertTrue(replies.isEmpty, "unexpected reply: \(text.debugDescription)")
+    }
+
     /// TERM-AI03 and Yazhini's terminal rules: programs cannot read or write the clipboard through the terminal.
     func testClipboardSequencesDoNothing() {
         let e = TerminalEmulator(cols: 80, rows: 24)

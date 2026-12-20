@@ -56,6 +56,8 @@ final class TerminalSessionTests: XCTestCase {
         bad.executable = folder + "/missing-shell"
         let s = TerminalSession(launch: bad, cols: 40, rows: 5)
         s.start()
+        XCTAssertEqual(s.state, .starting, "the start runs off the main actor (V-CORE-T2-N4)")
+        XCTAssertTrue(spin { if case .failed = s.state { true } else { false } })
         guard case .failed(let error) = s.state else { return XCTFail("\(s.state)") }
         XCTAssertEqual(error.message, "IYAL could not start your shell (\(folder)/missing-shell). The file was not found.")
         s.start(shellPath: "/bin/sh")
@@ -70,12 +72,12 @@ final class TerminalSessionTests: XCTestCase {
         gone.workingDirectory = folder + "/gone"
         let s = TerminalSession(launch: gone)
         s.start()
+        XCTAssertTrue(spin { if case .failed = s.state { true } else { false } })
         guard case .failed(let error) = s.state else { return XCTFail("\(s.state)") }
         XCTAssertTrue(error.isFolderProblem)
         XCTAssertEqual(error.message, "The folder for this terminal is no longer available.")
     }
 
-    /// R02, R04: a resize reaches the program; the same size again does nothing.
     /// V-CORE-T2-N3: a second start while the shell is starting or running does nothing (no orphaned shell).
     func testSecondStartDoesNotStartASecondShell() {
         let s = TerminalSession(launch: sh("echo $$; sleep 100"), cols: 40, rows: 5)
@@ -89,6 +91,28 @@ final class TerminalSessionTests: XCTestCase {
         XCTAssertEqual(TerminalSession.endAllForQuit([s], wait: 1), 0)
     }
 
+    /// V-CORE-T2-N4: a start does not block the main actor; closing the tab while it starts ends the new shell.
+    func testCloseWhileStartingEndsTheNewShell() {
+        let s = TerminalSession(launch: sh("sleep 100"), cols: 40, rows: 5)
+        s.start()
+        XCTAssertEqual(s.state, .starting)
+        s.close()
+        XCTAssertTrue(spin { if case .exited = s.state { true } else { false } }, "the new shell was not ended: \(s.state)")
+    }
+
+    /// Yazhini Y-2: a program can claim any folder (OSC 7). The shown folder comes from the system when it can be
+    /// read, so the claim is not shown; it is display only in any case.
+    func testFolderClaimedByTheProgramIsNotTrusted() {
+        let s = TerminalSession(launch: sh("printf '\\033]7;file://host/etc\\007'; echo done; sleep 5"), cols: 40, rows: 5)
+        s.start()
+        XCTAssertTrue(spin { s.emulator.allText().contains("done") })
+        XCTAssertEqual(s.emulator.reportedFolder, "/etc")
+        XCTAssertNotEqual(s.currentFolder, "/etc")
+        XCTAssertFalse(s.folderIsReportedByProgram)
+        s.close()
+    }
+
+    /// R02, R04: a resize reaches the program; the same size again does nothing.
     func testResizeBothSides() {
         let s = TerminalSession(launch: sh("echo go; sleep 0.6; stty size"), cols: 80, rows: 24)
         var redraws = 0
