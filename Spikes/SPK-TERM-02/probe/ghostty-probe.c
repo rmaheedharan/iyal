@@ -375,7 +375,9 @@ static void check_tui(void) {
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
         char hex[160], want[200], id[64];
         size_t w = send_key(t, s.master, keys[i].key, keys[i].mods, keys[i].unshifted, keys[i].utf8, hex, sizeof hex);
-        snprintf(want, sizeof want, "KEY %s", keys[i].hex);
+        /* Trailing space: the status row is padded with spaces, so "KEY 1b " cannot match the older "KEY 1b5b41". Without it
+           the Esc check could pass on the previous screen, and Esc and Ctrl-C then reached the fixture in one read. */
+        snprintf(want, sizeof want, "KEY %s ", keys[i].hex);
         bool seen = w > 0 && pump(t, s.master, 2000, want);
         snprintf(id, sizeof id, "G-KEY-%s", keys[i].name);
         check(id, seen && strcmp(hex, keys[i].hex) == 0, "encoded=%s expected=%s fixture-saw=%s", hex, keys[i].hex, seen ? "yes" : "no");
