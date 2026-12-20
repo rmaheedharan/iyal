@@ -19,7 +19,7 @@ final class NewMarkdownFileTests: XCTestCase {
     }
 
     private func makeDir(_ files: [String: String] = [:]) throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-new-\(UUID().uuidString)")
+        let dir = FileManager.default.realTemporaryDirectory.appendingPathComponent("iyal-new-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         dirs.append(dir)
         for (rel, text) in files {
