@@ -347,14 +347,18 @@ final class PTYIO: @unchecked Sendable {
 
     init(fd: Int32) { self.fd = fd }
 
+    /// `deliver` and `readSource` are read on the queue, so they are also set on the queue (TSan found the race when
+    /// they were set on the calling thread). `sync` is safe here: the queue never waits for the main thread.
     func start(_ deliver: @escaping @Sendable (Chunk) -> Void) {
-        self.deliver = deliver
-        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
-        source.setEventHandler { [weak self] in self?.readAvailable() }
-        // The master is closed only by close() (never on EOF), so the main actor never sees a reused fd number.
-        source.setCancelHandler { [weak self] in self?.closeFDIfClosed() }
-        readSource = source
-        source.resume()
+        queue.sync { [self] in
+            self.deliver = deliver
+            let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+            source.setEventHandler { [weak self] in self?.readAvailable() }
+            // The master is closed only by close() (never on EOF), so the main actor never sees a reused fd number.
+            source.setCancelHandler { [weak self] in self?.closeFDIfClosed() }
+            readSource = source
+            source.resume()
+        }
     }
 
     /// Main actor: the delivered bytes were used; resume reading when the backlog is small again.
