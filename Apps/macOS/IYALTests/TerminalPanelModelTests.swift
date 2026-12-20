@@ -107,8 +107,8 @@ final class TerminalPanelModelTests: XCTestCase {
     }
 
     func testCloseQuestionCancelKeepsAndConfirmCloses() throws {
-        // Seeing the foreground program needs a controlling terminal, which the sandboxed test host does not give
-        // (TIOCSCTTY EPERM); PTYProcessTests.testForegroundProgramIsSeen covers it. Here: the C02 answer path.
+        // Seeing the foreground program needs an interactive shell with job control;
+        // PTYProcessTests.testForegroundProgramIsSeen covers it. Here: the C02 answer path.
         let panel = try makePanel()
         let session = try XCTUnwrap(panel.newSession())
         panel.pendingClose = .init(sessionID: session.id, program: "sleep")
