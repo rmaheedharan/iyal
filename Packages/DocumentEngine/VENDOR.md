@@ -25,7 +25,7 @@ Note: earlier text in PARSER-AUDIT.md and the handoff said "commit cdd54ab". `cd
 
 SHA-256 of the vendored tree: `3d0dc26ce24a4f5ccd4fc89a635c2060503b8ad8a26b3fea8d60ad79e3f916a9`
 
-Second hash, for the IYAL-authored C files (`gen/*.h`, `shim/iyal_cmark.c`, `include/iyal_cmark.h`; review note a): `0c0e8a95ef8cfc6d3a60261b895dfc4261acd4639021b653ac045319c51f7262`. Recompute with `tools/hash-iyal.sh`. CI fails when it differs, so every change to those files must update this line in the same commit (it is reviewed through git; the hash only stops silent drift).
+Second hash, for the IYAL-authored C files (`gen/*.h`, `shim/iyal_cmark.c`, `include/iyal_cmark.h`; review note a): `2d8c5d0224741a1ae8aeb795619254ec4dd18389ba8eda601e7f4884028cde14`. Recompute with `tools/hash-iyal.sh`. CI fails when it differs, so every change to those files must update this line in the same commit (it is reviewed through git; the hash only stops silent drift).
 
 Definition of the first hash: SHA-256 of the sorted list of lines `<sha256 of file>  <path>` for `COPYING` and all files under `Sources/CCmarkGFM/upstream`. Recompute with `tools/hash-vendor.sh` (run in this directory). Any change to a vendored file changes the hash and must be a new decision.
 
