@@ -53,6 +53,13 @@ static void child_fail(int fd, int stage) {
 
 /* Highest descriptor number open in this process now, or -1 if it cannot be read (Yazhini Y-3). Parent side,
    before fork: it allocates, so it must never run in the child. */
+int iyal_pty_close_bound(int have_limit, int unlimited, unsigned long long soft_limit, int highest) {
+    int max_fd = 256;
+    if (have_limit) max_fd = (unlimited || soft_limit > 65536) ? 65536 : (int)soft_limit;
+    if (highest >= 0 && highest + 65 > max_fd) max_fd = highest + 65;
+    return max_fd;
+}
+
 static int highest_open_fd(void) {
     int highest = -1;
 #if defined(__APPLE__)
@@ -126,13 +133,10 @@ iyal_pty_spawn_result iyal_pty_spawn(const char *path, char *const argv[], char 
     /* Highest descriptor number to close in the child, read before fork (none of this is async-signal-safe).
        The rlimit bound (at most 65536) covers the usual case; the highest descriptor actually open now covers a
        descriptor above that bound (Yazhini Y-3), with room for a few opened by other threads before the fork. */
-    int max_fd = 256;
     struct rlimit rl;
-    if (getrlimit(RLIMIT_NOFILE, &rl) == 0) {
-        max_fd = (rl.rlim_cur == RLIM_INFINITY || rl.rlim_cur > 65536) ? 65536 : (int)rl.rlim_cur;
-    }
-    int highest = highest_open_fd();
-    if (highest >= 0 && highest + 65 > max_fd) max_fd = highest + 65;
+    int have_limit = getrlimit(RLIMIT_NOFILE, &rl) == 0;
+    int max_fd = iyal_pty_close_bound(have_limit, have_limit && rl.rlim_cur == RLIM_INFINITY,
+                                      have_limit ? (unsigned long long)rl.rlim_cur : 0, highest_open_fd());
 
     /* The default action for every signal, set up here so the child does not call memset (Yazhini Y-4). */
     struct sigaction dfl;

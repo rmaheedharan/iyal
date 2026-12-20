@@ -199,15 +199,16 @@ public final class TerminalSession: Identifiable {
     /// Ends every session before the app quits and waits for them (V-CORE-T2-N1): hang-up, a short wait, then
     /// SIGKILL to what is left. Returns how many needed SIGKILL.
     @discardableResult
-    public static func endAllForQuit(_ sessions: [TerminalSession], wait: TimeInterval = 1.5) -> Int {
-        // A shell still starting has no process yet; when the app exits its PTY master closes, so that shell gets
-        // the hang-up from the kernel.
+    public static func endAllForQuit(_ sessions: [TerminalSession], wait: TimeInterval = 1.5,
+                                     stopNewShells: Bool = false) -> Int {
+        // A shell still starting has no process object yet. The spawn gate kills it (SIGKILL), also when its fork ends
+        // after this call, when `stopNewShells` is set (the real quit; Yazhini, PR #87).
         for session in sessions {
             session.slowTimer?.invalidate()
             session.queuedInput.removeAll()
             if session.isSpawning { session.closedWhileStarting = true }
         }
-        return PTYProcess.endAll(sessions.compactMap(\.process), wait: wait).count
+        return PTYProcess.endAll(sessions.compactMap(\.process), wait: wait, stopNewShells: stopNewShells).count
     }
 
     // MARK: Private

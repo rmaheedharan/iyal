@@ -93,11 +93,63 @@ public final class PTYProcess {
         }
         var argv = strings.argv
         var envp = strings.envp
-        return argv.withUnsafeMutableBufferPointer { a in
+        let result = argv.withUnsafeMutableBufferPointer { a in
             envp.withUnsafeMutableBufferPointer { e in
                 iyal_pty_spawn(launch.executable, a.baseAddress, e.baseAddress, launch.workingDirectory,
                                max(rows, 1), max(cols, 1))
             }
+        }
+        if result.fatal_stage == 0, result.pid > 0 { SpawnGate.shared.spawned(pid: result.pid, master: result.master) }
+        return result
+    }
+
+    /// For tests: forks a shell like `start` does, without adopting it (the caller reaps it).
+    static func spawnForTesting(_ launch: ShellLaunch) -> iyal_pty_spawn_result {
+        spawn(launch, rows: 24, cols: 80)
+    }
+
+    /// Yazhini (PR #87): the app can quit while a shell is still being forked on a background thread, before the main
+    /// actor knows its pid. This gate closes that window. A shell that is forked but not yet adopted is on a list, so
+    /// `endAll` can SIGKILL its group. After a quit has begun, a shell that finishes forking is killed at once.
+    /// The shell is a session leader (setsid) and is not reaped before it is adopted, so its pid cannot be reused.
+    final class SpawnGate: @unchecked Sendable {
+        static let shared = SpawnGate()
+        private let lock = NSLock()
+        private var quitting = false
+        private var unadopted: Set<pid_t> = []
+
+        func spawned(pid: pid_t, master: Int32) {
+            lock.lock()
+            let kill = quitting
+            if !kill { unadopted.insert(pid) }
+            lock.unlock()
+            if kill {
+                _ = Glibc_or_Darwin_kill(-pid, SIGKILL)
+                _ = Glibc_or_Darwin_close(master)
+            }
+        }
+
+        func adopted(pid: pid_t) {
+            lock.lock()
+            unadopted.remove(pid)
+            lock.unlock()
+        }
+
+        /// SIGKILL to every shell that is forked but not yet adopted. `stopNewShells` also kills later ones.
+        func killUnadopted(stopNewShells: Bool) {
+            lock.lock()
+            if stopNewShells { quitting = true }
+            let pids = unadopted
+            unadopted.removeAll()
+            lock.unlock()
+            for pid in pids { _ = Glibc_or_Darwin_kill(-pid, SIGKILL) }
+        }
+
+        func resetForTests() {
+            lock.lock()
+            quitting = false
+            unadopted.removeAll()
+            lock.unlock()
         }
     }
 
@@ -107,6 +159,7 @@ public final class PTYProcess {
             throw Self.startError(stage: result.fatal_stage, errno: result.fatal_errno, launch: launch)
         }
         pid = result.pid
+        SpawnGate.shared.adopted(pid: result.pid)
         noControllingTerminal = result.warning_stage == Int32(IYAL_PTY_STAGE_CTTY)
         io = PTYIO(fd: result.master)
         let id = ObjectIdentifier(self)
@@ -199,7 +252,9 @@ public final class PTYProcess {
     /// to each group still running, and a short final wait so the kills are reaped. Each signal still checks the
     /// reap first (SPK-TERM-F1). Returns the processes that were sent SIGKILL.
     @discardableResult
-    public static func endAll(_ processes: [PTYProcess], wait: TimeInterval = 1.5) -> [PTYProcess] {
+    public static func endAll(_ processes: [PTYProcess], wait: TimeInterval = 1.5,
+                              stopNewShells: Bool = false) -> [PTYProcess] {
+        SpawnGate.shared.killUnadopted(stopNewShells: stopNewShells)
         for process in processes { process.close(grace: .infinity) }
         func waitForExit(_ seconds: TimeInterval) {
             let end = Date().addingTimeInterval(seconds)
@@ -489,8 +544,10 @@ final class PTYIO: @unchecked Sendable {
 private func Darwin_or_Glibc_read(_ fd: Int32, _ p: UnsafeMutableRawPointer?, _ n: Int) -> Int { Darwin.read(fd, p, n) }
 private func Darwin_or_Glibc_write(_ fd: Int32, _ p: UnsafeRawPointer?, _ n: Int) -> Int { Darwin.write(fd, p, n) }
 private func Glibc_or_Darwin_close(_ fd: Int32) -> Int32 { Darwin.close(fd) }
+private func Glibc_or_Darwin_kill(_ pid: pid_t, _ sig: Int32) -> Int32 { Darwin.kill(pid, sig) }
 #else
 private func Darwin_or_Glibc_read(_ fd: Int32, _ p: UnsafeMutableRawPointer?, _ n: Int) -> Int { Glibc.read(fd, p, n) }
 private func Darwin_or_Glibc_write(_ fd: Int32, _ p: UnsafeRawPointer?, _ n: Int) -> Int { Glibc.write(fd, p, n) }
 private func Glibc_or_Darwin_close(_ fd: Int32) -> Int32 { Glibc.close(fd) }
+private func Glibc_or_Darwin_kill(_ pid: pid_t, _ sig: Int32) -> Int32 { Glibc.kill(pid, sig) }
 #endif
