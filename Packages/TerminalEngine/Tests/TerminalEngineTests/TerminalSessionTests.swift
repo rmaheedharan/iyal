@@ -76,6 +76,19 @@ final class TerminalSessionTests: XCTestCase {
     }
 
     /// R02, R04: a resize reaches the program; the same size again does nothing.
+    /// V-CORE-T2-N3: a second start while the shell is starting or running does nothing (no orphaned shell).
+    func testSecondStartDoesNotStartASecondShell() {
+        let s = TerminalSession(launch: sh("echo $$; sleep 100"), cols: 40, rows: 5)
+        s.start()
+        s.start()
+        XCTAssertTrue(spin { s.state == .running })
+        s.start()
+        _ = spin(timeout: 0.5) { false }
+        let pids = s.emulator.allText().split(whereSeparator: \.isNewline).filter { Int($0) != nil }
+        XCTAssertEqual(pids.count, 1, s.emulator.allText())
+        XCTAssertEqual(TerminalSession.endAllForQuit([s], wait: 1), 0)
+    }
+
     func testResizeBothSides() {
         let s = TerminalSession(launch: sh("echo go; sleep 0.6; stty size"), cols: 80, rows: 24)
         var redraws = 0
