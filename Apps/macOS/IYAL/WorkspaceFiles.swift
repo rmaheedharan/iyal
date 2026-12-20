@@ -4,6 +4,7 @@
 // AC-WORK-004 (partial, not yet evidenced: open/edit/save, no offline check), AC-DOC-006 (partial: save and reopen).
 // Safe save (SHIP-06): FR-EXP-001, AC-DOC-006, AC-WORK-013 (part); ADR-006 save path. Invariant: nothing is ever created in the workspace except the saved file itself.
 import Foundation
+import MarkdownParser
 
 struct WorkspaceFile: Hashable, Sendable, Identifiable {
     /// Path relative to the workspace root, for display and sorting.
@@ -149,6 +150,14 @@ enum WorkspaceFiles {
             data = try Data(contentsOf: target)
         } catch {
             throw WorkspaceFileError.readFailed(reason: WorkspaceFileError.reason(for: error))
+        }
+        // M1-19 read hook: the source-aware model (DocumentEngine) takes the bytes first. It must give the same bytes
+        // back, or the file is not opened. A file that is not valid UTF-8 is read only in the model and is still
+        // refused here until the editor can show a read-only document (M1-21).
+        let model = SourceModel(data: data)
+        if model.editability == .readOnly(.notUTF8) { throw WorkspaceFileError.notUTF8 }
+        guard model.serializedData() == data else {
+            throw WorkspaceFileError.readFailed(reason: "The file could not be read without changing it.")
         }
         guard let text = String(validating: data, as: UTF8.self) else { throw WorkspaceFileError.notUTF8 }
         return text

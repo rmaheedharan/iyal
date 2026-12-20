@@ -1689,6 +1689,31 @@ evidence = "junit"
 timeout_s = 900
 
 [[test]]
+test_id = "ENGINE-MD-003"
+name = "SourceModelTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/SourceModelTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-007"]
+cases = [
+  "SourceModelTests.emptyAndTinyInputs()",
+  "SourceModelTests.bomAndLineEndingsAreRecordedAndKept()",
+  "SourceModelTests.unknownConstructsAndControlBytesAreKept()",
+  "SourceModelTests.nonUTF8IsReadOnlyAndStillKeptByteForByte()",
+  "SourceModelTests.spikeFixturesRoundTrip()",
+  "SourceModelTests.randomBytesAlwaysTileExactly()",
+  "SourceModelTests.mappedPositionsUseTheModelTiles()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
 test_id = "TERM-ENGINE-001"
 name = "PTYProcessTests.swift"
 path = "Packages/TerminalEngine/Tests/TerminalEngineTests/PTYProcessTests.swift"

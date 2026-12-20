@@ -145,7 +145,7 @@ Status is taken from the board and the PRs. Iniya confirms each line in M1-29. "
 | AC-WORK-016 | Multiple documents open | TODO | M1-13 |
 | AC-DOC-005 | Undo and redo | TODO | M1-20, M1-21 |
 | AC-DOC-006 | Save and reopen | Part (plain text) | M1-22 |
-| AC-DOC-007, 008 | Unsupported syntax kept; localized edits | TODO (fixtures done) | M1-19, M1-20 |
+| AC-DOC-007, 008 | Unsupported syntax kept; localized edits | Part (M1-19 no-op bytes tests; edits are M1-20) | M1-19, M1-20 |
 | AC-DOC-009 | Keyboard editing | TODO | M1-21 |
 | AC-DOC-010, AC-NFR-004 | Autosave and recovery; crash safety | TODO | M1-24 (owner Q1) |
 | AC-IO-003 | No proprietary syntax | TODO | M1-19 |
