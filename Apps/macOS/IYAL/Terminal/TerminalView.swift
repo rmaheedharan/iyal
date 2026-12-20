@@ -601,7 +601,7 @@ final class TerminalView: NSView, @preconcurrency NSTextInputClient {
         session.paste(text)
     }
 
-    @objc func selectAll(_ sender: Any?) {
+    override func selectAll(_ sender: Any?) {
         session?.emulator.selectAll()
         needsDisplay = true
     }
