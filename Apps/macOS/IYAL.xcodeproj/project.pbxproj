@@ -31,6 +31,7 @@
 		A00000000000000000000201 /* IYAL.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IYAL.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000202 /* IYALTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000203 /* IYALUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000804 /* TerminalEngine */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = TerminalEngine; path = ../../Packages/TerminalEngine; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -83,6 +84,7 @@
 				A00000000000000000000302 /* IYAL */,
 				A00000000000000000000303 /* IYALTests */,
 				A00000000000000000000304 /* IYALUITests */,
+				A00000000000000000000804 /* TerminalEngine */,
 				A00000000000000000000305 /* Products */,
 			);
 			sourceTree = "<group>";
