@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A00000000000000000000801 /* TerminalEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000803 /* TerminalEngine */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A00000000000000000000701 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A00000000000000000000801 /* TerminalEngine in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -111,6 +116,9 @@
 				A00000000000000000000302 /* IYAL */,
 			);
 			name = IYAL;
+			packageProductDependencies = (
+				A00000000000000000000803 /* TerminalEngine */,
+			);
 			productName = IYAL;
 			productReference = A00000000000000000000201 /* IYAL.app */;
 			productType = "com.apple.product-type.application";
@@ -179,6 +187,9 @@
 				Base,
 			);
 			mainGroup = A00000000000000000000301;
+			packageReferences = (
+				A00000000000000000000802 /* XCLocalSwiftPackageReference "../../Packages/TerminalEngine" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A00000000000000000000305 /* Products */;
 			projectDirPath = "";
@@ -422,6 +433,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A00000000000000000000802 /* XCLocalSwiftPackageReference "../../Packages/TerminalEngine" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/TerminalEngine;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A00000000000000000000803 /* TerminalEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalEngine;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A00000000000000000000001 /* Project object */;
 }

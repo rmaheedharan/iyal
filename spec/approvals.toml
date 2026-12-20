@@ -1097,3 +1097,32 @@ file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
 sha256 = "7b6f147f2b3df6da3c72c74aa951cbbbd0ea2f59540173082afd7c6044d7e689"
 approved_by = "rmaheedharan"
 decision_log_ref = "XC-REAL-001"
+
+# TERM-XC-001 (owner, 2026-12-20): libghostty-vt package link for CORE-T2.
+
+[[approval]]
+id = "APPR-TERM-XC-001-01"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "c5bb3881c556c023bc03eeaaaf12ac8d771190e37cc44d853ec9482d8bb448b6"
+approved_by = "rmaheedharan"
+decision_log_ref = "TERM-XC-001"
+
+[[approval]]
+id = "APPR-TERM-XC-001-02"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "56b7ee1c369d446ac3383cef508346197bdf46459d192ba62d2a5580df26f3f9"
+approved_by = "rmaheedharan"
+decision_log_ref = "TERM-XC-001"
+
+[[approval]]
+id = "APPR-TERM-XC-001-03"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Packages/TerminalEngine/Package.swift"
+sha256 = "a4aae2a7d2d26f74af2c1458d012e2fba08117c4b20e6b8b0b118fc7fae1e3f8"
+approved_by = "rmaheedharan"
+decision_log_ref = "TERM-XC-001"
