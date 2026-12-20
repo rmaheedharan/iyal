@@ -9,7 +9,7 @@ Markdown engine of IYAL. M1-17 brings in the parser only:
 - `Tests/MarkdownParserTests/`: wrapper and mapper unit tests and the labelled corpus (200 generated documents plus the
   hand-written position cases). `Support/SpikeScanner.swift` is the spike tiling layer, used here only as a test oracle.
 - `tools/`: `verify-provenance.sh` (blob IDs against the pinned upstream commit), `check-symbols.sh` (one cmark copy,
-  only `iyal_cmark_*` visible), `hash-vendor.sh`, `hash-iyal.sh`.
+  only `iyal_cmark_*` visible), `check-app-symbols.sh` (the same rule on the built app), `hash-vendor.sh`, `hash-iyal.sh`.
 
 Decisions: DR-K8-PARSER-003 (parser accepted with conditions), PARSER-MEM-001/002 (no memory limit), ADR-007.
 

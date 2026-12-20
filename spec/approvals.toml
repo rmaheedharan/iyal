@@ -1164,3 +1164,23 @@ file = "Packages/TerminalEngine/Package.swift"
 sha256 = "a4aae2a7d2d26f74af2c1458d012e2fba08117c4b20e6b8b0b118fc7fae1e3f8"
 approved_by = "rmaheedharan"
 decision_log_ref = "TERM-XC-001"
+
+# M1-17 part 2: owner approved linking Packages/DocumentEngine (product MarkdownParser) into the IYAL app target,
+# these two exact entries only, on the decision card in the M1-17 thread, 2026-12-20.
+[[approval]]
+id = "APPR-M1-17-XC-01"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "cf3334d87867580d2f3cb3f08130c6f360a0dea5af592936a416a971f6efcb66"
+approved_by = "rmaheedharan"
+decision_log_ref = "DR-K8-PARSER-003"
+
+[[approval]]
+id = "APPR-M1-17-XC-02"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "f0b06f01dd1b861f341543a432a05c8cad65b635c55742a8bc125e6331681d9e"
+approved_by = "rmaheedharan"
+decision_log_ref = "DR-K8-PARSER-003"

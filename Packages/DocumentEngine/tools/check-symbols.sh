@@ -6,7 +6,7 @@
 # One cmark per process: a second copy of cmark (for example swift-cmark through swift-markdown) would define the same
 # cmark_* symbols. Checks (1) no cmark_* symbol is defined in more than one object file of the build, and
 # (2) upstream symbols have hidden visibility (gen/cmark-gfm_export.h); only iyal_cmark_* is visible.
-# The app binary check (final app and every linked framework) is added when the app links this package (M1-17 part 2).
+# The app binary check (final app and every linked framework) is tools/check-app-symbols.sh (M1-17 part 2).
 set -euo pipefail
 fail=0
 scratch="${1:-.build}"
