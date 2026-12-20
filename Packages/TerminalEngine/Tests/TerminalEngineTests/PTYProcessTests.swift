@@ -186,6 +186,56 @@ final class PTYProcessTests: XCTestCase {
         XCTAssertTrue(spin(timeout: 5) { p.isFinished }, "foreground job still in the session")
     }
 
+    /// V-CORE-T2-N6: a large paste reaches a slow reader whole and in order (written from an offset, no copy of
+    /// the rest after each partial write).
+    func testLargeWriteArrivesWhole() throws {
+        let size = 4 << 20
+        let p = try PTYProcess(launch: launch("/bin/sh", ["-c", "stty raw -echo; echo READY; head -c \(size) | wc -c"]),
+                               rows: 24, cols: 80)
+        var out = Data()
+        var exit: TerminalExit?
+        p.onOutput = { out.append($0) }
+        p.onExit = { exit = $0 }
+        XCTAssertTrue(spin { String(decoding: out, as: UTF8.self).contains("READY") })
+        p.write([UInt8](repeating: UInt8(ascii: "a"), count: size))
+        XCTAssertTrue(spin(timeout: 30) { exit != nil }, "the reader did not get all bytes")
+        XCTAssertTrue(String(decoding: out, as: UTF8.self).contains("\(size)"), String(decoding: out, as: UTF8.self))
+    }
+
+    /// Yazhini Y-3: an app descriptor with a high number (above 65536 when the limit allows it) does not leak into
+    /// the shell. Before, the child closed descriptors only up to 65536.
+    func testHighDescriptorDoesNotLeakIntoTheShell() throws {
+        #if canImport(Darwin)
+        let files = RLIMIT_NOFILE
+        #else
+        let files = __rlimit_resource_t(RLIMIT_NOFILE.rawValue)
+        #endif
+        var saved = rlimit()
+        XCTAssertEqual(getrlimit(files, &saved), 0)
+        defer { _ = setrlimit(files, &saved) }
+        var raised = saved
+        raised.rlim_cur = min(saved.rlim_max, 70_000)
+        #if canImport(Darwin)
+        // macOS also caps each process at kern.maxfilesperproc. A limit above it can be set, but descriptors above
+        // it still cannot be opened, so ask for no more than the kernel allows.
+        var perProcess: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.maxfilesperproc", &perProcess, &size, nil, 0) == 0, perProcess > 0 {
+            raised.rlim_cur = min(raised.rlim_cur, rlim_t(perProcess))
+        }
+        #endif
+        _ = setrlimit(files, &raised)
+        let high = Int32(min(Int(getdtablesize()) - 1, 66_000))
+        let source = open("/dev/null", O_RDONLY)
+        XCTAssertGreaterThanOrEqual(source, 0)
+        XCTAssertEqual(dup2(source, high), high, "could not open descriptor \(high)")
+        Darwin_or_Glibc_close(source)
+        defer { Darwin_or_Glibc_close(high) }
+        let (out, exit) = try run(launch("/bin/sh", ["-c", "if [ -e /dev/fd/\(high) ]; then echo LEAKED; else echo CLOSED; fi"]))
+        XCTAssertEqual(exit, .code(0))
+        XCTAssertTrue(out.contains("CLOSED"), "descriptor \(high) reached the shell: \(out)")
+    }
+
     func testForegroundProgramIsSeen() throws {
         guard FileManager.default.isExecutableFile(atPath: "/bin/zsh") else { throw XCTSkip("needs /bin/zsh") }
         var env = TerminalEnvironment.build(account: .current, shell: "/bin/zsh", appEnvironment: [:])
@@ -215,3 +265,9 @@ final class PTYProcessTests: XCTestCase {
         XCTAssertEqual(openDescriptors(), before)
     }
 }
+
+#if canImport(Darwin)
+@discardableResult private func Darwin_or_Glibc_close(_ fd: Int32) -> Int32 { Darwin.close(fd) }
+#else
+@discardableResult private func Darwin_or_Glibc_close(_ fd: Int32) -> Int32 { Glibc.close(fd) }
+#endif

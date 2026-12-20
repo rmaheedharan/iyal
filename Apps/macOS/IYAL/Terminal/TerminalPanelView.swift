@@ -77,8 +77,12 @@ struct TerminalPanelView: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.middle)
+            .help(panel.selected?.folderIsReportedByProgram == true ? Self.reportedFolderHelp : "")
             .accessibilityIdentifier("terminal.identity")
     }
+
+    /// Y-2: the folder shown was reported by the program, so it may not be true.
+    static let reportedFolderHelp = "Folder reported by the program in the terminal"
 
     static func identityText(for session: TerminalSession?, root: URL?) -> String {
         guard let session else { return "Terminal" }

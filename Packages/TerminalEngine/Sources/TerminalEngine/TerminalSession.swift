@@ -19,8 +19,12 @@ public final class TerminalSession: Identifiable {
     public private(set) var state: State = .starting
     /// Shell name for the tab and the identity strip ("zsh").
     public private(set) var shellName: String
-    /// The shell's current folder (L05), starting at the workspace root.
+    /// The shell's current folder (L05), starting at the workspace root. DISPLAY ONLY (Yazhini Y-2): never use it
+    /// for a file action. It comes from the kernel (the shell's real working folder) when that can be read, and
+    /// only otherwise from the program (OSC 7), which can say anything; then `folderIsReportedByProgram` is true.
     public private(set) var currentFolder: String
+    /// The folder shown came from the program (OSC 7), not from the system.
+    public private(set) var folderIsReportedByProgram = false
     /// Window title set by the program (OSC 0/2), if any. Not shown in Core-1; kept for later.
     public private(set) var programTitle: String?
     /// True while starting for more than 1 s ("Starting shell…", S02).
@@ -41,6 +45,10 @@ public final class TerminalSession: Identifiable {
     @ObservationIgnored private var process: PTYProcess?
     @ObservationIgnored private var queuedInput: [UInt8] = []
     @ObservationIgnored private var slowTimer: Timer?
+    /// A start is running off the main actor (V-CORE-T2-N4).
+    @ObservationIgnored private var isSpawning = false
+    /// close() was called while the start was running: the new process is ended as soon as it exists.
+    @ObservationIgnored private var closedWhileStarting = false
     @ObservationIgnored private var lastFolderCheck = Date.distantPast
 
     public init(launch: ShellLaunch, cols: Int = 80, rows: Int = 24) {
@@ -56,7 +64,7 @@ public final class TerminalSession: Identifiable {
     /// (S06 "Use /bin/zsh").
     public func start(shellPath: String? = nil) {
         // V-CORE-T2-N3: never start a second shell while one is starting or running (it would orphan the first).
-        guard !isRunning || process == nil else { return }
+        guard !isSpawning, !isRunning || process == nil else { return }
         if let shellPath {
             launch = ShellLaunch.loginShell(in: launch.workingDirectory, shellPath: shellPath)
             shellName = launch.shellName
@@ -70,13 +78,44 @@ public final class TerminalSession: Identifiable {
                 self.isSlowToStart = true
             }
         }
-        do throws(TerminalStartError) {
-            let p = try PTYProcess(launch: launch, rows: UInt16(clamping: emulator.rows), cols: UInt16(clamping: emulator.cols))
+        // V-CORE-T2-N4: the fork and the wait for exec run off the main actor, so a slow folder never freezes the
+        // window. The tab shows "starting" (S02, and "slow to start" after 1 s) meanwhile.
+        isSpawning = true
+        closedWhileStarting = false
+        let launch = launch
+        let rows = UInt16(clamping: emulator.rows), cols = UInt16(clamping: emulator.cols)
+        Task { @MainActor [weak self] in
+            let result: Result<PTYProcess, TerminalStartError>
+            do throws(TerminalStartError) {
+                result = .success(try await PTYProcess.start(launch: launch, rows: rows, cols: cols))
+            } catch {
+                result = .failure(error)
+            }
+            guard let self else {
+                if case .success(let p) = result { p.close() }
+                return
+            }
+            self.spawned(result)
+        }
+    }
+
+    /// The start finished (on the main actor).
+    private func spawned(_ result: Result<PTYProcess, TerminalStartError>) {
+        isSpawning = false
+        switch result {
+        case .success(let p):
             process = p
             hasNoJobControl = p.noControllingTerminal
             p.onOutput = { [weak self] data in self?.received(data) }
             p.onExit = { [weak self] exit in self?.ended(exit) }
-        } catch {
+            if closedWhileStarting {
+                // The tab was closed while the shell was starting: end it at once.
+                p.close()
+                return
+            }
+            // The size may have changed while starting.
+            p.resize(rows: UInt16(clamping: emulator.rows), cols: UInt16(clamping: emulator.cols))
+        case .failure(let error):
             slowTimer?.invalidate()
             state = .failed(error)
             queuedInput.removeAll()
@@ -152,6 +191,7 @@ public final class TerminalSession: Identifiable {
     /// Ends the session: hang-up to the process group (TERM-C03), SIGKILL later if needed.
     public func close() {
         slowTimer?.invalidate()
+        if isSpawning { closedWhileStarting = true }
         process?.close()
         queuedInput.removeAll()
     }
@@ -160,9 +200,12 @@ public final class TerminalSession: Identifiable {
     /// SIGKILL to what is left. Returns how many needed SIGKILL.
     @discardableResult
     public static func endAllForQuit(_ sessions: [TerminalSession], wait: TimeInterval = 1.5) -> Int {
+        // A shell still starting has no process yet; when the app exits its PTY master closes, so that shell gets
+        // the hang-up from the kernel.
         for session in sessions {
             session.slowTimer?.invalidate()
             session.queuedInput.removeAll()
+            if session.isSpawning { session.closedWhileStarting = true }
         }
         return PTYProcess.endAll(sessions.compactMap(\.process), wait: wait).count
     }
@@ -201,8 +244,13 @@ public final class TerminalSession: Identifiable {
         let now = Date()
         guard force || now.timeIntervalSince(lastFolderCheck) > 1 else { return }
         lastFolderCheck = now
-        if let folder = emulator.reportedFolder ?? process?.currentDirectory(), folder != currentFolder {
-            currentFolder = folder
+        // The kernel's answer first: the program cannot fake it. OSC 7 only when the system cannot tell.
+        if let folder = process?.currentDirectory() {
+            if folder != currentFolder { currentFolder = folder }
+            folderIsReportedByProgram = false
+        } else if let folder = emulator.reportedFolder {
+            if folder != currentFolder { currentFolder = folder }
+            folderIsReportedByProgram = true
         }
     }
 }

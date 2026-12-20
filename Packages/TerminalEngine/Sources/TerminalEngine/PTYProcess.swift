@@ -62,8 +62,30 @@ public final class PTYProcess {
     /// Processes stay here until reaped, so a closed tab never leaves a zombie behind.
     private static var retained: [ObjectIdentifier: PTYProcess] = [:]
 
-    public init(launch: ShellLaunch, rows: UInt16, cols: UInt16) throws(TerminalStartError) {
-        self.launch = launch
+    /// Starts the process and waits on the calling (main) thread until it runs or fails. Tests use this; the app
+    /// uses `start(launch:rows:cols:)`, which waits off the main thread.
+    public convenience init(launch: ShellLaunch, rows: UInt16, cols: UInt16) throws(TerminalStartError) {
+        try self.init(launch: launch, spawned: Self.spawn(launch, rows: rows, cols: cols))
+    }
+
+    /// Starts the process without blocking the main actor (V-CORE-T2-N4): the fork and the wait until the child
+    /// runs `execve` (or reports a failure, for example a `chdir` into a network folder that hangs) happen on a
+    /// background thread. The process is set up on the main actor when the start is done.
+    public static func start(launch: ShellLaunch, rows: UInt16, cols: UInt16) async throws(TerminalStartError)
+        -> PTYProcess {
+        let result = await withCheckedContinuation { (done: CheckedContinuation<SpawnResult, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                done.resume(returning: SpawnResult(raw: spawn(launch, rows: rows, cols: cols)))
+            }
+        }
+        return try PTYProcess(launch: launch, spawned: result.raw)
+    }
+
+    /// The C result, moved from the background thread to the main actor (plain integers only).
+    private struct SpawnResult: @unchecked Sendable { let raw: iyal_pty_spawn_result }
+
+    /// fork + exec through the C helper. Safe on any thread: it touches no Swift state.
+    private nonisolated static func spawn(_ launch: ShellLaunch, rows: UInt16, cols: UInt16) -> iyal_pty_spawn_result {
         let strings = launch.cStrings()
         defer {
             for p in strings.argv { free(p) }
@@ -71,12 +93,16 @@ public final class PTYProcess {
         }
         var argv = strings.argv
         var envp = strings.envp
-        let result = argv.withUnsafeMutableBufferPointer { a in
+        return argv.withUnsafeMutableBufferPointer { a in
             envp.withUnsafeMutableBufferPointer { e in
                 iyal_pty_spawn(launch.executable, a.baseAddress, e.baseAddress, launch.workingDirectory,
                                max(rows, 1), max(cols, 1))
             }
         }
+    }
+
+    private init(launch: ShellLaunch, spawned result: iyal_pty_spawn_result) throws(TerminalStartError) {
+        self.launch = launch
         if result.fatal_stage != 0 {
             throw Self.startError(stage: result.fatal_stage, errno: result.fatal_errno, launch: launch)
         }
@@ -309,6 +335,8 @@ final class PTYIO: @unchecked Sendable {
     private var readSource: DispatchSourceRead?
     private var writeSource: DispatchSourceWrite?
     private var pendingWrite: [UInt8] = []
+    /// Bytes of `pendingWrite` already written (V-CORE-T2-N6: no copy of the rest after each partial write).
+    private var writeOffset = 0
     private var deliver: (@Sendable (Chunk) -> Void)?
     private var closed = false
     private var paused = false
@@ -364,6 +392,7 @@ final class PTYIO: @unchecked Sendable {
             writeSource?.cancel()
             writeSource = nil
             pendingWrite.removeAll()
+            writeOffset = 0
             if let source = readSource {
                 if paused { paused = false; source.resume() }  // a suspended source cannot be cancelled cleanly
                 source.cancel()  // the cancel handler closes the master: hang-up for the session
@@ -418,10 +447,19 @@ final class PTYIO: @unchecked Sendable {
 
     // Queue only.
     private func flushWrites() {
-        while !pendingWrite.isEmpty {
-            let n = pendingWrite.withUnsafeBytes { Darwin_or_Glibc_write(fd, $0.baseAddress, $0.count) }
+        while writeOffset < pendingWrite.count {
+            let start = writeOffset
+            let n = pendingWrite.withUnsafeBytes { Darwin_or_Glibc_write(fd, $0.baseAddress! + start, $0.count - start) }
             if n > 0 {
-                pendingWrite.removeFirst(n)
+                writeOffset += n
+                // Drop written bytes now and then, not after every write, so a large paste stays linear.
+                if writeOffset == pendingWrite.count {
+                    pendingWrite.removeAll(keepingCapacity: true)
+                    writeOffset = 0
+                } else if writeOffset >= 1 << 20 {
+                    pendingWrite.removeFirst(writeOffset)
+                    writeOffset = 0
+                }
                 continue
             }
             if n < 0 && errno == EINTR { continue }
@@ -435,6 +473,7 @@ final class PTYIO: @unchecked Sendable {
                 return
             }
             pendingWrite.removeAll()  // EIO: the program is gone; drop input
+            writeOffset = 0
             break
         }
         writeSource?.cancel()
