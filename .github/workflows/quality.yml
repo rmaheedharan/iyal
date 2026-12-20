@@ -248,8 +248,21 @@ jobs:
           for pkg in Packages/*/; do
             [ -f "${pkg}Package.swift" ] || continue
             echo "== ${pkg}"
+            # Build output goes under RUNNER_TEMP, so "Assert checkout is clean" does not see a .build folder.
             swift test --package-path "${pkg}" --scratch-path "$RUNNER_TEMP/spm-$(basename "${pkg}")" -Xswiftc -warnings-as-errors
           done
+
+      - name: Markdown parser provenance and symbol checks (DR-K8-PARSER-003)
+        # Provenance: every vendored cmark-gfm file has the git blob ID of the pinned upstream commit (public fetch,
+        # no credentials); no stray, hidden or executable file under Sources/CCmarkGFM. Symbols: one cmark copy,
+        # only iyal_cmark_* visible. The scratch path is under RUNNER_TEMP so the checkout stays clean.
+        shell: bash
+        working-directory: Packages/DocumentEngine
+        run: |
+          set -euo pipefail
+          bash tools/verify-provenance.sh
+          swift build -c release --scratch-path "$RUNNER_TEMP/document-engine-release"
+          bash tools/check-symbols.sh "$RUNNER_TEMP/document-engine-release"
 
       - name: Build and test app (ad-hoc signed, hardened runtime, sandbox)
         shell: bash

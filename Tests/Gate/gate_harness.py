@@ -34,7 +34,9 @@ PROTECTED_GLOBS = [  # the union list of the plan amendments (design s5, M0-09F,
     "**/CLAUDE.md", "**/.claude/**", "**/.gitattributes", "**/.gitignore", ".gitmodules", "**/*.xcconfig", "**/*.pbxproj",
     "Packages/AIOrchestration/**", "Packages/TerminalEngine/**", "Packages/WorkspaceAccess/**",
     "Packages/DiagramEngine/Sources/SVGSanitizer/**", "*Sanitiz*", "*Keychain*", "*Credential*",
-    "Tests/Security/**"]
+    "Tests/Security/**",
+    "Packages/DocumentEngine/Sources/CCmarkGFM/**", "Packages/DocumentEngine/tools/**",
+    "Packages/DocumentEngine/COPYING", "Packages/DocumentEngine/VENDOR.md"]
 
 
 def full_path_only():

@@ -1125,6 +1125,17 @@ sha256 = "644dc428ea76551ed151fc160440c4bfaa0f7f4846dfdb5ec30ade1daeb548a0"
 approved_by = "rmaheedharan"
 decision_log_ref = "SBX-OFF-001"
 
+# M1-17: owner approved the new parser package manifest (three header search paths inside the package), exact file
+# version only, on the decision card in the M1-17 thread, 2026-12-20. Any change to the file needs a new approval.
+[[approval]]
+id = "APPR-M1-17-PKG-01"
+type = "xcode_setting"
+code = "S-XC-001"
+file = "Packages/DocumentEngine/Package.swift"
+sha256 = "065f802d2b9b8fe87d4b0ffb87d960c056ea06c14a879b8dbd90cb3649070d25"
+approved_by = "rmaheedharan"
+decision_log_ref = "DR-K8-PARSER-003"
+
 # TERM-XC-001 (owner, 2026-12-20): libghostty-vt package link for CORE-T2.
 
 [[approval]]
