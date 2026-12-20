@@ -288,14 +288,31 @@ jobs:
           done
           [ "$found" = 1 ] || { echo "::error::no xcresult produced"; exit 1; }
 
-      - name: Zip the built app as a test build
+      - name: Build the app as Release and zip it as a test build
         id: testbuild
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
         run: |
           set -euo pipefail
           SHORT=$(git rev-parse --short=8 HEAD)
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug/IYAL.app"
+          # TESTBUILD-001: the download is a Release build, as in release.yml. A Debug build splits the app into a
+          # stub and IYAL.debug.dylib; macOS 27 refused to load that dylib from the downloaded zip (different Team
+          # IDs), so the app crashed at launch. Release has one executable and no debug dylib.
+          xcodebuild build \
+            -project "$PROJECT" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild-testbuild.log"
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release/IYAL.app"
+          # Fail if the bundle still has a debug dylib or a signature that does not verify as a whole.
+          if find "$APP" -name '*.debug.dylib' | grep -q .; then
+            echo "::error::test build contains a debug dylib"; find "$APP" -name '*.debug.dylib'; exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dvv "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign-testbuild.txt"
+          grep -E "flags=.*runtime" "$RUNNER_TEMP/codesign-testbuild.txt" || { echo "::error::hardened runtime flag missing"; exit 1; }
           mkdir -p "$RUNNER_TEMP/testbuild"
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/testbuild/IYAL-${SHORT}.zip"
           ls -la "$RUNNER_TEMP/testbuild"
@@ -336,6 +353,8 @@ jobs:
             ${{ runner.temp }}/xcodebuild.log
             ${{ runner.temp }}/timing.txt
             ${{ runner.temp }}/codesign.txt
+            ${{ runner.temp }}/codesign-testbuild.txt
+            ${{ runner.temp }}/xcodebuild-testbuild.log
             ${{ runner.temp }}/entitlements.txt
             ${{ runner.temp }}/xcresult-summary.json
             ${{ runner.temp }}/xcresult-tests.json
