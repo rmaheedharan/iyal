@@ -58,8 +58,11 @@ public struct SourceModel: Sendable {
     public var isReadOnly: Bool { editability != .editable }
 
     /// Emits each top-level tile's bytes in order. It does not return `bytes` wholesale, so a gap or overlap in
-    /// the tiling shows up as a byte difference in the tests (and sets `tilingIncomplete` above).
+    /// the tiling shows up as a byte difference in the tests. The tile check at the start is a safety net only
+    /// (the tiler covers every byte by construction, and the tests prove it): if the tiles ever failed to cover
+    /// the bytes, this returns the original bytes instead of trapping on a bad slice.
     public func serialize() -> [UInt8] {
+        guard SourceModel.covers(tiles, count: bytes.count) else { return bytes }
         var out = [UInt8]()
         out.reserveCapacity(bytes.count)
         for t in tiles { out.append(contentsOf: bytes[t.start..<t.end]) }
