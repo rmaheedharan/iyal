@@ -258,3 +258,9 @@ Merged into `release/2026-12-19` since the last update (merge commits on the bra
 | OWNER-1219 | Record the owner's 11 answers as decisions; backlog tasks M1-30 to M1-35 | Kaviya; Vignesh, Yazhini | DONE | PR #64, 5745c50 (head f8de086; quality-gate, macos-build-and-test, review-gate green); PR #65, a51feca (M1-17 depends on M1-32) | Open with the owner: AC-DOC-010 (offers recovery of unsaved work) against AUTOSAVE-001 (no recovery copy), in M1-30. The editor ships with automatic text changes OFF until M1-33 merges, a temporary step against TEXTSUBST-001 (owner hears it in the next daily batch) |
 
 **Order rule:** the decisions from PR #64 must be on `main` before the PRs that depend on them (M1-17, M1-21, M1-24, SHIP-12, the file-operations UI, M1-32, M1-34, M1-35). The daily PR `release/2026-12-19` to `main` waits for the owner.
+
+## Update — test build crash on macOS 27 (Aravind, 2026-12-20)
+
+| Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| TESTBUILD-FIX-68 | The test download crashed at launch on macOS 27.2.1 (dyld: `@rpath/IYAL.debug.dylib` not loaded, "different Team IDs"). The zip was the Debug product; it is now a Release build, and CI fails on any `*.debug.dylib` or a failing `codesign --verify --deep --strict` | Aravind; Yazhini (one reviewer, owner rule 2026-12-20) | DONE | PR #68, 49620b6 (head d8d2421; CI run 50569959773 green; artifact `iyal-app-d8d24217`) | TESTBUILD-FIX-68-F1 (Yazhini) the check does not match `__preview.dylib` (covered today because Release has no debug dylib); F2 add a launch check on the `xcode-27` (macOS 27) runner, since CI on macOS 26 never opens the zipped app; F3 owner confirms the new download opens on macOS 27 |
