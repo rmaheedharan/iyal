@@ -268,3 +268,23 @@ Proposal `project/CORE_FIRST_PLAN.md` (PROPOSED): ship "Core-1" first (write, re
 | Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
 |---|---|---|---|---|---|
 | TESTBUILD-FIX-68 | The test download crashed at launch on macOS 27.2.1 (dyld: `@rpath/IYAL.debug.dylib` not loaded, "different Team IDs"). The zip was the Debug product; it is now a Release build, and CI fails on any `*.debug.dylib` or a failing `codesign --verify --deep --strict` | Aravind; Yazhini (one reviewer, owner rule 2026-12-20) | DONE | PR #68, 49620b6 (head d8d2421; CI run 50569959773 green; artifact `iyal-app-d8d24217`) | TESTBUILD-FIX-68-F1 (Yazhini) the check does not match `__preview.dylib` (covered today because Release has no debug dylib); F2 add a launch check on the `xcode-27` (macOS 27) runner, since CI on macOS 26 never opens the zipped app; F3 owner confirms the new download opens on macOS 27 |
+
+## Update — M1-35 sandbox OFF (Aravind, 2026-12-20)
+
+| Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-35 | App Sandbox OFF for the direct-download build (SBX-OFF-001): `ENABLE_APP_SANDBOX = NO` (Debug, Release), empty entitlements, hardened runtime stays ON, approvals `APPR-SBX-OFF-001-01..03` (owner "2A"), network-refusal test removed (owner "1A"), three tests use the real temp path | Aravind; Vignesh, Yazhini | DONE | PR #73, merged into `release/2026-12-19` as d4e55d5 (head df979f8; quality-gate run 50579408404, macos-build-and-test, review-gate green) | See the follow-up rows below. Note: `implementation/audit/M1-35-SANDBOX-OFF.md`. Team proposal M1-35-ENT-001 (bookmarks) was approved by both reviewers; mark it ACCEPTED with the next gate-test baseline update. |
+
+| Follow-up | What | Owner; review |
+|---|---|---|
+| M1-35-F1 | OS-level offline check again for AC-WORK-004 (for example run `OfflineCoreOperationTests` with outgoing traffic blocked on the runner) | Iniya; Yazhini |
+| M1-35-F2 | After a green run shows no quarantine mark, remove `com.apple.quarantine` from the D-17 allow-list and update `testAllowListHoldsOnlyTheApprovedItems` | Iniya; Yazhini |
+| M1-35-F3 | CI fails if the built app (Debug and the Release download) has the `app-sandbox` entitlement; step name stops saying "sandbox" | Aravind; Yazhini |
+| M1-35-F4 | Privacy prompt check for a folder in Documents or Desktop with ad-hoc builds (does it come back after each build?) | Iniya; Yazhini |
+| M1-35-F5 | Owner confirmation that ad-hoc test downloads and releases stay acceptable without the sandbox until the paid Apple program (D-07b) | Arul (owner batch) |
+| M1-35-F6 | One path form for a new file in a folder opened through a link (`WorkspaceFileOperations.newMarkdownFile` returns the linked path, the listing the real path) | Karthik; Vignesh |
+| V-M1-35-N1 | `Apps/macOS/README.md` line 29 still says the App Sandbox is ON | Aravind; Vignesh |
+| V-M1-35-N3 | Other tests still start from the linked `/var` temp path (`ExternalChangeTests`, `WorkspaceWatcherTests`, `WorkspaceIsolationTests`, `WorkspaceBookmarkStoreTests`, outside folders in `WorkspaceFilesTests`); decide with F6 | Karthik; Vignesh |
+| Y-M1-35 | Keep the terminal and AI rules of the M1-35 note, section 3, as review conditions for CORE-T1 and M5 | Yazhini |
+
+**Next:** CORE-00 (layout slots) and M1-17 can start; both waited for M1-35.
