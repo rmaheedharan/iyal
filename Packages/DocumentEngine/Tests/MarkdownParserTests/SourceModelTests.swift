@@ -7,6 +7,7 @@ import Testing
     func roundTrips(_ b: [UInt8], sourceLocation: SourceLocation = #_sourceLocation) {
         let m = SourceModel(bytes: b)
         #expect(m.serialize() == b, "no-op save changed bytes", sourceLocation: sourceLocation)
+        #expect(SourceModel.covers(m.tiles, count: b.count), "tiling gap", sourceLocation: sourceLocation)
         #expect(m.tiles.first.map { $0.start } ?? 0 == 0, sourceLocation: sourceLocation)
     }
 
@@ -21,6 +22,7 @@ import Testing
         let crlf = bom + Array("# T\r\n\r\ntext\r\n".utf8)
         let m = SourceModel(bytes: crlf)
         #expect(m.hasBOM); #expect(m.lineEnding == .crlf); #expect(m.serialize() == crlf)
+        #expect(SourceModel.covers(m.tiles, count: crlf.count), "tiling gap")
         let mixed = Array("a\nb\r\nc\rd".utf8)
         #expect(SourceModel(bytes: mixed).lineEnding == .mixed); roundTrips(mixed)
         #expect(SourceModel(bytes: Array("a\rb\r".utf8)).lineEnding == .cr)
@@ -41,6 +43,7 @@ import Testing
         let m = SourceModel(bytes: b)
         #expect(m.editability == .readOnly(.notUTF8)); #expect(m.isReadOnly)
         #expect(m.serialize() == b)
+        #expect(SourceModel.covers(m.tiles, count: b.count), "tiling gap")
         // UTF-16 with BOM is not UTF-8 either.
         let u16: [UInt8] = [0xFF, 0xFE, 0x61, 0x00, 0x0A, 0x00]
         #expect(SourceModel(bytes: u16).editability == .readOnly(.notUTF8))
@@ -94,6 +97,7 @@ import Testing
         let total = ContinuousClock.now - start
         print("M1-19 50 MB: tiling \(tiled), tiling+serialize \(total), tiles \(m.tiles.count)")
         #expect(out == b)
+        #expect(SourceModel.covers(m.tiles, count: b.count), "tiling gap")
         #expect(m.editability == .editable)
         #expect(total < .seconds(30), "50 MB took \(total)")
     }
