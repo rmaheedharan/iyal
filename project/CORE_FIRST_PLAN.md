@@ -2,7 +2,7 @@
 
 **Owner of this file:** Kaviya (Product Manager)
 **Written:** 2026-12-20
-**Status:** Q2 to Q5 ANSWERED "all A" by the owner (2026-12-20); Q1 was on a card (recommended A: Core-1 by Wednesday, to confirm on the card). The owner also asked to check Ghostty as the embedded terminal (section 3, SPK-TERM-02).
+**Status:** Q2 to Q5 ANSWERED "all A" by the owner (2026-12-20); Q1 (Core-1 by Wednesday) was recorded as option A from the owner's "all A". The owner also asked to check Ghostty as the embedded terminal (section 3, SPK-TERM-02).
 **Earlier status:** PROPOSED. This file changes no requirement and no acceptance criterion. Parts that need the owner are in section 6 as questions with choices. Day numbers are my estimates and are marked "to confirm".
 **Why:** the owner wants to use the core features early and add enhancements after. Core means four things: write Markdown, edit it in a rendered view, draw diagrams (Mermaid), and use a real terminal.
 **Related:** `implementation/M1_BACKLOG.md` (task IDs below), `project/PRODUCT_PLAN.md` (milestones), `Spikes/SPK-TERM/NOTE.md` (PR #63, passed).
@@ -67,7 +67,7 @@ Because two developers cannot fill three streams at once, the likely order is: K
 
 ## 4. Core-1 acceptance list (existing IDs only)
 
-AC-WORK-002, 003, 004, 006, 007 (create/open/offline/external change/safe create), AC-DOC-005, 006, 007, 008, 009, 010, AC-NFR-004, AC-IO-003 (write/edit); AC-DOC-001, 002 (rendered view, the first-part blocks only); AC-DIAG-001, 002, 003 (and the flowchart part of AC-DIAG-004 if it is one of the M1 or M3 items); AC-TERM-001, 003, 004, 005, 006 and the separation check AC-TERM-009 (to confirm the exact IDs with Iniya). Any AC that Core-1 only partly meets is shown as "part" in the evidence table, not as passed.
+AC-WORK-002, 003, 004, 006, 007 (create/open/offline/external change/safe create), AC-DOC-005, 006, 007, 008, 009, 010, AC-NFR-004, AC-IO-003 (write/edit); AC-DOC-001, 002 (rendered view, the first-part blocks only); AC-DIAG-001, 002, 003 (and AC-DIAG-004 GitHub compatibility, which Iniya marks "part" (flowcharts only) in the evidence table; the AC itself is not split or edited); AC-TERM-001, 003, 004, 005, 006 and AC-TERM-017 (terminal is clearly not the AI assistant) (to confirm the exact IDs with Iniya). Any AC that Core-1 only partly meets is shown as "part" in the evidence table, not as passed.
 
 ## 5. Moved after Core-1 (milestone order only, no scope removed)
 
