@@ -2,7 +2,8 @@
 
 **Owner of this file:** Kaviya (Product Manager)
 **Written:** 2026-12-20
-**Status:** PROPOSED. This file changes no requirement and no acceptance criterion. Parts that need the owner are in section 6 as questions with choices. Day numbers are my estimates and are marked "to confirm".
+**Status:** Q2 to Q5 ANSWERED "all A" by the owner (2026-12-20); Q1 was on a card (recommended A: Core-1 by Wednesday, to confirm on the card). The owner also asked to check Ghostty as the embedded terminal (section 3, SPK-TERM-02).
+**Earlier status:** PROPOSED. This file changes no requirement and no acceptance criterion. Parts that need the owner are in section 6 as questions with choices. Day numbers are my estimates and are marked "to confirm".
 **Why:** the owner wants to use the core features early and add enhancements after. Core means four things: write Markdown, edit it in a rendered view, draw diagrams (Mermaid), and use a real terminal.
 **Related:** `implementation/M1_BACKLOG.md` (task IDs below), `project/PRODUCT_PLAN.md` (milestones), `Spikes/SPK-TERM/NOTE.md` (PR #63, passed).
 
@@ -41,7 +42,7 @@ Lanes are the people who write code. Karthik does engine and services. Aravind d
 |---|---|---|---|
 | M1-17 | Parser into the product (cmark-gfm, position mapper, one-cmark check). Xcode project edits come last, after M1-35 merged. | Karthik; Vignesh, Yazhini | M1-32 |
 | CORE-00 | Layout slots in the window: editor area, diagram area, bottom panel. One small PR so editor, diagram and terminal lanes do not fight over `WorkspaceView.swift`. | Aravind; Vignesh | M1-35 merged |
-| SPK-TERM-02 | One-day spike: terminal emulator. Use an existing open-source Swift emulator or write our own (TD-010, the open part of PR #63). | Karthik; Vignesh | none (PTY part passed) |
+| SPK-TERM-02 | One-day spike: terminal screen. **Lead candidate: Ghostty (libghostty)**, asked for by the owner. Questions to answer with evidence: licence (to confirm from the official repo); is the embedding API usable and stable enough (web notes say it is not yet stable and has no official release; the official project is splitting out `libghostty-vt`, which parses sequences and keeps terminal state, and a third-party Swift package wraps a prebuilt XCFramework, both secondhand and to confirm); can it run on our own PTY from PR #63 (sandbox OFF) or does it want its own; build and pin on the GitHub macOS runner; keyboard, Tamil/IME input, resize, full-screen tools (`fx-term-tui`); size and supply-chain provenance (prebuilt binary or built from a pinned source). Fallbacks, only if Ghostty fails: another open-source Swift emulator, then our own. The owner approves the dependency with the result. | Karthik; Vignesh, Yazhini (supply chain) | none (PTY part passed) |
 | SPK-MMD | One-day spike: Mermaid renderer pinned and offline, restrictive WKWebView, flowchart parse and serialize round trip (TD-006, TD-007). | Aravind with Karthik; Yazhini (security of the web view) | none |
 
 ### Step 2: the core features (Mon 21 to Tue 22)
@@ -93,7 +94,7 @@ Rule: Core-1 is **not** the M1 exit. The M1 exit (D-01 style go/no-go) still hap
 **Q3. Mermaid: flowcharts only in Core-1, and may the team add a pinned Mermaid JavaScript file inside the app (offline, no network, restrictive web view)?** This is a new dependency (TD-006, D-18). FR-DIAG-004 (other diagram types) stays later.
 - (A, recommended) Yes, approve the spike now; the final dependency approval comes with the spike result. (B) No JavaScript; draw our own flowchart view (slower, more work).
 
-**Q4. Terminal emulator.** The PTY part passed (PR #63). The part that shows text on screen needs either an existing open-source Swift emulator or our own code (TD-010).
+**Q4 (answered A; Ghostty is the lead candidate). Terminal emulator.** The PTY part passed (PR #63). The part that shows text on screen needs either an existing open-source Swift emulator or our own code (TD-010).
 - (A, recommended) Spike one day (SPK-TERM-02) and ask you to approve the dependency with the result. (B) Write our own from the start (slower, more risk).
 
 **Q5. May Core-1 use a smaller exit check (section 3, CORE-EXIT) before the full M1 exit?** The full M1 exit still happens later.
