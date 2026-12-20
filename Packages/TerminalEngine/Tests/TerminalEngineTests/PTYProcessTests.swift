@@ -154,7 +154,7 @@ final class PTYProcessTests: XCTestCase {
     }
 
     /// V-CORE-T2-N1: at quit the app cannot wait for the 3 s timer. endAll waits briefly itself, then sends
-    /// SIGKILL to a program that ignores the hang-up, so nothing survives the quit.
+    /// SIGKILL to a shell group that ignores the hang-up.
     func testQuitEndsAProgramThatIgnoresHangUp() throws {
         let stubborn = try PTYProcess(launch: launch("/bin/sh", ["-c", "trap '' HUP TERM; echo UP; while :; do sleep 0.1; done"]),
                                       rows: 24, cols: 80)
@@ -169,6 +169,21 @@ final class PTYProcessTests: XCTestCase {
         XCTAssertEqual(polite.signalsSent, [SIGHUP])
         XCTAssertNotNil(polite.exitStatus)
         XCTAssertTrue(spin(timeout: 5) { kill(-stubborn.pid, 0) == -1 }, "process group still has members")
+    }
+
+    /// Yazhini (PR #84): a program the shell runs as a job in its own process group, which ignores the hang-up,
+    /// also gets SIGKILL at quit. Job control (`set -m`) puts it in its own group as the foreground job.
+    func testQuitEndsAForegroundJobInItsOwnGroup() throws {
+        let p = try PTYProcess(launch: launch("/bin/sh", ["-c",
+            "set -m; /bin/sh -c 'trap \"\" HUP TERM; echo UP; while :; do sleep 0.1; done'"]), rows: 24, cols: 80)
+        var out = Data()
+        p.onOutput = { out.append($0) }
+        XCTAssertTrue(spin { String(decoding: out, as: UTF8.self).contains("UP") }, "job did not start")
+        XCTAssertTrue(spin { p.foregroundProgramName() != nil }, "job is not in its own foreground group")
+        PTYProcess.endAll([p], wait: 0.5)
+        XCTAssertEqual(p.foregroundSignalsSent, [SIGKILL])
+        // The killed job is reaped by its new parent (launchd), which can take a moment.
+        XCTAssertTrue(spin(timeout: 5) { p.isFinished }, "foreground job still in the session")
     }
 
     func testForegroundProgramIsSeen() throws {
