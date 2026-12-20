@@ -263,3 +263,8 @@ Merged into `release/2026-12-19` since the last update (merge commits on the bra
 ## Update — Core-first replan (Kaviya, 2026-12-20)
 
 Proposal `project/CORE_FIRST_PLAN.md` (PROPOSED): ship "Core-1" first (write, rendered view, Mermaid flowchart, real terminal), then the rest. Five owner questions (Q1 to Q5) are in section 6 of that file. No requirement or acceptance text changed.
+## Update — test build crash on macOS 27 (Aravind, 2026-12-20)
+
+| Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| TESTBUILD-FIX-68 | The test download crashed at launch on macOS 27.2.1 (dyld: `@rpath/IYAL.debug.dylib` not loaded, "different Team IDs"). The zip was the Debug product; it is now a Release build, and CI fails on any `*.debug.dylib` or a failing `codesign --verify --deep --strict` | Aravind; Yazhini (one reviewer, owner rule 2026-12-20) | DONE | PR #68, 49620b6 (head d8d2421; CI run 50569959773 green; artifact `iyal-app-d8d24217`) | TESTBUILD-FIX-68-F1 (Yazhini) the check does not match `__preview.dylib` (covered today because Release has no debug dylib); F2 add a launch check on the `xcode-27` (macOS 27) runner, since CI on macOS 26 never opens the zipped app; F3 owner confirms the new download opens on macOS 27 |
