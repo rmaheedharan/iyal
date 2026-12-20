@@ -269,6 +269,9 @@ final class PTYProcessTests: XCTestCase {
         let late = PTYProcess.spawnForTesting(launch("/bin/sh", ["-c", "trap '' HUP; sleep 30"]))
         XCTAssertTrue(spin(timeout: 5) { waitpid(late.pid, &status, WNOHANG) == late.pid }, "a late shell survived the quit")
         XCTAssertEqual(status & 0x7f, SIGKILL)
+        // The master of a late shell is still open, so the object that adopts it owns a valid descriptor.
+        XCTAssertNotEqual(fcntl(late.master, F_GETFD), -1, "the gate closed the master of a late shell")
+        _ = Darwin_or_Glibc_close(late.master)
     }
 
     func testForegroundProgramIsSeen() throws {

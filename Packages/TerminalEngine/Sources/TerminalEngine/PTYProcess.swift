@@ -99,7 +99,7 @@ public final class PTYProcess {
                                max(rows, 1), max(cols, 1))
             }
         }
-        if result.fatal_stage == 0, result.pid > 0 { SpawnGate.shared.spawned(pid: result.pid, master: result.master) }
+        if result.fatal_stage == 0, result.pid > 0 { SpawnGate.shared.spawned(pid: result.pid) }
         return result
     }
 
@@ -118,15 +118,14 @@ public final class PTYProcess {
         private var quitting = false
         private var unadopted: Set<pid_t> = []
 
-        func spawned(pid: pid_t, master: Int32) {
+        func spawned(pid: pid_t) {
             lock.lock()
             let kill = quitting
             if !kill { unadopted.insert(pid) }
             lock.unlock()
-            if kill {
-                _ = Glibc_or_Darwin_kill(-pid, SIGKILL)
-                _ = Glibc_or_Darwin_close(master)
-            }
+            // The master stays open: the adopting PTYProcess owns it and closes it, so its descriptor number is not
+            // closed here and then reused by something else before it is adopted (Yazhini, PR #94).
+            if kill { _ = Glibc_or_Darwin_kill(-pid, SIGKILL) }
         }
 
         func adopted(pid: pid_t) {
