@@ -78,6 +78,10 @@ int iyal_cmark_parse(const char *utf8, size_t len, int include_inlines,
     cmark_node *doc = cmark_parser_finish(parser);
     cmark_parser_free(parser);
     pthread_mutex_unlock(&g_parse_lock);
+    /* Lock scope (M1-17 review V-N1, Y-3): only the parser calls above (new, attach, feed, finish, free) touch
+     * upstream global tables, so only they run under g_parse_lock. The walk below and cmark_node_free(doc) use
+     * this document's own nodes and the extensions' per-node data only. Any new call that reads or writes global
+     * state (registry, extension lists, an extension with its own globals) must go inside the lock. */
     if (!doc) return IYAL_CMARK_INTERNAL;
 
     int status = IYAL_CMARK_OK;

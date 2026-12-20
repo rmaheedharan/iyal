@@ -25,7 +25,7 @@ Note: earlier text in PARSER-AUDIT.md and the handoff said "commit cdd54ab". `cd
 
 SHA-256 of the vendored tree: `3d0dc26ce24a4f5ccd4fc89a635c2060503b8ad8a26b3fea8d60ad79e3f916a9`
 
-Second hash, for the IYAL-authored C files (`gen/*.h`, `shim/iyal_cmark.c`, `include/iyal_cmark.h`; review note a): `0c0e8a95ef8cfc6d3a60261b895dfc4261acd4639021b653ac045319c51f7262`. Recompute with `tools/hash-iyal.sh`. CI fails when it differs, so every change to those files must update this line in the same commit (it is reviewed through git; the hash only stops silent drift).
+Second hash, for the IYAL-authored C files (`gen/*.h`, `shim/iyal_cmark.c`, `include/iyal_cmark.h`; review note a): `2d8c5d0224741a1ae8aeb795619254ec4dd18389ba8eda601e7f4884028cde14`. Recompute with `tools/hash-iyal.sh`. CI fails when it differs, so every change to those files must update this line in the same commit (it is reviewed through git; the hash only stops silent drift).
 
 Definition of the first hash: SHA-256 of the sorted list of lines `<sha256 of file>  <path>` for `COPYING` and all files under `Sources/CCmarkGFM/upstream`. Recompute with `tools/hash-vendor.sh` (run in this directory). Any change to a vendored file changes the hash and must be a new decision.
 
@@ -45,7 +45,7 @@ Definition of the first hash: SHA-256 of the sorted list of lines `<sha256 of fi
 
 - The shim's parse lock only protects calls that go through the shim. Upstream keeps global tables (`SPECIAL_CHARS`, `SKIP_CHARS`, the extension registry), so a second copy of cmark in the same process (for example `swift-cmark` through `swift-markdown`, or any other package that vendors cmark) either collides on `cmark_*` symbols at link time or shares the globals unsafely. M1 rule: exactly one cmark copy in the app, and no other code may call `cmark_*` directly.
 - Hidden visibility: `gen/cmark-gfm_export.h` makes `CMARK_GFM_EXPORT` hidden and applies `#pragma GCC visibility push(hidden)` (after the libc headers) so every upstream function is hidden; only the four `iyal_cmark_*` functions are visible (`IYAL_CMARK_API`). SwiftPM here forbids `-fvisibility` flags (no unsafeFlags), hence the pragma. Hidden visibility keeps the symbols out of a dynamic library or framework; it does NOT stop a duplicate-definition error between two static copies. If M1 ever needs a second copy, the fix is symbol prefixing, which is a new decision.
-- `tools/check-symbols.sh` (workflow step) fails when a `cmark_*`/`houdini_*` symbol is defined in more than one object file of the build, or when any of them has default visibility (and it checks that `iyal_cmark_parse` is visible, so the check cannot pass by being broken). The M1 app must run the same check on the final app binary and every linked framework.
+- `tools/check-symbols.sh` (workflow step) fails when a `cmark_*`/`houdini_*` symbol is defined in more than one object file of the build, or when any of them has default visibility (and it checks that `iyal_cmark_parse` is visible, so the check cannot pass by being broken). The app (it links the `MarkdownParser` product since M1-17 part 2) is checked by `tools/check-app-symbols.sh` in `macos-build-and-test`: on the Debug app exactly one definition of `cmark_parser_new` in the whole bundle and no exported `cmark_*`/`houdini_*` symbol in any image; on the Release download build no exported upstream symbol.
 
 ## IYAL-authored files (not upstream)
 

@@ -287,6 +287,13 @@ jobs:
           codesign -d --entitlements - "$APP" 2>&1 | tee "$RUNNER_TEMP/entitlements.txt"
           grep -E "flags=.*runtime" "$RUNNER_TEMP/codesign.txt" || { echo "::error::hardened runtime flag missing"; exit 1; }
 
+      - name: One cmark copy in the built app (DR-K8-PARSER-003 condition 2)
+        # Debug build is not stripped, so the check can count the definitions: exactly one cmark copy, none exported.
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash Packages/DocumentEngine/tools/check-app-symbols.sh "$RUNNER_TEMP/DerivedData/Build/Products/Debug/IYAL.app" --require-one
+
       - name: Summarise xcresult and fail on skipped or zero tests
         if: always()
         shell: bash
@@ -330,6 +337,8 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dvv "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign-testbuild.txt"
           grep -E "flags=.*runtime" "$RUNNER_TEMP/codesign-testbuild.txt" || { echo "::error::hardened runtime flag missing"; exit 1; }
+          # DR-K8-PARSER-003 condition 2: no cmark symbol exported from any image of the download build.
+          bash Packages/DocumentEngine/tools/check-app-symbols.sh "$APP"
           mkdir -p "$RUNNER_TEMP/testbuild"
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/testbuild/IYAL-${SHORT}.zip"
           ls -la "$RUNNER_TEMP/testbuild"
