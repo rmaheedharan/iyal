@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class WorkspaceModelTests: XCTestCase {
     private func makeDir() throws -> URL {
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-m-\(UUID().uuidString)")
+        let u = FileManager.default.realTemporaryDirectory.appendingPathComponent("iyal-m-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }

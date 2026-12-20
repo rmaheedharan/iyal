@@ -3,11 +3,23 @@
 import XCTest
 @testable import IYAL
 
+extension FileManager {
+    /// The temporary folder by its real path. M1-35: without the App Sandbox the temporary folder is under
+    /// `/var/folders`, and `/var` is a link to `/private/var`; IYAL works with real paths (SYMLINK-001), so tests
+    /// that compare paths start from the real path, as they did inside the sandbox container (no link there).
+    var realTemporaryDirectory: URL {
+        let path = temporaryDirectory.path
+        guard let real = realpath(path, nil) else { return temporaryDirectory }
+        defer { free(real) }
+        return URL(fileURLWithPath: String(cString: real), isDirectory: true)
+    }
+}
+
 final class WorkspaceFilesTests: XCTestCase {
     private var dir: URL!
 
     override func setUpWithError() throws {
-        dir = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-test-\(UUID().uuidString)")
+        dir = FileManager.default.realTemporaryDirectory.appendingPathComponent("iyal-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
 
