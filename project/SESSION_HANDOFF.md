@@ -1,6 +1,6 @@
 # Session Handoff
 
-**Last updated:** 2026-12-20 (release prep v0.4.0 by Karthik, daily branch `release/2026-12-20`, head 49f9841)
+**Last updated:** 2026-12-20 (release v0.4.0 ready: PR #88 head ac09fbe1 all checks green, waits for the owner to merge; `release/2026-12-21` has the TSan fix, PRs #87, #91 to #96 done; M1-35-ENT-001 stays PROPOSED until the owner confirms it)
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
