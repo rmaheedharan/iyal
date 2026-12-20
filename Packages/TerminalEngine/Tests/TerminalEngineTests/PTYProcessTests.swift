@@ -215,10 +215,17 @@ final class PTYProcessTests: XCTestCase {
         defer { _ = setrlimit(files, &saved) }
         var raised = saved
         raised.rlim_cur = min(saved.rlim_max, 70_000)
+        #if canImport(Darwin)
+        // macOS also caps each process at kern.maxfilesperproc. A limit above it can be set, but descriptors above
+        // it still cannot be opened, so ask for no more than the kernel allows.
+        var perProcess: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.maxfilesperproc", &perProcess, &size, nil, 0) == 0, perProcess > 0 {
+            raised.rlim_cur = min(raised.rlim_cur, rlim_t(perProcess))
+        }
+        #endif
         _ = setrlimit(files, &raised)
-        var now = rlimit()
-        _ = getrlimit(files, &now)
-        let high = Int32(min(Int(now.rlim_cur) - 1, 66_000))
+        let high = Int32(min(Int(getdtablesize()) - 1, 66_000))
         let source = open("/dev/null", O_RDONLY)
         XCTAssertGreaterThanOrEqual(source, 0)
         XCTAssertEqual(dup2(source, high), high, "could not open descriptor \(high)")
