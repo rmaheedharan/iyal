@@ -157,6 +157,19 @@ final class WorkspaceFilesTests: XCTestCase {
         XCTAssertEqual(try bytes("bom.md"), original + Data(" edit".utf8), "an edit changes only the edited bytes")
     }
 
+    /// M1-19 read hook (Vignesh and Yazhini follow-up): the read passes through the source-aware model and gives
+    /// back exactly the bytes on disk, for a file with a BOM, mixed line endings, a NUL byte and constructs the
+    /// product does not know.
+    func testReadThroughTheSourceModelKeepsEveryByte() throws {
+        let original = Data([0xEF, 0xBB, 0xBF]) + Data("---\r\nt: x\r\n---\r\n:::note\r\n$$ x $$\rlone\nlf\n".utf8)
+            + Data([0x00]) + Data("<div>\nraw\n</div>\n".utf8)
+        let url = try put("model.md", original)
+        let text = try WorkspaceFiles.read(url, inside: dir)
+        XCTAssertEqual(Data(text.utf8), original)
+        try WorkspaceFiles.save(text, to: url, inside: dir)
+        XCTAssertEqual(try bytes("model.md"), original)
+    }
+
     func testReadRefusesTextThatIsNotUTF8() throws {
         let original = Data([0x23, 0x20, 0xFF, 0xFE, 0x0A])
         let url = try put("latin.md", original)
