@@ -181,8 +181,9 @@ final class TerminalPanelModel {
     /// Ends every session of these panels before the app quits, waiting for them (V-CORE-T2-N1).
     /// Returns how many needed SIGKILL.
     @discardableResult
-    static func endAllForQuit(_ panels: [TerminalPanelModel], wait: TimeInterval = 1.5) -> Int {
-        let killed = TerminalSession.endAllForQuit(panels.flatMap(\.sessions), wait: wait)
+    static func endAllForQuit(_ panels: [TerminalPanelModel], wait: TimeInterval = 1.5,
+                              stopNewShells: Bool = false) -> Int {
+        let killed = TerminalSession.endAllForQuit(panels.flatMap(\.sessions), wait: wait, stopNewShells: stopNewShells)
         for panel in panels {
             panel.sessions.removeAll()
             panel.selectedID = nil

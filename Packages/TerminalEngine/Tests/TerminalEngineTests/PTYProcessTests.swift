@@ -7,6 +7,7 @@
 // the App Sandbox (inside it TIOCSCTTY is refused, SPK-TERM-01).
 import Foundation
 import XCTest
+import CIYALPTY
 @testable import TerminalEngine
 
 /// Spins the main run loop (timers, main-queue deliveries) until `condition` holds or `timeout` passes.
@@ -226,6 +227,9 @@ final class PTYProcessTests: XCTestCase {
         #endif
         _ = setrlimit(files, &raised)
         let high = Int32(min(Int(getdtablesize()) - 1, 66_000))
+        // If this machine cannot open a descriptor above 65536, the old code also passed here. That case is proven by
+        // testCloseBoundCoversTheHighestOpenDescriptor, which needs no descriptors (Yazhini, PR #87).
+        guard high > 65_536 else { return }
         let source = open("/dev/null", O_RDONLY)
         XCTAssertGreaterThanOrEqual(source, 0)
         XCTAssertEqual(dup2(source, high), high, "could not open descriptor \(high)")
@@ -234,6 +238,37 @@ final class PTYProcessTests: XCTestCase {
         let (out, exit) = try run(launch("/bin/sh", ["-c", "if [ -e /dev/fd/\(high) ]; then echo LEAKED; else echo CLOSED; fi"]))
         XCTAssertEqual(exit, .code(0))
         XCTAssertTrue(out.contains("CLOSED"), "descriptor \(high) reached the shell: \(out)")
+    }
+
+    /// Yazhini Y-3 (pure): the child closes up to the highest open descriptor plus 64, even above 65536.
+    func testCloseBoundCoversTheHighestOpenDescriptor() {
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 256, 5), 256)
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 1_000_000, 5), 65_536, "the soft limit is capped at 65536")
+        XCTAssertEqual(iyal_pty_close_bound(1, 1, 0, 5), 65_536, "no limit is capped at 65536")
+        XCTAssertEqual(iyal_pty_close_bound(0, 0, 0, 5), 256, "unknown limit")
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 1_000_000, 66_000), 66_065, "a descriptor above the cap is covered")
+        XCTAssertEqual(iyal_pty_close_bound(1, 1, 0, 70_000), 70_065)
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 256, 300), 365, "above a small limit too")
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 256, -1), 256, "highest unknown")
+    }
+
+    /// Yazhini (PR #87): a shell that was forked but not yet adopted when the app quits is killed.
+    func testQuitKillsAShellThatIsStillBeingAdopted() throws {
+        let gate = PTYProcess.SpawnGate.shared
+        defer { gate.resetForTests() }
+        // A shell is forked on a background thread; the main actor has not adopted it yet.
+        let raw = PTYProcess.spawnForTesting(launch("/bin/sh", ["-c", "trap '' HUP; sleep 30"]))
+        XCTAssertEqual(raw.fatal_stage, 0)
+        PTYProcess.endAll([], wait: 0.1)
+        var status: Int32 = 0
+        XCTAssertTrue(spin(timeout: 5) { waitpid(raw.pid, &status, WNOHANG) == raw.pid }, "the shell survived the quit")
+        XCTAssertEqual(status & 0x7f, SIGKILL)
+        _ = Darwin_or_Glibc_close(raw.master)
+        // After a quit has begun, a shell that finishes forking is killed at once.
+        gate.killUnadopted(stopNewShells: true)
+        let late = PTYProcess.spawnForTesting(launch("/bin/sh", ["-c", "trap '' HUP; sleep 30"]))
+        XCTAssertTrue(spin(timeout: 5) { waitpid(late.pid, &status, WNOHANG) == late.pid }, "a late shell survived the quit")
+        XCTAssertEqual(status & 0x7f, SIGKILL)
     }
 
     func testForegroundProgramIsSeen() throws {
