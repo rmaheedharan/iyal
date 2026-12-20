@@ -3,23 +3,23 @@
 // item 8). Partial evidence: AC-WORK-004 also names diagrams; there is no diagram feature yet, so that part is
 // not tested here and the criterion stays `planned`.
 //
-// How it works (three layers):
-// 1. The app that hosts these tests is sandboxed and has no network entitlement (read from the running
-//    process's own code signature, so it checks the build that CI really runs).
-// 2. Because of that, the OS refuses every network connection from this process. The test proves it: a
-//    non-blocking TCP connect to a remote address (192.0.2.1, an RFC 5737 documentation address that is never
-//    routed) and to the loopback addresses fails at once with "not permitted". So inside this process the network
-//    is unavailable, which is the "Given" of AC-WORK-004.
-// 3. With the network unavailable, the core workflow runs: open a folder, create a Markdown file, name it, edit
-//    and save it, edit and save an existing file, and open the folder again. Every step must work with no error.
-//    During the workflow a URL loading sentinel records any URL request made through the shared URL system, and
-//    the process's open internet sockets are compared before and after. Both must show nothing.
-// Known limits: the sentinel sees only URL loads that use the globally registered protocol classes (URLSession
-// .shared and sessions built after registration that copy them); the socket check sees sockets still open at the
-// end, not a socket opened and closed in between. Layer 2 covers both gaps: any such attempt fails in this
-// process. The OS-level guarantee depends on the entitlement check in layer 1 staying green.
-// So layers 1 and 2 are the guarantee; layer 3 is only a hint. A future call that fails and is swallowed (for
-// example NWConnection, or a URLSession built with its own configuration) is not seen by layer 3 (Yazhini, M1-14-F1).
+// How it works:
+// 1. The app that hosts these tests has no network entitlement (read from the running process's own code
+//    signature, so it checks the build that CI really runs). M1-35 (SBX-OFF-001): the App Sandbox is now OFF, as
+//    the owner decided, so this entitlement no longer makes the OS refuse the network. It is still checked, so a
+//    sandboxed build made later is offline by default.
+// 2. The core workflow runs: open a folder, create a Markdown file, name it, edit and save it, edit and save an
+//    existing file, and open the folder again. Every step must work with no error. During the workflow a URL
+//    loading sentinel records any URL request made through the shared URL system, and the process's open
+//    internet sockets are compared before and after. Both must show nothing.
+// What M1-35 removed: until SBX-OFF-001 the sandbox refused every connection from this process, and a test
+// (testOSRefusesNetworkForThisProcess) proved it. Without the sandbox that is no longer true, so that test was
+// removed with the sandbox. An OS-level replacement (the network really unavailable during the workflow) is
+// follow-up M1-35-F1 for Iniya; until then layer 2 is the only evidence, with its known limits:
+// the sentinel sees only URL loads that use the globally registered protocol classes (URLSession .shared and
+// sessions built after registration that copy them); the socket check sees sockets still open at the end, not
+// a socket opened and closed in between. A call that fails and is swallowed (for example NWConnection, or a
+// URLSession built with its own configuration) is not seen (Yazhini, M1-14-F1). AC-WORK-004 stays `planned`.
 // When `network.client` is added for AI providers, split this test (a no-network build variant or an injected
 // offline transport); do not loosen these checks (M1-14-F2).
 import Darwin
@@ -78,69 +78,28 @@ final class OfflineCoreOperationTests: XCTestCase {
 
     private func read(_ url: URL) throws -> String { try String(contentsOf: url, encoding: .utf8) }
 
-    // MARK: Layer 1: no network entitlement
+    // MARK: Layer 1: not sandboxed (SBX-OFF-001), no network entitlement
 
     private static func entitlement(_ key: String) -> Any? {
         guard let task = SecTaskCreateFromSelf(nil) else { return nil }
         return SecTaskCopyValueForEntitlement(task, key as CFString, nil)
     }
 
-    /// The test host is the sandboxed app, and its signature grants no outgoing or incoming network access.
-    func testSandboxedAppHasNoNetworkEntitlement() {
-        XCTAssertNotNil(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"],
-                        "the test host must be the sandboxed app, or this test proves nothing")
+    /// The test host is the app as shipped: not sandboxed (SBX-OFF-001), and its signature grants no outgoing or
+    /// incoming network access.
+    func testAppHasNoSandboxAndNoNetworkEntitlement() {
+        XCTAssertNil(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"],
+                     "SBX-OFF-001: the test host must be the app without the sandbox, as it is shipped")
         XCTAssertNotNil(SecTaskCreateFromSelf(nil), "cannot read this process's code signature")
-        XCTAssertEqual(Self.entitlement("com.apple.security.app-sandbox") as? Bool, true)
+        let sandbox = Self.entitlement("com.apple.security.app-sandbox")
+        XCTAssertTrue(sandbox == nil || (sandbox as? Bool) == false, "app-sandbox must be absent, is \(String(describing: sandbox))")
         for key in ["com.apple.security.network.client", "com.apple.security.network.server"] {
             let value = Self.entitlement(key)
             XCTAssertTrue(value == nil || (value as? Bool) == false, "\(key) must be absent or false, is \(String(describing: value))")
         }
     }
 
-    // MARK: Layer 2: the OS refuses network for this process
-
-    /// Starts a non-blocking TCP connect and returns errno (0 means the connect started, so the network is open).
-    /// A non-blocking connect never waits, so the test cannot hang.
-    private static func connectErrno(family: Int32, address: String, port: UInt16) -> Int32 {
-        let fd = socket(family, SOCK_STREAM, IPPROTO_TCP)
-        guard fd >= 0 else { return errno }  // a refused socket also means no network
-        defer { close(fd) }
-        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
-        var rc: Int32
-        if family == AF_INET6 {
-            var sa = sockaddr_in6()
-            sa.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-            sa.sin6_family = sa_family_t(AF_INET6)
-            sa.sin6_port = port.bigEndian
-            guard inet_pton(AF_INET6, address, &sa.sin6_addr) == 1 else { return EINVAL }
-            rc = withUnsafePointer(to: &sa) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) }
-            }
-        } else {
-            var sa = sockaddr_in()
-            sa.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-            sa.sin_family = sa_family_t(AF_INET)
-            sa.sin_port = port.bigEndian
-            guard inet_pton(AF_INET, address, &sa.sin_addr) == 1 else { return EINVAL }
-            rc = withUnsafePointer(to: &sa) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
-            }
-        }
-        return rc == 0 ? 0 : errno
-    }
-
-    /// With no network entitlement, the sandbox refuses a connection to a remote address and to loopback at once.
-    /// EINPROGRESS or ECONNREFUSED would mean the connect was allowed to start.
-    func testOSRefusesNetworkForThisProcess() {
-        let targets: [(Int32, String)] = [(AF_INET, "192.0.2.1"), (AF_INET, "127.0.0.1"), (AF_INET6, "::1")]
-        for (family, address) in targets {
-            let code = Self.connectErrno(family: family, address: address, port: 9)
-            XCTAssertTrue(code == EPERM || code == EACCES,
-                          "connect to \(address) must be refused by the sandbox; got \(code) (\(String(cString: strerror(code))))")
-        }
-    }
-
-    // MARK: Layer 3: the core workflow works offline and makes no network call
+    // MARK: Layer 2: the core workflow makes no network call
 
     /// Open internet sockets (IPv4 and IPv6) of this process, by descriptor and family.
     private static func internetSockets() -> Set<String> {
@@ -159,8 +118,8 @@ final class OfflineCoreOperationTests: XCTestCase {
         return out
     }
 
-    /// AC-WORK-004 (open, create, edit, save; diagrams not yet built): with the network refused, every core step
-    /// works, no URL request is made and no internet socket is left open.
+    /// AC-WORK-004 (open, create, edit, save; diagrams not yet built): every core step works, no URL request is
+    /// made and no internet socket is left open.
     func testCoreWorkflowWorksOfflineWithNoNetworkCall() async throws {
         let socketsBefore = Self.internetSockets()
         let dir = try makeDir(["notes/a.md": "# A\n\nfirst\n"])

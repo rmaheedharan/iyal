@@ -1098,6 +1098,33 @@ sha256 = "7b6f147f2b3df6da3c72c74aa951cbbbd0ea2f59540173082afd7c6044d7e689"
 approved_by = "rmaheedharan"
 decision_log_ref = "XC-REAL-001"
 
+[[approval]]
+id = "APPR-SBX-OFF-001-01"
+type = "xcode_setting"
+code = "S-XC-004"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "eadcb56458c238353f2df391a2930484a345f01e84ad115f03552e2a715c3569"
+approved_by = "rmaheedharan"
+decision_log_ref = "SBX-OFF-001"
+
+[[approval]]
+id = "APPR-SBX-OFF-001-02"
+type = "xcode_setting"
+code = "S-XC-004"
+file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
+sha256 = "ef707a2e092d8be87abbdedc653d4d6e871521fcb7555a82f4e6927eac2b07cc"
+approved_by = "rmaheedharan"
+decision_log_ref = "SBX-OFF-001"
+
+[[approval]]
+id = "APPR-SBX-OFF-001-03"
+type = "xcode_setting"
+code = "S-XC-004"
+file = "Apps/macOS/IYAL/IYAL.entitlements"
+sha256 = "644dc428ea76551ed151fc160440c4bfaa0f7f4846dfdb5ec30ade1daeb548a0"
+approved_by = "rmaheedharan"
+decision_log_ref = "SBX-OFF-001"
+
 # TERM-XC-001 (owner, 2026-12-20): libghostty-vt package link for CORE-T2.
 
 [[approval]]
