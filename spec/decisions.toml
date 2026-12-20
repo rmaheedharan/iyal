@@ -561,3 +561,11 @@ approved_by = "human product owner"
 date = "2026-12-20"
 summary = "libghostty-vt binary (Q-TERM-2): use the signed prebuilt XCFramework; CI checks the minisign signature (Ghostty release key) and IYAL's SHA-256 pin before use. No source build in routine CI. Adding it to the Xcode project or a package manifest still needs the gate's owner approval (S-XC-001, XC-ALLOW-001) and review by Yazhini and Vignesh."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TERM-XC-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Link libghostty-vt into the app (CORE-T2): local package Packages/TerminalEngine with a SwiftPM binaryTarget for the libghostty-vt 1.1.0 XCFramework, SHA-256 pin b5f38b438b152a9814ecb17b97b8303e61a56533613034f4486af4395def236a, linkedLibrary c++; one local package reference and product dependency in the Xcode project. Pin source run 50577771923 after the minisign check; signer is the Ghostty release key. CI verifies with scripts/verify-libghostty-vt."
+source = "project/DECISION_LOG.md"
