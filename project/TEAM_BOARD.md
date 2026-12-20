@@ -259,6 +259,10 @@ Merged into `release/2026-12-19` since the last update (merge commits on the bra
 
 **Order rule:** the decisions from PR #64 must be on `main` before the PRs that depend on them (M1-17, M1-21, M1-24, SHIP-12, the file-operations UI, M1-32, M1-34, M1-35). The daily PR `release/2026-12-19` to `main` waits for the owner.
 
+
+## Update — Core-first replan (Kaviya, 2026-12-20)
+
+Proposal `project/CORE_FIRST_PLAN.md` (PROPOSED): ship "Core-1" first (write, rendered view, Mermaid flowchart, real terminal), then the rest. Five owner questions (Q1 to Q5) are in section 6 of that file. No requirement or acceptance text changed.
 ## Update — test build crash on macOS 27 (Aravind, 2026-12-20)
 
 | Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
