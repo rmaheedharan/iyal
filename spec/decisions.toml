@@ -569,3 +569,11 @@ approved_by = "human product owner"
 date = "2026-12-20"
 summary = "Link libghostty-vt into the app (CORE-T2): local package Packages/TerminalEngine with a SwiftPM binaryTarget for the libghostty-vt 1.1.0 XCFramework, SHA-256 pin b5f38b438b152a9814ecb17b97b8303e61a56533613034f4486af4395def236a, linkedLibrary c++; one local package reference and product dependency in the Xcode project. Pin source run 50577771923 after the minisign check; signer is the Ghostty release key. CI verifies with scripts/verify-libghostty-vt."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TERM-ENV-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Terminal environment (CORE-T2, V-CORE-T2-N2, Yazhini Y-5): the shell gets SSH_AUTH_SOCK from the allow-list, so the user's SSH agent works in the terminal (git and ssh behave as in Terminal.app). Every other variable stays on the allow-list rules of SPK-TERM-F2."
+source = "project/DECISION_LOG.md"

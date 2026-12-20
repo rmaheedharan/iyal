@@ -153,6 +153,24 @@ final class PTYProcessTests: XCTestCase {
         XCTAssertEqual(p.signalsSent, [], "a reaped pid or group must never be signalled (SPK-TERM-F1)")
     }
 
+    /// V-CORE-T2-N1: at quit the app cannot wait for the 3 s timer. endAll waits briefly itself, then sends
+    /// SIGKILL to a program that ignores the hang-up, so nothing survives the quit.
+    func testQuitEndsAProgramThatIgnoresHangUp() throws {
+        let stubborn = try PTYProcess(launch: launch("/bin/sh", ["-c", "trap '' HUP TERM; echo UP; while :; do sleep 0.1; done"]),
+                                      rows: 24, cols: 80)
+        let polite = try PTYProcess(launch: launch("/bin/sh", ["-c", "sleep 100"]), rows: 24, cols: 80)
+        var out = Data()
+        stubborn.onOutput = { out.append($0) }
+        XCTAssertTrue(spin { String(decoding: out, as: UTF8.self).contains("UP") }, "trap not set yet")
+        let killed = PTYProcess.endAll([stubborn, polite], wait: 0.5)
+        XCTAssertEqual(killed.map(\.pid), [stubborn.pid])
+        XCTAssertEqual(stubborn.exitStatus, .signal(SIGKILL))
+        XCTAssertEqual(stubborn.signalsSent, [SIGHUP, SIGKILL])
+        XCTAssertEqual(polite.signalsSent, [SIGHUP])
+        XCTAssertNotNil(polite.exitStatus)
+        XCTAssertTrue(spin(timeout: 5) { kill(-stubborn.pid, 0) == -1 }, "process group still has members")
+    }
+
     func testForegroundProgramIsSeen() throws {
         guard FileManager.default.isExecutableFile(atPath: "/bin/zsh") else { throw XCTSkip("needs /bin/zsh") }
         var env = TerminalEnvironment.build(account: .current, shell: "/bin/zsh", appEnvironment: [:])

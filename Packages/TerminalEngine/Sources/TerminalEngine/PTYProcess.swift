@@ -144,10 +144,36 @@ public final class PTYProcess {
         isClosed = true
         io.close()
         signalGroupIfRunning(SIGHUP)
-        guard exitStatus == nil else { return }
+        guard exitStatus == nil, grace.isFinite else { return }
         hangupTimer = Timer.scheduledTimer(withTimeInterval: grace, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.signalGroupIfRunning(SIGKILL) }
         }
+    }
+
+    /// Ends these processes before the app quits (V-CORE-T2-N1): the app exits before a `close(grace:)` timer could
+    /// fire, so this waits here. Hang-up to each group, then wait up to `wait` seconds for them to exit, then SIGKILL
+    /// to each group still running, and a short final wait so the kills are reaped. Each signal still checks the
+    /// reap first (SPK-TERM-F1). Returns the processes that were sent SIGKILL.
+    @discardableResult
+    public static func endAll(_ processes: [PTYProcess], wait: TimeInterval = 1.5) -> [PTYProcess] {
+        for process in processes { process.close(grace: .infinity) }
+        func waitForExit(_ seconds: TimeInterval) {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end {
+                processes.forEach { $0.reapIfExited() }
+                if processes.allSatisfy({ $0.exitStatus != nil }) { return }
+                usleep(20_000)
+            }
+        }
+        waitForExit(wait)
+        let killed = processes.filter { $0.exitStatus == nil }
+        for process in killed {
+            process.hangupTimer?.invalidate()
+            process.hangupTimer = nil
+            process.signalGroupIfRunning(SIGKILL)
+        }
+        if !killed.isEmpty { waitForExit(0.5) }
+        return killed
     }
 
     /// Sends `sig` to the process group led by the shell (setsid made pgid == pid) unless it was already reaped.
