@@ -236,6 +236,10 @@ jobs:
           swift --version
           xcodebuild -list -project "$PROJECT"
 
+      - name: Check the libghostty-vt binary (TERM-BIN-001, minisign and SHA-256 pin)
+        shell: bash
+        run: ./scripts/verify-libghostty-vt
+
       - name: Swift package tests (core modules)
         shell: bash
         run: |
@@ -244,7 +248,7 @@ jobs:
           for pkg in Packages/*/; do
             [ -f "${pkg}Package.swift" ] || continue
             echo "== ${pkg}"
-            swift test --package-path "${pkg}" -Xswiftc -warnings-as-errors
+            swift test --package-path "${pkg}" --scratch-path "$RUNNER_TEMP/spm-$(basename "${pkg}")" -Xswiftc -warnings-as-errors
           done
 
       - name: Build and test app (ad-hoc signed, hardened runtime, sandbox)
@@ -418,6 +422,10 @@ jobs:
           test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; exit 1; }
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
+
+      - name: Check the libghostty-vt binary (TERM-BIN-001, minisign and SHA-256 pin)
+        shell: bash
+        run: ./scripts/verify-libghostty-vt
 
       - name: Unit tests under ThreadSanitizer
         shell: bash

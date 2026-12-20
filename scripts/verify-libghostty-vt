@@ -1,0 +1,60 @@
+#!/bin/bash
+# TERM-BIN-001 check of the libghostty-vt XCFramework, run in CI before any build uses it (CORE-T2; SPK-TERM-02
+# follow-ups Y-1 and Y-2). macOS runner only. Writes only under its own temporary folder, never in the checkout.
+#
+#  1. minisign itself is pinned (Y-2): the official minisign 0.12 macOS release zip from GitHub, checked against
+#     our SHA-256 pin. (That zip's own minisign signature by the minisign release key was checked when the pin was
+#     taken.) Homebrew is not used.
+#  2. The XCFramework URL and SHA-256 pin are read from Packages/TerminalEngine/Package.swift, the one place
+#     SwiftPM also uses (SwiftPM refuses the download if the bytes differ). Exactly one URL and one checksum
+#     must be there. An empty, short or missing pin FAILS (Y-1). No environment variable can change a pin or a
+#     URL: this script reads none.
+#  3. The XCFramework zip is downloaded from the only official host and its minisign signature is checked with
+#     Ghostty's published release key (PACKAGING-LIBGHOSTTY.md at tag vt-1.1.0), then its SHA-256 against the pin.
+#
+# Exit 0 only when every check passes. Prints one line per check.
+set -euo pipefail
+unset MINISIGN_PIN GHOSTTY_PUBKEY XCF_URL XCF_PIN 2>/dev/null || true
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+MANIFEST="$REPO/Packages/TerminalEngine/Package.swift"
+readonly EXPECTED_URL="https://release.files.ghostty.org/libghostty-vt/1.1.0/ghostty-vt-1.1.0.xcframework.zip"
+readonly GHOSTTY_PUBKEY="RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV"
+readonly MINISIGN_URL="https://github.com/jedisct1/minisign/releases/download/0.12/minisign-0.12-macos.zip"
+readonly MINISIGN_PIN="89000b19535765f9cffc65a65d64a820f433ef6db8020667f7570e06bf6aac63"
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/libghostty-vt-check.XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+fail() { echo "FAIL $*"; exit 1; }
+sha() { shasum -a 256 "$1" | awk '{print $1}'; }
+
+echo "== minisign (pinned release, Y-2)"
+curl -fsSL --proto '=https' --retry 3 -o "$WORK/minisign.zip" "$MINISIGN_URL"
+got=$(sha "$WORK/minisign.zip")
+[ "$got" = "$MINISIGN_PIN" ] || fail "MINISIGN-PIN-MISMATCH got=$got want=$MINISIGN_PIN"
+echo "PIN-OK minisign-0.12-macos.zip sha256=$got"
+unzip -q -o "$WORK/minisign.zip" minisign -d "$WORK/bin"
+MINISIGN="$WORK/bin/minisign"
+chmod 755 "$MINISIGN"
+"$MINISIGN" -v
+
+echo "== pin from Package.swift (Y-1)"
+[ -f "$MANIFEST" ] || fail "MANIFEST-MISSING $MANIFEST"
+urls=$(grep -cE '^[[:space:]]*url:' "$MANIFEST" || true)
+sums=$(grep -cE '^[[:space:]]*checksum:' "$MANIFEST" || true)
+[ "$urls" = 1 ] && [ "$sums" = 1 ] || fail "MANIFEST-SHAPE expected exactly one url and one checksum, found $urls and $sums"
+url=$(sed -nE 's/^[[:space:]]*url:[[:space:]]*"([^"]*)".*/\1/p' "$MANIFEST")
+pin=$(sed -nE 's/^[[:space:]]*checksum:[[:space:]]*"([^"]*)".*/\1/p' "$MANIFEST")
+[ "$url" = "$EXPECTED_URL" ] || fail "URL-UNEXPECTED $url"
+[[ "$pin" =~ ^[0-9a-f]{64}$ ]] || fail "PIN-UNSET-OR-INVALID '$pin'"
+echo "PIN-READ $pin"
+
+echo "== libghostty-vt XCFramework (minisign, then pin)"
+curl -fsSL --proto '=https' --retry 3 -o "$WORK/xcf.zip" "$url"
+curl -fsSL --proto '=https' --retry 3 -o "$WORK/xcf.zip.minisig" "$url.minisig"
+"$MINISIGN" -V -P "$GHOSTTY_PUBKEY" -m "$WORK/xcf.zip" -x "$WORK/xcf.zip.minisig" || fail "SIGNATURE-INVALID"
+echo "SIGNATURE-OK $(basename "$url") key=$GHOSTTY_PUBKEY"
+got=$(sha "$WORK/xcf.zip")
+[ "$got" = "$pin" ] || fail "PIN-MISMATCH got=$got want=$pin"
+echo "PIN-OK $(basename "$url") sha256=$got"
+echo "LIBGHOSTTY-VT-CHECK PASS"

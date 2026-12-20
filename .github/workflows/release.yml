@@ -135,6 +135,10 @@ jobs:
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
 
+      - name: Check the libghostty-vt binary (TERM-BIN-001, minisign and SHA-256 pin)
+        shell: bash
+        run: ./scripts/verify-libghostty-vt
+
       - name: Build the app (Release, ad-hoc signed, hardened runtime)
         shell: bash
         run: |
