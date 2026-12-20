@@ -1663,3 +1663,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# CORE-T2 (Aravind): terminal panel model in the app (UXC-TERM-01 A01..A07, C01, C02, S07).
+[[test]]
+test_id = "APP-TERM-001"
+name = "TerminalPanelModelTests.swift"
+path = "Apps/macOS/IYALTests/TerminalPanelModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-001", "AC-TERM-005", "AC-TERM-006", "AC-TERM-017"]
+cases = ["TerminalPanelModelTests.testToggleTitleFollowsShortcutState", "TerminalPanelModelTests.testFirstShowStartsOneSessionInTheWorkspaceRoot", "TerminalPanelModelTests.testHiddenSessionsKeepRunning", "TerminalPanelModelTests.testNextAndPreviousWrapAround", "TerminalPanelModelTests.testCloseAtIdlePromptClosesAndSelectsTheNeighbour", "TerminalPanelModelTests.testCloseQuestionCancelKeepsAndConfirmCloses", "TerminalPanelModelTests.testMissingFolderDisablesNewTerminal", "TerminalPanelModelTests.testIdentityStripNamesTerminalShellAndFolder", "TerminalPanelModelTests.testQuitQuestionCountsPrograms"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

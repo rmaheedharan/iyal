@@ -11,6 +11,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let windows = registry.open
         // A sheet is already up in some window: let the user answer it first (S06).
         if windows.contains(where: { $0.model.pendingAction != nil }) { return .terminateCancel }
+        // UXC-TERM-01 C03: programs still running in any terminal ask once before quitting. Cancel is the default.
+        if let question = TerminalPanelModel.runningProgramsQuestion(for: TerminalPanelModel.openPanels) {
+            let alert = makeTerminalCloseAlert(question, confirmTitle: "Quit")
+            if alert.runModal() != .alertSecondButtonReturn { return .terminateCancel }
+        }
         for coordinator in windows where coordinator.model.isEdited {
             coordinator.window?.makeKeyAndOrderFront(nil)
             let alert = makeUnsavedChangesAlert(for: coordinator.model)
@@ -19,6 +24,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         return .terminateNow
+    }
+
+    /// Every terminal session gets its hang-up before the app goes away (A05).
+    func applicationWillTerminate(_ notification: Notification) {
+        for panel in TerminalPanelModel.openPanels { panel.closeAll() }
+    }
+}
+
+/// View and Terminal menu commands for the focused window's terminal panel (UXC-TERM-01 A01..A06, K01..K05).
+struct TerminalCommands: Commands {
+    @FocusedValue(\.terminalPanel) private var panel
+
+    var body: some Commands {
+        CommandGroup(after: .sidebar) {
+            Divider()
+            // A01: the title says what Ctrl+` does now.
+            Button(panel?.toggleTitle ?? "Show Terminal") { panel?.toggleFromShortcut() }
+                .keyboardShortcut("`", modifiers: .control)
+                .disabled(panel == nil)
+            // A06: a hidden panel with running sessions says so in the menu.
+            if let text = panel?.hiddenRunningText {
+                Button(text) { panel?.show() }
+            }
+        }
+        CommandMenu("Terminal") {
+            Button("New Terminal") { panel?.newSession() }
+                .keyboardShortcut("`", modifiers: [.control, .shift])
+                .disabled(panel?.canCreateSession != true)
+            Button("Close Terminal") { panel?.requestClose() }
+                .disabled(panel?.selected == nil || panel?.isVisible != true)
+            Divider()
+            Button("Next Terminal") { panel?.selectNext(true) }
+                .keyboardShortcut(.tab, modifiers: .control)
+                .disabled((panel?.sessions.count ?? 0) < 2)
+            Button("Previous Terminal") { panel?.selectNext(false) }
+                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+                .disabled((panel?.sessions.count ?? 0) < 2)
+            Divider()
+            // K05: Cmd+K clears only when the terminal has keyboard focus.
+            Button("Clear Screen") { panel?.selected?.clearScreen() }
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(panel?.terminalHasFocus != true || panel?.selected == nil)
+        }
     }
 }
 
@@ -86,6 +134,9 @@ struct IYALApp: App {
         WindowGroup("IYAL") {
             WorkspaceWindow(registry: delegate.registry)
         }
-        .commands { WorkspaceCommands() }
+        .commands {
+            WorkspaceCommands()
+            TerminalCommands()
+        }
     }
 }
