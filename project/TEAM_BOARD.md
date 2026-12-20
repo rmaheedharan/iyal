@@ -258,3 +258,8 @@ Merged into `release/2026-12-19` since the last update (merge commits on the bra
 | OWNER-1219 | Record the owner's 11 answers as decisions; backlog tasks M1-30 to M1-35 | Kaviya; Vignesh, Yazhini | DONE | PR #64, 5745c50 (head f8de086; quality-gate, macos-build-and-test, review-gate green); PR #65, a51feca (M1-17 depends on M1-32) | Open with the owner: AC-DOC-010 (offers recovery of unsaved work) against AUTOSAVE-001 (no recovery copy), in M1-30. The editor ships with automatic text changes OFF until M1-33 merges, a temporary step against TEXTSUBST-001 (owner hears it in the next daily batch) |
 
 **Order rule:** the decisions from PR #64 must be on `main` before the PRs that depend on them (M1-17, M1-21, M1-24, SHIP-12, the file-operations UI, M1-32, M1-34, M1-35). The daily PR `release/2026-12-19` to `main` waits for the owner.
+
+
+## Update — Core-first replan (Kaviya, 2026-12-20)
+
+Proposal `project/CORE_FIRST_PLAN.md` (PROPOSED): ship "Core-1" first (write, rendered view, Mermaid flowchart, real terminal), then the rest. Five owner questions (Q1 to Q5) are in section 6 of that file. No requirement or acceptance text changed.
