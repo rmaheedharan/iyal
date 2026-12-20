@@ -109,11 +109,11 @@ Rules for all of them:
 - DOC-X06. Reduce Motion: no animation of marks vanishing and no animated list marker changes. Increase Contrast: the quote bar and the rule use the high-contrast separator.
 - DOC-X07. Identifiers (for Iniya): `doc.text`, `doc.format.bold` (and so on, one per command in section 3), `doc.codeblock.copy`, `doc.source.toggle`, `doc.source.block`.
 
-## 9. Open questions (recommended first)
+## 9. Questions (all answered A by the owner, 2026-12-20)
 
-- **Q1. Show Markdown Source for the whole document (DOC-G05).** (A, recommended) Yes, a view mode with Option+Cmd+U. It is the safe fallback and costs little because the M1 editor already edits source. (B) No such mode. Then any file the view cannot show would have no way to be edited. Not recommended.
-- **Q2. Numbered lists whose numbers are all "1."** (A, recommended) Show the real numbers 1, 2, 3 but save the file as the user wrote it until the user edits that list. (B) Show the saved numbers "1. 1. 1." as they are. A looks like GitHub and does not change bytes.
-- **Q3. Paste of rich text from other apps (DOC-T07).** (A, recommended) Core-1 pastes plain text only; richer conversion comes after. (B) Convert bold, italic, links and lists on paste. B is more work and risks changing meaning; it also needs the typed-edits rules.
+- **Q1 [ANSWERED A, DOC-UX-001]. Show Markdown Source for the whole document (DOC-G05).** (A, recommended) Yes, a view mode with Option+Cmd+U. It is the safe fallback and costs little because the M1 editor already edits source. (B) No such mode. Then any file the view cannot show would have no way to be edited. Not recommended.
+- **Q2 [ANSWERED A, DOC-UX-002]. Numbered lists whose numbers are all "1."** (A, recommended) Show the real numbers 1, 2, 3 but save the file as the user wrote it until the user edits that list. (B) Show the saved numbers "1. 1. 1." as they are. A looks like GitHub and does not change bytes.
+- **Q3 [ANSWERED A, DOC-UX-003]. Paste of rich text from other apps (DOC-T07).** (A, recommended) Core-1 pastes plain text only; richer conversion comes after. (B) Convert bold, italic, links and lists on paste. B is more work and risks changing meaning; it also needs the typed-edits rules.
 
 ## 10. Traceability
 

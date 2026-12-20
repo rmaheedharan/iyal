@@ -96,11 +96,11 @@ If the chosen way cannot give one of these, the spike reports it as a gap with a
 6. No network, no remote assets; a restricted web view if a web view is used (Yazhini).
 7. Accessibility: the model, not the picture, feeds the outline and the accessibility elements (A02, A03). A picture alone is never enough.
 
-## 9. Open questions (recommended first)
+## 9. Questions (all answered A by the owner, 2026-12-20)
 
-- **Q1. Where does the editor open?** (A, recommended) In place, growing the picture to fill the editor area (E01). The user stays in one window and one document. (B) A separate window per diagram. Cleaner for big diagrams, but two windows for one file make focus, undo and saving harder.
-- **Q2. Show node IDs?** (A, recommended) Never in the canvas, only in "Show Source" (N06). (B) Show IDs in the inspector as a read-only field. Useful for people who edit the text by hand, costs little. B can be added later without breaking A.
-- **Q3. A large diagram.** (A, recommended) Core-1 sets no limit but must stay responsive up to 200 nodes; beyond that it shows the source with a note (to be confirmed by the SPK-MMD measurement). (B) Hard limit with an error. A is kinder to users.
+- **Q1 [ANSWERED A, DIAG-UX-001]. Where does the editor open?** (A, recommended) In place, growing the picture to fill the editor area (E01). The user stays in one window and one document. (B) A separate window per diagram. Cleaner for big diagrams, but two windows for one file make focus, undo and saving harder.
+- **Q2 [ANSWERED A, DIAG-UX-002]. Show node IDs?** (A, recommended) Never in the canvas, only in "Show Source" (N06). (B) Show IDs in the inspector as a read-only field. Useful for people who edit the text by hand, costs little. B can be added later without breaking A.
+- **Q3 [ANSWERED A, DIAG-UX-003]. A large diagram.** (A, recommended) Core-1 sets no limit but must stay responsive up to 200 nodes; beyond that it shows the source with a note (to be confirmed by the SPK-MMD measurement). (B) Hard limit with an error. A is kinder to users.
 
 ## 10. Traceability
 
