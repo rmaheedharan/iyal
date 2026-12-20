@@ -66,3 +66,9 @@ package-lock.json @rmaheedharan
 *Sanitiz* @rmaheedharan
 *Keychain* @rmaheedharan
 *Credential* @rmaheedharan
+
+# DR-K8-PARSER-003 condition 5: vendored Markdown parser (cmark-gfm), its C shim, provenance tools and licence
+/Packages/DocumentEngine/Sources/CCmarkGFM/ @rmaheedharan
+/Packages/DocumentEngine/tools/ @rmaheedharan
+/Packages/DocumentEngine/COPYING @rmaheedharan
+/Packages/DocumentEngine/VENDOR.md @rmaheedharan
