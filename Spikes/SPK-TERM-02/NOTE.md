@@ -69,8 +69,8 @@ while editing Tamil in the shell; this affects every emulator, not only Ghostty)
 Use **libghostty-vt 1.1.0** as the terminal core for CORE-T2, with **our own native AppKit view** on top and our PTY
 from SPK-TERM-01 below. If the view work slips past the Core-1 date, SwiftTerm is the fallback (it gives a view at once).
 
-Owner answers (2026-12-20, option cards in the project thread; they count once recorded on main in
-`spec/decisions.toml` and `project/DECISION_LOG.md`):
+Owner answers (2026-12-20, option cards in the project thread), recorded as TERM-CORE-001 and TERM-BIN-001 in
+`spec/decisions.toml` and `project/DECISION_LOG.md` (they count once on main):
 
 - **Q-TERM-1. Approve libghostty-vt (MIT) as a dependency?** Answer: (A) yes, version 1.1.0, pinned.
 - **Q-TERM-2. How do we get the binary?** Answer: (A) signed prebuilt XCFramework, checked by minisign and our
