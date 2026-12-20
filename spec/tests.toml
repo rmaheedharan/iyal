@@ -1612,3 +1612,78 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 600
+
+# M1-17 (DR-K8-PARSER-003): Markdown parser in Packages/DocumentEngine. Partial cover of AC-DOC-007: the position
+# mapper never claims bytes it cannot prove (opaque spans), so unknown constructs are never rewritten through it.
+
+[[test]]
+test_id = "ENGINE-MD-001"
+name = "WrapperTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/WrapperTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-007"]
+cases = [
+  "MapperTests.bomAndFrontMatterAreSkippedForCmark()",
+  "MapperTests.codeSpanMapsToTheOpeningBacktickRun()",
+  "MapperTests.columnZeroEndsAreNormalised()",
+  "MapperTests.denseInputKeepsAllNodesWithoutReparse()",
+  "MapperTests.endCheckFailsClosed()",
+  "MapperTests.escapedPipeCellsAndExtendedAutolinksAreOpaque()",
+  "MapperTests.indentedCodeAndFootnoteUseTheLineStartWhenNested()",
+  "MapperTests.inlinesAfterALineBreakAreNotTrusted()",
+  "MapperTests.invalidTilesThrowInsteadOfTrapping()",
+  "MapperTests.lineTableAgreesWithCmarkLineCount()",
+  "MapperTests.lineTableTreatsCrLfAndCrlfLikeCmark()",
+  "MapperTests.linkRefDefParagraphInlinesAreOpaque()",
+  "MapperTests.listItemsUseTilingChildren()",
+  "MapperTests.mappingIsDeterministicAndOrderedInsideBlocks()",
+  "MapperTests.nulShiftIsUndone()",
+  "MapperTests.scannerTilesAreAlwaysValid()",
+  "MapperTests.textStartsAreProvenThroughTheLiteral()",
+  "MapperTests.tilingKindMismatchIsOpaque()",
+  "MapperTests.topLevelBlocksGetExactSpansFromTiling()",
+  "MapperTests.validDeepLookingDocumentsAreNotRejected()",
+  "MapperTests.zeroPositionNodesAreOpaqueWithTheirSubtree()",
+  "WrapperTests.acceptsExactlyTwoMiB()",
+  "WrapperTests.concurrentParsesAndRegistration()",
+  "WrapperTests.concurrentParsesGiveSameInlineNodes()",
+  "WrapperTests.depth128IsAccepted()",
+  "WrapperTests.emptyAndInvalidUtf8DoNotCrash()",
+  "WrapperTests.footnotesAreParsed()",
+  "WrapperTests.fuzzFixtureInlineNegativeColumnIsKnown()",
+  "WrapperTests.gfmExtensionsAreActive()",
+  "WrapperTests.nulShiftsColumnsSoPreflightMustReject()",
+  "WrapperTests.preflightFlagsUnsafeBytes()",
+  "WrapperTests.rejectsDeepNesting()",
+  "WrapperTests.rejectsInputOverTwoMiB()",
+  "WrapperTests.startPositionsOfBlocks()",
+  "WrapperTests.tableAfterParagraphHasZeroPositionNode()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-MD-002"
+name = "CorpusTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/CorpusTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-007"]
+cases = [
+  "CorpusTests.corpusOf200DocumentsPasses()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
