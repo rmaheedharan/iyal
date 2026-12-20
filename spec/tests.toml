@@ -1687,3 +1687,72 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "TERM-ENGINE-001"
+name = "PTYProcessTests.swift"
+path = "Packages/TerminalEngine/Tests/TerminalEngineTests/PTYProcessTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-001", "AC-TERM-004", "AC-TERM-005", "AC-TERM-011"]
+cases = ["PTYProcessTests.testEnvironmentIsBuiltFromTheAllowListOnly", "PTYProcessTests.testChildSeesOnlyTheGivenEnvironment", "PTYProcessTests.testChildHasControllingTerminalAndStartsInTheFolder", "PTYProcessTests.testExitCodeAndSignalAreReported", "PTYProcessTests.testStartErrorsAreNamed", "PTYProcessTests.testResizeReachesTheProgram", "PTYProcessTests.testLastOutputArrivesBeforeTheExit", "PTYProcessTests.testCloseEndsTheProcessGroupAndReapsIt", "PTYProcessTests.testNoSignalIsSentAfterTheProcessWasReaped", "PTYProcessTests.testForegroundProgramIsSeen", "PTYProcessTests.testManyStartsLeaveNoDescriptorsOrZombies"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "TERM-ENGINE-002"
+name = "TerminalEmulatorTests.swift"
+path = "Packages/TerminalEngine/Tests/TerminalEngineTests/TerminalEmulatorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-003", "AC-TERM-004"]
+cases = ["TerminalEmulatorTests.testLibraryIsThePinnedVersion", "TerminalEmulatorTests.testTamilClusterWidths", "TerminalEmulatorTests.testFrameHasTextColoursAndWideCells", "TerminalEmulatorTests.testBoldAndUnderlineFlags", "TerminalEmulatorTests.testKeyEncoding", "TerminalEmulatorTests.testOptionTypesTheSystemCharacter", "TerminalEmulatorTests.testCursorKeysFollowApplicationMode", "TerminalEmulatorTests.testPasteEncoding", "TerminalEmulatorTests.testQueryRepliesGoBackToTheProgram", "TerminalEmulatorTests.testClipboardSequencesDoNothing", "TerminalEmulatorTests.testAlternateScreen", "TerminalEmulatorTests.testResizeChangesTheGrid", "TerminalEmulatorTests.testScrollback", "TerminalEmulatorTests.testSelectAllCopyAndClear", "TerminalEmulatorTests.testMouseSelectionByGesture", "TerminalEmulatorTests.testMouseReportingOnlyWhenAsked", "TerminalEmulatorTests.testColourContrast", "TerminalEmulatorTests.testOSC7FolderIsRead"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "TERM-ENGINE-003"
+name = "TerminalSessionTests.swift"
+path = "Packages/TerminalEngine/Tests/TerminalEngineTests/TerminalSessionTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-001", "AC-TERM-004", "AC-TERM-005"]
+cases = ["TerminalSessionTests.testInputTypedWhileStartingIsKept", "TerminalSessionTests.testExitIsKeptWithTheOutput", "TerminalSessionTests.testMissingShellFailsWithAMessage", "TerminalSessionTests.testMissingFolderFails", "TerminalSessionTests.testResizeBothSides"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# CORE-T2 (Aravind): terminal panel model in the app (UXC-TERM-01 A01..A07, C01, C02, S07).
+[[test]]
+test_id = "APP-TERM-001"
+name = "TerminalPanelModelTests.swift"
+path = "Apps/macOS/IYALTests/TerminalPanelModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-001", "AC-TERM-005", "AC-TERM-006", "AC-TERM-017"]
+cases = ["TerminalPanelModelTests.testToggleTitleFollowsShortcutState", "TerminalPanelModelTests.testFirstShowStartsOneSessionInTheWorkspaceRoot", "TerminalPanelModelTests.testHiddenSessionsKeepRunning", "TerminalPanelModelTests.testNextAndPreviousWrapAround", "TerminalPanelModelTests.testCloseAtIdlePromptClosesAndSelectsTheNeighbour", "TerminalPanelModelTests.testCloseQuestionCancelKeepsAndConfirmCloses", "TerminalPanelModelTests.testMissingFolderDisablesNewTerminal", "TerminalPanelModelTests.testIdentityStripNamesTerminalShellAndFolder", "TerminalPanelModelTests.testQuitQuestionCountsPrograms"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

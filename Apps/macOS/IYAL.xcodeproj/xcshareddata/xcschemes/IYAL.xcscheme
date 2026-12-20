@@ -15,6 +15,10 @@
             </BuildableReference>
          </TestableReference>
          <TestableReference skipped = "NO">
+            <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "TerminalEngineTests" BuildableName = "TerminalEngineTests" BlueprintName = "TerminalEngineTests" ReferencedContainer = "container:../../Packages/TerminalEngine">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference skipped = "NO">
             <BuildableReference BuildableIdentifier = "primary" BlueprintIdentifier = "A0000000000000000000F003" BuildableName = "IYALUITests.xctest" BlueprintName = "IYALUITests" ReferencedContainer = "container:IYAL.xcodeproj">
             </BuildableReference>
          </TestableReference>

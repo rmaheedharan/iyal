@@ -1,0 +1,382 @@
+// CORE-T2 PTY service: one process in one PTY (FR-TERM-001..003, 005, 006; AC-TERM-001, 004, 005, 006).
+// Design from SPK-TERM-01 (PR #63): non-blocking master, read source with back-pressure, TIOCSWINSZ resize,
+// signals to the session's process group, allow-list environment. The fork/exec part is C (CIYALPTY).
+import CIYALPTY
+import Dispatch
+import Foundation
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
+
+/// How a terminal process ended (UXC-TERM-01 S04, S05).
+public enum TerminalExit: Equatable, Sendable {
+    case code(Int32)
+    case signal(Int32)
+
+    public var isSuccess: Bool { self == .code(0) }
+}
+
+/// Why a terminal program could not start (UXC-TERM-01 S06, S07).
+public enum TerminalStartError: Error, Equatable, Sendable {
+    /// The shell file does not exist.
+    case shellNotFound(path: String)
+    /// The shell exists but is not executable or not allowed (EACCES, EPERM, ENOEXEC).
+    case shellNotExecutable(path: String, errno: Int32)
+    /// The working folder is missing or not allowed (S07).
+    case folderUnavailable(path: String, errno: Int32)
+    /// Any other system failure (openpty, fork, ...): the step name and errno.
+    case system(step: String, errno: Int32)
+}
+
+/// One child process in its own PTY. Main actor only; the reads run on a private queue and are delivered to the
+/// main actor in order. The process is reaped exactly once; no signal is sent after it was reaped (SPK-TERM-F1).
+@MainActor
+public final class PTYProcess {
+    public let pid: pid_t
+    public let launch: ShellLaunch
+    /// TIOCSCTTY failed (for example inside the App Sandbox, SPK-TERM-01): the program runs without job control.
+    public let noControllingTerminal: Bool
+    public private(set) var exitStatus: TerminalExit?
+    public private(set) var isClosed = false
+
+    /// Output bytes, in order, on the main actor.
+    public var onOutput: ((Data) -> Void)?
+    /// Called once, after the last output that was readable when the process ended.
+    public var onExit: ((TerminalExit) -> Void)?
+
+    /// Signals this object sent to the process group, in order (tests check SPK-TERM-F1 with it).
+    private(set) var signalsSent: [Int32] = []
+
+    private let io: PTYIO
+    #if canImport(Darwin)
+    private var exitSource: DispatchSourceProcess?
+    #endif
+    private var exitPoll: Timer?
+    private var hangupTimer: Timer?
+    /// Processes stay here until reaped, so a closed tab never leaves a zombie behind.
+    private static var retained: [ObjectIdentifier: PTYProcess] = [:]
+
+    public init(launch: ShellLaunch, rows: UInt16, cols: UInt16) throws(TerminalStartError) {
+        self.launch = launch
+        let strings = launch.cStrings()
+        defer {
+            for p in strings.argv { free(p) }
+            for p in strings.envp { free(p) }
+        }
+        var argv = strings.argv
+        var envp = strings.envp
+        let result = argv.withUnsafeMutableBufferPointer { a in
+            envp.withUnsafeMutableBufferPointer { e in
+                iyal_pty_spawn(launch.executable, a.baseAddress, e.baseAddress, launch.workingDirectory,
+                               max(rows, 1), max(cols, 1))
+            }
+        }
+        if result.fatal_stage != 0 {
+            throw Self.startError(stage: result.fatal_stage, errno: result.fatal_errno, launch: launch)
+        }
+        pid = result.pid
+        noControllingTerminal = result.warning_stage == Int32(IYAL_PTY_STAGE_CTTY)
+        io = PTYIO(fd: result.master)
+        let id = ObjectIdentifier(self)
+        Self.retained[id] = self
+        io.start { [weak self] chunk in
+            MainActor.assumeIsolated { self?.deliver(chunk) }
+        }
+        watchExit()
+    }
+
+    static func startError(stage: Int32, errno code: Int32, launch: ShellLaunch) -> TerminalStartError {
+        switch stage {
+        case Int32(IYAL_PTY_STAGE_EXEC):
+            return code == ENOENT || code == ENOTDIR ? .shellNotFound(path: launch.executable)
+                : .shellNotExecutable(path: launch.executable, errno: code)
+        case Int32(IYAL_PTY_STAGE_CHDIR):
+            return .folderUnavailable(path: launch.workingDirectory, errno: code)
+        case Int32(IYAL_PTY_STAGE_OPENPTY): return .system(step: "openpty", errno: code)
+        case Int32(IYAL_PTY_STAGE_PIPE): return .system(step: "pipe", errno: code)
+        case Int32(IYAL_PTY_STAGE_FORK): return .system(step: "fork", errno: code)
+        case Int32(IYAL_PTY_STAGE_SETSID): return .system(step: "setsid", errno: code)
+        default: return .system(step: "dup2", errno: code)
+        }
+    }
+
+    // MARK: Input, size, queries
+
+    /// Sends bytes to the program. Never blocks the main actor: what the PTY cannot take now is queued.
+    public func write(_ bytes: [UInt8]) {
+        guard !isClosed, !bytes.isEmpty else { return }
+        io.write(bytes)
+    }
+
+    /// Sets the PTY size; the kernel sends SIGWINCH to the foreground group (AC-TERM-004). Last call wins.
+    public func resize(rows: UInt16, cols: UInt16) {
+        guard !isClosed else { return }
+        _ = iyal_pty_set_size(io.fd, max(rows, 1), max(cols, 1))
+    }
+
+    /// Name of the foreground program when it is not the shell itself (UXC-TERM-01 C01, C02), else nil.
+    public func foregroundProgramName() -> String? {
+        guard !isClosed, exitStatus == nil else { return nil }
+        let group = iyal_pty_foreground_pgrp(io.fd)
+        guard group > 0, group != pid else { return nil }
+        var buf = [CChar](repeating: 0, count: 256)
+        let n = iyal_pty_process_name(group, &buf, Int32(buf.count))
+        return n > 0 ? Self.string(buf, Int(n)) : "a program"
+    }
+
+    /// The shell's current folder (identity strip, UXC-TERM-01 L05), or nil if it cannot be read.
+    public func currentDirectory() -> String? {
+        guard exitStatus == nil else { return nil }
+        var buf = [CChar](repeating: 0, count: 4096)
+        let n = iyal_pty_process_cwd(pid, &buf, Int32(buf.count))
+        return n > 0 ? Self.string(buf, Int(n)) : nil
+    }
+
+    // MARK: Ending
+
+    /// Closes the terminal: closes the master (hang-up to the session), sends SIGHUP to the shell's process group,
+    /// and SIGKILL after `grace` seconds if it is still running. Every signal is sent only after a fresh check that
+    /// the process was not reaped (SPK-TERM-F1: a reused pid or group is never hit).
+    public func close(grace: TimeInterval = 3) {
+        guard !isClosed else { return }
+        isClosed = true
+        io.close()
+        signalGroupIfRunning(SIGHUP)
+        guard exitStatus == nil else { return }
+        hangupTimer = Timer.scheduledTimer(withTimeInterval: grace, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.signalGroupIfRunning(SIGKILL) }
+        }
+    }
+
+    /// Sends `sig` to the process group led by the shell (setsid made pgid == pid) unless it was already reaped.
+    private func signalGroupIfRunning(_ sig: Int32) {
+        reapIfExited()
+        guard exitStatus == nil else { return }
+        signalsSent.append(sig)
+        _ = kill(-pid, sig)
+    }
+
+    // MARK: Private
+
+    private func deliver(_ chunk: PTYIO.Chunk) {
+        switch chunk {
+        case .data(let data):
+            onOutput?(data)
+            io.consumed(data.count)
+        case .closed:
+            break
+        }
+    }
+
+    private func watchExit() {
+        #if canImport(Darwin)
+        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { self?.reapIfExited() }
+        }
+        exitSource = source
+        source.resume()
+        #endif
+        // Also poll: covers an exit before the source was armed, and platforms without process sources.
+        exitPoll = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reapIfExited() }
+        }
+    }
+
+    /// waitpid(WNOHANG) once; on exit records the status, drains the last output and reports the exit.
+    private func reapIfExited() {
+        guard exitStatus == nil else { return }
+        var status: Int32 = 0
+        let r = waitpid(pid, &status, WNOHANG)
+        guard r == pid else { return }
+        let exit: TerminalExit = Self.isSignaled(status) ? .signal(Self.termSignal(status)) : .code(Self.exitCode(status))
+        exitStatus = exit
+        #if canImport(Darwin)
+        exitSource?.cancel()
+        exitSource = nil
+        #endif
+        exitPoll?.invalidate()
+        exitPoll = nil
+        hangupTimer?.invalidate()
+        hangupTimer = nil
+        // Output written just before the exit is still in the PTY: read it first, then report the exit, in order.
+        io.drain { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // Nothing more can be read or written: close the master now (no descriptor stays open).
+                if !self.isClosed {
+                    self.isClosed = true
+                    self.io.close()
+                }
+                self.onExit?(exit)
+                Self.retained[ObjectIdentifier(self)] = nil
+            }
+        }
+    }
+
+    static func string(_ buf: [CChar], _ count: Int) -> String {
+        String(decoding: buf.prefix(count).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
+    static func isSignaled(_ status: Int32) -> Bool { (status & 0x7f) != 0 && (status & 0x7f) != 0x7f }
+    static func termSignal(_ status: Int32) -> Int32 { status & 0x7f }
+    static func exitCode(_ status: Int32) -> Int32 { (status >> 8) & 0xff }
+}
+
+/// The PTY master's reads and writes on a private serial queue. Back-pressure: reading pauses while more than
+/// `highWater` bytes wait for the main actor, and goes on below `lowWater` (SPK-TERM-01 flood checks).
+final class PTYIO: @unchecked Sendable {
+    enum Chunk: Sendable {
+        case data(Data)
+        case closed
+    }
+
+    let fd: Int32
+    private let queue = DispatchQueue(label: "iyal.terminal.pty", qos: .userInteractive)
+    private var readSource: DispatchSourceRead?
+    private var writeSource: DispatchSourceWrite?
+    private var pendingWrite: [UInt8] = []
+    private var deliver: (@Sendable (Chunk) -> Void)?
+    private var closed = false
+    private var paused = false
+    private var inFlight = 0
+    private let lock = NSLock()
+    private let highWater = 4 << 20
+    private let lowWater = 1 << 20
+
+    init(fd: Int32) { self.fd = fd }
+
+    func start(_ deliver: @escaping @Sendable (Chunk) -> Void) {
+        self.deliver = deliver
+        let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
+        source.setEventHandler { [weak self] in self?.readAvailable() }
+        // The master is closed only by close() (never on EOF), so the main actor never sees a reused fd number.
+        source.setCancelHandler { [weak self] in self?.closeFDIfClosed() }
+        readSource = source
+        source.resume()
+    }
+
+    /// Main actor: the delivered bytes were used; resume reading when the backlog is small again.
+    func consumed(_ count: Int) {
+        queue.async { [self] in
+            lock.lock()
+            inFlight -= count
+            let resume = paused && inFlight < lowWater
+            if resume { paused = false }
+            lock.unlock()
+            if resume { readSource?.resume() }
+        }
+    }
+
+    func write(_ bytes: [UInt8]) {
+        queue.async { [self] in
+            guard !closed else { return }
+            pendingWrite.append(contentsOf: bytes)
+            flushWrites()
+        }
+    }
+
+    /// Reads whatever is left (after the process ended), then calls `then` on the main queue after that output.
+    func drain(then: @escaping @Sendable () -> Void) {
+        queue.async { [self] in
+            if !closed { readAvailable(drainAll: true) }
+            DispatchQueue.main.async(execute: then)
+        }
+    }
+
+    func close() {
+        queue.async { [self] in
+            guard !closed else { return }
+            closed = true
+            writeSource?.cancel()
+            writeSource = nil
+            pendingWrite.removeAll()
+            if let source = readSource {
+                if paused { paused = false; source.resume() }  // a suspended source cannot be cancelled cleanly
+                source.cancel()  // the cancel handler closes the master: hang-up for the session
+                readSource = nil
+            } else {
+                closeFDIfClosed()
+            }
+        }
+    }
+
+    // Queue only.
+    private var fdOpen = true
+    private func closeFDIfClosed() {
+        guard closed, fdOpen else { return }
+        fdOpen = false
+        _ = Glibc_or_Darwin_close(fd)
+    }
+
+    // Queue only.
+    private func readAvailable(drainAll: Bool = false) {
+        guard !closed else { return }
+        var buf = [UInt8](repeating: 0, count: 65536)
+        var rounds = 0
+        while true {
+            let n = buf.withUnsafeMutableBytes { Darwin_or_Glibc_read(fd, $0.baseAddress, $0.count) }
+            if n > 0 {
+                let data = Data(buf[0..<n])
+                lock.lock()
+                inFlight += n
+                let pause = !drainAll && !paused && inFlight > highWater
+                if pause { paused = true }
+                lock.unlock()
+                let deliver = self.deliver
+                DispatchQueue.main.async { deliver?(.data(data)) }
+                if pause { readSource?.suspend(); return }
+                rounds += 1
+                if !drainAll && rounds >= 4 { return }  // let the main actor draw between large bursts
+                continue
+            }
+            if n < 0 && errno == EINTR { continue }
+            if n < 0 && errno == EAGAIN { return }
+            // EOF or EIO: every slave descriptor is closed (the program and its children ended).
+            if !drainAll, let source = readSource {
+                source.cancel()
+                readSource = nil
+                let deliver = self.deliver
+                DispatchQueue.main.async { deliver?(.closed) }
+            }
+            return
+        }
+    }
+
+    // Queue only.
+    private func flushWrites() {
+        while !pendingWrite.isEmpty {
+            let n = pendingWrite.withUnsafeBytes { Darwin_or_Glibc_write(fd, $0.baseAddress, $0.count) }
+            if n > 0 {
+                pendingWrite.removeFirst(n)
+                continue
+            }
+            if n < 0 && errno == EINTR { continue }
+            if n < 0 && errno == EAGAIN {
+                if writeSource == nil {
+                    let source = DispatchSource.makeWriteSource(fileDescriptor: fd, queue: queue)
+                    source.setEventHandler { [weak self] in self?.flushWrites() }
+                    writeSource = source
+                    source.resume()
+                }
+                return
+            }
+            pendingWrite.removeAll()  // EIO: the program is gone; drop input
+            break
+        }
+        writeSource?.cancel()
+        writeSource = nil
+    }
+}
+
+#if canImport(Darwin)
+private func Darwin_or_Glibc_read(_ fd: Int32, _ p: UnsafeMutableRawPointer?, _ n: Int) -> Int { Darwin.read(fd, p, n) }
+private func Darwin_or_Glibc_write(_ fd: Int32, _ p: UnsafeRawPointer?, _ n: Int) -> Int { Darwin.write(fd, p, n) }
+private func Glibc_or_Darwin_close(_ fd: Int32) -> Int32 { Darwin.close(fd) }
+#else
+private func Darwin_or_Glibc_read(_ fd: Int32, _ p: UnsafeMutableRawPointer?, _ n: Int) -> Int { Glibc.read(fd, p, n) }
+private func Darwin_or_Glibc_write(_ fd: Int32, _ p: UnsafeRawPointer?, _ n: Int) -> Int { Glibc.write(fd, p, n) }
+private func Glibc_or_Darwin_close(_ fd: Int32) -> Int32 { Glibc.close(fd) }
+#endif
