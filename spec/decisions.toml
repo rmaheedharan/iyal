@@ -321,3 +321,227 @@ approved_by = "human product owner"
 date = "2026-12-16"
 summary = "When the open file changes on disk while the document has unsaved edits, the banner offers \"Keep My Version\" or \"Reload\". \"Reload\" first asks \"Discard your changes?\" and Cancel is the default button. Nothing is overwritten or discarded without that confirm. For SHIP-10."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AUTOSAVE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Autosave and crash recovery (M1-24, FR-WS-005, AC-DOC-010, AC-NFR-004; SHIP-05-F4): IYAL autosaves straight into the file after a short pause. There is no separate recovery copy. (Owner chose option B; the team recommended option A, a recovery copy in app storage with the file changed only on Save.) This changes the meaning of the \"Edited\" mark and the Save / Don't Save / Cancel sheet (UXC-EDIT-01, UNSAVED-DEFAULT-001), and how the open-file-changed-on-disk banner (EXTCHG-DIRTY-001) and safe save (READONLY-SAVE-001, SYMLINK-001) apply. Autosave must still use the safe-save path, so a failed or refused save never damages the file. The pause length, the new Edited/Saved wording and the sheet changes are not decided here: Nila designs them and the owner approves any native UX departure. No acceptance criterion is changed."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "XC-RPATH-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Gate S-XC-001: allow exactly the bare value `@rpath` (whole value, exact case, no other text) for the build setting DYLIB_INSTALL_NAME_BASE only, still under the token rules of GATE-OD-001. Any other change, any other setting and any other bare `@` token stay blocked. Needed for the engine package as a framework (M1-17). Needs a spec/gate change with negative tests; Vignesh and Yazhini review; gate-parity must be green."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "EDITOR-TK2-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "TD-003 editor surface accepted: the M1 editor is a native AppKit NSTextView on TextKit 2 editing Markdown source, as in the ADR in `Spikes/SPK-ED/README.md`, with its conditions 1 and 3 to 7 (own line ending on Return and paste; manual Mac check with real input sources; VoiceOver and keyboard script; block visuals get their own spike; edit hook ignores marked text until commit; real undo grouping and RTF paste tests). Condition 2 (automatic text changes off) is replaced by TEXTSUBST-001. No web view or third-party editor; the editor must never fall back to TextKit 1."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TEXTSUBST-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Automatic text changes in the editor (smart quotes, smart dashes, text replacement, spelling correction) are ON by default, as in other Mac apps. (Owner chose option B; the team recommended OFF so Markdown stays exactly as typed.) Replaces condition 2 of the TD-003 ADR. Every automatic change is an ordinary user edit that goes through the edit hook and undo, and nothing changes bytes the user did not type. A guard that stops these changes where they would break Markdown (code fences, inline code, link and image syntax, front matter, Mermaid) is a follow-up for Nila and Aravind (M1-33); the owner approves any native UX departure there."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "FILEOPS-WS-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "\"Create a workspace\" (AC-WORK-001, UXC-FILEOPS-01 Q1): the system Open Folder panel with its New Folder button is enough. No separate \"New Workspace\" step."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "FILEOPS-CLASH-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Name already used on move or drop (UXC-FILEOPS-01 Q2): the sheet offers Keep Both (adds \" 2\") and Cancel, with Cancel as the default. There is no Replace in IYAL for now."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "FILEOPS-LINKS-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Links to a renamed or moved file (AC-WORK-007, UXC-FILEOPS-01 Q3): IYAL identifies the documents that link to it and lists them before the change. It does not rewrite links in any other document."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "FILEOPS-MOVETO-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Move To... (UXC-FILEOPS-01 Q4): add a Move To... menu item (system folder panel limited to the workspace) as well as drag, so move works with the keyboard and VoiceOver."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "FILEOPS-DELETE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Delete (AC-WORK-007, UXC-FILEOPS-01 Q5): always show the confirmation sheet (Cancel is the default) and also support Undo. Items go to the Trash."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "NAME-BIDI-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Hidden direction-control characters in file and folder names (for example U+202E; SHIP-11b-F2): IYAL refuses them in any typed name with a short message, like other control characters (UXC-FILEOPS-01-NR06). Exact character list and message wording are set by Nila and Karthik and reviewed by Yazhini; private test strings go to iyal-security, not the public repo."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "SBX-OFF-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-19"
+summary = "Sandbox for the direct-download build (Q-SBX-1, D-06): the App Sandbox is turned OFF for the direct-download build, so saved scripts keep working and carry no quarantine mark. (Owner chose option 2; the team recommended keeping the sandbox ON with a notice.) This is the owner approval that XC-REAL-001 asked for before the sandbox is turned off. It does not change any entitlement or Xcode setting by itself. The change needs its own task: new owner approvals in spec/approvals.toml for the changed Xcode settings and entitlements (XC-EXC-001), a security and privacy review by Yazhini and Vignesh of what the app can reach without the sandbox, a rule that keeps IYAL from touching files outside the folders the user opens, and a decision on ENT-BOOKMARK-001 (security-scoped bookmarks). The Developer ID, notarization and hardened-runtime plan (ADR-005, D-06, D-07b) stays PROPOSED until that review is done."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CORE1-DATE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Target for the first usable build (Core-1: write, rendered view, Mermaid flowchart, real terminal): Wednesday 2026-12-23. The owner also said he wants everything to M8 by the end of Wednesday; the team recommended Core-1 first and the rest after it, and the owner chose that (card option A). M4, M5, M7 and M8 follow with a dated plan."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CORE1-SCOPE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Rendered view in Core-1 is the basic blocks only: headings, bold, italic, links, lists, quotes, code. Tables, images, outline and links to other documents (FR-DOC-005..008, AC-DOC-003, 004) move after Core-1. Milestone order only; no requirement or acceptance text changes."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CORE1-MMD-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Mermaid in Core-1: flowcharts only (FR-DIAG-004 stays later). A one-day spike (SPK-MMD) tests a pinned, offline Mermaid JavaScript file in a restricted web view. The owner approves the final dependency after the spike result; this decision is not that approval."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CORE1-TERM-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Terminal screen in Core-1: a one-day spike (SPK-TERM-02) with Ghostty (libghostty) as the lead candidate, as the owner asked. Fallbacks: another open-source Swift emulator, then our own. The owner approves the final dependency after the spike result; this decision is not that approval."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "CORE1-EXIT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Core-1 uses a smaller exit check (Iniya runs only the Core-1 acceptance list on the exact commit; Vignesh and Yazhini do one exit review). The full M1 exit (every M1 acceptance criterion) still happens later. Core-1 is not the M1 exit."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REVIEW-RISK-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Review by risk: most tasks get one reviewer (Vignesh, or Yazhini when the task is mainly about workflows or reliability). Only file saving and security changes need both. At most two review rounds, then Arul decides. Non-blocking findings become follow-up tasks. Replaces the earlier rule that listed more task kinds as risky."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "PR-SIZE-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "PR size: one PR may hold one whole user-visible feature, even if it is well over 400 changed lines. Unrelated changes stay out of it. Replaces the 400-line guide."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "M1-35-OWNER-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "PR #73 (sandbox OFF): (1A) removing the test `testOSRefusesNetworkForThisProcess` is allowed; the OS-level offline check comes back in M1-35-F1. (2A) the owner approves the three approvals APPR-SBX-OFF-001-01..03 in spec/approvals.toml."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TERM-UX-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Shortcut to show the terminal (UXC-TERM-01 Q1): Ctrl+` . Cmd+J is not used because it is Jump to Selection."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TERM-UX-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Quit while a terminal runs (UXC-TERM-01 Q2): ask once, with Cancel as the default."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TERM-UX-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "If the chosen terminal screen cannot give VoiceOver text navigation (UXC-TERM-01 Q3): the panel does not ship until a fix exists, and the team tells the owner."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DOC-UX-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Show Markdown Source for the whole document (UXC-DOC-02 Q1): yes, a view mode, Option+Cmd+U."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DOC-UX-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Numbered lists saved as \"1. 1. 1.\" (UXC-DOC-02 Q2): the view shows real numbers 1, 2, 3; the file keeps its bytes until the user edits that list."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DOC-UX-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Pasting rich text (UXC-DOC-02 Q3): Core-1 pastes plain text only; richer conversion comes after."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DIAG-UX-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Where the flowchart editor opens (UXC-DIAG-01 Q1): inside the document, in place."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DIAG-UX-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Diagram node IDs (UXC-DIAG-01 Q2): never shown in the drawing; only in Show Source."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "DIAG-UX-003"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-20"
+summary = "Large diagrams (UXC-DIAG-01 Q3): no hard limit; must stay responsive up to 200 nodes (to be measured in SPK-MMD); beyond that it shows the source with a note."
+source = "project/DECISION_LOG.md"

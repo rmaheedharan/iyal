@@ -28,6 +28,14 @@ struct WorkspaceCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
+            // UXC-FILEOPS-01-M01 (SHIP-11): Cmd+N is New Markdown File, in the selected row's folder (T01).
+            // Disabled, with a tooltip, when that folder can't be changed (N05).
+            Button("New Markdown File") { model?.newMarkdownFile() }
+                .keyboardShortcut("n", modifiers: .command)
+                .disabled(model?.canCreateNewFile != true)
+                .help(model?.newFileStateAllows == true && model?.newFileTargetWritable == false
+                      ? WorkspaceModel.folderCannotChangeHelp : "")
+            Divider()
             Button("Open Folder\u{2026}") { if let model { presentOpenFolderPanel(for: model) } }
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)

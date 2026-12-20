@@ -4,7 +4,7 @@
 **Coordinator:** Arul
 **Baseline:** Product handoff as committed at `6a7e07a`. The baseline version is disputed (v0.5, v0.7, v0.9 and v1.0 are all cited); see D-02.
 **Current milestone:** M0 — Implementation readiness and architecture spikes
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-19, later
 **Board status:** M0 Wave 1 (cloud session 3, 2026-12-06): gate fixes implemented and re-review round 2 in progress. The latest update is the last section of this file.
 
 ## Team roster (session of 2026-12-06)
@@ -199,3 +199,72 @@ Branch made from `main` after the daily PR #37 (v0.1.0). Every task PR below tar
 | M0-11i | Sandbox spike, quarantine mark on saved files | Aravind | IN REVIEW | PR #34 (open; moves to the next daily branch) | — |
 
 **Next:** after the owner merges #46: check `main` CI and the v0.2.0 release, make today's daily branch from `main`, move PR #34 onto it, and start the next backlog tasks (at most 3 threads).
+
+## Update — daily branch `release/2026-12-19` (Kaviya, 2026-12-19)
+
+**Released:** v0.2.0 from daily PR #46 (`release/2026-12-17` to `main`, merge 8684514, owner merged).
+
+Task PRs merged into `release/2026-12-19` so far (head of the branch: 561a1bc).
+
+| Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| SHIP-10-F3, F4 | Do not save over an unreadable or changed file; the check is inside SafeSave | Karthik; Vignesh (B1 fixed on the same branch), Yazhini | DONE | PR #48, 14d56e6 | SHIP-10-F9 an unreadable file has no way out in the UI (M1-06); SHIP-10-F10 the "deleted" banner waits for the watcher (M1-07) |
+| M0-20 | M1 backlog `implementation/M1_BACKLOG.md` | Kaviya; reviewed | DONE | PR #49, 579c1aa | Today: hot-file order has M1-21 after M1-19 and before M1-22; Tab-key row added to M1-11 |
+| M0-11i | Sandbox spike, quarantine mark on saved files (`Spikes/SPK-SBX`) | Aravind; Yazhini | DONE | PR #34, 5b180e4 | Yazhini's 5: (1) the help text must say the mark also hits scripts, shebang files and Git hooks, not only "executable files"; (2) check on the owner's Mac through the open and save panels; (3) add a source for the Apple DTS claim or soften it; (4) **a file saved again after it was deleted outside gets mode 600** (task for Karthik); (5) no exploit detail in the public repo (no action). Owner question Q-SBX-1 |
+| NILA-02 (M1-02) | File-operations UX contract `ux/contracts/UXC-FILEOPS-01-FILE-OPERATIONS.md` | Nila; Iniya | DONE | PR #51, 4135f8d | Iniya 5 New position with many rows selected; 6 per-row Test column for E01..E08; 7 L01 folder-rename example; 8 Tab key in M1-11 (done in the backlog today); 9 AC-WORK-007 row in `acceptance/TEST_MAPPING_AND_COVERAGE.md` with the first SHIP-11 test task; 10 tests for N01..N08, V04, D02, D04, D06 wait for owner answers Q1 to Q5 |
+| M0-11b (TD-003) | TextKit 2 editor spike (`Spikes/SPK-ED`), non-required workflow `spike-editor` | Aravind; Vignesh (B1, N1..N6 fixed) | DONE. ADR TD-003 is **PROPOSED**, not accepted | PR #50, c0a600f | ADR conditions 1 to 7 (below); Vignesh N7 Tamil Backspace UX (Nila) |
+| SHIP-11(a) | Safe core for New Markdown file (refuses to overwrite, name clash, symlink rule SYMLINK-001); no UI yet | Karthik; Vignesh, Yazhini | DONE | PR #52, 0b87443 (head aed8d34; CI run 50476070707, 119 passed) | SHIP-11(b) UI and menu next (Aravind; hot-file order in `implementation/M1_BACKLOG.md`) |
+| M1-06 | An unreadable file has a way out: why, how to fix it, Try Again, Keep My Text, Close (closes SHIP-10-F9) | Aravind; reviewed | DONE | PR #54, f20efd3 | — |
+| SHIP-11(b) | New Markdown File menu (File menu and sidebar menu) and the inline name step | Aravind; Vignesh, Yazhini (B1 fixed on the same branch) | DONE | PR #55, 561a1bc (head cacee44) | SHIP-11b-F1..F7 below |
+
+**TD-003 conditions** (`Spikes/SPK-ED/README.md`; each becomes a task before the M1 editor is called done): 1 Return and paste use the file's own line ending (CRLF Return), with a test; 2 editor text defaults, smart quotes, dashes, text replacement and spelling correction OFF; 3 real input-method check on a Mac (Tamil, Japanese, Chinese, Korean, emoji picker); 4 VoiceOver and keyboard-only script; 5 block visuals spike (tables, code, Mermaid, images); 6 the edit hook checks `hasMarkedText()` and holds marked edits, with a test at the hook's level; 7 undo with real grouping, undo after an external reload, Cmd-V paste with RTF plus plain text.
+
+**Next (proposed by Kaviya, 2026-12-19, after PR #55):** the hot-file chain is now at step 5. Three tasks that can run at the same time because their files do not overlap:
+
+| ID | Owner; review | Req / AC IDs | Files it may touch | Depends on | Risk |
+|---|---|---|---|---|---|
+| M1-07 deleted banner shows at once; SHIP-10-F2 500 ms retry | Aravind; Vignesh, Yazhini | AC-WORK-006, UXC-SHELL-01-X05 | `WorkspaceModel.swift`, `ExternalChangeBanner.swift`, `WorkspaceWatcher.swift` (read only), `ExternalChangeTests.swift`, `spec/tests.toml` | M1-06 and SHIP-11(b) merged (done) | R |
+| M1-03 re-run of failed jobs works (no `run_attempt` in artifact names; RELEASE-01-F1 = SHIP-10-F8) | Aravind; Yazhini | REL-GATE-001, RELEASE-001..003 | `.github/workflows/quality.yml`, `release.yml` (and `Tests/Gate/**` only if the gate needs a new case) | none | R |
+| M1-14 offline check: core operations make no network call | Iniya; Yazhini | AC-WORK-004 | one new test file in `Apps/macOS/IYALTests/`, `spec/tests.toml` | none | R |
+
+Spare, if a slot frees: M1-15 isolation harness part 2 (Karthik; `WorkspaceIsolationTests.swift`, `WorkspaceIsolationAllowList.swift`) and M1-12 shell check against UXC-SHELL-01 (Nila; note only). `spec/tests.toml` is shared, so the later PR merges the release branch first. M1-17 (parser) waits for owner question 7 (`@rpath`).
+
+**SHIP-11(b) follow-ups** (from the two reviews on PR #55; all non-blocking; source: https://github.com/rmaheedharan/iyal/pull/55#issuecomment-7868721536):
+
+| ID | Follow-up | From | Takes it / needs |
+|---|---|---|---|
+| SHIP-11b-F1 | The context-menu New check (`canCreateItems`) runs on the main thread; move it to the async path or cache it | Yazhini N1, Vignesh 1 | Aravind; fits the hot-file chain (M1-11 or its own small task) |
+| SHIP-11b-F2 | Direction-override (Cf) look-alike characters in names: allow or refuse? | Yazhini N2 | Decided 2026-12-19: refuse (NAME-BIDI-001); Karthik, task M1-34 |
+| SHIP-11b-F3 | An empty `Untitled.md` stays after Esc; Undo of New comes with SHIP-12 | Yazhini N3 | SHIP-12 |
+| SHIP-11b-F4 | Mac check of the N05 tooltip on menu buttons, focus order when the new document opens, stem selection and A01 focus move | Vignesh 2, 3 | Iniya, M1-25 UI tests |
+| SHIP-11b-F5 | Tests for click-away paths (name clash with focus lost; selection moved during the name step) | Vignesh 4 | Iniya or Aravind; M1-25 |
+| SHIP-11b-F6 | N03 note timing against the contract wording | Vignesh 5 | Nila checks the wording; Aravind fixes if needed |
+| SHIP-11b-F7 | A short message when a Save answer is held because a rename is running | Vignesh 6 | Aravind; with M1-09 (close guard and quit) |
+
+**Owner answers of 2026-12-19** (all 11 recorded in `project/DECISION_LOG.md` and `spec/decisions.toml`; "1 B, 2 A, 3 A, 4 B, 5 A, 6 A, 7 A, 8 A, 9 A, 10 A, 11 B"): AUTOSAVE-001 (autosave into the file), XC-RPATH-001, EDITOR-TK2-001, TEXTSUBST-001 (automatic text changes on), FILEOPS-WS/CLASH/LINKS/MOVETO/DELETE-001, NAME-BIDI-001, SBX-OFF-001 (sandbox off for the direct-download build). Follow-up tasks M1-30 to M1-35 are in `implementation/M1_BACKLOG.md`. These decisions must reach `main` before the PRs that depend on them (M1-17, M1-21, M1-24, SHIP-12 and the file-operations UI).
+
+## Update — daily branch `release/2026-12-19`, later (2026-12-19)
+
+Merged into `release/2026-12-19` since the last update (merge commits on the branch; each had the required reviews and green checks on its head). The branch head is a51feca.
+
+| Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-03 | Re-run of failed jobs finds its artifacts (closes RELEASE-01-F1 = SHIP-10-F8) | Aravind; Yazhini | DONE | PR #57, d39ff64 | M1-03-NB1 release notes artifact is not tied to the version by name or check (add a version line check in `publish`); M1-03-NB2 `iyal-app-<short sha>` can be replaced by a later run on the same commit (note in the TESTBUILD docs). Both to M1-27 |
+| M1-07 | Deleted banner shows at once; one 500 ms retry for a short missing state | Aravind; Vignesh, Yazhini | DONE | PR #58, fbf7fc2 | M1-07-F1 the two retry tests sleep 150 ms and can pass without testing the retry (add a test hook); F2 the `.unreadable` branch of `save()` does not bump `diskCheckRequest` like `.missing` does; F3 a save that finds a missing file should wait one retry delay and read again; F4 `save()` reads the disk on the main actor in its failure path; F5 the save error sheet and the deleted banner show together (Nila confirms the UX, same as M1-12l). Also: keep the 500 ms banner delay in the UX note for Iniya's timing checks |
+| M1-14 | Test that core work makes no network call (AC-WORK-004) | Iniya; Yazhini, Vignesh | DONE | PR #59, 413653b | M1-14-F1 header says layers 1 and 2 are the guarantee, layer 3 a hint (done in c2f7d8f); F2 when `network.client` is added for AI providers, split the test (no-network build variant or injected offline transport), never loosen it; F3 socket diff keys on fd and family and may flake; F4 the URL sentinel records every request. AC-WORK-004 diagrams part stays planned |
+| TEST-FIX-60 | Flaky `testReadOnlyFolderDisablesNew`: a replaced availability check now waits for the newest | Karthik; Vignesh, Yazhini | DONE | PR #60, c754308 | PR 60 follow-ups: (1) after the selection changes `newFileTargetWritable` keeps the old folder's answer until the new check ends (set it false on change); (2) `newMarkdownFile(forRow:)` does not look at `newFileTargetWritable`; (3) the new test covers one replacement only and can pass without the fix (deterministic hook). To M1-10 or M1-11 (Aravind) |
+| M1-12 | Shell check against UXC-SHELL-01 (`ux/contracts/UXC-SHELL-01-CHECK-M1-12.md`) | Nila; Vignesh | DONE | PR #61, 31a0fb0 | Gap tasks M1-12a..l (welcome state, sheet not modal panel, window sizes, title and subtitle, placeholder wording, inline read errors, missing menus, toolbar and sidebar toggle check, state restoration, `shell.*` identifiers, keyboard map check, small fixes). Review notes: add the quit alert to M1-12b; Nila amends UXC-EDIT-01 F01 before Aravind builds M1-12l; M1-12d follows W02 and keeps the Edited suffix; Iniya confirms the "Folder Not Found in the window" claim on a Mac |
+| M1-15 | Isolation harness part 2 (F1 to F4, move and clone, files stay ordinary) | Karthik; Vignesh, Yazhini, Iniya | DONE | PR #62, c0605bb (review fixes 1af9e18; Mac CI run 50510633442 green on e7cfeb3, 11 isolation tests; run 50524270737 green on 256f5fd) | Fixed on the branch: Yazhini 1, 2, Iniya 1, 2. Open: M1-15-F1 `assertCaught` checks only "not empty" (add an expected text per case); F2 `moveEach` renames inside one folder (add a move into another parent); F3 AC-WORK-015 is covered in part only (upgrade and reinstall steps stay a follow-up); F4 the first open in the move test happens before `takeBefore()` (accepted, named in the AC-WORK-009 notes) |
+| OWNER-1219 | Record the owner's 11 answers as decisions; backlog tasks M1-30 to M1-35 | Kaviya; Vignesh, Yazhini | DONE | PR #64, 5745c50 (head f8de086; quality-gate, macos-build-and-test, review-gate green); PR #65, a51feca (M1-17 depends on M1-32) | Open with the owner: AC-DOC-010 (offers recovery of unsaved work) against AUTOSAVE-001 (no recovery copy), in M1-30. The editor ships with automatic text changes OFF until M1-33 merges, a temporary step against TEXTSUBST-001 (owner hears it in the next daily batch) |
+
+**Order rule:** the decisions from PR #64 must be on `main` before the PRs that depend on them (M1-17, M1-21, M1-24, SHIP-12, the file-operations UI, M1-32, M1-34, M1-35). The daily PR `release/2026-12-19` to `main` waits for the owner.
+
+
+## Update — Core-first replan (Kaviya, 2026-12-20)
+
+Proposal `project/CORE_FIRST_PLAN.md` (PROPOSED): ship "Core-1" first (write, rendered view, Mermaid flowchart, real terminal), then the rest. Five owner questions (Q1 to Q5) are in section 6 of that file. No requirement or acceptance text changed.
+## Update — test build crash on macOS 27 (Aravind, 2026-12-20)
+
+| Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| TESTBUILD-FIX-68 | The test download crashed at launch on macOS 27.2.1 (dyld: `@rpath/IYAL.debug.dylib` not loaded, "different Team IDs"). The zip was the Debug product; it is now a Release build, and CI fails on any `*.debug.dylib` or a failing `codesign --verify --deep --strict` | Aravind; Yazhini (one reviewer, owner rule 2026-12-20) | DONE | PR #68, 49620b6 (head d8d2421; CI run 50569959773 green; artifact `iyal-app-d8d24217`) | TESTBUILD-FIX-68-F1 (Yazhini) the check does not match `__preview.dylib` (covered today because Release has no debug dylib); F2 add a launch check on the `xcode-27` (macOS 27) runner, since CI on macOS 26 never opens the zipped app; F3 owner confirms the new download opens on macOS 27 |

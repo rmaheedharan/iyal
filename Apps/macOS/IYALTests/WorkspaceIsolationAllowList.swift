@@ -20,13 +20,27 @@ enum WorkspaceIsolationAllowList {
         "com.apple.quarantine",
     ]
 
-    /// Entry names that macOS (Finder, Spotlight, the Trash) may create by itself. The check never runs Finder and
-    /// never uses a volume root, so today none of these is expected; they are listed so the rule matches D-17.
+    /// Entry names that macOS (Finder) may create by itself in any folder. The check never runs Finder, so today
+    /// this is not expected; it is listed so the rule matches D-17.
     static let entryNames: Set<String> = [
         ".DS_Store",
+    ]
+
+    /// Entry names that macOS creates only at the root of a volume (the Trash, Spotlight, FSEvents, the system's
+    /// replacement folder). M0-19-F4: accepted only directly in the workspace root, which can be a volume root;
+    /// the same name in a subfolder is never made by the OS and always fails. The check never uses a volume root.
+    static let rootOnlyEntryNames: Set<String> = [
         ".Trashes",
         ".Spotlight-V100",
         ".fseventsd",
         ".TemporaryItems",
     ]
+
+    /// True when an entry at `path` (relative to the workspace root) has an allow-listed name for its place.
+    /// The with-app / without-app rule still applies on top of this.
+    static func allowsEntry(_ path: String) -> Bool {
+        let name = path.split(separator: "/").last.map(String.init) ?? path
+        if entryNames.contains(name) { return true }
+        return rootOnlyEntryNames.contains(name) && !path.contains("/")
+    }
 }

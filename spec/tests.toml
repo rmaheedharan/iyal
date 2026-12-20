@@ -1362,7 +1362,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002", "AC-DOC-006"]
-cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing", "WorkspaceFilesTests.testSaveKeepsBOMAndLineEndingsByteForByte", "WorkspaceFilesTests.testReadRefusesTextThatIsNotUTF8", "WorkspaceFilesTests.testReadOfMissingFileGivesPlainMessage", "WorkspaceFilesTests.testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate", "WorkspaceFilesTests.testSaveThroughSymbolicLinkKeepsTheLink", "WorkspaceFilesTests.testFailureBeforeSwapLeavesFileAndFolderUntouched", "WorkspaceFilesTests.testSaveRefusesReadOnlyFile", "WorkspaceFilesTests.testSaveInLockedFolderFailsAndKeepsOldBytes", "WorkspaceFilesTests.testSaveRefusesFolder", "WorkspaceFilesTests.testSaveRecreatesFileRemovedOutsideTheApp", "WorkspaceFilesTests.testLinkToOutsideFileIsRefusedAndOutsideFileUnchanged", "WorkspaceFilesTests.testDotDotLinkOutsideIsRefused", "WorkspaceFilesTests.testLinkChainInsideIsFollowed", "WorkspaceFilesTests.testDanglingLinkIsRefused", "WorkspaceFilesTests.testWorkspaceFileKnowsItsRootAndReadsAndSaves", "WorkspaceFilesTests.testLockedFileIsRefusedAndUnchanged"]
+cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing", "WorkspaceFilesTests.testSaveKeepsBOMAndLineEndingsByteForByte", "WorkspaceFilesTests.testReadRefusesTextThatIsNotUTF8", "WorkspaceFilesTests.testReadOfMissingFileGivesPlainMessage", "WorkspaceFilesTests.testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate", "WorkspaceFilesTests.testSaveThroughSymbolicLinkKeepsTheLink", "WorkspaceFilesTests.testFailureBeforeSwapLeavesFileAndFolderUntouched", "WorkspaceFilesTests.testSaveRefusesReadOnlyFile", "WorkspaceFilesTests.testSaveInLockedFolderFailsAndKeepsOldBytes", "WorkspaceFilesTests.testSaveRefusesFolder", "WorkspaceFilesTests.testSaveRecreatesFileRemovedOutsideTheApp", "WorkspaceFilesTests.testLinkToOutsideFileIsRefusedAndOutsideFileUnchanged", "WorkspaceFilesTests.testDotDotLinkOutsideIsRefused", "WorkspaceFilesTests.testLinkChainInsideIsFollowed", "WorkspaceFilesTests.testDanglingLinkIsRefused", "WorkspaceFilesTests.testWorkspaceFileKnowsItsRootAndReadsAndSaves", "WorkspaceFilesTests.testLockedFileIsRefusedAndUnchanged", "WorkspaceFilesTests.testSaveExpectingSameBytesWrites", "WorkspaceFilesTests.testSaveExpectingRefusesWhenDiskChanged", "WorkspaceFilesTests.testLateOutsideChangeDuringSaveIsCaught", "WorkspaceFilesTests.testUnreadableFileIsNotSavedOver", "WorkspaceFilesTests.testFileRemovedDuringSaveIsNotWritten", "WorkspaceFilesTests.testSaveExpectingPutsBackFileMissingAtStart", "WorkspaceFilesTests.testNewMarkdownFileIsEmptyAndTheOnlyChange", "WorkspaceFilesTests.testNewMarkdownFilePicksNextFreeNameIgnoringCase", "WorkspaceFilesTests.testNewMarkdownFileNeverOverwritesWhenAnotherAppWinsTheRace", "WorkspaceFilesTests.testNewMarkdownFileGoesInTheGivenSubfolder", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkToFolderInsideIsAllowed", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkOutsideOrDanglingIsRefused", "WorkspaceFilesTests.testNewMarkdownFileInLockedFolderFailsAndLeavesNothing", "WorkspaceFilesTests.testNewMarkdownFileInMissingFolderSaysSo", "WorkspaceFilesTests.testNameRulesAndMarkdownExtension", "WorkspaceFilesTests.testRenameNewFileGivesItTheTypedName", "WorkspaceFilesTests.testRenameNeverReplacesAnotherItem", "WorkspaceFilesTests.testRenameChangesOnlyCase", "WorkspaceFilesTests.testRenameOfLinkRenamesTheLinkAndMissingItemSaysSo"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1396,7 +1396,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002"]
-cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsOnlyRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testNoRenameDeleteOrNewItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
+cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsNewAndRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testNoRenameOrTrashItemsYet", "SidebarContextMenuTests.testSeparatorAfterNewAndBeforeFinderItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1449,7 +1449,26 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-006"]
-cases = ["ExternalChangeTests.testCleanDocumentReloadsWithNotice", "ExternalChangeTests.testWatcherReloadsTheOpenFile", "ExternalChangeTests.testCleanDocumentWithUndoHistoryShowsBanner", "ExternalChangeTests.testEditedDocumentKeepsEditsAndSaveDoesNotOverwrite", "ExternalChangeTests.testSaveCatchesAChangeBeforeTheWatcherReportsIt", "ExternalChangeTests.testKeepMyVersionOnCleanWindowMarksItEdited", "ExternalChangeTests.testReloadOverEditsKeepsThemReachable", "ExternalChangeTests.testTypingAfterReloadDropsRestorePoint", "ExternalChangeTests.testBinaryChangeIsNotLoaded", "ExternalChangeTests.testOwnSaveIsNotReported", "ExternalChangeTests.testDeletedCleanFileKeepsCopyAndCloses", "ExternalChangeTests.testDeletedEditedFileAsksAndSaveWritesItBack", "ExternalChangeTests.testFileReplacedByFolderIsShownAsDeleted", "ExternalChangeTests.testFileBackAsItWasClearsBanner", "ExternalChangeTests.testAtMostOneAnnouncementPerThreeSeconds", "ExternalChangeTests.testReloadWithEditsNeverSkipsTheQuestion", "ExternalChangeTests.testBannerMessages"]
+cases = ["ExternalChangeTests.testCleanDocumentReloadsWithNotice", "ExternalChangeTests.testWatcherReloadsTheOpenFile", "ExternalChangeTests.testCleanDocumentWithUndoHistoryShowsBanner", "ExternalChangeTests.testEditedDocumentKeepsEditsAndSaveDoesNotOverwrite", "ExternalChangeTests.testSaveCatchesAChangeBeforeTheWatcherReportsIt", "ExternalChangeTests.testSaveRefusedWhenDiskCannotBeRead", "ExternalChangeTests.testKeepMyVersionOnCleanWindowMarksItEdited", "ExternalChangeTests.testReloadOverEditsKeepsThemReachable", "ExternalChangeTests.testTypingAfterReloadDropsRestorePoint", "ExternalChangeTests.testBinaryChangeIsNotLoaded", "ExternalChangeTests.testOwnSaveIsNotReported", "ExternalChangeTests.testDeletedCleanFileKeepsCopyAndCloses", "ExternalChangeTests.testDeletedEditedFileAsksAndSaveWritesItBack", "ExternalChangeTests.testFileReplacedByFolderIsShownAsDeleted", "ExternalChangeTests.testFileBackAsItWasClearsBanner", "ExternalChangeTests.testAtMostOneAnnouncementPerThreeSeconds", "ExternalChangeTests.testReloadWithEditsNeverSkipsTheQuestion", "ExternalChangeTests.testBannerMessages", "ExternalChangeTests.testUnreadableFileShowsBannerAndTryAgainClearsIt", "ExternalChangeTests.testKeepMyTextHidesBannerUntilFileIsReadableAgain", "ExternalChangeTests.testSaveOnUnreadableFileShowsBanner", "ExternalChangeTests.testCloseUnreadableEditedFileAsksAndDontSaveWritesNothing", "ExternalChangeTests.testCloseUnreadableCleanFileClosesAtOnce", "ExternalChangeTests.testSaveShowsDeletedBannerAtOnceWhenTheFileIsGone", "ExternalChangeTests.testShortMissingStateShowsNoBanner", "ExternalChangeTests.testRemoveThenWriteReloadsCleanDocument"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# SHIP-11 part b (Aravind): New Markdown File menu and inline name step (FR-WS-003; UXC-FILEOPS-01 T01, T02,
+# M01, N01, N03..N05, N07, N08, NR01, NR02, NR05, NR07, R03, E04, A01). Only the one new file changes in the folder.
+[[test]]
+test_id = "APP-SHELL-011"
+name = "NewMarkdownFileTests.swift"
+path = "Apps/macOS/IYALTests/NewMarkdownFileTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007", "AC-WORK-008"]
+cases = ["NewMarkdownFileTests.testTargetFolderFollowsTheRow", "NewMarkdownFileTests.testFileMenuCreatesOneEmptyFileAndStartsNaming", "NewMarkdownFileTests.testReturnRenamesAndKeepsTheDocumentOpen", "NewMarkdownFileTests.testEmptyNameAndEscapeKeepTheDefaultName", "NewMarkdownFileTests.testBadNameBlocksReturn", "NewMarkdownFileTests.testClashStaysUnderTheField", "NewMarkdownFileTests.testSaveDuringRenameWritesToTheNewName", "NewMarkdownFileTests.testExtensionNoteAndHiddenWarning", "NewMarkdownFileTests.testEditedDocumentAsksBeforeCreating", "NewMarkdownFileTests.testReadOnlyFolderDisablesNew", "NewMarkdownFileTests.testMissingFolderShowsTheErrorAndLeavesNoRow"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1494,13 +1513,34 @@ timeout_s = 120
 
 [[test]]
 test_id = "APP-ISO-001"
+# AC-WORK-012 and AC-WORK-015 are covered in part: no app upgrade or reinstall step yet (Iniya PR 62 follow-up 2).
 name = "WorkspaceIsolationTests.swift"
 path = "Apps/macOS/IYALTests/WorkspaceIsolationTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-WORK-008", "AC-WORK-009", "AC-WORK-013", "AC-WORK-014"]
-cases = ["WorkspaceIsolationTests.testOpenBrowseAndReadWriteNothing", "WorkspaceIsolationTests.testEditThenDontSaveWritesNothing", "WorkspaceIsolationTests.testSaveChangesOnlyTheSavedDocument", "WorkspaceIsolationTests.testFailedSaveLeavesNoResidue", "WorkspaceIsolationTests.testCheckCatchesInjectedWrites", "WorkspaceIsolationTests.testGitStatusListsIgnoredFiles", "WorkspaceIsolationTests.testAllowListNeedsTheSameChangeWithoutTheApp"]
+covers = ["AC-WORK-008", "AC-WORK-009", "AC-WORK-012", "AC-WORK-013", "AC-WORK-014", "AC-WORK-015"]
+cases = ["WorkspaceIsolationTests.testOpenBrowseAndReadWriteNothing", "WorkspaceIsolationTests.testEditThenDontSaveWritesNothing", "WorkspaceIsolationTests.testSaveChangesOnlyTheSavedDocument", "WorkspaceIsolationTests.testFailedSaveLeavesNoResidue", "WorkspaceIsolationTests.testCheckCatchesInjectedWrites", "WorkspaceIsolationTests.testGitStatusListsIgnoredFiles", "WorkspaceIsolationTests.testAllowListNeedsTheSameChangeWithoutTheApp", "WorkspaceIsolationTests.testAllowListHoldsOnlyTheApprovedItems", "WorkspaceIsolationTests.testEventLogRule", "WorkspaceIsolationTests.testMovedAndClonedFolderWriteNothing", "WorkspaceIsolationTests.testFilesStayOrdinaryWhenAppStateIsGone"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "xcresult"
+timeout_s = 1800
+
+# M1-14 (Iniya): AC-WORK-004 offline core operation, partial. The sandboxed test host has no network entitlement,
+# the OS refuses its connections, and open/create/name/edit/save/reopen work with no URL request or open internet
+# socket. Diagrams (the rest of AC-WORK-004) are not built yet, so the criterion stays planned.
+[[test]]
+test_id = "APP-NET-001"
+name = "OfflineCoreOperationTests.swift"
+path = "Apps/macOS/IYALTests/OfflineCoreOperationTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-004"]
+cases = ["OfflineCoreOperationTests.testSandboxedAppHasNoNetworkEntitlement", "OfflineCoreOperationTests.testOSRefusesNetworkForThisProcess", "OfflineCoreOperationTests.testCoreWorkflowWorksOfflineWithNoNetworkCall", "OfflineCoreOperationTests.testSentinelRecordsAndBlocksURLRequests"]
 fixtures = []
 required = true
 profiles = ["pr"]
