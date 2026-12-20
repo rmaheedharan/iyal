@@ -17,7 +17,7 @@
 
 | ID | Action | Behaviour |
 |---|---|---|
-| TERM-A01 | View > Show Terminal / Hide Terminal, **Ctrl+`** | Shows or hides the panel. First open with no session starts one session in the workspace root (AC-TERM-001). The menu title flips Show/Hide. Ctrl+` is the Mac convention (Xcode, VS Code). It is the one allowed Ctrl+character shortcut, because the shell never needs it. |
+| TERM-A01 | View > Show Terminal / Hide Terminal, **Ctrl+`** | Shows or hides the panel. If the panel is open and focus is elsewhere, Ctrl+` first moves focus into the terminal (the menu item then reads **Focus Terminal**); pressing it again with focus in the terminal hides it (item reads Hide Terminal). The menu title always says what the shortcut will do. First open with no session starts one session in the workspace root (AC-TERM-001). The menu title flips Show/Hide. Ctrl+` is the Mac convention (Xcode, VS Code). It is the one allowed Ctrl+character shortcut, because the shell never needs it. |
 | TERM-A02 | Terminal > New Terminal, **Shift+Ctrl+`** | New session, same folder as the workspace root. The new tab is selected and has focus. |
 | TERM-A03 | Terminal > Close Terminal, **Cmd+W** only when the terminal has focus | Closes that session (see 4 for a running process). Otherwise Cmd+W stays "Close Window" (UXC-SHELL-01-W08). |
 | TERM-A04 | Terminal > Next / Previous Terminal, **Ctrl+Tab / Shift+Ctrl+Tab** while the panel has focus | Cycles sessions. Also Cmd+1..9 is **not** used (reserved for the shell contract). |
@@ -76,7 +76,7 @@ Status is never by colour alone: the tab also has an accessible value ("running"
 
 ## 8. Appearance
 
-- TERM-V01. Default font: the system monospaced font (SF Mono), 12 pt, follows Text Bigger/Smaller/Actual Size only for the terminal's own size (Cmd+= / Cmd+- / Cmd+0 when the terminal has focus). Ligatures off.
+- TERM-V01. Default font: the system monospaced font (SF Mono), 12 pt, follows Text Bigger/Smaller/Actual Size (the View menu items act on the focused area, so here they change only the terminal's size) (Cmd+= / Cmd+- / Cmd+0 when the terminal has focus). Ligatures off.
 - TERM-V02. Colours follow Light and Dark. 16 ANSI colours must keep contrast of at least 4.5:1 on the background for the normal 8; the "bright black" colour must also reach 4.5:1 (many themes fail here). Use the system accent for selection. Cursor is a block, blinking only if Reduce Motion is off and the user setting (later) allows it; Core-1 default is not blinking.
 - TERM-V03. Increase Contrast and Reduce Transparency: the panel background is opaque always.
 - TERM-V04. No custom themes, profiles or ligature options in Core-1.
