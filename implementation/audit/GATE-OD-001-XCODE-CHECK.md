@@ -451,7 +451,7 @@ quality gate and every count in this document come from it. Other runners are no
    `$(X)-fuse-ld=lld` (no `@`, no slash) is seen as the option it becomes. Tests: unchanged xcconfig lines in a
    non-listed setting give the every-run S-XC-001 finding, a per-file setting gives the change finding, and each fails
    if the stripping is taken out (checked by reverting it once). The unit test runner is stated above (Iniya minor 3).
-6. **Owner decision, open: `DYLIB_INSTALL_NAME_BASE = @rpath` (bare).** Stays S-XC-000 (as everywhere) until the owner
+6. **Owner decision (CLOSED 2026-12-19 by XC-RPATH-001, see that section): `DYLIB_INSTALL_NAME_BASE = @rpath` (bare).** Stays S-XC-000 (as everywhere) until the owner
    decides at M1, when a framework target needs it. Both reviewers recommend: allow exactly `@rpath` as the WHOLE value
    of `DYLIB_INSTALL_NAME_BASE` only (exact case, no other text or reference), still under the token-directory rule,
    and still S-XC-001 when new or changed (the setting is not allow-listed). No general bare-token rule. `@rpath/`
@@ -638,6 +638,29 @@ test project with `PRODUCT_NAME = Demo;;` and `PRODUCT_NAME = Demo ;`.
   checks.
 - The gate prints per-stage elapsed times (`gate-stage-time`) and adds `stage_timings` to the reports. No decision
   uses them.
+
+## XC-RPATH-001 (owner decision 2026-12-19, task M1-32)
+
+- Exactly `DYLIB_INSTALL_NAME_BASE = @rpath` is allowed: the whole value is the string `@rpath` (exact case; no white
+  space, quote, reference, list or other text), the setting name has the exact case (a condition such as
+  `[sdk=macosx*]` is the same setting), and no tracked path has a segment named `rpath`, `executable_path` or
+  `loader_path` (the Round 6/7 token-path rule). In an xcconfig the value is read after Xcode's trim (`xcc_trim`), so
+  `@rpath;` counts. The setting is not allow-listed, so a new or changed value is still S-XC-001 (owner approval).
+- Everything else stays S-XC-000: a bare token in any other setting, `@executable_path` and `@loader_path` without a
+  slash, another case (`@RPATH`), extra text (`@rpath x`, `@rpath$(X)`), a list (`("@rpath")`), a quoted xcconfig
+  value, and a lower-case setting name.
+- New: a reference to `DYLIB_INSTALL_NAME_BASE` (any brace form, any case, with an operator or a nested reference
+  inside) is S-XC-000 in every setting, because it would copy the bare token into another setting. A name built only
+  from nested references (`$(DYLIB_$(X))`) is not seen by this rule; it is covered by the token-path rule (`@rpath`
+  can read only a response file named `rpath`, and any tracked path with that segment turns the allowance off).
+- Code: `BARE_RPATH_SETTING`, `bare_rpath_ok()` and the reference check in `checked_problems()` in
+  `tooling/spec/xcode_checks.py`. Tests: `Tests/Gate/test_neg_xcode_rpath.py` (catalogued as GATE-NEG-XCODE-015 in
+  `spec/tests.toml`; `test_meta` now expects 25 gate entries).
+- Changed old expectations (owner decision, no test weakened): `test_neg_xcode_round7...test_a_bare_token_without_a_
+  slash_stays_S_XC_000_everywhere` now expects S-XC-001 only for the one pair (`DYLIB_INSTALL_NAME_BASE`, `@rpath`);
+  the other 11 pairs are unchanged. `test_neg_xcode_round8...test_a_bare_rpath_in_the_install_name_base_stays_S_XC_000_
+  until_the_owner_decides` became `test_a_bare_rpath_is_allowed_only_in_the_install_name_base` (the two other settings
+  stay S-XC-000). Item 6 of Round 8 below is closed by this decision.
 
 ## Limits and notes
 

@@ -234,6 +234,16 @@ APOS_NAMES = frozenset(k for k, v in VALUE_SHAPES.items() if v.kind == "text")
 # Mach-O path tokens (@rpath/...) are allowed only in these settings (everywhere else an @ word is S-XC-000).
 MACHO_SETTINGS = frozenset({"LD_RUNPATH_SEARCH_PATHS", "LD_DYLIB_INSTALL_NAME", "DYLIB_INSTALL_NAME_BASE",
                             "OTHER_LDFLAGS"})
+# XC-RPATH-001 (owner, 2026-12-19): the ONE bare token without a slash that is allowed. Only when it is the whole
+# value (a single string, exact case, no white space, quote, reference or other text) of the setting named exactly
+# DYLIB_INSTALL_NAME_BASE (a condition such as [sdk=macosx*] is the same setting), and only while no path of the
+# snapshot has a segment named like a Mach-O token. The setting is not allow-listed, so a new or changed value is
+# still S-XC-001. A bare token anywhere else (another setting, a list, another token, other case) stays S-XC-000,
+# and so does a reference to DYLIB_INSTALL_NAME_BASE in any setting (it would copy the bare token). A name built from
+# a nested reference is covered by the token-path rule: `@rpath` can only read a response file named `rpath`, and any
+# tracked path with a segment named rpath turns the allowance off (macho_dir_present), as for `@rpath/...`.
+BARE_RPATH_SETTING = "DYLIB_INSTALL_NAME_BASE"
+BARE_RPATH_VALUE = "@rpath"
 _VARS_RX: dict = {}
 
 
@@ -476,6 +486,11 @@ def _token_ok(p: str, allow_macho: bool, blocked: bool) -> bool:
     """A part that starts with @ is a Mach-O path token: one of the three tokens, only in a setting that needs them
     (MACHO_SETTINGS), only when no path of the snapshot has a segment of that name, and no second @."""
     return allow_macho and not blocked and p.count("@") == 1 and _MACHO_TOKEN.match(p) is not None
+
+
+def bare_rpath_ok(base_key: str, v, blocked: bool) -> bool:
+    """XC-RPATH-001: True only for DYLIB_INSTALL_NAME_BASE = @rpath exactly (see BARE_RPATH_SETTING)."""
+    return (not blocked and base_key == BARE_RPATH_SETTING and isinstance(v, str) and v == BARE_RPATH_VALUE)
 
 
 def _word_problems(w: str, prev_opt: bool, allow_macho: bool, blocked: bool, apos_ok: bool = False) -> list[str]:
@@ -743,7 +758,8 @@ def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]
     quote, backquote or backslash inside a word (an apostrophe is plain text in the Info.plist text names), and a
     clang config-file option are rejected. For the keys of is_checked_key also a variable reference other than the
     allowed ones (including bare $NAME). One pair of double quotes around the whole value is removed first.
-    CODE_SIGN_IDENTITY is free text, so only the operator and variable rules apply to it. For an allow-listed name
+    CODE_SIGN_IDENTITY is free text, so only the operator and variable rules apply to it. XC-RPATH-001: the whole
+    value `@rpath` of DYLIB_INSTALL_NAME_BASE has no word problem (see bare_rpath_ok). For an allow-listed name
     that reaches a command line, a value that fails its shape and could be an option or a path is rejected too."""
     if isinstance(v, str):
         parts = [v]
@@ -774,13 +790,18 @@ def checked_problems(base_key: str, v, macho_blocked: bool = False) -> list[str]
         why_empty = name_setting_empty(base_key, t)
         if why_empty:
             out.append(why_empty)
-        stripped, ops, _bodies, problems = parse_refs(t)
+        stripped, ops, bodies, problems = parse_refs(t)
+        if any(b.split(":", 1)[0].upper() == BARE_RPATH_SETTING for b in bodies):
+            # XC-RPATH-001: DYLIB_INSTALL_NAME_BASE may now hold the bare token, so a reference to it could put a bare
+            # `@rpath` word into another setting (a command line). Fail closed in every setting.
+            out.append(f"refers to {BARE_RPATH_SETTING}, which may hold the bare token {BARE_RPATH_VALUE} "
+                       "(XC-RPATH-001 allows it only as that setting's own value)")
         for op in sorted(set(ops)):
             out.append(f"uses the variable operator form $({op[:40]}) (it can produce any text)")
         for pr in dict.fromkeys(problems):
             out.append(pr)
-        if up == "CODE_SIGN_IDENTITY":
-            continue
+        if up == "CODE_SIGN_IDENTITY" or bare_rpath_ok(base_key, v, macho_blocked):
+            continue  # XC-RPATH-001: the whole value is exactly the allowed bare token, so it has no @ problem
         for w in stripped.split():
             out += _word_problems(w, prev_opt, allow_macho, macho_blocked, apos_ok)
             prev_opt = w.startswith("-")
