@@ -4,7 +4,7 @@
 **Coordinator:** Arul
 **Baseline:** Product handoff as committed at `6a7e07a`. The baseline version is disputed (v0.5, v0.7, v0.9 and v1.0 are all cited); see D-02.
 **Current milestone:** M0 — Implementation readiness and architecture spikes
-**Last updated:** 2026-12-19, later
+**Last updated:** 2026-12-20
 **Board status:** M0 Wave 1 (cloud session 3, 2026-12-06): gate fixes implemented and re-review round 2 in progress. The latest update is the last section of this file.
 
 ## Team roster (session of 2026-12-06)
@@ -268,3 +268,29 @@ Proposal `project/CORE_FIRST_PLAN.md` (PROPOSED): ship "Core-1" first (write, re
 | Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
 |---|---|---|---|---|---|
 | TESTBUILD-FIX-68 | The test download crashed at launch on macOS 27.2.1 (dyld: `@rpath/IYAL.debug.dylib` not loaded, "different Team IDs"). The zip was the Debug product; it is now a Release build, and CI fails on any `*.debug.dylib` or a failing `codesign --verify --deep --strict` | Aravind; Yazhini (one reviewer, owner rule 2026-12-20) | DONE | PR #68, 49620b6 (head d8d2421; CI run 50569959773 green; artifact `iyal-app-d8d24217`) | TESTBUILD-FIX-68-F1 (Yazhini) the check does not match `__preview.dylib` (covered today because Release has no debug dylib); F2 add a launch check on the `xcode-27` (macOS 27) runner, since CI on macOS 26 never opens the zipped app; F3 owner confirms the new download opens on macOS 27 |
+
+## Update — daily PR 67 merged (v0.3.0); daily branch `release/2026-12-20` (Kaviya, 2026-12-20)
+
+**Released:** v0.3.0 from daily PR #67 (`release/2026-12-19` to `main`, merge 188a914, owner merged). All required checks were green on its final head aa00f79 (Mac run 50600688858, test build `iyal-app-aa00f796`).
+
+Merged into `release/2026-12-19` after the last board update (merge commits; each with the required reviews and checks on its own head):
+
+| Task ID | Task | Status | PR / merge | Notes |
+|---|---|---|---|---|
+| TESTBUILD-FIX-68 | The test download is a Release build (fixes the launch crash on macOS 27) | DONE | PR #68, 49620b6 | Follow-ups: see the section above (Aravind) |
+| BOARD-69 | Board and handoff for PR #68 | DONE | PR #69, 0b6e43f | |
+| CORE-PLAN | Core-first plan (Core-1) `project/CORE_FIRST_PLAN.md` | DONE | PR #70, ac767fe | |
+| CORE-UX | UX contracts for the terminal panel, rendered blocks and the flowchart editor, and the review fixes | DONE | PRs #71, 2961f48 and #72, 723e20b | |
+| OWNER-1220 | Owner decisions of 2026-12-20 (Core-1 plan, core UX answers, review rules) | DONE | PR #76, 3a81f97 | |
+| M1-35 | App Sandbox OFF for the direct-download build (SBX-OFF-001) | MOVED | PR #73 (d4e55d5) taken out by revert PR #77 (aa00f79) | The gate needs SBX-OFF-001 ACCEPTED on `main` before the approvals that cite it (V-SPC-003). The owner chose to ship the decisions first |
+
+Merged into `release/2026-12-20` so far (branch created from 874cc0b):
+
+| Task ID | Task | Status | PR / merge | Notes |
+|---|---|---|---|---|
+| M1-32 | The gate allows exactly `DYLIB_INSTALL_NAME_BASE = @rpath` (XC-RPATH-001) | DONE | PR #74, cc75f64 | Unblocks M1-17 (parser as a framework) |
+| SPK-TERM-02 | Ghostty (libghostty-vt) terminal spike | DONE | PR #75, 1a2497a | Decisions TERM-CORE-001, TERM-BIN-001 recorded |
+| M1-35 | Sandbox OFF re-applied (revert of the revert) | DONE | PR #78, dd50ad8 (head 48ce293) | SBX-OFF-001 was on `main` by then; Vignesh and Yazhini re-approved the identical change |
+| TERM-XC-001 | Decision: the libghostty-vt package link | DONE | PR #79, acce52b | |
+
+Open: PR #80 (M1-17 parser in the product) is in review. The AC-DOC-010 question (offers recovery of unsaved work, against autosave into the file, AUTOSAVE-001) is still open with the owner in task M1-30. The editor ships with automatic text changes OFF until M1-33 merges (a temporary step against TEXTSUBST-001). The sandbox is OFF from the next release; the owner's Open Recent list starts empty once.

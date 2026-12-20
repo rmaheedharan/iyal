@@ -71,7 +71,8 @@ final class WorkspaceBookmarkStore {
         return WorkspaceBookmarkStore(directory: dir)
     }()
 
-    /// Application Support/<bundle id>. In the sandbox this is inside the app's own container.
+    /// Application Support/<bundle id>. The app is not sandboxed (SBX-OFF-001), so this is in the user's Library;
+    /// a sandboxed build would put it inside the app's own container.
     nonisolated static func appStorageDirectory(fileManager: FileManager = .default) throws -> URL {
         let base = try fileManager.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                        appropriateFor: nil, create: false)

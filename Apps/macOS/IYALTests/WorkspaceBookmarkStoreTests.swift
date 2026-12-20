@@ -229,11 +229,13 @@ final class WorkspaceBookmarkStoreTests: XCTestCase {
         XCTAssertTrue(model.isEdited)
     }
 
-    /// Yazhini R1: the real security-scoped bookmark, made and read inside the sandboxed app that hosts these
-    /// tests on the macOS runner (app-scope entitlement). A relaunch is a new store reading the saved record.
-    func testSecurityScopedBookmarkWorksInSandboxedApp() throws {
-        XCTAssertNotNil(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"],
-                        "the test host must be the sandboxed app, or this test proves nothing")
+    /// Yazhini R1: the real security-scoped bookmark, made and read inside the app that hosts these tests on the
+    /// macOS runner. A relaunch is a new store reading the saved record.
+    /// M1-35 (SBX-OFF-001): the app is no longer sandboxed. The product keeps security-scoped bookmarks (so a
+    /// sandboxed build stays possible later), so this test now proves they still work without the sandbox.
+    func testSecurityScopedBookmarkWorksInAppWithoutSandbox() throws {
+        XCTAssertNil(ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"],
+                     "SBX-OFF-001: the test host must be the app without the sandbox, as it is shipped")
         let storeDir = try makeDir("store")
         let ws = try makeDir("ws")
         try WorkspaceBookmarkStore(directory: storeDir).remember(ws)
