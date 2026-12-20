@@ -30,11 +30,11 @@ DEPS=libghostty-vt-$VT_VERSION-deps.tar.gz
 XCF=ghostty-vt-$VT_VERSION.xcframework.zip
 ZIG_TAR=zig-aarch64-macos-$ZIG_VERSION.tar.xz
 
-# Our own pins (filled from the first verified run; a later change of upstream bytes fails the job).
-PIN_SRC=${PIN_SRC:-}
-PIN_DEPS=${PIN_DEPS:-}
-PIN_XCF=${PIN_XCF:-}
-PIN_ZIG=${PIN_ZIG:-}
+# Our own pins, taken from run 50577771923 after the minisign checks passed. A later change of upstream bytes fails the job.
+PIN_SRC=${PIN_SRC:-e6bc7f1299b57c74c61fbf8d8a05cc102974d0a848731dae568bb7a362eee570}
+PIN_DEPS=${PIN_DEPS:-a4165a3ad16193a0740eb77d1b1379d43cfd90f42d42a89bf74ce21794eb5ac8}
+PIN_XCF=${PIN_XCF:-b5f38b438b152a9814ecb17b97b8303e61a56533613034f4486af4395def236a}
+PIN_ZIG=${PIN_ZIG:-75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d}
 
 step() { echo; echo "=== $* ==="; }
 sha() { shasum -a 256 "$1" | awk '{print $1}'; }
@@ -80,7 +80,7 @@ DESTDIR="$OUT/src-install" ZIG_GLOBAL_CACHE_DIR="$OUT/zig-cache-empty" \
   "$ZIG" build --prefix /usr --system "../libghostty-vt-$VT_VERSION-deps" \
   -Doptimize=ReleaseFast -Demit-xcframework=true
 echo "source build seconds: $(( $(date +%s) - start ))"
-SRC_XCF=$(find "$OUT/dl/libghostty-vt-$VT_VERSION/zig-out" -maxdepth 3 -name '*.xcframework' -type d | head -1)
+SRC_XCF=$(find "$OUT/src-install" -maxdepth 4 -name '*.xcframework' -type d | head -1)   # installed as <prefix>/lib/ghostty-vt.xcframework
 echo "source xcframework: $SRC_XCF"
 du -sh "$SRC_XCF" "$OUT/src-install/usr/lib/"* 2>/dev/null || true
 ls -l "$OUT/src-install/usr/lib" || true
