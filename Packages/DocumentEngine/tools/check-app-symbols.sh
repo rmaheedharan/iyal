@@ -15,7 +15,8 @@ fail=0
 images=0
 defs=0
 while IFS= read -r -d '' f; do
-  file -b "$f" | grep -q 'Mach-O' || continue
+  kind=$(file -b "$f")   # no pipe into grep -q: under pipefail an early grep exit can SIGPIPE `file` (review N2)
+  [[ "$kind" == *Mach-O* ]] || continue
   images=$((images+1))
   exported=$(nm -gU "$f" 2>/dev/null | awk '{print $NF}' | grep -E '^_?(cmark_|houdini_)' || true)
   if [ -n "$exported" ]; then

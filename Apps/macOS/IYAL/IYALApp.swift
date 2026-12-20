@@ -26,9 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
 
-    /// Every terminal session gets its hang-up before the app goes away (A05).
+    /// Every terminal session ends before the app goes away (A05, C03): hang-up, a short wait, then SIGKILL to
+    /// programs that ignore the hang-up (V-CORE-T2-N1). The app would exit before a later timer could fire.
     func applicationWillTerminate(_ notification: Notification) {
-        for panel in TerminalPanelModel.openPanels { panel.closeAll() }
+        TerminalPanelModel.endAllForQuit(TerminalPanelModel.openPanels)
     }
 }
 

@@ -55,7 +55,8 @@ public final class TerminalSession: Identifiable {
     /// Starts the shell. Safe to call again after a failure (S06 "Try Again"); `shellPath` replaces the shell
     /// (S06 "Use /bin/zsh").
     public func start(shellPath: String? = nil) {
-        guard process == nil || state != .running else { return }
+        // V-CORE-T2-N3: never start a second shell while one is starting or running (it would orphan the first).
+        guard !isRunning || process == nil else { return }
         if let shellPath {
             launch = ShellLaunch.loginShell(in: launch.workingDirectory, shellPath: shellPath)
             shellName = launch.shellName
@@ -153,6 +154,17 @@ public final class TerminalSession: Identifiable {
         slowTimer?.invalidate()
         process?.close()
         queuedInput.removeAll()
+    }
+
+    /// Ends every session before the app quits and waits for them (V-CORE-T2-N1): hang-up, a short wait, then
+    /// SIGKILL to what is left. Returns how many needed SIGKILL.
+    @discardableResult
+    public static func endAllForQuit(_ sessions: [TerminalSession], wait: TimeInterval = 1.5) -> Int {
+        for session in sessions {
+            session.slowTimer?.invalidate()
+            session.queuedInput.removeAll()
+        }
+        return PTYProcess.endAll(sessions.compactMap(\.process), wait: wait).count
     }
 
     // MARK: Private
