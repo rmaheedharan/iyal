@@ -102,11 +102,11 @@ The UI contract above needs these from the screen part. If an option cannot give
 7. Light and Dark colour schemes and the 4.5:1 contrast rule, set by us.
 8. A pinned, offline, reviewable build (supply chain is Yazhini's part, not a UX matter).
 
-## 11. Open questions (recommended first)
+## 11. Questions (all answered A by the owner, 2026-12-20)
 
-- **Q1. Shortcut to show the terminal.** (A, recommended) Ctrl+` as in Xcode and VS Code. (B) Cmd+J. Cmd+J is "Jump to Selection" in the shell contract's Find menu, so B clashes.
-- **Q2. Quit with a running terminal in Core-1.** (A, recommended) Ask once with Cancel as default (C03). (B) End sessions without asking. B can lose a long job, so it is not recommended; the full policy is FR-TERM-011 later.
-- **Q3. If the chosen emulator cannot give VoiceOver text navigation (X01).** (A, recommended) Do not ship the panel until a workaround exists, and say so to the owner. (B) Ship with the gap listed as a known accessibility issue. B needs the owner, because A11Y requirements are P0.
+- **Q1 [ANSWERED A, TERM-UX-001]. Shortcut to show the terminal.** (A, recommended) Ctrl+` as in Xcode and VS Code. (B) Cmd+J. Cmd+J is "Jump to Selection" in the shell contract's Find menu, so B clashes.
+- **Q2 [ANSWERED A, TERM-UX-002]. Quit with a running terminal in Core-1.** (A, recommended) Ask once with Cancel as default (C03). (B) End sessions without asking. B can lose a long job, so it is not recommended; the full policy is FR-TERM-011 later.
+- **Q3 [ANSWERED A, TERM-UX-003]. If the chosen emulator cannot give VoiceOver text navigation (X01).** (A, recommended) Do not ship the panel until a workaround exists, and say so to the owner. (B) Ship with the gap listed as a known accessibility issue. B needs the owner, because A11Y requirements are P0.
 
 ## 12. Traceability
 
