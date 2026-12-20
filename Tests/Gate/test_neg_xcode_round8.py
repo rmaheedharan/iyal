@@ -340,9 +340,12 @@ class TestHardening(unittest.TestCase):
                 self.assertIn("S-XC-001", c)
         self.assertEqual(pbx_codes(app(("SWIFT_ACTIVE_COMPILATION_CONDITIONS", '("$(inherited)", DEBUG, )')))[0], set())
 
-    def test_a_bare_rpath_in_the_install_name_base_stays_S_XC_000_until_the_owner_decides(self):
-        # Open owner decision (recorded in GATE-OD-001-XCODE-CHECK.md, round 8): not allowed yet.
-        for key in ("DYLIB_INSTALL_NAME_BASE", "LD_DYLIB_INSTALL_NAME", "LD_RUNPATH_SEARCH_PATHS"):
+    def test_a_bare_rpath_is_allowed_only_in_the_install_name_base(self):
+        # The owner decided (XC-RPATH-001, 2026-12-19): allowed in DYLIB_INSTALL_NAME_BASE only, still S-XC-001.
+        # More cases in test_neg_xcode_rpath.py.
+        p, q = both_codes("DYLIB_INSTALL_NAME_BASE", "@rpath")
+        self.assertEqual((p, q), ({"S-XC-001"}, {"S-XC-001"}))
+        for key in ("LD_DYLIB_INSTALL_NAME", "LD_RUNPATH_SEARCH_PATHS"):
             p, q = both_codes(key, "@rpath")
             self.assertIn("S-XC-000", p)
             self.assertIn("S-XC-000", q)
