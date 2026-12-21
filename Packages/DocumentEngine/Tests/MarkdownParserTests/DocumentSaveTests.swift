@@ -105,20 +105,37 @@ import Testing
         #expect(e.bytes == b("a\r\r\n\nb\r\nnew\n"))
     }
 
-    @Test func adoptKeepsTheByteOrderMarkWhateverTheTextBoxDoes() throws {
+    @Test func adoptKeepsExactlyOneByteOrderMarkWhateverTheTextBoxDoes() throws {
         let bom = "\u{FEFF}"
-        var e = DocumentEditor(bytes: b(bom + "# T\n"))
-        try e.adopt(b(bom + "# Title\n"), expectedVersion: 0)
-        #expect(e.bytes == b(bom + "# Title\n"))
-        // Typing before the invisible U+FEFF (Vignesh PR 112 B1): the mark stays first, the typed text follows it.
-        try e.adopt(b("x" + bom + "# Title\n"), expectedVersion: e.version)
-        #expect(e.bytes == b(bom + "x" + bom + "# Title\n"))
-        // Select All and type: the text box no longer holds the mark; the mark is kept.
-        try e.adopt(b("bye\n"), expectedVersion: e.version)
-        #expect(e.bytes == b(bom + "bye\n"))
-        // Deleting only the mark keeps it too; nothing else changes.
-        #expect(try e.adopt(b("bye\n"), expectedVersion: e.version) == nil)
-        #expect(try saveAndReopen(&e) == b(bom + "bye\n"))
+        var e = DocumentEditor(bytes: b(bom + "hello\n"))
+        // Typing before the invisible U+FEFF (Vignesh PR 112 B1, B1b): one mark, then the typed text.
+        try e.adopt(b("x" + bom + "hello\n"), expectedVersion: 0)
+        #expect(e.bytes == b(bom + "xhello\n"))
+        #expect(try saveAndReopen(&e) == b(bom + "xhello\n"))
+        // Reopen (the window shows the mark first again) and type before it once more: still one mark.
+        var r = DocumentEditor(bytes: e.bytes)
+        try r.adopt(b("y" + bom + "xhello\n"), expectedVersion: 0)
+        #expect(r.bytes == b(bom + "yxhello\n"))
+        // Typing after the mark is the normal path.
+        try r.adopt(b(bom + "yxhello!\n"), expectedVersion: r.version)
+        #expect(r.bytes == b(bom + "yxhello!\n"))
+        // Select All and type: the text box no longer holds the mark; the mark is kept, once.
+        try r.adopt(b("bye\n"), expectedVersion: r.version)
+        #expect(r.bytes == b(bom + "bye\n"))
+        // Deleting only the mark changes nothing.
+        #expect(try r.adopt(b("bye\n"), expectedVersion: r.version) == nil)
+        #expect(try saveAndReopen(&r) == b(bom + "bye\n"))
+    }
+
+    @Test func aUserZeroWidthNoBreakSpaceOutsideTheChangeIsKept() throws {
+        let bom = "\u{FEFF}"
+        // The file has the mark and a U+FEFF of the user's own later in the text.
+        var e = DocumentEditor(bytes: b(bom + "a" + bom + "b\n"))
+        try e.adopt(b("x" + bom + "a" + bom + "b\n"), expectedVersion: 0)
+        #expect(e.bytes == b(bom + "xa" + bom + "b\n"))
+        // Deleting only the leading mark: the later one is the user's and stays; nothing changes.
+        #expect(try e.adopt(b("xa" + bom + "b\n"), expectedVersion: e.version) == nil)
+        #expect(e.bytes == b(bom + "xa" + bom + "b\n"))
     }
 
     @Test func adoptRefusesNulAndStaleVersionAndChangesNothing() throws {

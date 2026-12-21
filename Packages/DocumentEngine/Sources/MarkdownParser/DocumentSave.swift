@@ -82,6 +82,31 @@ extension DocumentEditor {
 
     static let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
 
+    /// The window shows the file's byte order mark as an invisible U+FEFF at the start of the text. When `old`
+    /// starts with the mark and `target` does not, the user typed before it, or replaced it:
+    ///   - the U+FEFF the user moved is the first one in `target` that lies in the changed region (at or before the
+    ///     end of what differs from `old`); it is the file's mark, so it is taken out of the text;
+    ///   - when the changed region holds none (Select All and type, or the mark alone deleted), nothing is taken out;
+    /// and then the mark is put back first. So "x" typed before the mark saves as mark + "x...", with exactly one
+    /// mark, and a U+FEFF elsewhere in the text (in the unchanged part) is left as the user's own character.
+    static func keepingByteOrderMark(of old: [UInt8], in target: [UInt8]) -> [UInt8] {
+        guard startsWithBOM(old), !startsWithBOM(target) else { return target }
+        let limit = min(old.count, target.count)
+        var s = 0
+        while s < limit, old[old.count - 1 - s] == target[target.count - 1 - s] { s += 1 }
+        let changedEnd = target.count - s
+        var rest = target
+        var i = 0
+        while i + 3 <= target.count, i <= changedEnd {
+            if target[i] == 0xEF, target[i + 1] == 0xBB, target[i + 2] == 0xBF {
+                rest.removeSubrange(i..<(i + 3))
+                break
+            }
+            i += 1
+        }
+        return bom + rest
+    }
+
     /// The one typed edit that turns `old` into `new`, or nil when they are equal. The range is the smallest one
     /// that differs, widened so that both ends are on UTF-8 character boundaries in `old` and in `new` and do not
     /// split a CRLF pair in `old`. The edit carries `expectedBytes`, so it applies only to the bytes it was made for.
@@ -114,13 +139,12 @@ extension DocumentEditor {
     /// as given (the text box already holds the bytes the user sees). Returns nil when nothing changes. All or
     /// nothing: on an error (read only, NUL, stale version) the editor is unchanged.
     ///
-    /// Byte order mark (Vignesh PR 112 B1): when the document starts with one, the mark is kept out of the edit.
-    /// A target that does not start with the mark is taken as the text after it, so typing before the invisible
-    /// U+FEFF, or Select All and typing, keeps the mark and saves. The text box cannot remove the mark.
+    ///
+    /// Byte order mark (Vignesh PR 112 B1, B1b): when the document starts with one, the mark stays first and is
+    /// never copied into the text. See `keepingByteOrderMark(of:in:)`.
     @discardableResult
     public mutating func adopt(_ target: [UInt8], expectedVersion: Int) throws -> EditResult? {
-        var target = target
-        if Self.startsWithBOM(bytes), !Self.startsWithBOM(target) { target = Self.bom + target }
+        let target = Self.keepingByteOrderMark(of: bytes, in: target)
         guard let edit = Self.bridgingEdit(from: bytes, to: target) else {
             guard expectedVersion == version else { throw EditError.staleVersion(expected: expectedVersion, actual: version) }
             return nil

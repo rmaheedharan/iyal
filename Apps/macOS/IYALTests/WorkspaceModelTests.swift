@@ -374,7 +374,7 @@ final class WorkspaceModelTests: XCTestCase {
         model.save()
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
-        XCTAssertEqual(try Data(contentsOf: url), Data((bom + "x" + bom + "# T\n").utf8))
+        XCTAssertEqual(try Data(contentsOf: url), Data((bom + "x# T\n").utf8), "exactly one mark, first")
 
         model.text = "bye\n"   // Select All and type: the window text no longer holds the mark
         model.save()
