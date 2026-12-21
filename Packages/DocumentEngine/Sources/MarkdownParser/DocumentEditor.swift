@@ -116,20 +116,27 @@ public struct DocumentEditor: Sendable {
         var ops: [Op]
         var cost: Int { ops.reduce(0) { $0 + $1.removed.count + $1.inserted.count } }
     }
+    /// One in-place change: the bytes at `start` must be `expect`; they are replaced by `with`.
+    struct Rep {
+        var start: Int
+        var expect: [UInt8]
+        var with: [UInt8]
+    }
 
     public private(set) var bytes: [UInt8]
     public private(set) var version: Int
     public private(set) var hasBOM: Bool
     public private(set) var lineEnding: LineEnding
     public private(set) var editability: Editability
-    private var savedBytes: [UInt8]
     private var undoStack: [Step] = []
     private var redoStack: [Step] = []
     private var undoCost = 0
+    /// Number of undo steps that were applied when the bytes were last saved; nil when that state can no longer
+    /// be reached by undo and redo (so the document counts as changed).
+    private var savedDepth: Int? = 0
 
     public init(model: SourceModel) {
         bytes = model.bytes
-        savedBytes = model.bytes
         version = 0
         hasBOM = model.hasBOM
         lineEnding = model.lineEnding
@@ -138,7 +145,8 @@ public struct DocumentEditor: Sendable {
 
     public init(bytes: [UInt8]) { self.init(model: SourceModel(bytes: bytes)) }
 
-    public var isDirty: Bool { bytes != savedBytes }
+    /// True when the document is not at the state that was last saved. Cheap (no byte comparison).
+    public var isDirty: Bool { savedDepth != undoStack.count }
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
     public var undoDepth: Int { undoStack.count }
@@ -151,23 +159,33 @@ public struct DocumentEditor: Sendable {
     // MARK: - Edits
 
     /// Applies the edits as one transaction (one undo step). Each edit is in the coordinates after the one
-    /// before it. All or nothing: on any error the editor is unchanged.
+    /// before it. All or nothing: on any error the editor is unchanged. The bytes change in place; a failure
+    /// part way through puts back the steps already done. Only the changed range is copied, except with
+    /// `requireLocalized`, which keeps the old bytes for the comparison.
     @discardableResult
     public mutating func apply(_ edits: [ByteEdit], expectedVersion: Int, options: EditOptions = EditOptions()) throws -> EditResult {
         try check(expectedVersion)
-        var work = bytes
+        let before: [UInt8]? = options.requireLocalized ? bytes : nil
+        var done: [Rep] = []
         var ops: [Op] = []
         var replacements: [Replacement] = []
-        for edit in edits {
-            let (op, rep) = try prepare(edit, in: work, options: options)
-            work.replaceSubrange(op.start..<(op.start + op.removed.count), with: op.inserted)
-            if op.removed == op.inserted { continue }   // nothing changes
-            ops.append(op); replacements.append(rep)
+        do {
+            for edit in edits {
+                let (op, rep) = try prepare(edit, options: options)
+                if op.removed == op.inserted { continue }   // nothing changes
+                let r = Rep(start: op.start, expect: op.removed, with: op.inserted)
+                replaceInPlace(r)
+                done.append(r); ops.append(op); replacements.append(rep)
+            }
+            if let before, !ops.isEmpty, !Self.isLocalized(old: before, new: bytes) { throw EditError.structureChanged }
+        } catch {
+            rollBack(done)
+            throw error
         }
         guard !ops.isEmpty else { return result(.edit, replacements: []) }
-        if options.requireLocalized, !Self.isLocalized(old: bytes, new: work) { throw EditError.structureChanged }
-        bytes = work
-        hasBOM = Self.startsWithBOM(work)
+        hasBOM = Self.startsWithBOM(bytes)
+        // A new edit ends the redo branch. If the saved state was on it, that state is gone.
+        if let s = savedDepth, s > undoStack.count { savedDepth = nil }
         push(Step(ops: ops))
         redoStack.removeAll()
         version += 1
@@ -185,40 +203,26 @@ public struct DocumentEditor: Sendable {
     public mutating func undo(expectedVersion: Int) throws -> EditResult {
         try check(expectedVersion)
         guard let step = undoStack.last else { throw EditError.nothingToUndo }
-        var work = bytes
-        var replacements: [Replacement] = []
-        for op in step.ops.reversed() {
-            let end = op.start + op.inserted.count
-            guard op.start >= 0, end <= work.count, Array(work[op.start..<end]) == op.inserted else { return try dropHistory() }
-            work.replaceSubrange(op.start..<end, with: op.removed)
-            replacements.append(Replacement(start: op.start, oldLength: op.inserted.count, newLength: op.removed.count))
-        }
-        bytes = work
-        hasBOM = Self.startsWithBOM(work)
+        let reps = step.ops.reversed().map { Rep(start: $0.start, expect: $0.inserted, with: $0.removed) }
+        guard replay(reps) else { try dropHistory() }
         undoStack.removeLast(); undoCost -= step.cost
         redoStack.append(step)
+        hasBOM = Self.startsWithBOM(bytes)
         version += 1
-        return result(.undo, replacements: replacements)
+        return result(.undo, replacements: reps.map { Replacement(start: $0.start, oldLength: $0.expect.count, newLength: $0.with.count) })
     }
 
     @discardableResult
     public mutating func redo(expectedVersion: Int) throws -> EditResult {
         try check(expectedVersion)
         guard let step = redoStack.last else { throw EditError.nothingToRedo }
-        var work = bytes
-        var replacements: [Replacement] = []
-        for op in step.ops {
-            let end = op.start + op.removed.count
-            guard op.start >= 0, end <= work.count, Array(work[op.start..<end]) == op.removed else { return try dropHistory() }
-            work.replaceSubrange(op.start..<end, with: op.inserted)
-            replacements.append(Replacement(start: op.start, oldLength: op.removed.count, newLength: op.inserted.count))
-        }
-        bytes = work
-        hasBOM = Self.startsWithBOM(work)
+        let reps = step.ops.map { Rep(start: $0.start, expect: $0.removed, with: $0.inserted) }
+        guard replay(reps) else { try dropHistory() }
         redoStack.removeLast()
         undoStack.append(step); undoCost += step.cost
+        hasBOM = Self.startsWithBOM(bytes)
         version += 1
-        return result(.redo, replacements: replacements)
+        return result(.redo, replacements: reps.map { Replacement(start: $0.start, oldLength: $0.expect.count, newLength: $0.with.count) })
     }
 
     // MARK: - Barrier and save
@@ -229,17 +233,18 @@ public struct DocumentEditor: Sendable {
     public mutating func reset(model: SourceModel) -> EditResult {
         let oldCount = bytes.count
         bytes = model.bytes
-        savedBytes = model.bytes
         hasBOM = model.hasBOM
         lineEnding = model.lineEnding
         editability = model.editability
         undoStack.removeAll(); redoStack.removeAll(); undoCost = 0
+        savedDepth = 0
         version += 1
         return result(.reset, replacements: [Replacement(start: 0, oldLength: oldCount, newLength: model.bytes.count)])
     }
 
-    /// Records that the current bytes are on disk. Not a barrier: undo still works.
-    public mutating func markSaved() { savedBytes = bytes }
+    /// Records that the current bytes are on disk. Not a barrier: undo still works, and going back to this
+    /// state by undo or redo makes the document clean again.
+    public mutating func markSaved() { savedDepth = undoStack.count }
 
     // MARK: - Internals
 
@@ -253,10 +258,37 @@ public struct DocumentEditor: Sendable {
                    isDirty: isDirty, canUndo: canUndo, canRedo: canRedo)
     }
 
+    private mutating func replaceInPlace(_ r: Rep) {
+        bytes.replaceSubrange(r.start..<(r.start + r.expect.count), with: r.with)
+    }
+
+    /// Puts back the in-place changes in `done`, newest first.
+    private mutating func rollBack(_ done: [Rep]) {
+        for r in done.reversed() {
+            bytes.replaceSubrange(r.start..<(r.start + r.with.count), with: r.expect)
+        }
+    }
+
+    /// Applies each change after checking that the bytes there are what the history says. If one does not match,
+    /// the changes already made are put back and false is returned.
+    private mutating func replay(_ reps: [Rep]) -> Bool {
+        var done: [Rep] = []
+        for r in reps {
+            let end = r.start + r.expect.count
+            guard r.start >= 0, end <= bytes.count, bytes[r.start..<end].elementsEqual(r.expect) else {
+                rollBack(done); return false
+            }
+            replaceInPlace(r)
+            done.append(r)
+        }
+        return true
+    }
+
     /// Fail closed. `canUndo` and `canRedo` change without a version change, so the caller refreshes its undo
-    /// menu items when it sees `historyCorrupt`.
-    private mutating func dropHistory() throws -> EditResult {
+    /// menu items when it sees `historyCorrupt`. The bytes are untouched.
+    private mutating func dropHistory() throws -> Never {
         undoStack.removeAll(); redoStack.removeAll(); undoCost = 0
+        savedDepth = nil
         throw EditError.historyCorrupt
     }
 
@@ -264,19 +296,20 @@ public struct DocumentEditor: Sendable {
         undoStack.append(step); undoCost += step.cost
         while undoStack.count > 1, undoStack.count > Self.maxUndoSteps || undoCost > Self.maxUndoBytes {
             undoCost -= undoStack.removeFirst().cost
+            if let s = savedDepth { savedDepth = s > 0 ? s - 1 : nil }
         }
     }
 
-    private func prepare(_ edit: ByteEdit, in work: [UInt8], options: EditOptions) throws -> (Op, Replacement) {
-        guard edit.start >= 0, edit.start <= edit.end, edit.end <= work.count else { throw EditError.rangeOutOfBounds }
-        for i in [edit.start, edit.end] where i < work.count && (work[i] & 0xC0) == 0x80 {
+    private func prepare(_ edit: ByteEdit, options: EditOptions) throws -> (Op, Replacement) {
+        guard edit.start >= 0, edit.start <= edit.end, edit.end <= bytes.count else { throw EditError.rangeOutOfBounds }
+        for i in [edit.start, edit.end] where i < bytes.count && (bytes[i] & 0xC0) == 0x80 {
             throw EditError.notCharacterBoundary
         }
-        if Self.startsWithBOM(work), edit.start < 3 { throw EditError.touchesByteOrderMark }
-        for i in [edit.start, edit.end] where i > 0 && i < work.count && work[i - 1] == 0x0D && work[i] == 0x0A {
+        if Self.startsWithBOM(bytes), edit.start < 3 { throw EditError.touchesByteOrderMark }
+        for i in [edit.start, edit.end] where i > 0 && i < bytes.count && bytes[i - 1] == 0x0D && bytes[i] == 0x0A {
             throw EditError.splitsLineBreak
         }
-        let removed = Array(work[edit.start..<edit.end])
+        let removed = Array(bytes[edit.start..<edit.end])
         if let expected = edit.expectedBytes, expected != removed { throw EditError.expectationFailed }
         if edit.replacement.contains(0) { throw EditError.replacementContainsNul }
         guard String(validating: edit.replacement, as: UTF8.self) != nil else { throw EditError.invalidUTF8Replacement }
