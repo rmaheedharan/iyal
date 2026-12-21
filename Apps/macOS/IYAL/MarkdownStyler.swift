@@ -37,7 +37,7 @@ enum MarkdownStyler {
     /// Larger texts stay plain (the parser refuses over 2 MiB; styling a huge text is not worth a pause).
     static let maxBytes = 300_000
     /// How far an opener looks for its closer. Keeps the scan linear on odd text such as 100 000 unclosed `*`.
-    static let window = 300
+    static let window = 200
     /// A link address may be longer; it is only looked for after a `](` was found, so it cannot pile up.
     static let urlWindow = 2_000
 
@@ -227,6 +227,9 @@ enum MarkdownStyler {
 
     private static func scanInline(_ b: [UInt8], _ from: Int, _ to: Int, _ out: inout [ByteSpan]) {
         var skip = Set<Int>()   // closing marks and link URLs that were already used
+        // A search that found no closer up to some byte is not repeated by a later opener of the same kind: the scan
+        // stays linear on text such as 100 000 unclosed `*`.
+        var noCloserBefore: [Int: Int] = [:]
         var i = from
         while i < to {
             if skip.contains(i) { i += 1; continue }
@@ -236,7 +239,8 @@ enum MarkdownStyler {
             case 0x60:   // `code`
                 var n = 0
                 while i + n < to, b[i + n] == 0x60 { n += 1 }
-                var j = i + n, close = -1
+                let memoKey = 1000 + n
+                var j = max(i + n, noCloserBefore[memoKey] ?? 0), close = -1
                 let reach = min(to, i + window)
                 while j < reach {
                     if b[j] == 0x60 {
@@ -251,7 +255,10 @@ enum MarkdownStyler {
                     out.append(ByteSpan(start: i, end: i + n, kind: .marker))
                     out.append(ByteSpan(start: close, end: close + n, kind: .marker))
                     i = close + n
-                } else { i += n }
+                } else {
+                    noCloserBefore[memoKey] = max(reach, noCloserBefore[memoKey] ?? 0)
+                    i += n
+                }
             case 0x2A, 0x5F, 0x7E:   // * _ ~
                 let c = b[i]
                 var n = 0
@@ -262,7 +269,9 @@ enum MarkdownStyler {
                     i += max(n, 1)
                     continue
                 }
-                if let close = findClose(b, c, len, from: after + 1, to: min(to, after + window)) {
+                let memoKey = Int(c) * 4 + len
+                let reach = min(to, after + window)
+                if let close = findClose(b, c, len, from: max(after + 1, noCloserBefore[memoKey] ?? 0), to: reach) {
                     let kind: StyleKind = c == 0x7E ? .strike : (len == 2 ? .bold : .italic)
                     out.append(ByteSpan(start: i, end: close + len, kind: kind))
                     out.append(ByteSpan(start: i, end: after, kind: .marker))
@@ -270,7 +279,10 @@ enum MarkdownStyler {
                     skip.insert(close)
                     if len == 2 { skip.insert(close + 1) }
                     i = after
-                } else { i += n }
+                } else {
+                    noCloserBefore[memoKey] = max(reach, noCloserBefore[memoKey] ?? 0)
+                    i += n
+                }
             case 0x5B, 0x21:   // [text](url) and ![alt](url)
                 var open = i
                 if b[i] == 0x21 {
