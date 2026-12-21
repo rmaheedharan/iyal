@@ -310,3 +310,12 @@ Merged into `release/2026-12-20` so far (branch created from 874cc0b):
 | SYNC-96 | `release/2026-12-20` merged into `release/2026-12-21` (TSan fix, decisions) | DONE | PR #96, 8d0a566 | |
 
 Open: the daily release PR #88 `release/2026-12-20` to `main` (v0.4.0) is open with all checks green; it waits for the owner to merge. The AC-DOC-010 question (offers recovery of unsaved work, against autosave into the file, AUTOSAVE-001) is still open with the owner in task M1-30. The editor ships with automatic text changes OFF until M1-33 merges (a temporary step against TEXTSUBST-001). The sandbox is OFF from the next release; the owner's Open Recent list starts empty once.
+
+## Update — daily branch `release/2026-12-21` (Karthik, 2026-12-21)
+
+Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is open and waits for the owner.
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-20 | Typed edits with preconditions and byte-exact undo/redo in `DocumentEditor` (package `DocumentEngine`, no manifest change). Version check, UTF-8/NUL/BOM/CRLF safety, line-break style kept, opt-in "localized" tile check, reload barrier, bounded history | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/typed-edits-undo` | M1-20-F1: the tile scan is a full rescan, run only for `requireLocalized` and `snapshot()` (50 MB takes 8 s, so never per keystroke); an incremental retile is a later task. F2: the editor wrapper on the main actor and the NSUndoManager bridge belong to M1-21 (Aravind) |
+
