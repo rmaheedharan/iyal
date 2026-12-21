@@ -226,7 +226,7 @@ struct EditorTextView: NSViewRepresentable {
             guard let textView, !textView.hasMarkedText(), Self.sameBytes(textView.string, snapshot) else { return }
             guard let document else {
                 styleTask?.cancel()
-                if let storage = textView.textStorage { MarkdownStyler.clear(storage) }
+                write(to: textView) { MarkdownStyler.clear($0) }
                 return
             }
             styleTask?.cancel()
@@ -237,8 +237,19 @@ struct EditorTextView: NSViewRepresentable {
                 let spans = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
                 guard let self, generation == self.styleGeneration, let textView = self.textView,
                       !textView.hasMarkedText(), Self.sameBytes(textView.string, snapshot),
-                      let storage = textView.textStorage else { return }
-                MarkdownStyler.apply(spans, to: storage)
+                      !Task.isCancelled else { return }
+                self.write(to: textView) { MarkdownStyler.apply(spans, to: $0) }
+            }
+        }
+
+        /// Attribute changes go through the content storage's editing transaction, the TextKit 2 way to change a
+        /// storage that a text layout manager is showing (it tells the layout what changed).
+        private func write(to textView: NSTextView, _ change: (NSTextStorage) -> Void) {
+            guard let storage = textView.textStorage else { return }
+            if let content = textView.textContentStorage {
+                content.performEditingTransaction { change(storage) }
+            } else {
+                change(storage)
             }
         }
 
