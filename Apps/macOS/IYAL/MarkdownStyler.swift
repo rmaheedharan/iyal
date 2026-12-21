@@ -37,7 +37,9 @@ enum MarkdownStyler {
     /// Larger texts stay plain (the parser refuses over 2 MiB; styling a huge text is not worth a pause).
     static let maxBytes = 300_000
     /// How far an opener looks for its closer. Keeps the scan linear on odd text such as 100 000 unclosed `*`.
-    static let window = 2_000
+    static let window = 300
+    /// A link address may be longer; it is only looked for after a `](` was found, so it cannot pile up.
+    static let urlWindow = 2_000
 
     private struct ByteSpan { var start: Int; var end: Int; var kind: StyleKind }
 
@@ -284,7 +286,7 @@ enum MarkdownStyler {
                 }
                 guard j < reach, depth == 0, j + 1 < to, b[j + 1] == 0x28 else { i += 1; continue }
                 var k = j + 2, parens = 1
-                let urlReach = min(to, j + window)
+                let urlReach = min(to, j + urlWindow)
                 while k < urlReach {
                     if b[k] == 0x5C { k += 2; continue }
                     if b[k] == 0x28 { parens += 1 } else if b[k] == 0x29 { parens -= 1; if parens == 0 { break } }
