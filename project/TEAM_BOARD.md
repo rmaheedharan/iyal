@@ -367,3 +367,4 @@ One PR holds the rest of the engine work for the parser and editor engine (owner
 | M1-18-F9 | Read the memory size before taking the state lock (on Linux it reads a file); say "sampled" in the comment, because the value is the size at two points around the parse, not a true peak |
 | M1-18-F10 | The comment in the new undo test (`"1ab2c"`) does not match the bytes: tidy it |
 
+M1-21 round 2 (Vignesh): Cmd-Q now commits marked text in every window (test added). Break keys while marked text is active now commit the composition first, then insert (M1-21-F5: confirm with a real input method that Return during composition is handled by the input method and never reaches here).

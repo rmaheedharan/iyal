@@ -215,6 +215,22 @@ final class EditorTextViewTests: XCTestCase {
         XCTAssertEqual(h.box.text, "xழ்")
     }
 
+    /// Cmd-Q: marked text is committed in every window before the Edited check (Vignesh round 2).
+    func testQuitCommitsMarkedTextInEveryWindow() async {
+        let h = await makeHarness(text: "x")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 1, length: 0))
+        tv.setMarkedText("க", selectedRange: NSRange(location: 1, length: 0), replacementRange: Self.noRange)
+        let delegate = AppDelegate()
+        let model = WorkspaceModel()
+        model.commitPendingEdit = h.box.commit
+        let coordinator = WindowCoordinator(model: model, registry: delegate.registry)
+        delegate.registry.add(coordinator)
+        _ = delegate.applicationShouldTerminate(NSApplication.shared)
+        XCTAssertFalse(tv.hasMarkedText())
+        XCTAssertEqual(h.box.text, "xக")
+    }
+
     func testEveryLineBreakCommandAndDroppedTextUseTheFileEnding() async {
         let h = await makeHarness(text: "a\r\n")
         let tv = h.textView

@@ -90,7 +90,7 @@ final class SourceTextView: NSTextView {
     }
 
     private func insertLineBreak() {
-        guard !hasMarkedText() else { return }
+        if hasMarkedText() { unmarkText() }   // commit the composition first; the key is not lost
         insertText(lineBreak.returnText, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
