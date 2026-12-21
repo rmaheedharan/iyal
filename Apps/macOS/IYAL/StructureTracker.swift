@@ -83,7 +83,7 @@ final class StructureTracker {
             }
             // `.busy`, not the newest, or the text changed meanwhile: ask again with the latest text.
             retries += 1
-            if retries > Self.maxRetries { return }
+            if retries > Self.maxRetries { structure = nil; limit = .busy; return }   // gave up: say so
             // Still typing: wait for a pause. Otherwise the service was busy: a short wait.
             try? await Task.sleep(for: asked != revision ? debounce : retryDelay)
         }

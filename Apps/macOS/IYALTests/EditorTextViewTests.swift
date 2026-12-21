@@ -12,7 +12,7 @@ import XCTest
 
 @MainActor
 final class EditorTextViewTests: XCTestCase {
-    private final class Box { var text: String; init(_ text: String) { self.text = text } }
+    private final class Box { var commit: (@MainActor () -> Void)?; var text: String; init(_ text: String) { self.text = text } }
 
     /// A real window with the editor in it, as the app shows it.
     @MainActor private struct Harness {
@@ -37,7 +37,8 @@ final class EditorTextViewTests: XCTestCase {
             analyzer: StructureAnalyzer(analyze: { _ in .tilingOnly(.parserRefused, requestID: 1) }, isNewest: { _ in true }),
             debounce: .milliseconds(1), retryDelay: .milliseconds(1))
         let makeRoot = {
-            EditorTextView(text: Binding(get: { box.text }, set: { box.text = $0 }), structure: tracker)
+            EditorTextView(text: Binding(get: { box.text }, set: { box.text = $0 }), structure: tracker,
+                           registerCommit: { box.commit = $0 })
         }
         let hosting = NSHostingView(rootView: makeRoot())
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
@@ -188,6 +189,47 @@ final class EditorTextViewTests: XCTestCase {
         tv.insertText("தமிழ்", replacementRange: Self.noRange)   // the commit
         XCTAssertFalse(tv.hasMarkedText())
         XCTAssertEqual(h.box.text, "தமிழ்")
+    }
+
+    /// Vignesh B1: a commit through `unmarkText()` (click away, focus loss) sends no change notification.
+    func testUnmarkTextCommitsTheComposedTextToTheModel() async {
+        let h = await makeHarness()
+        let tv = h.textView
+        tv.setMarkedText("தமி", selectedRange: NSRange(location: 3, length: 0), replacementRange: Self.noRange)
+        XCTAssertEqual(h.box.text, "")
+        tv.unmarkText()
+        XCTAssertEqual(tv.string, "தமி")
+        XCTAssertEqual(h.box.text, "தமி", "the model must hold what the window shows")
+    }
+
+    /// Cmd-S, close and quit call the model's commit hook first, so a syllable still being composed is saved.
+    func testCommitHookCommitsMarkedTextBeforeSave() async {
+        let h = await makeHarness(text: "x")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 1, length: 0))
+        tv.setMarkedText("ழ்", selectedRange: NSRange(location: 2, length: 0), replacementRange: Self.noRange)
+        XCTAssertEqual(h.box.text, "x")
+        XCTAssertNotNil(h.box.commit)
+        h.box.commit?()
+        XCTAssertFalse(tv.hasMarkedText())
+        XCTAssertEqual(h.box.text, "xழ்")
+    }
+
+    func testEveryLineBreakCommandAndDroppedTextUseTheFileEnding() async {
+        let h = await makeHarness(text: "a\r\n")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 3, length: 0))
+        tv.insertLineBreak(nil)
+        tv.insertNewlineIgnoringFieldEditor(nil)
+        tv.insertParagraphSeparator(nil)
+        XCTAssertEqual(h.box.text, "a\r\n\r\n\r\n\r\n")
+        XCTAssertFalse(h.box.text.contains("\u{2028}"))
+        let board = NSPasteboard(name: NSPasteboard.Name("iyal.test.drop"))
+        board.clearContents()
+        board.setString("p\nq", forType: .string)
+        XCTAssertTrue(tv.readSelection(from: board, type: .string))
+        XCTAssertTrue(h.box.text.hasSuffix("p\r\nq"))
+        XCTAssertEqual(h.box.text.utf8.filter { $0 == 0x0A }.count, h.box.text.utf8.filter { $0 == 0x0D }.count)
     }
 
     func testCancelledCompositionLeavesNothing() async {

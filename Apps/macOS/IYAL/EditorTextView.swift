@@ -79,10 +79,34 @@ enum LineBreakStyle: Equatable {
 /// The text view of the editor. It exists only to give Return and paste the document's line ending.
 final class SourceTextView: NSTextView {
     var lineBreak: LineBreakStyle = .lf
+    /// Called after marked text was committed by `unmarkText()` (a click elsewhere, focus loss, some input
+    /// methods). AppKit sends no change notification for that, so the editor syncs the model itself (Vignesh B1).
+    var onCommit: (() -> Void)?
 
-    override func insertNewline(_ sender: Any?) {
-        guard !hasMarkedText() else { super.insertNewline(sender); return }
+    override func unmarkText() {
+        let hadMarkedText = hasMarkedText()
+        super.unmarkText()
+        if hadMarkedText { onCommit?() }
+    }
+
+    private func insertLineBreak() {
+        guard !hasMarkedText() else { return }
         insertText(lineBreak.returnText, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    // Return, Ctrl-Return (U+2028 by default) and the other break commands all give the file's own ending (N1).
+    override func insertNewline(_ sender: Any?) { insertLineBreak() }
+    override func insertLineBreak(_ sender: Any?) { insertLineBreak() }
+    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { insertLineBreak() }
+    override func insertParagraphSeparator(_ sender: Any?) { insertLineBreak() }
+
+    /// Dropped text and Services text come through here, not through `paste` (N2).
+    override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard type == .string, isEditable, let text = pboard.string(forType: .string) else {
+            return super.readSelection(from: pboard, type: type)
+        }
+        insertText(lineBreak.normalize(text), replacementRange: selectedRange())
+        return true
     }
 
     /// Cmd-V: plain text only, with the document's line ending (ADR conditions 1 and 7).
@@ -101,6 +125,8 @@ final class SourceTextView: NSTextView {
 struct EditorTextView: NSViewRepresentable {
     @Binding var text: String
     let structure: StructureTracker
+    /// Gives the model a way to commit marked text before save, close and quit (Vignesh B1).
+    var registerCommit: (@escaping @MainActor () -> Void) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -126,7 +152,16 @@ struct EditorTextView: NSViewRepresentable {
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
         Self.applyAutomaticTextChangePolicy(to: textView)
+        // Writing Tools and inline prediction can change text on their own: off for source (TEXTSUBST-001 / M1-33).
+        textView.writingToolsBehavior = .none
+        textView.inlinePredictionType = .no
         textView.setAccessibilityLabel("Document text")
+        textView.onCommit = { [weak coordinator = context.coordinator, weak textView] in
+            MainActor.assumeIsolated {
+                if let textView { coordinator?.syncFromView(textView) }
+            }
+        }
+        registerCommit { [weak textView] in textView?.unmarkText() }
         context.coordinator.observeTextKitSwitch(of: textView)
 
         let scroll = NSScrollView()
@@ -182,7 +217,13 @@ struct EditorTextView: NSViewRepresentable {
         /// Puts text that came from the model into the view: a new document or a reload. It starts a fresh undo
         /// history (a reload is a barrier, as in the engine) and keeps the caret near where it was.
         func load(_ text: String, into textView: SourceTextView) {
-            if textView.hasMarkedText() { textView.unmarkText() }
+            if textView.hasMarkedText() {
+                textView.onCommit = nil   // the new text replaces it: nothing to sync
+                textView.unmarkText()
+                textView.onCommit = { [weak self, weak textView] in
+                    MainActor.assumeIsolated { if let textView { self?.syncFromView(textView) } }
+                }
+            }
             let caret = textView.selectedRange()
             textView.string = text
             textView.lineBreak = LineBreakStyle.detect(in: text)

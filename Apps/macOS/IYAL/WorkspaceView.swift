@@ -238,7 +238,8 @@ struct WorkspaceView: View {
                         Divider()
                     }
                     // M1-21: native TextKit 2 source editor (EDITOR-TK2-001). Its accessibility label is "Document text".
-                    EditorTextView(text: $model.text, structure: structure)
+                    EditorTextView(text: $model.text, structure: structure,
+                                   registerCommit: { [model] in model.commitPendingEdit = $0 })
                 }
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
