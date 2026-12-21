@@ -348,3 +348,13 @@ One PR holds the rest of the engine work for the parser and editor engine (owner
 
 **Hand-over for M1-21 (Aravind, editor):** `DocumentEditor` (M1-20) is the engine for typing: apply `ByteEdit` with `expectedVersion`, undo/redo from the engine, `isDirty` follows the saved undo step (like NSDocument), a reload is `reset(model:)`. Keep the engine's byte-level edits behind a main-actor wrapper and a NSUndoManager bridge. Run the parse only through `ParseService`; after a `.busy` or not-newest outcome call `waitUntilIdle()` and ask again with the newest model (M1-18-F1). Do not call `snapshot()` or `requireLocalized` per keystroke (full rescan, 8 s at 50 MB).
 
+## Update — PR #110 follow-ups (Yazhini, non-blocking, 2026-12-21)
+
+| ID | Follow-up |
+|---|---|
+| M1-18-F6 | `waitUntilIdle` ignores cancellation: with a parse that never returns, every call leaves a waiter that is never removed. Add `withTaskCancellationHandler` (remove the waiter and resume it) or one shared waiter list with a cap |
+| M1-18-F7 | Small race in `markStalled`: the watchdog can fire after `finishRun` but before `timer.cancel()`; a newly accepted parse is then marked stalled by mistake for a short time. Pass the request id and check it under the lock |
+| M1-18-F8 | A cancelled caller gets `.tilingOnly(.stalled)`, which is the wrong label. Add a separate `.cancelled` limit |
+| M1-18-F9 | Read the memory size before taking the state lock (on Linux it reads a file); say "sampled" in the comment, because the value is the size at two points around the parse, not a true peak |
+| M1-18-F10 | The comment in the new undo test (`"1ab2c"`) does not match the bytes: tidy it |
+
