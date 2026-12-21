@@ -105,7 +105,7 @@ final class MarkdownStylerTests: XCTestCase {
                     return .mapped(document, requestID: 1)
                 },
                 isNewest: { _ in true }),
-            debounce: parsing ? .milliseconds(1) : .seconds(600), retryDelay: .milliseconds(1))   // no parse unless asked
+            debounce: .milliseconds(1), retryDelay: .milliseconds(1))
         let hosting = NSHostingView(rootView: EditorTextView(text: Binding(get: { box.text }, set: { box.text = $0 }),
                                                              structure: tracker))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
@@ -147,24 +147,27 @@ final class MarkdownStylerTests: XCTestCase {
 
     func testStyleIsDroppedWhenTheTextChangedAndWaitsForMarkedText() async throws {
         let text = "# Head\n"
-        let (tv, coordinator, window) = await makeEditor(text)
+        let (tv, coordinator, window) = await makeEditor(text, parsing: true)
         defer { window.close() }
-        coordinator.load(text, into: tv)
-        let document = try SourceModel(bytes: Array(text.utf8)).mapped()
-        // The user typed since the parse: the old result is dropped.
+        for _ in 0..<100 where pointSize(tv, at: 0) == NSFont.systemFontSize {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertGreaterThan(pointSize(tv, at: 0), NSFont.systemFontSize)
+        // An old result for text that is no longer there is dropped: here it would clear the style of the new text.
         tv.setSelectedRange(NSRange(location: 6, length: 0))
         tv.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
-        coordinator.applyStructure(document, for: text)
+        coordinator.applyStructure(nil, for: text)
         try? await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(pointSize(tv, at: 0), NSFont.systemFontSize)
-        // Marked text (Tamil composition): nothing is applied.
+        XCTAssertEqual(tv.string, "# Headx\n")
+        XCTAssertGreaterThan(pointSize(tv, at: 0), NSFont.systemFontSize, "the stale result must not touch the new text")
+        // Marked text (Tamil composition): nothing is applied, even a result that matches the text.
         let current = tv.string
-        let doc2 = try SourceModel(bytes: Array(current.utf8)).mapped()
-        tv.setMarkedText("த", selectedRange: NSRange(location: 1, length: 0),
+        tv.setMarkedText("\u{0BA4}", selectedRange: NSRange(location: 1, length: 0),
                          replacementRange: NSRange(location: NSNotFound, length: 0))
-        coordinator.applyStructure(doc2, for: current)
+        coordinator.applyStructure(nil, for: tv.string)
         try? await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(pointSize(tv, at: 0), NSFont.systemFontSize)
+        XCTAssertGreaterThan(pointSize(tv, at: 0), NSFont.systemFontSize, "no style change while marked text is held")
+        XCTAssertNotEqual(tv.string, current)
         tv.unmarkText()
     }
 }
