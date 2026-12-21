@@ -96,10 +96,15 @@ final class MarkdownStylerTests: XCTestCase {
 
     private final class Box { var text: String; init(_ t: String) { text = t } }
 
-    private func makeEditor(_ text: String) async -> (SourceTextView, EditorTextView.Coordinator, NSWindow) {
+    private func makeEditor(_ text: String, parsing: Bool = false) async -> (SourceTextView, EditorTextView.Coordinator, NSWindow) {
         let box = Box(text)
         let tracker = StructureTracker(
-            analyzer: StructureAnalyzer(analyze: { _ in .tilingOnly(.parserRefused, requestID: 1) }, isNewest: { _ in true }),
+            analyzer: StructureAnalyzer(
+                analyze: { model in
+                    guard parsing, let document = try? model.mapped() else { return .tilingOnly(.parserRefused, requestID: 1) }
+                    return .mapped(document, requestID: 1)
+                },
+                isNewest: { _ in true }),
             debounce: .milliseconds(1), retryDelay: .milliseconds(1))
         let hosting = NSHostingView(rootView: EditorTextView(text: Binding(get: { box.text }, set: { box.text = $0 }),
                                                              structure: tracker))
@@ -127,14 +132,11 @@ final class MarkdownStylerTests: XCTestCase {
 
     func testEditorStylesWithoutChangingTextOrUndo() async throws {
         let text = "# தமிழ்\n\nplain **bold**\n"
-        let (tv, coordinator, window) = await makeEditor(text)
+        // The real path: the tracker parses, then the coordinator styles the result.
+        let (tv, coordinator, window) = await makeEditor(text, parsing: true)
         defer { window.close() }
-        XCTAssertEqual(pointSize(tv, at: 0), NSFont.systemFontSize)
-        coordinator.load(text, into: tv)
-        let document = try SourceModel(bytes: Array(text.utf8)).mapped()
-        coordinator.applyStructure(document, for: text)
-        for _ in 0..<50 where pointSize(tv, at: 0) == NSFont.systemFontSize {
-            try? await Task.sleep(for: .milliseconds(40))
+        for _ in 0..<100 where pointSize(tv, at: 0) == NSFont.systemFontSize {
+            try? await Task.sleep(for: .milliseconds(50))
         }
         XCTAssertGreaterThan(pointSize(tv, at: 0), NSFont.systemFontSize, "the heading is larger")
         XCTAssertEqual(tv.string, text, "styling never changes the text")
