@@ -317,3 +317,11 @@ Open: the daily release PR #88 `release/2026-12-20` to `main` (v0.4.0) is open w
 |---|---|---|---|---|---|
 | M1-18 (part: condition 3) | Parser runtime rules `ParseService` (DR-K8-PARSER-003 condition 3): serial private queue, never the main thread, try-lock (busy answer, no queue), watchdog (stalled means tiling only), newest wins by request id | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/parser-runtime-rules` | Still open in M1-18: the long fuzz campaign (condition 1) and memory monitoring (condition 4). Follow-ups of the 12-21 reviews (not yet tasks in a PR): M1-20-F4 rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name (dirty now follows the saved undo step); M1-20-F5 a test that forces a failure part way through an undo replay to prove the rollback; SourceModelTests-F1 the 50 MB test (`fiftyMegabyteFileOpensFast`) failed once at its 30 s wall-clock limit on a loaded Mac runner (PR #101 run 50716159374, passed on re-run): use CPU time or a growth check like GATE-SPEED-002 |
 
+## Update — daily branch `release/2026-12-21` (Karthik, 2026-12-21)
+
+Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is open and waits for the owner.
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-20 | Typed edits with preconditions and byte-exact undo/redo in `DocumentEditor` (package `DocumentEngine`, no manifest change). Version check, UTF-8/NUL/BOM/CRLF safety, line-break style kept, opt-in "localized" tile check, reload barrier, bounded history | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/typed-edits-undo` | M1-20-F1: the tile scan is a full rescan, run only for `requireLocalized` and `snapshot()` (50 MB takes 8 s, so never per keystroke); an incremental retile is a later task. F2: the editor wrapper on the main actor and the NSUndoManager bridge belong to M1-21 (Aravind) |
+
