@@ -80,6 +80,9 @@ PROTECTED_GLOBS = (
     "Packages/AIOrchestration/**", "Packages/TerminalEngine/**", "Packages/WorkspaceAccess/**",
     "Packages/DiagramEngine/Sources/SVGSanitizer/**", "*Sanitiz*", "*Keychain*", "*Credential*",
     "Tests/Security/**",
+    # DR-K8-PARSER-003 condition 5 (M1-17): vendored parser, its C shim, provenance tools and licence
+    "Packages/DocumentEngine/Sources/CCmarkGFM/**", "Packages/DocumentEngine/tools/**",
+    "Packages/DocumentEngine/COPYING", "Packages/DocumentEngine/VENDOR.md",
 )
 
 BUILD_OUTPUT_GLOBS = ("**/.build/**", "**/DerivedData/**", "**/*.xcresult/**", "**/xcuserdata/**",

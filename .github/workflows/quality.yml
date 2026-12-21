@@ -236,6 +236,10 @@ jobs:
           swift --version
           xcodebuild -list -project "$PROJECT"
 
+      - name: Check the libghostty-vt binary (TERM-BIN-001, minisign and SHA-256 pin)
+        shell: bash
+        run: ./scripts/verify-libghostty-vt
+
       - name: Swift package tests (core modules)
         shell: bash
         run: |
@@ -244,8 +248,21 @@ jobs:
           for pkg in Packages/*/; do
             [ -f "${pkg}Package.swift" ] || continue
             echo "== ${pkg}"
-            swift test --package-path "${pkg}" -Xswiftc -warnings-as-errors
+            # Build output goes under RUNNER_TEMP, so "Assert checkout is clean" does not see a .build folder.
+            swift test --package-path "${pkg}" --scratch-path "$RUNNER_TEMP/spm-$(basename "${pkg}")" -Xswiftc -warnings-as-errors
           done
+
+      - name: Markdown parser provenance and symbol checks (DR-K8-PARSER-003)
+        # Provenance: every vendored cmark-gfm file has the git blob ID of the pinned upstream commit (public fetch,
+        # no credentials); no stray, hidden or executable file under Sources/CCmarkGFM. Symbols: one cmark copy,
+        # only iyal_cmark_* visible. The scratch path is under RUNNER_TEMP so the checkout stays clean.
+        shell: bash
+        working-directory: Packages/DocumentEngine
+        run: |
+          set -euo pipefail
+          bash tools/verify-provenance.sh
+          swift build -c release --scratch-path "$RUNNER_TEMP/document-engine-release"
+          bash tools/check-symbols.sh "$RUNNER_TEMP/document-engine-release"
 
       - name: Build and test app (ad-hoc signed, hardened runtime, sandbox)
         shell: bash
@@ -269,6 +286,13 @@ jobs:
           codesign -dvv "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
           codesign -d --entitlements - "$APP" 2>&1 | tee "$RUNNER_TEMP/entitlements.txt"
           grep -E "flags=.*runtime" "$RUNNER_TEMP/codesign.txt" || { echo "::error::hardened runtime flag missing"; exit 1; }
+
+      - name: One cmark copy in the built app (DR-K8-PARSER-003 condition 2)
+        # Debug build is not stripped, so the check can count the definitions: exactly one cmark copy, none exported.
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash Packages/DocumentEngine/tools/check-app-symbols.sh "$RUNNER_TEMP/DerivedData/Build/Products/Debug/IYAL.app" --require-one
 
       - name: Summarise xcresult and fail on skipped or zero tests
         if: always()
@@ -313,6 +337,8 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dvv "$APP" 2>&1 | tee "$RUNNER_TEMP/codesign-testbuild.txt"
           grep -E "flags=.*runtime" "$RUNNER_TEMP/codesign-testbuild.txt" || { echo "::error::hardened runtime flag missing"; exit 1; }
+          # DR-K8-PARSER-003 condition 2: no cmark symbol exported from any image of the download build.
+          bash Packages/DocumentEngine/tools/check-app-symbols.sh "$APP"
           mkdir -p "$RUNNER_TEMP/testbuild"
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/testbuild/IYAL-${SHORT}.zip"
           ls -la "$RUNNER_TEMP/testbuild"
@@ -418,6 +444,10 @@ jobs:
           test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; exit 1; }
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
+
+      - name: Check the libghostty-vt binary (TERM-BIN-001, minisign and SHA-256 pin)
+        shell: bash
+        run: ./scripts/verify-libghostty-vt
 
       - name: Unit tests under ThreadSanitizer
         shell: bash

@@ -327,11 +327,16 @@ class TestMachOTokens(R4Case):
         self.assertIn("S-XC-000", p)
         self.assertIn("S-XC-000", q)
 
-    def test_a_bare_token_without_a_slash_stays_S_XC_000_everywhere(self):
+    def test_a_bare_token_without_a_slash_stays_S_XC_000_everywhere_except_the_one_owner_exception(self):
+        # XC-RPATH-001 (owner, 2026-12-19): exactly `DYLIB_INSTALL_NAME_BASE = @rpath` is allowed (S-XC-001 only, the
+        # setting is not allow-listed). Every other pair below is unchanged and still S-XC-000.
         for tok in ("@rpath", "@executable_path", "@loader_path"):
             for key in ("DYLIB_INSTALL_NAME_BASE", "LD_RUNPATH_SEARCH_PATHS", "OTHER_LDFLAGS", "PRODUCT_NAME"):
                 with self.subTest(key=key, token=tok):
                     p, q = both_codes(key, tok)
+                    if (key, tok) == ("DYLIB_INSTALL_NAME_BASE", "@rpath"):
+                        self.assertEqual((p, q), ({"S-XC-001"}, {"S-XC-001"}))
+                        continue
                     self.assertIn("S-XC-000", p)
                     self.assertIn("S-XC-000", q)
 

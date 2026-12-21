@@ -30,7 +30,7 @@ class TestCataloguedCasesAreComplete(unittest.TestCase):
     def test_cases_match_discovery(self):
         entries = [t for t in tomllib.loads((REPO / "spec/tests.toml").read_text())["test"]
                    if t["path"].startswith("Tests/Gate/")]
-        self.assertEqual(len(entries), 24)  # +1: GATE-NEG-DOCS-ONLY-001 (CI-RUNNER-01)
+        self.assertEqual(len(entries), 25)  # +1: GATE-NEG-XCODE-015 (XC-RPATH-001, M1-32)
         for t in entries:
             with self.subTest(test=t["test_id"]):
                 module = Path(t["path"]).stem

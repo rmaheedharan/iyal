@@ -75,6 +75,10 @@ Any data loss, silent lossy conversion, credential leakage, unapproved remote tr
 - Launch a real PTY shell at workspace root.
 - Launch terminal in active document folder.
 - Run a deterministic full-screen TUI fixture and validate input/output behavior.
+- Tamil text in the terminal (AC-TERM-003, CORE-T2, V-SPK-T02-N3; owner Iniya): with mode 2027 on, print இயல், கி, க்ஷ and
+  ஸ்ரீ. libghostty-vt gives 3, 2, 2 and 2 cells (unit test `TerminalEmulatorTests.testTamilClusterWidths`). On macOS, check
+  that Core Text draws each cluster inside those cells (no overlap, no clipping) and that the zsh line editor counts
+  the same widths (cursor lands right after typing and deleting each cluster).
 - Resize terminal and validate PTY dimensions.
 - Run two independent sessions and validate isolation.
 - Hide/show and detach/reattach without unexpected process termination.

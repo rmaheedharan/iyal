@@ -1,6 +1,7 @@
 # ADR-005: Distribution channel and sandbox trust boundary
 
-- **Status:** Proposed. This is a working assumption for spikes, not binding. It needs human and security approval (TD-015, TD-016, D-item HD-07).
+- **Status:** Partly accepted. **Sandbox part: ACCEPTED** by the owner (SBX-OFF-001, 2026-12-19) and applied in M1-35 (`implementation/audit/M1-35-SANDBOX-OFF.md`): the direct-download build is not sandboxed, hardened runtime stays ON. It takes effect when the M1-35 PR, with its Yazhini and Vignesh reviews and the owner's approval, is merged. **Signing and notarization part: still Proposed**, because the owner has a free Apple account only (D-07b); test downloads stay ad-hoc signed under TESTBUILD-001 (follow-up M1-35-F5). TD-016 (updates) is still open.
+- **Earlier status:** Proposed. A working assumption for spikes, not binding (TD-015, TD-016, D-item HD-07).
 - **Date:** 2026-12-06
 - **Proposed by:** Arul, consolidating AR-09/AR-10 (Aravind), UX-F39 (Nila), KS-16 (Karthik), YZ-25 and M0-06b Q2 (Yazhini), VG-15 (Vignesh)
 - **Decides:** TD-015 (P0) and TD-016 (P1, a dependency of TD-015)

@@ -4,7 +4,7 @@
 **Coordinator:** Arul
 **Baseline:** Product handoff as committed at `6a7e07a`. The baseline version is disputed (v0.5, v0.7, v0.9 and v1.0 are all cited); see D-02.
 **Current milestone:** M0 — Implementation readiness and architecture spikes
-**Last updated:** 2026-12-19, later
+**Last updated:** 2026-12-20
 **Board status:** M0 Wave 1 (cloud session 3, 2026-12-06): gate fixes implemented and re-review round 2 in progress. The latest update is the last section of this file.
 
 ## Team roster (session of 2026-12-06)
@@ -267,4 +267,37 @@ Proposal `project/CORE_FIRST_PLAN.md` (PROPOSED): ship "Core-1" first (write, re
 
 | Task ID | Task | Owner; review | Status | PR / merge | Follow-ups (not blocking) |
 |---|---|---|---|---|---|
-| TESTBUILD-FIX-68 | The test download crashed at launch on macOS 27.2.1 (dyld: `@rpath/IYAL.debug.dylib` not loaded, "different Team IDs"). The zip was the Debug product; it is now a Release build, and CI fails on any `*.debug.dylib` or a failing `codesign --verify --deep --strict` | Aravind; Yazhini (one reviewer, owner rule 2026-12-20) | DONE | PR #68, 49620b6 (head d8d2421; CI run 50569959773 green; artifact `iyal-app-d8d24217`) | TESTBUILD-FIX-68-F1 (Yazhini) the check does not match `__preview.dylib` (covered today because Release has no debug dylib); F2 add a launch check on the `xcode-27` (macOS 27) runner, since CI on macOS 26 never opens the zipped app; F3 owner confirms the new download opens on macOS 27 |
+| TESTBUILD-FIX-68 | The test download crashed at launch on macOS 27.2.1 (dyld: `@rpath/IYAL.debug.dylib` not loaded, "different Team IDs"). The zip was the Debug product; it is now a Release build, and CI fails on any `*.debug.dylib` or a failing `codesign --verify --deep --strict` | Aravind; Yazhini (one reviewer, owner rule 2026-12-20) | DONE | PR #68, 49620b6 (head d8d2421; CI run 50569959773 green; artifact `iyal-app-d8d24217`) | TESTBUILD-FIX-68-F1 (Yazhini) the check does not match `__preview.dylib` (covered today because Release has no debug dylib); F2 add a launch check on the `xcode-27` (macOS 27) runner, since CI on macOS 26 never opens the zipped app; F3 owner confirms the new download opens on macOS 27: CLOSED, the owner confirmed it opens (2026-12-20). F1 and F2 stay open |
+
+## Update — daily PR 67 merged (v0.3.0); daily branch `release/2026-12-20` (Kaviya, 2026-12-20)
+
+**Released:** v0.3.0 from daily PR #67 (`release/2026-12-19` to `main`, merge 188a914, owner merged). All required checks were green on its final head aa00f79 (Mac run 50600688858, test build `iyal-app-aa00f796`).
+
+Merged into `release/2026-12-19` after the last board update (merge commits; each with the required reviews and checks on its own head):
+
+| Task ID | Task | Status | PR / merge | Notes |
+|---|---|---|---|---|
+| TESTBUILD-FIX-68 | The test download is a Release build (fixes the launch crash on macOS 27) | DONE | PR #68, 49620b6 | Follow-ups: see the section above (Aravind) |
+| BOARD-69 | Board and handoff for PR #68 | DONE | PR #69, 0b6e43f | |
+| CORE-PLAN | Core-first plan (Core-1) `project/CORE_FIRST_PLAN.md` | DONE | PR #70, ac767fe | |
+| CORE-UX | UX contracts for the terminal panel, rendered blocks and the flowchart editor, and the review fixes | DONE | PRs #71, 2961f48 and #72, 723e20b | |
+| OWNER-1220 | Owner decisions of 2026-12-20 (Core-1 plan, core UX answers, review rules) | DONE | PR #76, 3a81f97 | |
+| M1-35 | App Sandbox OFF for the direct-download build (SBX-OFF-001) | MOVED | PR #73 (d4e55d5) taken out by revert PR #77 (aa00f79) | The gate needs SBX-OFF-001 ACCEPTED on `main` before the approvals that cite it (V-SPC-003). The owner chose to ship the decisions first |
+
+Merged into `release/2026-12-20` so far (branch created from 874cc0b):
+
+| Task ID | Task | Status | PR / merge | Notes |
+|---|---|---|---|---|
+| M1-32 | The gate allows exactly `DYLIB_INSTALL_NAME_BASE = @rpath` (XC-RPATH-001) | DONE | PR #74, cc75f64 | Unblocks M1-17 (parser as a framework) |
+| SPK-TERM-02 | Ghostty (libghostty-vt) terminal spike | DONE | PR #75, 1a2497a | Decisions TERM-CORE-001, TERM-BIN-001 recorded |
+| M1-35 | Sandbox OFF re-applied (revert of the revert) | DONE | PR #78, dd50ad8 (head 48ce293) | SBX-OFF-001 was on `main` by then; Vignesh and Yazhini re-approved the identical change |
+| TERM-XC-001 | Decision: the libghostty-vt package link | DONE | PR #79, acce52b | |
+| M1-17 (part 1) | Markdown parser in the product: `Packages/DocumentEngine` (cmark-gfm 0.29.0.gfm.14 vendored, C shim, position mapper), provenance and symbol checks in CI, CODEOWNERS for the parser files (DR-K8-PARSER-003 condition 5) | DONE | PR #80, 4ceab1b (head c21e20c; quality-gate, macos-build-and-test, gate-parity, review-gate green, run 50628150854) | Karthik; Vignesh and Yazhini approved. Owner approved the manifest (APPR-M1-17-PKG-01). 36 Swift tests on macos-26, corpus 257/257. Part 2 (Karthik, after PR #81): link into the app, `check-symbols.sh` on the final app binary (condition 2), M0-18-F2; the shim lock-scope comment (V-N1, Y-3) is in the part-2 branch |
+| CORE-T2 | Terminal panel: libghostty-vt core, own PTY, AppKit view, tabs, menus, close and quit questions | DONE | PR #81, 37749db (head ce29f4f) | Vignesh and Yazhini approved. Mac CI run 50632354183. Follow-ups: N1 and N3 in PR #84; N2/Y-5 `SSH_AUTH_SOCK` answered by the owner (TERM-ENV-001, pass it); N4 (start off the main actor), N6 (write offset), Y-1 (no reply to title queries test), Y-2 (OSC 7 folder stays display-only), Y-3 (fd close above 65536), Y-4 (memset in the child), Y-6 (out-of-memory at Core-1 exit review) are open; N7 real-Mac checks (Tamil in Core Text and zsh, IME, VoiceOver, Cmd+W) with Iniya; SPK-TERM-02 N2 waits for PR #63 |
+
+| BOARD-82 | Board and handoff: v0.3.0 and PRs 68 to 79 | DONE | PR #82, 129a0e1 | |
+| CORE-T2-F | Terminal follow-ups: quit stops programs that ignore hang-up; no double start | DONE | PR #84, c4869d5 (head 3504680) | Decision TERM-ENV-001 (pass `SSH_AUTH_SOCK`) |
+| M1-17 (part 2) | Parser linked into the app (`DocumentEngine`, product `MarkdownParser`; APPR-M1-17-XC-01, -02), one-cmark check on the built Debug and Release app (DR-K8-PARSER-003 condition 2), shim lock-scope comment | DONE | PR #83, 9e4597e (head c27e3c4; Mac CI run 50639563279: 192 app tests passed, one `cmark_parser_new` in each app) | Karthik; Vignesh approved. M0-18-F2 closed without change (the `Spec` exclusion skips the 65 gate fixtures). Conditions 1, 3, 4 are M1-18 |
+| CORE-T2-Q | Terminal quit also stops a foreground job in its own process group | DONE | PR #85, 49f9841 (head 51cb3b5) | Aravind; Yazhini follow-up from PR #84 |
+
+Open: the daily release PR `release/2026-12-20` to `main` (v0.4.0) will be opened next; then it waits for the owner. The AC-DOC-010 question (offers recovery of unsaved work, against autosave into the file, AUTOSAVE-001) is still open with the owner in task M1-30. The editor ships with automatic text changes OFF until M1-33 merges (a temporary step against TEXTSUBST-001). The sandbox is OFF from the next release; the owner's Open Recent list starts empty once.

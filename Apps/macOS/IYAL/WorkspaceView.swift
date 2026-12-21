@@ -46,20 +46,36 @@ func unsavedChoice(for response: NSApplication.ModalResponse) -> UnsavedChoice {
     }
 }
 
+/// UXC-TERM-01 C02/C03 alert for running terminal programs. Cancel is first, so it is the default (Return).
+@MainActor
+func makeTerminalCloseAlert(_ question: (title: String, message: String), confirmTitle: String) -> NSAlert {
+    let alert = NSAlert()
+    alert.alertStyle = .warning
+    alert.messageText = question.title
+    alert.informativeText = question.message
+    alert.addButton(withTitle: "Cancel")
+    let stop = alert.addButton(withTitle: confirmTitle)
+    stop.hasDestructiveAction = true
+    return alert
+}
+
 /// Root of one window: owns the window's model and publishes it to the menu commands.
 struct WorkspaceWindow: View {
     let registry: WindowRegistry
     @State private var model = WorkspaceModel(recentStore: .shared)
+    @State private var terminal = TerminalPanelModel()  // CORE-T2: one terminal panel per window
 
     var body: some View {
-        WorkspaceView(model: model, registry: registry)
+        WorkspaceView(model: model, registry: registry, terminal: terminal)
             .focusedSceneValue(\.workspaceModel, model)
+            .focusedSceneValue(\.terminalPanel, terminal)
             .task { model.restoreAtLaunch() }  // SHIP-07: first window reopens the last folder.
     }
 }
 
 extension FocusedValues {
     @Entry var workspaceModel: WorkspaceModel?
+    @Entry var terminalPanel: TerminalPanelModel?
 }
 
 /// Weak list of open windows, used by the quit guard (L04).
@@ -84,6 +100,9 @@ final class WindowRegistry {
 @MainActor
 final class WindowCoordinator: NSObject, NSWindowDelegate {
     let model: WorkspaceModel
+    /// CORE-T2: the window's terminal panel (C03 close check; sessions end when the window closes).
+    weak var terminal: TerminalPanelModel?
+    private var terminalCloseConfirmed = false
     private(set) weak var window: NSWindow?
     private weak var registry: WindowRegistry?
     nonisolated(unsafe) private weak var forwardee: NSObject?
@@ -130,10 +149,33 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
             presentSheetIfNeeded()
             return false
         }
+        // UXC-TERM-01 C03 (TERM-UX-002): a program still running in a terminal is stopped only after a yes.
+        if !terminalCloseConfirmed, let terminal,
+           let question = TerminalPanelModel.runningProgramsQuestion(for: [terminal]) {
+            presentTerminalCloseSheet(question, on: sender)
+            return false
+        }
         return (forwardee as? NSWindowDelegate)?.windowShouldClose?(sender) ?? true
     }
 
+    private func presentTerminalCloseSheet(_ question: (title: String, message: String), on window: NSWindow) {
+        guard !sheetShown else { return }
+        sheetShown = true
+        let alert = makeTerminalCloseAlert(question, confirmTitle: "Close Window")
+        alert.beginSheetModal(for: window) { [weak self] response in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.sheetShown = false
+                if response == .alertSecondButtonReturn {
+                    self.terminalCloseConfirmed = true
+                    self.window?.close()
+                }
+            }
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
+        terminal?.closeAll()  // hang-up to every session of this window
         registry?.remove(self)
         (forwardee as? NSWindowDelegate)?.windowWillClose?(notification)
     }
@@ -170,17 +212,22 @@ private struct WindowAccessor: NSViewRepresentable {
 
 struct WorkspaceView: View {
     @Bindable var model: WorkspaceModel
+    let terminal: TerminalPanelModel
     @State private var coordinator: WindowCoordinator
 
-    init(model: WorkspaceModel, registry: WindowRegistry) {
+    init(model: WorkspaceModel, registry: WindowRegistry, terminal: TerminalPanelModel = TerminalPanelModel()) {
         self.model = model
-        _coordinator = State(initialValue: WindowCoordinator(model: model, registry: registry))
+        self.terminal = terminal
+        let coordinator = WindowCoordinator(model: model, registry: registry)
+        coordinator.terminal = terminal
+        _coordinator = State(initialValue: coordinator)
     }
 
     var body: some View {
         NavigationSplitView {
             SidebarView(model: model)
         } detail: {
+            TerminalPanelContainer(panel: terminal) {
             if let file = model.selection, model.selectionIsMarkdown {
                 VStack(spacing: 0) {
                     // SHIP-10 (X05, X06, P-1): non-modal banner above the text; it never takes focus.
@@ -201,6 +248,7 @@ struct WorkspaceView: View {
             } else {
                 Text("Select a file").foregroundStyle(.secondary)
             }
+            }
         }
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
@@ -209,6 +257,8 @@ struct WorkspaceView: View {
         .onChange(of: model.announcement) { _, note in
             if let note { postAnnouncement(note.text) }
         }
+        .onChange(of: model.root, initial: true) { _, root in terminal.workspaceRoot = root }  // CORE-T2 (A01)
+        .onChange(of: model.missingFolder != nil, initial: true) { _, missing in terminal.workspaceMissing = missing }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
         }

@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A00000000000000000000801 /* TerminalEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000803 /* TerminalEngine */; };
+		A00000000000000000000805 /* MarkdownParser in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000807 /* MarkdownParser */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A00000000000000000000701 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,6 +32,8 @@
 		A00000000000000000000201 /* IYAL.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IYAL.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000202 /* IYALTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000203 /* IYALUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IYALUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000804 /* TerminalEngine */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = TerminalEngine; path = ../../Packages/TerminalEngine; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000808 /* DocumentEngine */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = DocumentEngine; path = ../../Packages/DocumentEngine; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -52,6 +59,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A00000000000000000000801 /* TerminalEngine in Frameworks */,
+				A00000000000000000000805 /* MarkdownParser in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -78,6 +87,8 @@
 				A00000000000000000000302 /* IYAL */,
 				A00000000000000000000303 /* IYALTests */,
 				A00000000000000000000304 /* IYALUITests */,
+				A00000000000000000000804 /* TerminalEngine */,
+				A00000000000000000000808 /* DocumentEngine */,
 				A00000000000000000000305 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -111,6 +122,10 @@
 				A00000000000000000000302 /* IYAL */,
 			);
 			name = IYAL;
+			packageProductDependencies = (
+				A00000000000000000000803 /* TerminalEngine */,
+				A00000000000000000000807 /* MarkdownParser */,
+			);
 			productName = IYAL;
 			productReference = A00000000000000000000201 /* IYAL.app */;
 			productType = "com.apple.product-type.application";
@@ -179,6 +194,10 @@
 				Base,
 			);
 			mainGroup = A00000000000000000000301;
+			packageReferences = (
+				A00000000000000000000802 /* XCLocalSwiftPackageReference "../../Packages/TerminalEngine" */,
+				A00000000000000000000806 /* XCLocalSwiftPackageReference "../../Packages/DocumentEngine" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A00000000000000000000305 /* Products */;
 			projectDirPath = "";
@@ -304,7 +323,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				ENABLE_HARDENED_RUNTIME = YES;
 				CODE_SIGN_ENTITLEMENTS = IYAL/IYAL.entitlements;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				OTHER_CODE_SIGN_FLAGS = "-o runtime";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "IYAL";
@@ -321,7 +340,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				ENABLE_HARDENED_RUNTIME = YES;
 				CODE_SIGN_ENTITLEMENTS = IYAL/IYAL.entitlements;
-				ENABLE_APP_SANDBOX = YES;
+				ENABLE_APP_SANDBOX = NO;
 				OTHER_CODE_SIGN_FLAGS = "-o runtime";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "IYAL";
@@ -422,6 +441,28 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A00000000000000000000802 /* XCLocalSwiftPackageReference "../../Packages/TerminalEngine" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/TerminalEngine;
+		};
+		A00000000000000000000806 /* XCLocalSwiftPackageReference "../../Packages/DocumentEngine" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../../Packages/DocumentEngine;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A00000000000000000000803 /* TerminalEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TerminalEngine;
+		};
+		A00000000000000000000807 /* MarkdownParser */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MarkdownParser;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A00000000000000000000001 /* Project object */;
 }
