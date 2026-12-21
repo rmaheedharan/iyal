@@ -1723,10 +1723,14 @@ kind = "unit"
 environment = "linux-portable"
 covers = ["AC-NFR-004"]
 cases = [
-  "ParseServiceTests.theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread()",
+  "ParseServiceTests.theRealParseMatchesTheDirectOne()",
   "ParseServiceTests.theWorkNeverRunsOnTheMainThread()",
   "ParseServiceTests.aRequestWhileAParseRunsIsAnsweredBusyAtOnce()",
   "ParseServiceTests.aStalledParseFallsBackToTilingThenTheServiceRecovers()",
+  "ParseServiceTests.waitUntilIdleReturnsAtOnceWhenFreeAndAfterTheParseWhenBusy()",
+  "ParseServiceTests.aStalledParseIsVisibleUntilItReturns()",
+  "ParseServiceTests.aCancelledCallerReturnsAtOnceWithTilingOnly()",
+  "ParseServiceTests.theResidentMemoryPeakIsRecordedForMonitoring()",
   "ParseServiceTests.refusedInputAndReadOnlyDocumentsFallBackToTiling()",
 ]
 fixtures = []

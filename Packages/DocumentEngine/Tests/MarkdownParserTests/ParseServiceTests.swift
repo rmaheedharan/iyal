@@ -22,7 +22,7 @@ import Testing
         }
     }
 
-    @Test func theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread() async throws {
+    @Test func theRealParseMatchesTheDirectOne() async throws {
         let m = model("# Title\n\nSome *text*.\n\n- a\n- b\n")
         let service = ParseService()
         let outcome = await service.analyze(m)
@@ -80,6 +80,67 @@ import Testing
         let after = await service.analyze(model("after\n"))
         if case .tilingOnly(.stalled, _) = after { gate.release.signal() }   // a new slow parse; let it end
         else { guard case .mapped = after else { Issue.record("expected mapped, got \(after)"); return } }
+    }
+
+    @Test func waitUntilIdleReturnsAtOnceWhenFreeAndAfterTheParseWhenBusy() async throws {
+        let free = ParseService()
+        await free.waitUntilIdle()                          // nothing running: returns at once
+        let gate = Gate()
+        let service = ParseService(timeout: .seconds(30)) { m, i in
+            gate.started.signal(); gate.release.wait()
+            return try m.mapped(includeInlines: i)
+        }
+        let first = Task { await service.analyze(self.model("one\n")) }
+        try await waitUntil { service.isBusy }
+        guard case .tilingOnly(.busy, _) = await service.analyze(model("two\n")) else { Issue.record("expected busy"); return }
+        let woke = Mutex(false)
+        let waiter = Task { await service.waitUntilIdle(); woke.withLock { $0 = true } }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!woke.withLock { $0 })                      // still parsing: the waiter sleeps
+        gate.release.signal()
+        _ = await first.value
+        await waiter.value
+        #expect(woke.withLock { $0 })
+        #expect(!service.isBusy)
+    }
+
+    @Test func aStalledParseIsVisibleUntilItReturns() async throws {
+        let gate = Gate()
+        let service = ParseService(timeout: .milliseconds(50)) { m, i in
+            gate.started.signal(); gate.release.wait()
+            return try m.mapped(includeInlines: i)
+        }
+        #expect(service.stalledSince == nil)
+        guard case .tilingOnly(.stalled, _) = await service.analyze(model("slow\n")) else { Issue.record("expected stalled"); return }
+        #expect(service.stalledSince != nil)
+        gate.release.signal()
+        try await waitUntil { !service.isBusy }
+        #expect(service.stalledSince == nil)
+    }
+
+    @Test func aCancelledCallerReturnsAtOnceWithTilingOnly() async throws {
+        let gate = Gate()
+        let service = ParseService(timeout: .seconds(60)) { m, i in
+            gate.started.signal(); gate.release.wait()
+            return try m.mapped(includeInlines: i)
+        }
+        let caller = Task { await service.analyze(self.model("slow\n")) }
+        try await waitUntil { service.isBusy }
+        let start = ContinuousClock.now
+        caller.cancel()
+        let outcome = await caller.value
+        #expect(ContinuousClock.now - start < .seconds(5))
+        guard case .tilingOnly = outcome else { Issue.record("expected tilingOnly, got \(outcome)"); return }
+        #expect(service.isBusy)                              // the worker is still inside the call
+        gate.release.signal()
+        try await waitUntil { !service.isBusy }
+    }
+
+    @Test func theResidentMemoryPeakIsRecordedForMonitoring() async throws {
+        let service = ParseService()
+        #expect(service.peakResidentBytes == 0)
+        _ = await service.analyze(model("# a\n"))
+        #expect(service.peakResidentBytes > 0)               // monitoring only: nothing is limited
     }
 
     @Test func refusedInputAndReadOnlyDocumentsFallBackToTiling() async throws {
