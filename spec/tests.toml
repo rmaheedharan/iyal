@@ -1723,10 +1723,14 @@ kind = "unit"
 environment = "linux-portable"
 covers = ["AC-NFR-004"]
 cases = [
-  "ParseServiceTests.theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread()",
+  "ParseServiceTests.theRealParseMatchesTheDirectOne()",
   "ParseServiceTests.theWorkNeverRunsOnTheMainThread()",
   "ParseServiceTests.aRequestWhileAParseRunsIsAnsweredBusyAtOnce()",
   "ParseServiceTests.aStalledParseFallsBackToTilingThenTheServiceRecovers()",
+  "ParseServiceTests.waitUntilIdleReturnsAtOnceWhenFreeAndAfterTheParseWhenBusy()",
+  "ParseServiceTests.aStalledParseIsVisibleUntilItReturns()",
+  "ParseServiceTests.aCancelledCallerReturnsAtOnceWithTilingOnly()",
+  "ParseServiceTests.theResidentMemoryPeakIsRecordedForMonitoring()",
   "ParseServiceTests.refusedInputAndReadOnlyDocumentsFallBackToTiling()",
 ]
 fixtures = []
@@ -1761,8 +1765,9 @@ cases = [
   "DocumentEditorTests.editingOneBlockKeepsUnrelatedSourceByteForByte()",
   "DocumentEditorTests.aSourceEditMayChangeTheStructureButARequiredLocalEditMayNot()",
   "DocumentEditorTests.aSetextUnderlineAfterAParagraphIsNotLocal()",
-  "DocumentEditorTests.saveIsNotABarrierAndDirtyFollowsTheBytes()",
+  "DocumentEditorTests.saveIsNotABarrierAndDirtyFollowsTheSavedStep()",
   "DocumentEditorTests.dirtyFollowsTheSavedStepNotTheBytes()",
+  "DocumentEditorTests.aMismatchPartWayThroughAnUndoIsRolledBack()",
   "DocumentEditorTests.trimmedHistoryKeepsTheDirtyFlagHonest()",
   "DocumentEditorTests.reloadIsABarrierAndTheVersionKeepsGrowing()",
   "DocumentEditorTests.historyIsBounded()",
