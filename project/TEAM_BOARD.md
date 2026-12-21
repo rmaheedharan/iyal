@@ -322,8 +322,8 @@ Not blocking; each one is a small task. Owner of all: Karthik unless stated.
 | M1-18-F3 | Yazhini | A cancelled caller still waits up to `timeout`. Use `withTaskCancellationHandler` to return early |
 | M1-18-F4 | Yazhini | Test `theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread` does not check the thread (the next test does): rename or add the check |
 | M1-18-F5 | Yazhini | `macos-tsan` is skipped on task PRs by policy: make sure it runs on the daily PR to `main` (thread code) |
-| M1-20-F4 | Vignesh on PR #104 | Rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name: dirty now follows the saved undo step, not the bytes. Tell M1-21 and the owner docs (typing a letter and deleting it stays dirty, like NSDocument) |
-| M1-20-F5 | Vignesh on PR #104 | A test that forces a failure part way through an undo replay to prove the rollback |
+| M1-20-F4 (DONE in PR for `m0/editor-tests-f4-f5`) | Vignesh on PR #104 | Rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name: dirty now follows the saved undo step, not the bytes. Tell M1-21 and the owner docs (typing a letter and deleting it stays dirty, like NSDocument) |
+| M1-20-F5 (DONE in the same PR) | Vignesh on PR #104 | A test that forces a failure part way through an undo replay to prove the rollback |
 | M1-19-F6 | CI | The 50 MB test failed at its 30 s wall-clock limit on the Mac runner (31.7 s): fixed in PR #106 (growth check, 90 s limit) |
 | M1-19-F7 | Vignesh on PR #106 | The 50 MB growth check times a cold 10 MB run first; if it flakes, take the best of two runs. Also add a Release-build benchmark for the real "opens fast" number, and refresh the stale comment above `sample` |
 | M1-21-N | Vignesh and Yazhini | M1-21 (editor, Aravind) task row: after every `ParseService` outcome that is `.busy` or not newest, the editor asks again (M1-18-F1) |
