@@ -22,13 +22,11 @@ final class EditorTextViewTests: XCTestCase {
         let tracker: StructureTracker
         let makeRoot: () -> EditorTextView
 
-        var textView: SourceTextView {
-            func find(_ view: NSView) -> SourceTextView? {
-                if let hit = view as? SourceTextView { return hit }
-                for child in view.subviews { if let hit = find(child) { return hit } }
-                return nil
-            }
-            return find(hosting)!
+        var textView: SourceTextView { Self.find(in: hosting)! }
+        static func find(in view: NSView) -> SourceTextView? {
+            if let hit = view as? SourceTextView { return hit }
+            for child in view.subviews { if let hit = find(in: child) { return hit } }
+            return nil
         }
         var coordinator: EditorTextView.Coordinator { textView.delegate as! EditorTextView.Coordinator }
     }
@@ -47,7 +45,12 @@ final class EditorTextViewTests: XCTestCase {
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)
         let harness = Harness(window: window, hosting: hosting, box: box, tracker: tracker, makeRoot: makeRoot)
-        await settle()
+        // SwiftUI builds the hosted AppKit view on its own schedule: lay out and wait for it.
+        for _ in 0..<50 where Harness.find(in: hosting) == nil {
+            hosting.layoutSubtreeIfNeeded()
+            await settle()
+        }
+        XCTAssertNotNil(Harness.find(in: hosting), "the editor view was not created")
         window.makeFirstResponder(harness.textView)
         return harness
     }
