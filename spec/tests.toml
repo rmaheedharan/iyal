@@ -1715,6 +1715,29 @@ evidence = "junit"
 timeout_s = 900
 
 [[test]]
+test_id = "ENGINE-MD-005"
+name = "ParseServiceTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/ParseServiceTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-NFR-004"]
+cases = [
+  "ParseServiceTests.theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread()",
+  "ParseServiceTests.theWorkNeverRunsOnTheMainThread()",
+  "ParseServiceTests.aRequestWhileAParseRunsIsAnsweredBusyAtOnce()",
+  "ParseServiceTests.aStalledParseFallsBackToTilingThenTheServiceRecovers()",
+  "ParseServiceTests.refusedInputAndReadOnlyDocumentsFallBackToTiling()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
 test_id = "TERM-ENGINE-001"
 name = "PTYProcessTests.swift"
 path = "Packages/TerminalEngine/Tests/TerminalEngineTests/PTYProcessTests.swift"
