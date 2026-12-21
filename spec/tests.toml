@@ -1742,6 +1742,8 @@ cases = [
   "DocumentEditorTests.reloadIsABarrierAndTheVersionKeepsGrowing()",
   "DocumentEditorTests.historyIsBounded()",
   "DocumentEditorTests.randomEditsAndFullUndoRestoreTheOriginal()",
+  "DocumentEditorTests.aByteOrderMarkMadeByAnEditIsProtectedToo()",
+  "DocumentEditorTests.replacingBytesWithTheSameBytesIsANoOp()",
 ]
 fixtures = []
 required = true
