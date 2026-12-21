@@ -127,6 +127,31 @@ import Testing
         #expect(Array(e.bytes.prefix(3)) == bom); #expect(s(Array(e.bytes.dropFirst(3))) == "xhi\n")
     }
 
+    @Test func aByteOrderMarkMadeByAnEditIsProtectedToo() throws {
+        let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
+        var e = DocumentEditor(bytes: b("a\n"))
+        #expect(!e.hasBOM)
+        try e.apply(.insert(bom, at: 0), expectedVersion: 0)
+        #expect(e.hasBOM)
+        #expect(throws: EditError.touchesByteOrderMark) { try e.apply(.insert(b("x"), at: 0), expectedVersion: 1) }
+        try e.undo(expectedVersion: 1)
+        #expect(!e.hasBOM)
+        try e.apply(.insert(b("x"), at: 0), expectedVersion: 2)          // no mark now, so this is fine
+        try e.undo(expectedVersion: 3); try e.redo(expectedVersion: 4)
+        // a mark made inside one transaction protects the later steps of the same transaction
+        var t = DocumentEditor(bytes: b("a\n"))
+        #expect(throws: EditError.touchesByteOrderMark) {
+            try t.apply([.insert(bom, at: 0), .insert(b("x"), at: 0)], expectedVersion: 0)
+        }
+        #expect(t.bytes == b("a\n"))
+    }
+
+    @Test func replacingBytesWithTheSameBytesIsANoOp() throws {
+        var e = DocumentEditor(bytes: b("abc"))
+        let r = try e.apply(.replace(0..<3, with: b("abc")), expectedVersion: 0)
+        #expect(r.replacements.isEmpty); #expect(e.version == 0); #expect(!e.canUndo)
+    }
+
     @Test func insertedLineBreaksTakeTheDocumentStyle() throws {
         var crlf = DocumentEditor(bytes: b("a\r\nb\r\n"))
         try crlf.apply(.insert(b("x\ny\rz\r\n"), at: 1), expectedVersion: 0)

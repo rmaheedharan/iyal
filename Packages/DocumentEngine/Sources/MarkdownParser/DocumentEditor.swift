@@ -102,7 +102,8 @@ public struct EditResult: Sendable, Equatable {
 }
 
 public struct DocumentEditor: Sendable {
-    /// Undo keeps at most this many steps and about this many bytes; the oldest steps go first.
+    /// Undo keeps at most this many steps and about this many bytes; the oldest steps go first. The newest step is
+    /// always kept, even when it alone is bigger than the byte budget, so the budget is not a hard limit.
     public static let maxUndoSteps = 1000
     public static let maxUndoBytes = 32 * 1024 * 1024
 
@@ -160,12 +161,13 @@ public struct DocumentEditor: Sendable {
         for edit in edits {
             let (op, rep) = try prepare(edit, in: work, options: options)
             work.replaceSubrange(op.start..<(op.start + op.removed.count), with: op.inserted)
-            if op.removed.isEmpty && op.inserted.isEmpty { continue }   // nothing changes
+            if op.removed == op.inserted { continue }   // nothing changes
             ops.append(op); replacements.append(rep)
         }
         guard !ops.isEmpty else { return result(.edit, replacements: []) }
         if options.requireLocalized, !Self.isLocalized(old: bytes, new: work) { throw EditError.structureChanged }
         bytes = work
+        hasBOM = Self.startsWithBOM(work)
         push(Step(ops: ops))
         redoStack.removeAll()
         version += 1
@@ -192,6 +194,7 @@ public struct DocumentEditor: Sendable {
             replacements.append(Replacement(start: op.start, oldLength: op.inserted.count, newLength: op.removed.count))
         }
         bytes = work
+        hasBOM = Self.startsWithBOM(work)
         undoStack.removeLast(); undoCost -= step.cost
         redoStack.append(step)
         version += 1
@@ -211,6 +214,7 @@ public struct DocumentEditor: Sendable {
             replacements.append(Replacement(start: op.start, oldLength: op.removed.count, newLength: op.inserted.count))
         }
         bytes = work
+        hasBOM = Self.startsWithBOM(work)
         redoStack.removeLast()
         undoStack.append(step); undoCost += step.cost
         version += 1
@@ -249,6 +253,8 @@ public struct DocumentEditor: Sendable {
                    isDirty: isDirty, canUndo: canUndo, canRedo: canRedo)
     }
 
+    /// Fail closed. `canUndo` and `canRedo` change without a version change, so the caller refreshes its undo
+    /// menu items when it sees `historyCorrupt`.
     private mutating func dropHistory() throws -> EditResult {
         undoStack.removeAll(); redoStack.removeAll(); undoCost = 0
         throw EditError.historyCorrupt
@@ -266,7 +272,7 @@ public struct DocumentEditor: Sendable {
         for i in [edit.start, edit.end] where i < work.count && (work[i] & 0xC0) == 0x80 {
             throw EditError.notCharacterBoundary
         }
-        if hasBOM, edit.start < 3 { throw EditError.touchesByteOrderMark }
+        if Self.startsWithBOM(work), edit.start < 3 { throw EditError.touchesByteOrderMark }
         for i in [edit.start, edit.end] where i > 0 && i < work.count && work[i - 1] == 0x0D && work[i] == 0x0A {
             throw EditError.splitsLineBreak
         }
@@ -278,6 +284,9 @@ public struct DocumentEditor: Sendable {
         return (Op(start: edit.start, removed: removed, inserted: inserted),
                 Replacement(start: edit.start, oldLength: removed.count, newLength: inserted.count))
     }
+
+    /// `hasBOM` follows the bytes, so a byte order mark made by an edit is protected like an original one.
+    static func startsWithBOM(_ b: [UInt8]) -> Bool { b.count >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF }
 
     /// Gives every line break in `b` the document's style. Mixed documents keep what they are given.
     static func normalized(_ b: [UInt8], to style: LineEnding) -> [UInt8] {
