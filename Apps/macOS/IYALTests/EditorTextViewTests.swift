@@ -15,7 +15,7 @@ final class EditorTextViewTests: XCTestCase {
     private final class Box { var text: String; init(_ text: String) { self.text = text } }
 
     /// A real window with the editor in it, as the app shows it.
-    private struct Harness {
+    @MainActor private struct Harness {
         let window: NSWindow
         let hosting: NSHostingView<EditorTextView>
         let box: Box
