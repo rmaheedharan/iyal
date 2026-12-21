@@ -342,3 +342,9 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 |---|---|---|---|---|---|
 | M1-20 | Typed edits with preconditions and byte-exact undo/redo in `DocumentEditor` (package `DocumentEngine`, no manifest change). Version check, UTF-8/NUL/BOM/CRLF safety, line-break style kept, opt-in "localized" tile check, reload barrier, bounded history | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/typed-edits-undo` | M1-20-F1: the tile scan is a full rescan, run only for `requireLocalized` and `snapshot()` (50 MB takes 8 s, so never per keystroke); an incremental retile is a later task. F2: the editor wrapper on the main actor and the NSUndoManager bridge belong to M1-21 (Aravind) |
 
+
+## Update — M1-22 save through the engine, engine part (Karthik, 2026-12-21)
+
+| Task ID | Task | Owner; review | Status | PR | Notes |
+|---|---|---|---|---|---|
+| M1-22 (engine part) | Save and reopen through the engine (AC-DOC-006, AC-WORK-013, FR-EXP-001). Engine: `saveTicket` (read-only gives none), `confirmSaved` (read-back must equal the ticket bytes and reopen the same; full reopen up to 2 MiB, UTF-8 check above), stale ticket after a reload, `adopt` bridge (window text to one typed edit on character and CRLF boundaries, line breaks kept as given). App: `WorkspaceFiles.open` and `save(_:to:expecting:)`; `SafeSave` reads the file back inside the coordinated block (step 7); `WorkspaceModel` keeps a `DocumentEditor` and saves through it; new error `notVerified` | Karthik; needs Vignesh and Yazhini (file saving) | IN REVIEW | branch `m0/save-engine` | For M1-21 (Aravind): send one typed edit per keystroke to `WorkspaceModel.document` and drop the `adopt` bridge; the Edited mark then follows `engineIsDirty`. Known: the BOM cannot be removed through the text box (the engine protects it); the displaced-file fingerprint of ADR-006 is still a follow-up |

@@ -337,4 +337,68 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertFalse(other.isEdited)
         XCTAssertTrue(other.requestClose())
     }
+
+    // MARK: Save through the engine (M1-22; AC-DOC-006, FR-EXP-001)
+
+    /// Save goes through the engine: the bytes on disk are the window text's bytes, the BOM, CRLF and unknown
+    /// constructs outside the edit are kept, reopening gives the same bytes, and the engine counts it as saved.
+    func testSaveGoesThroughTheEngineAndReopenGivesTheSameBytes() async throws {
+        let original = "\u{FEFF}---\r\nt: x\r\n---\r\n:::note\r\nதமிழ்\r\n:::\r\n"
+        let (dir, model) = try await openEdited(["e.md": original], select: "e.md", edit: original)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let edited = original.replacingOccurrences(of: "தமிழ்", with: "தமிழ் இயல்")
+        model.text = edited
+        XCTAssertTrue(model.isEdited)
+        model.save()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(model.isEdited)
+        XCTAssertFalse(model.engineIsDirty)
+        let url = dir.appendingPathComponent("e.md")
+        XCTAssertEqual(try Data(contentsOf: url), Data(edited.utf8))
+
+        let reopened = WorkspaceModel()
+        reopened.open(folder: dir)
+        await reopened.loadTask?.value
+        reopened.selectRow("e.md")
+        XCTAssertEqual(Data(reopened.text.utf8), Data(edited.utf8))
+        XCTAssertEqual(try Data(contentsOf: url), Data(edited.utf8), "opening writes nothing")
+    }
+
+    /// The engine refuses an edit that removes the byte order mark: nothing is written, the text and the Edited
+    /// mark stay, and the alert says why in plain words.
+    func testEngineRefusalKeepsTheTextAndTheFile() async throws {
+        let original = "\u{FEFF}# T\n"
+        let (dir, model) = try await openEdited(["b.md": original], select: "b.md", edit: "# T\n")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("b.md")
+        model.save()
+        XCTAssertEqual(model.errorTitle, "The document \u{201C}b.md\u{201D} could not be saved.")
+        XCTAssertTrue(model.errorMessage?.contains("byte order mark") ?? false)
+        XCTAssertTrue(model.errorMessage?.hasSuffix("Your changes are still in the window.") ?? false)
+        XCTAssertTrue(model.isEdited)
+        XCTAssertEqual(model.text, "# T\n")
+        XCTAssertEqual(try Data(contentsOf: url), Data(original.utf8))
+
+        // Putting the mark back and saving works: the engine took nothing from the refused try.
+        model.errorMessage = nil
+        model.text = "\u{FEFF}# Title\n"
+        model.save()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(try Data(contentsOf: url), Data("\u{FEFF}# Title\n".utf8))
+        XCTAssertFalse(model.isEdited)
+    }
+
+    /// Don't Save and a reload put the engine back on the disk bytes; the next save starts from there.
+    func testDontSaveResetsTheEngineToTheSavedBytes() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A\r\n", "b.md": "B"], select: "a.md", edit: "A edited\r\n")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.selectRow("b.md")
+        XCTAssertNil(model.resolvePending(.dontSave))
+        XCTAssertFalse(model.engineIsDirty)
+        model.selectRow("a.md")
+        model.text = "A again\r\n"
+        model.save()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent("a.md")), Data("A again\r\n".utf8))
+    }
 }

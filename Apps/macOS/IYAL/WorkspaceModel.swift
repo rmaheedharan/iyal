@@ -12,7 +12,12 @@
 // gone shows the banner at once; a background check reads a missing file once more after 500 ms first.
 // New Markdown file (SHIP-11 part b): FR-WS-003, AC-WORK-007, 008, 009; UXC-FILEOPS-01 T01, T02, M01, N01..N05, N07,
 // N08, NR01..NR07, E01..E07, E09, A01. See the "New Markdown file" extension below; the core is WorkspaceFileOperations.
+// Save through the engine (M1-22): AC-DOC-006, AC-WORK-013, FR-EXP-001. The open file lives in a `DocumentEditor`
+// (package DocumentEngine). Until the editor (M1-21) sends one typed edit per keystroke, Save turns the window text
+// into one typed edit (`adopt`), and `WorkspaceFiles.save(_:to:expecting:)` writes the engine's bytes and confirms
+// them by reading the file back.
 import Foundation
+import MarkdownParser
 import Observation
 
 /// An action that would replace the editor text (UXC-EDIT-01 section 1, "losing action").
@@ -66,6 +71,11 @@ final class WorkspaceModel {
     @ObservationIgnored private(set) var hasUndoHistory = false
     /// The bytes the app last read or wrote for the open file. A save checks the disk against them first.
     @ObservationIgnored private var diskBaseline: Data?
+    /// M1-22: the open document in the engine. It holds the bytes last saved or adopted; nil for no document.
+    @ObservationIgnored private(set) var document: DocumentEditor?
+    /// M1-22: the engine's own dirty state for the bytes it holds (false after a confirmed save). The Edited mark
+    /// still follows the window text (`isEdited`) until the editor (M1-21) sends its edits to the engine directly.
+    var engineIsDirty: Bool { document?.isDirty ?? false }
     /// The user chose Keep My Version: the window differs from the disk even if the text equals what was loaded.
     private var keptOverDisk = false
     /// The user chose Keep My Text on the "can't be read" banner (M1-06). Background checks do not show it again
@@ -361,10 +371,10 @@ final class WorkspaceModel {
             return
         }
         do {
-            let loaded = try WorkspaceFiles.read(file)
+            let opened = try WorkspaceFiles.open(file)
             selection = file
             sidebarSelection = file.relativePath
-            load(loaded)
+            load(opened.text, model: opened.model)
         } catch {
             errorTitle = nil
             errorMessage = "Could not open \(file.relativePath): \(error.localizedDescription)"
@@ -380,13 +390,39 @@ final class WorkspaceModel {
         // AC-WORK-006: never save over a version another app wrote that the user has not seen. SafeSave compares
         // the disk with the baseline right before its swap (SHIP-10-F4), so a change the watcher has not reported
         // yet is still caught, and a file it cannot read is not saved over (SHIP-10-F3).
+        // M1-22: the text goes into the engine as one typed edit first; the engine gives the bytes to write and
+        // counts them as saved only after the file is read back. A refused edit keeps the text and the Edited mark.
+        let expected = diskBaseline ?? Data(savedText.utf8)
+        var doc = document ?? DocumentEditor(bytes: Array(savedText.utf8))
         do {
-            try WorkspaceFiles.save(text, to: file, expecting: diskBaseline ?? Data(savedText.utf8))
+            try doc.adopt(Array(text.utf8), expectedVersion: doc.version)
+        } catch {
+            document = doc
+            errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."
+            errorMessage = "\(Self.saveRefusal(error)) The file on disk was not changed. Your changes are still in the window."
+            return
+        }
+        do {
+            defer { document = doc }
+            let written = try WorkspaceFiles.save(&doc, to: file, expecting: expected)
             savedText = text
-            diskBaseline = Data(text.utf8)
+            diskBaseline = written
             keptOverDisk = false
             externalChange = nil  // a moved or deleted file is now back where it was
             documentGeneration += 1
+        } catch WorkspaceFileError.notVerified(let written, let disk) {
+            // The new bytes went out, so the old baseline is gone. The edits stay marked, so Save can run again.
+            diskBaseline = written
+            keptOverDisk = false
+            documentGeneration += 1
+            if let disk, disk != written {
+                noteChanged(file, disk)   // another app wrote right after the swap: the banner shows it
+            } else {
+                errorTitle = "The document \u{201C}\(displayName(file))\u{201D} may not be saved."
+                errorMessage = "\(WorkspaceFileError.notVerified(written: written, diskData: disk).localizedDescription) "
+                    + "Your changes are still in the window. Save again to make sure."
+                checkOpenDocument()
+            }
         } catch WorkspaceFileError.changedOnDisk(let data) {
             noteChanged(file, data)
             errorTitle = "The document \u{201C}\(displayName(file))\u{201D} was not saved."
@@ -470,7 +506,11 @@ extension WorkspaceModel {
     static let retryDelay: Duration = .milliseconds(500)
 
     /// Puts a freshly read (or emptied) document in the window: no edits, no undo history, nothing pending.
-    func load(_ s: String) {
+    /// M1-22: the engine takes the same bytes; `model` is the one the read already made (saves a second scan).
+    /// A reload is a barrier in the engine (`reset`), and its version keeps growing for the editor (M1-21).
+    func load(_ s: String, model: SourceModel? = nil) {
+        let source = model ?? SourceModel(bytes: Array(s.utf8))
+        if document == nil { document = DocumentEditor(model: source) } else { document?.reset(model: source) }
         loadingText = true
         text = s
         loadingText = false
@@ -485,6 +525,19 @@ extension WorkspaceModel {
     }
 
     func displayName(_ file: WorkspaceFile) -> String { file.url.lastPathComponent }
+
+    /// M1-22: why the engine refused to take the window text, in plain words.
+    static func saveRefusal(_ error: Error) -> String {
+        switch error as? EditError {
+        case .readOnly(.notUTF8)?: return "The file is not UTF-8 text, so IYAL opens it read only."
+        case .readOnly(.tilingIncomplete)?:
+            return "IYAL could not prove that it can save this file without changing other parts of it."
+        case .touchesByteOrderMark?:
+            return "The invisible byte order mark at the start of the file can\u{2019}t be changed or removed."
+        case .replacementContainsNul?: return "The text contains a NUL character, which IYAL does not save."
+        default: return "IYAL could not turn the changes into a safe edit."
+        }
+    }
 
     /// Reads the open file in the background and acts on what changed (called after every folder event).
     /// The newest check wins, and a check is dropped if the document was loaded or saved while it ran.

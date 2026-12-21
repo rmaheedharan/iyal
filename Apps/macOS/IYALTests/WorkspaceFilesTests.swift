@@ -1,5 +1,6 @@
 // covers: AC-WORK-002
 // covers: AC-DOC-006
+import MarkdownParser
 import XCTest
 @testable import IYAL
 
@@ -590,6 +591,108 @@ final class WorkspaceFilesTests: XCTestCase {
         XCTAssertThrowsError(try ops.rename(link, to: "again.md", inside: dir)) { error in
             XCTAssertEqual(error as? FileOperationError, .itemMissing(item: "link.md"))
         }
+    }
+
+    // MARK: Save through the engine (M1-22; AC-DOC-006, AC-WORK-013, FR-EXP-001)
+
+    /// AC-DOC-006: open, edit through the engine, save, reopen: the bytes are the edited bytes and nothing else
+    /// changed (BOM, CRLF, a lone CR, NUL, unknown constructs, Tamil). The folder holds only the file afterwards.
+    func testEngineSaveAndReopenGiveTheSameBytes() throws {
+        let fixtures: [(String, Data)] = [
+            ("bom-crlf.md", Data([0xEF, 0xBB, 0xBF]) + Data("# தலைப்பு\r\nline two\r\nlast".utf8)),
+            ("mixed.md", Data("---\r\nt: x\r\n---\r\n:::note\r\n$$ x $$\rlone\nlf\n".utf8) + Data([0x00])
+                + Data("<div>\nraw\n</div>\n".utf8)),
+            ("empty.md", Data()),
+            ("tamil.md", Data("இயல் 🙂\n\n| a | b |\n|---|---|\n| 1 | 2 |\n".utf8)),
+        ]
+        for (name, original) in fixtures {
+            let url = try put(name, original)
+            let file = WorkspaceFile(relativePath: url.lastPathComponent, url: url)
+            let opened = try WorkspaceFiles.open(file)
+            XCTAssertEqual(opened.data, original); XCTAssertEqual(Data(opened.text.utf8), original)
+            var editor = DocumentEditor(model: opened.model)
+
+            // No edit: the same bytes go back.
+            XCTAssertEqual(try WorkspaceFiles.save(&editor, to: file, expecting: original), original)
+            XCTAssertEqual(try bytes(name), original, name)
+            XCTAssertFalse(editor.isDirty)
+
+            // One edit at the end: only those bytes change; reopen gives exactly the saved bytes.
+            let edited = original + Data(" ஒரு திருத்தம்".utf8)
+            try editor.adopt([UInt8](edited), expectedVersion: editor.version)
+            XCTAssertTrue(editor.isDirty)
+            let written = try WorkspaceFiles.save(&editor, to: file, expecting: original)
+            XCTAssertEqual(written, edited)
+            XCTAssertEqual(try WorkspaceFiles.open(file).data, edited, name)
+            XCTAssertFalse(editor.isDirty)
+        }
+        XCTAssertEqual(try allNames(), fixtures.map(\.0).sorted(), "no temporary, backup or lock file in the folder")
+    }
+
+    /// A read-only document (not UTF-8) gives the save no bytes: the file is never written.
+    func testEngineSaveRefusesAReadOnlyDocument() throws {
+        let original = Data([0x23, 0x20, 0xFF, 0xFE, 0x0A])
+        let url = try put("latin.md", original)
+        var editor = DocumentEditor(bytes: [UInt8](original))
+        XCTAssertThrowsError(try WorkspaceFiles.save(&editor, to: WorkspaceFile(relativePath: url.lastPathComponent, url: url), expecting: original)) { error in
+            guard case .saveFailed? = error as? WorkspaceFileError else { return XCTFail("\(error)") }
+        }
+        XCTAssertEqual(try bytes("latin.md"), original)
+        XCTAssertEqual(try allNames(), ["latin.md"])
+    }
+
+    /// AC-WORK-006 still holds on the engine path: a file another app changed is not saved over, and the editor
+    /// stays dirty.
+    func testEngineSaveKeepsTheChangedOnDiskRule() throws {
+        let url = try put("c.md", Data("theirs".utf8))
+        var editor = DocumentEditor(bytes: Array("old".utf8))
+        try editor.adopt(Array("mine".utf8), expectedVersion: 0)
+        XCTAssertThrowsError(try WorkspaceFiles.save(&editor, to: WorkspaceFile(relativePath: url.lastPathComponent, url: url), expecting: Data("old".utf8))) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .changedOnDisk(diskData: Data("theirs".utf8)))
+        }
+        XCTAssertTrue(editor.isDirty)
+        XCTAssertEqual(try bytes("c.md"), Data("theirs".utf8))
+    }
+
+    /// The read-back after the swap: when another app writes right after it, the engine does not count the save
+    /// as done (the document stays Edited) and the caller learns what was written and what the disk holds now.
+    func testEngineSaveIsNotConfirmedWhenTheFileChangesRightAfterTheSwap() throws {
+        let url = try put("r.md", Data("old".utf8))
+        var editor = DocumentEditor(bytes: Array("old".utf8))
+        try editor.adopt(Array("new".utf8), expectedVersion: 0)
+        let saver = SafeSave(afterSwap: { target in try? Data("theirs".utf8).write(to: target) })
+        XCTAssertThrowsError(try WorkspaceFiles.save(&editor, to: WorkspaceFile(relativePath: url.lastPathComponent, url: url),
+                                                     expecting: Data("old".utf8), using: saver)) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .notVerified(written: Data("new".utf8), diskData: Data("theirs".utf8)))
+        }
+        XCTAssertTrue(editor.isDirty)
+    }
+
+    /// The read-back finds no file (removed right after the swap): not confirmed, `diskData` is nil.
+    func testEngineSaveIsNotConfirmedWhenTheFileVanishesRightAfterTheSwap() throws {
+        let url = try put("v.md", Data("old".utf8))
+        var editor = DocumentEditor(bytes: Array("old".utf8))
+        try editor.adopt(Array("new".utf8), expectedVersion: 0)
+        let saver = SafeSave(afterSwap: { target in try? FileManager.default.removeItem(at: target) })
+        XCTAssertThrowsError(try WorkspaceFiles.save(&editor, to: WorkspaceFile(relativePath: url.lastPathComponent, url: url),
+                                                     expecting: Data("old".utf8), using: saver)) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .notVerified(written: Data("new".utf8), diskData: nil))
+        }
+        XCTAssertTrue(editor.isDirty)
+    }
+
+    /// AC-WORK-013: a failure before the swap leaves the old bytes, a dirty editor and a clean folder.
+    func testEngineSaveFailureBeforeTheSwapLeavesOldBytesAndDirtyEditor() throws {
+        struct Injected: Error {}
+        let url = try put("f.md", Data("old".utf8))
+        var editor = DocumentEditor(bytes: Array("old".utf8))
+        try editor.adopt(Array("new".utf8), expectedVersion: 0)
+        let saver = SafeSave(beforeSwap: { _ in throw Injected() })
+        XCTAssertThrowsError(try WorkspaceFiles.save(&editor, to: WorkspaceFile(relativePath: url.lastPathComponent, url: url),
+                                                     expecting: Data("old".utf8), using: saver))
+        XCTAssertTrue(editor.isDirty)
+        XCTAssertEqual(try bytes("f.md"), Data("old".utf8))
+        XCTAssertEqual(try allNames(), ["f.md"])
     }
 
     private func snapshot() throws -> [String: Data] {

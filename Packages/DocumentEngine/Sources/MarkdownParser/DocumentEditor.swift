@@ -134,6 +134,8 @@ public struct DocumentEditor: Sendable {
     /// Number of undo steps that were applied when the bytes were last saved; nil when that state can no longer
     /// be reached by undo and redo (so the document counts as changed).
     private var savedDepth: Int? = 0
+    /// Counts reloads (`reset`). M1-22: a save ticket made before a reload is stale.
+    private(set) var resetEpoch = 0
 
     public init(model: SourceModel) {
         bytes = model.bytes
@@ -238,6 +240,7 @@ public struct DocumentEditor: Sendable {
         editability = model.editability
         undoStack.removeAll(); redoStack.removeAll(); undoCost = 0
         savedDepth = 0
+        resetEpoch += 1
         version += 1
         return result(.reset, replacements: [Replacement(start: 0, oldLength: oldCount, newLength: model.bytes.count)])
     }
@@ -245,6 +248,9 @@ public struct DocumentEditor: Sendable {
     /// Records that the current bytes are on disk. Not a barrier: undo still works, and going back to this
     /// state by undo or redo makes the document clean again.
     public mutating func markSaved() { savedDepth = undoStack.count }
+
+    /// M1-22: a save wrote a state the editor has since moved away from; no undo or redo state counts as saved.
+    mutating func markSavedStateUnreachable() { savedDepth = nil }
 
     // MARK: - Internals
 
