@@ -105,7 +105,7 @@ final class MarkdownStylerTests: XCTestCase {
                     return .mapped(document, requestID: 1)
                 },
                 isNewest: { _ in true }),
-            debounce: .milliseconds(1), retryDelay: .milliseconds(1))
+            debounce: parsing ? .milliseconds(1) : .seconds(600), retryDelay: .milliseconds(1))   // no parse unless asked
         let hosting = NSHostingView(rootView: EditorTextView(text: Binding(get: { box.text }, set: { box.text = $0 }),
                                                              structure: tracker))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
