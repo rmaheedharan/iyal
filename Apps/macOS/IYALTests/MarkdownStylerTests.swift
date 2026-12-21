@@ -110,6 +110,7 @@ final class MarkdownStylerTests: XCTestCase {
                                                              structure: tracker))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false   // ARC owns it; the default would release it a second time on close()
         window.contentView = hosting
         window.makeKeyAndOrderFront(nil)
         func find(_ v: NSView) -> SourceTextView? {
