@@ -342,11 +342,32 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 |---|---|---|---|---|---|
 | M1-20 | Typed edits with preconditions and byte-exact undo/redo in `DocumentEditor` (package `DocumentEngine`, no manifest change). Version check, UTF-8/NUL/BOM/CRLF safety, line-break style kept, opt-in "localized" tile check, reload barrier, bounded history | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/typed-edits-undo` | M1-20-F1: the tile scan is a full rescan, run only for `requireLocalized` and `snapshot()` (50 MB takes 8 s, so never per keystroke); an incremental retile is a later task. F2: the editor wrapper on the main actor and the NSUndoManager bridge belong to M1-21 (Aravind) |
 
+
+## Update — M1-21 editor (Aravind, 2026-12-21)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-21 | TextKit 2 source editor in the window (`EditorTextView.swift`, `StructureTracker.swift`, `WorkspaceView.swift`): typing, selection, system undo and redo, Tamil input calls, Return and paste in the file's own line ending, marked text held until commit, no TextKit 1 fallback, tracker that asks the parser again after `.busy` or a stale result (M1-18-F1, M1-21-N). Automatic text changes ship OFF until M1-33 (a temporary step against TEXTSUBST-001) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-ui` | M1-21-F1: undo is the text view's own `NSUndoManager`; the `DocumentEditor` bridge (bytes as truth, dirty by saved undo step, M1-20-F2/F4) moves to M1-22 with save through the engine. M1-21-F2: the model still holds the whole `String`, so each key copies the text (O(n)); M1-22 changes ownership. M1-21-F3: the editor reads files that are not UTF-8 as refused (read-only view is later). Owner tries by hand: real Tamil99 and Anjal typing, Japanese/Chinese/Korean, emoji picker, VoiceOver reading and caret movement, Cmd-Z grouping while typing, paste from a web page |
+
+M1-21 round 1 (Vignesh): B1 fixed (marked text committed by `unmarkText()` and before save, close, quit and file switch). N1, N2, N4, N5 fixed. N3 goes to M1-21-F2: measure the keystroke cost with a 5 MB document before the owner opens big files (each key copies the text about twice). M1-21-F4: Writing Tools and inline prediction stay OFF until M1-33 decides.
+
 ## Update — M1-18 finish (Karthik, 2026-12-21)
 
 One PR holds the rest of the engine work for the parser and editor engine (owner rule: one PR per feature with its follow-ups): ParseService F1 to F4 (`waitUntilIdle`, `stalledSince`, cancel at once, test name), condition 4 as monitoring only (`peakResidentBytes`, `ProcessMemory`), and the saved M1-20-F4 and F5 commit. Still open in M1-18: condition 1 (long fuzz campaign and a non-required nightly workflow; workflow files need owner review) and M1-18-F5 (run `macos-tsan` on the daily PR to main).
 
 **Hand-over for M1-21 (Aravind, editor):** `DocumentEditor` (M1-20) is the engine for typing: apply `ByteEdit` with `expectedVersion`, undo/redo from the engine, `isDirty` follows the saved undo step (like NSDocument), a reload is `reset(model:)`. Keep the engine's byte-level edits behind a main-actor wrapper and a NSUndoManager bridge. Run the parse only through `ParseService`; after a `.busy` or not-newest outcome call `waitUntilIdle()` and ask again with the newest model (M1-18-F1). Do not call `snapshot()` or `requireLocalized` per keystroke (full rescan, 8 s at 50 MB).
+
+## Update — PR #110 follow-ups (Yazhini, non-blocking, 2026-12-21)
+
+| ID | Follow-up |
+|---|---|
+| M1-18-F6 | `waitUntilIdle` ignores cancellation: with a parse that never returns, every call leaves a waiter that is never removed. Add `withTaskCancellationHandler` (remove the waiter and resume it) or one shared waiter list with a cap |
+| M1-18-F7 | Small race in `markStalled`: the watchdog can fire after `finishRun` but before `timer.cancel()`; a newly accepted parse is then marked stalled by mistake for a short time. Pass the request id and check it under the lock |
+| M1-18-F8 | A cancelled caller gets `.tilingOnly(.stalled)`, which is the wrong label. Add a separate `.cancelled` limit |
+| M1-18-F9 | Read the memory size before taking the state lock (on Linux it reads a file); say "sampled" in the comment, because the value is the size at two points around the parse, not a true peak |
+| M1-18-F10 | The comment in the new undo test (`"1ab2c"`) does not match the bytes: tidy it |
+
+M1-21 round 2 (Vignesh): Cmd-Q now commits marked text in every window (test added). Break keys while marked text is active now commit the composition first, then insert (M1-21-F5: confirm with a real input method that Return during composition is handled by the input method and never reaches here).
 
 ## Update — M1-22 save through the engine, engine part (Karthik, 2026-12-21)
 

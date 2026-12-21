@@ -1884,3 +1884,22 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# M1-21 (Aravind): TextKit 2 source editor, Tamil input calls, undo and redo, line endings, structure tracker
+# (EDITOR-TK2-001; board rows M1-18-F1, M1-21-N).
+[[test]]
+test_id = "APP-EDIT-001"
+name = "EditorTextViewTests.swift"
+path = "Apps/macOS/IYALTests/EditorTextViewTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-005", "AC-DOC-009"]
+cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOffUntilTheGuardMerges", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

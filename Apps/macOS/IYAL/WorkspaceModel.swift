@@ -181,11 +181,13 @@ final class WorkspaceModel {
 
     /// Open Folder after the open panel returned a folder (L03). Asks first when the document is edited.
     func requestOpen(folder: URL) {
+        commitPendingEdit?()
         if isEdited { ask(.openFolder(folder)) } else { open(folder: folder) }
     }
 
     /// Window close (L02). Returns true when the window may close now; otherwise the sheet is (or already was) asked.
     func requestClose() -> Bool {
+        commitPendingEdit?()
         if pendingAction != nil { return false }
         guard isEdited else { return true }
         ask(.closeWindow)
@@ -356,6 +358,7 @@ final class WorkspaceModel {
     }
 
     func select(_ file: WorkspaceFile?) {
+        commitPendingEdit?()
         guard file != selection else { return }
         if isEdited {
             // L01: ask; the sidebar keeps the edited file selected until the user answers.
@@ -381,7 +384,12 @@ final class WorkspaceModel {
         }
     }
 
+    /// Set by the editor: commits an input method's marked text into `text` (Tamil syllable still being composed).
+    /// Save, close and quit call it first, so no typed character is left out of the file.
+    @ObservationIgnored var commitPendingEdit: (@MainActor () -> Void)?
+
     func save() {
+        commitPendingEdit?()
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
         guard !isChangingFiles else {
             saveWhenChangeEnds = true  // the quit guard then sees the edits and cancels the quit
