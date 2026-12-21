@@ -310,3 +310,19 @@ Merged into `release/2026-12-20` so far (branch created from 874cc0b):
 | SYNC-96 | `release/2026-12-20` merged into `release/2026-12-21` (TSan fix, decisions) | DONE | PR #96, 8d0a566 | |
 
 Open: the daily release PR #88 `release/2026-12-20` to `main` (v0.4.0) is open with all checks green; it waits for the owner to merge. The AC-DOC-010 question (offers recovery of unsaved work, against autosave into the file, AUTOSAVE-001) is still open with the owner in task M1-30. The editor ships with automatic text changes OFF until M1-33 merges (a temporary step against TEXTSUBST-001). The sandbox is OFF from the next release; the owner's Open Recent list starts empty once.
+
+## Update — review follow-ups of 2026-12-21 (Karthik)
+
+Not blocking; each one is a small task. Owner of all: Karthik unless stated.
+
+| ID | Source | Follow-up |
+|---|---|---|
+| M1-18-F1 | Yazhini on PR #105, **matters most for M1-21** | Lost update: every `ParseService.analyze` request bumps `lastID`, also a refused (`.busy`) one. If the user types while a parse runs, the finished parse is "not newest" and is dropped, and nobody asks again, so the structure stays old until the next edit. The editor (M1-21, Aravind) must ask again after every outcome that is `.busy` or not newest, for example once more when the running parse ends. Add a caller-side test. A later service-side fix: remember that a newer request was refused and let the caller await an "idle" signal |
+| M1-18-F2 | Yazhini | A parse that never returns keeps `running` true, so every later request gets `.busy` for the rest of the run, and a thread is lost. Expose a stalled flag (`stalledSince`), log it once and show it in a debug indicator. Process isolation (XPC or helper) is the only real fix; note it in the risk list (no exploit detail, nothing for the security repo) |
+| M1-18-F3 | Yazhini | A cancelled caller still waits up to `timeout`. Use `withTaskCancellationHandler` to return early |
+| M1-18-F4 | Yazhini | Test `theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread` does not check the thread (the next test does): rename or add the check |
+| M1-18-F5 | Yazhini | `macos-tsan` is skipped on task PRs by policy: make sure it runs on the daily PR to `main` (thread code) |
+| M1-20-F4 | Vignesh on PR #104 | Rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name: dirty now follows the saved undo step, not the bytes. Tell M1-21 and the owner docs (typing a letter and deleting it stays dirty, like NSDocument) |
+| M1-20-F5 | Vignesh on PR #104 | A test that forces a failure part way through an undo replay to prove the rollback |
+| M1-19-F6 | CI | The 50 MB test failed at its 30 s wall-clock limit on the Mac runner (31.7 s): fixed in PR #106 (growth check, 90 s limit) |
+
