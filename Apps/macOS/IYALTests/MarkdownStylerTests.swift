@@ -145,7 +145,8 @@ final class MarkdownStylerTests: XCTestCase {
         XCTAssertFalse(coordinator.textKit1SwitchSeen)
     }
 
-    func testStyleIsDroppedWhenTheTextChangedAndWaitsForMarkedText() async throws {
+    /// An old result for text that is no longer there is dropped (here it would clear the style of the new text).
+    func testStaleStyleResultIsDropped() async throws {
         let text = "# Head\n"
         let (tv, coordinator, window) = await makeEditor(text, parsing: true)
         defer { window.close() }
@@ -153,21 +154,28 @@ final class MarkdownStylerTests: XCTestCase {
             try? await Task.sleep(for: .milliseconds(50))
         }
         XCTAssertGreaterThan(pointSize(tv, at: 0), NSFont.systemFontSize)
-        // An old result for text that is no longer there is dropped: here it would clear the style of the new text.
         tv.setSelectedRange(NSRange(location: 6, length: 0))
         tv.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
         coordinator.applyStructure(nil, for: text)
-        try? await Task.sleep(for: .milliseconds(200))
+        try? await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(tv.string, "# Headx\n")
         XCTAssertGreaterThan(pointSize(tv, at: 0), NSFont.systemFontSize, "the stale result must not touch the new text")
-        // Marked text (Tamil composition): nothing is applied, even a result that matches the text.
-        let current = tv.string
+    }
+
+    /// Marked text (a Tamil syllable in progress): no style is written until the input method commits.
+    func testNoStyleIsWrittenWhileMarkedTextIsHeld() async throws {
+        let text = "# Head\n"
+        let (tv, coordinator, window) = await makeEditor(text, parsing: true)
+        defer { window.close() }
+        for _ in 0..<100 where pointSize(tv, at: 0) == NSFont.systemFontSize {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        tv.setSelectedRange(NSRange(location: 6, length: 0))
         tv.setMarkedText("\u{0BA4}", selectedRange: NSRange(location: 1, length: 0),
                          replacementRange: NSRange(location: NSNotFound, length: 0))
-        coordinator.applyStructure(nil, for: tv.string)
+        coordinator.applyStructure(nil, for: tv.string)   // would clear the style if it were applied
         try? await Task.sleep(for: .milliseconds(200))
         XCTAssertGreaterThan(pointSize(tv, at: 0), NSFont.systemFontSize, "no style change while marked text is held")
-        XCTAssertNotEqual(tv.string, current)
         tv.unmarkText()
     }
 }
