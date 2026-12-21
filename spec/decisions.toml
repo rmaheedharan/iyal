@@ -577,3 +577,11 @@ approved_by = "human product owner"
 date = "2026-12-20"
 summary = "Terminal environment (CORE-T2, V-CORE-T2-N2, Yazhini Y-5): the shell gets SSH_AUTH_SOCK from the allow-list, so the user's SSH agent works in the terminal (git and ssh behave as in Terminal.app). Every other variable stays on the allow-list rules of SPK-TERM-F2."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "M1-35-ENT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-21"
+summary = "ENT-BOOKMARK-001 after SBX-OFF-001: the com.apple.security.files.bookmarks.app-scope and files.user-selected.read-write entitlements are removed with the sandbox, because they have no effect without it. The app keeps making and reading security-scoped bookmarks, so a sandboxed build stays possible later."
+source = "project/DECISION_LOG.md"
