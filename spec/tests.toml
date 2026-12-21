@@ -1762,6 +1762,8 @@ cases = [
   "DocumentEditorTests.aSourceEditMayChangeTheStructureButARequiredLocalEditMayNot()",
   "DocumentEditorTests.aSetextUnderlineAfterAParagraphIsNotLocal()",
   "DocumentEditorTests.saveIsNotABarrierAndDirtyFollowsTheBytes()",
+  "DocumentEditorTests.dirtyFollowsTheSavedStepNotTheBytes()",
+  "DocumentEditorTests.trimmedHistoryKeepsTheDirtyFlagHonest()",
   "DocumentEditorTests.reloadIsABarrierAndTheVersionKeepsGrowing()",
   "DocumentEditorTests.historyIsBounded()",
   "DocumentEditorTests.randomEditsAndFullUndoRestoreTheOriginal()",

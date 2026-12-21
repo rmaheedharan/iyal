@@ -234,6 +234,32 @@ import Testing
         #expect(!e.isDirty)                   // back to the saved bytes
     }
 
+    @Test func dirtyFollowsTheSavedStepNotTheBytes() throws {
+        var e = DocumentEditor(bytes: b("abc"))
+        try e.apply(.insert(b("1"), at: 0), expectedVersion: 0)
+        try e.apply(.insert(b("2"), at: 0), expectedVersion: 1)
+        e.markSaved()                                           // saved at depth 2
+        try e.undo(expectedVersion: 2)                          // depth 1
+        try e.apply(.insert(b("3"), at: 0), expectedVersion: 3) // depth 2 again, but other bytes
+        #expect(e.isDirty)
+        try e.undo(expectedVersion: 4); try e.undo(expectedVersion: 5)
+        #expect(e.isDirty)                                      // the saved state is gone for good
+        e.markSaved()
+        try e.redo(expectedVersion: 6)
+        #expect(e.isDirty)
+        try e.undo(expectedVersion: 7)
+        #expect(!e.isDirty)
+    }
+
+    @Test func trimmedHistoryKeepsTheDirtyFlagHonest() throws {
+        var e = DocumentEditor(bytes: b(""))
+        try e.apply(.insert(b("a"), at: 0), expectedVersion: 0)
+        e.markSaved()
+        for i in 1..<(DocumentEditor.maxUndoSteps + 5) { try e.apply(.insert(b("a"), at: i), expectedVersion: e.version) }
+        while e.canUndo { try e.undo(expectedVersion: e.version) }
+        #expect(e.isDirty)       // the saved state fell off the history; it is never reported clean
+    }
+
     @Test func reloadIsABarrierAndTheVersionKeepsGrowing() throws {
         var e = DocumentEditor(bytes: b("abc\n"))
         try e.apply(.insert(b("x"), at: 0), expectedVersion: 0)

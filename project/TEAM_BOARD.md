@@ -317,6 +317,23 @@ Open: the daily release PR #88 `release/2026-12-20` to `main` (v0.4.0) is open w
 |---|---|---|---|---|---|
 | M1-18 (part: condition 3) | Parser runtime rules `ParseService` (DR-K8-PARSER-003 condition 3): serial private queue, never the main thread, try-lock (busy answer, no queue), watchdog (stalled means tiling only), newest wins by request id | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/parser-runtime-rules` | Still open in M1-18: the long fuzz campaign (condition 1) and memory monitoring (condition 4). Follow-ups of the 12-21 reviews (not yet tasks in a PR): M1-20-F4 rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name (dirty now follows the saved undo step); M1-20-F5 a test that forces a failure part way through an undo replay to prove the rollback; SourceModelTests-F1 the 50 MB test (`fiftyMegabyteFileOpensFast`) failed once at its 30 s wall-clock limit on a loaded Mac runner (PR #101 run 50716159374, passed on re-run): use CPU time or a growth check like GATE-SPEED-002 |
 
+## Update — review follow-ups of 2026-12-21 (Karthik)
+
+Not blocking; each one is a small task. Owner of all: Karthik unless stated.
+
+| ID | Source | Follow-up |
+|---|---|---|
+| M1-18-F1 | Yazhini on PR #105, **matters most for M1-21** | Lost update: every `ParseService.analyze` request bumps `lastID`, also a refused (`.busy`) one. If the user types while a parse runs, the finished parse is "not newest" and is dropped, and nobody asks again, so the structure stays old until the next edit. The editor (M1-21, Aravind) must ask again after every outcome that is `.busy` or not newest, for example once more when the running parse ends. Add a caller-side test. A later service-side fix: remember that a newer request was refused and let the caller await an "idle" signal |
+| M1-18-F2 | Yazhini | A parse that never returns keeps `running` true, so every later request gets `.busy` for the rest of the run, and a thread is lost. Expose a stalled flag (`stalledSince`), log it once and show it in a debug indicator. Process isolation (XPC or helper) is the only real fix; note it in the risk list (no exploit detail, nothing for the security repo) |
+| M1-18-F3 | Yazhini | A cancelled caller still waits up to `timeout`. Use `withTaskCancellationHandler` to return early |
+| M1-18-F4 | Yazhini | Test `theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread` does not check the thread (the next test does): rename or add the check |
+| M1-18-F5 | Yazhini | `macos-tsan` is skipped on task PRs by policy: make sure it runs on the daily PR to `main` (thread code) |
+| M1-20-F4 | Vignesh on PR #104 | Rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name: dirty now follows the saved undo step, not the bytes. Tell M1-21 and the owner docs (typing a letter and deleting it stays dirty, like NSDocument) |
+| M1-20-F5 | Vignesh on PR #104 | A test that forces a failure part way through an undo replay to prove the rollback |
+| M1-19-F6 | CI | The 50 MB test failed at its 30 s wall-clock limit on the Mac runner (31.7 s): fixed in PR #106 (growth check, 90 s limit) |
+| M1-19-F7 | Vignesh on PR #106 | The 50 MB growth check times a cold 10 MB run first; if it flakes, take the best of two runs. Also add a Release-build benchmark for the real "opens fast" number, and refresh the stale comment above `sample` |
+| M1-21-N | Vignesh and Yazhini | M1-21 (editor, Aravind) task row: after every `ParseService` outcome that is `.busy` or not newest, the editor asks again (M1-18-F1) |
+
 ## Update — daily branch `release/2026-12-21` (Karthik, 2026-12-21)
 
 Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is open and waits for the owner.
