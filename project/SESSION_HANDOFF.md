@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-21 — M1-22 engine part (Karthik)
+
+Branch `m0/save-engine` from `release/2026-12-21` (e195fdd): save and reopen through the engine. Linux: 86 DocumentEngine tests pass (14 new in `DocumentSaveTests`). The app tests (6 new in `WorkspaceFilesTests`, 3 new in `WorkspaceModelTests`) run on the macOS CI. Needs Vignesh and Yazhini. Next: M1-21 sends typed edits to `WorkspaceModel.document`. See the team board, last section.
+
 ## Branches on GitHub (`main` untouched; no pull request opened)
 
 | Branch | Head | Content |

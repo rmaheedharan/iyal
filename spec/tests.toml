@@ -1388,7 +1388,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002", "AC-DOC-006"]
-cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing", "WorkspaceFilesTests.testSaveKeepsBOMAndLineEndingsByteForByte", "WorkspaceFilesTests.testReadThroughTheSourceModelKeepsEveryByte", "WorkspaceFilesTests.testReadRefusesTextThatIsNotUTF8", "WorkspaceFilesTests.testReadOfMissingFileGivesPlainMessage", "WorkspaceFilesTests.testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate", "WorkspaceFilesTests.testSaveThroughSymbolicLinkKeepsTheLink", "WorkspaceFilesTests.testFailureBeforeSwapLeavesFileAndFolderUntouched", "WorkspaceFilesTests.testSaveRefusesReadOnlyFile", "WorkspaceFilesTests.testSaveInLockedFolderFailsAndKeepsOldBytes", "WorkspaceFilesTests.testSaveRefusesFolder", "WorkspaceFilesTests.testSaveRecreatesFileRemovedOutsideTheApp", "WorkspaceFilesTests.testLinkToOutsideFileIsRefusedAndOutsideFileUnchanged", "WorkspaceFilesTests.testDotDotLinkOutsideIsRefused", "WorkspaceFilesTests.testLinkChainInsideIsFollowed", "WorkspaceFilesTests.testDanglingLinkIsRefused", "WorkspaceFilesTests.testWorkspaceFileKnowsItsRootAndReadsAndSaves", "WorkspaceFilesTests.testLockedFileIsRefusedAndUnchanged", "WorkspaceFilesTests.testSaveExpectingSameBytesWrites", "WorkspaceFilesTests.testSaveExpectingRefusesWhenDiskChanged", "WorkspaceFilesTests.testLateOutsideChangeDuringSaveIsCaught", "WorkspaceFilesTests.testUnreadableFileIsNotSavedOver", "WorkspaceFilesTests.testFileRemovedDuringSaveIsNotWritten", "WorkspaceFilesTests.testSaveExpectingPutsBackFileMissingAtStart", "WorkspaceFilesTests.testNewMarkdownFileIsEmptyAndTheOnlyChange", "WorkspaceFilesTests.testNewMarkdownFilePicksNextFreeNameIgnoringCase", "WorkspaceFilesTests.testNewMarkdownFileNeverOverwritesWhenAnotherAppWinsTheRace", "WorkspaceFilesTests.testNewMarkdownFileGoesInTheGivenSubfolder", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkToFolderInsideIsAllowed", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkOutsideOrDanglingIsRefused", "WorkspaceFilesTests.testNewMarkdownFileInLockedFolderFailsAndLeavesNothing", "WorkspaceFilesTests.testNewMarkdownFileInMissingFolderSaysSo", "WorkspaceFilesTests.testNameRulesAndMarkdownExtension", "WorkspaceFilesTests.testRenameNewFileGivesItTheTypedName", "WorkspaceFilesTests.testRenameNeverReplacesAnotherItem", "WorkspaceFilesTests.testRenameChangesOnlyCase", "WorkspaceFilesTests.testRenameOfLinkRenamesTheLinkAndMissingItemSaysSo"]
+cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing", "WorkspaceFilesTests.testSaveKeepsBOMAndLineEndingsByteForByte", "WorkspaceFilesTests.testReadThroughTheSourceModelKeepsEveryByte", "WorkspaceFilesTests.testReadRefusesTextThatIsNotUTF8", "WorkspaceFilesTests.testReadOfMissingFileGivesPlainMessage", "WorkspaceFilesTests.testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate", "WorkspaceFilesTests.testSaveThroughSymbolicLinkKeepsTheLink", "WorkspaceFilesTests.testFailureBeforeSwapLeavesFileAndFolderUntouched", "WorkspaceFilesTests.testSaveRefusesReadOnlyFile", "WorkspaceFilesTests.testSaveInLockedFolderFailsAndKeepsOldBytes", "WorkspaceFilesTests.testSaveRefusesFolder", "WorkspaceFilesTests.testSaveRecreatesFileRemovedOutsideTheApp", "WorkspaceFilesTests.testLinkToOutsideFileIsRefusedAndOutsideFileUnchanged", "WorkspaceFilesTests.testDotDotLinkOutsideIsRefused", "WorkspaceFilesTests.testLinkChainInsideIsFollowed", "WorkspaceFilesTests.testDanglingLinkIsRefused", "WorkspaceFilesTests.testWorkspaceFileKnowsItsRootAndReadsAndSaves", "WorkspaceFilesTests.testLockedFileIsRefusedAndUnchanged", "WorkspaceFilesTests.testSaveExpectingSameBytesWrites", "WorkspaceFilesTests.testSaveExpectingRefusesWhenDiskChanged", "WorkspaceFilesTests.testLateOutsideChangeDuringSaveIsCaught", "WorkspaceFilesTests.testUnreadableFileIsNotSavedOver", "WorkspaceFilesTests.testFileRemovedDuringSaveIsNotWritten", "WorkspaceFilesTests.testSaveExpectingPutsBackFileMissingAtStart", "WorkspaceFilesTests.testNewMarkdownFileIsEmptyAndTheOnlyChange", "WorkspaceFilesTests.testNewMarkdownFilePicksNextFreeNameIgnoringCase", "WorkspaceFilesTests.testNewMarkdownFileNeverOverwritesWhenAnotherAppWinsTheRace", "WorkspaceFilesTests.testNewMarkdownFileGoesInTheGivenSubfolder", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkToFolderInsideIsAllowed", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkOutsideOrDanglingIsRefused", "WorkspaceFilesTests.testNewMarkdownFileInLockedFolderFailsAndLeavesNothing", "WorkspaceFilesTests.testNewMarkdownFileInMissingFolderSaysSo", "WorkspaceFilesTests.testNameRulesAndMarkdownExtension", "WorkspaceFilesTests.testRenameNewFileGivesItTheTypedName", "WorkspaceFilesTests.testRenameNeverReplacesAnotherItem", "WorkspaceFilesTests.testRenameChangesOnlyCase", "WorkspaceFilesTests.testRenameOfLinkRenamesTheLinkAndMissingItemSaysSo", "WorkspaceFilesTests.testEngineSaveAndReopenGiveTheSameBytes", "WorkspaceFilesTests.testEngineSaveRefusesAReadOnlyDocument", "WorkspaceFilesTests.testEngineSaveKeepsTheChangedOnDiskRule", "WorkspaceFilesTests.testEngineSaveIsNotConfirmedWhenTheFileChangesRightAfterTheSwap", "WorkspaceFilesTests.testEngineSaveIsNotConfirmedWhenTheFileVanishesRightAfterTheSwap", "WorkspaceFilesTests.testEngineSaveReadBackDoesNotFollowALinkPutAtThePath", "WorkspaceFilesTests.testEngineSaveFailureBeforeTheSwapLeavesOldBytesAndDirtyEditor"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1405,7 +1405,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-006", "AC-WORK-002"]
-cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent"]
+cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent", "WorkspaceModelTests.testSaveGoesThroughTheEngineAndReopenGivesTheSameBytes", "WorkspaceModelTests.testTypingAtTheStartOfABOMFileSavesAndKeepsTheMark", "WorkspaceModelTests.testEngineRefusalKeepsTheTextAndTheFile", "WorkspaceModelTests.testDontSaveResetsTheEngineToTheSavedBytes"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1780,6 +1780,39 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-MD-006"
+name = "DocumentSaveTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentSaveTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-006", "AC-DOC-007"]
+cases = [
+  "DocumentSaveTests.noEditSaveGivesTheSameBytes()",
+  "DocumentSaveTests.editedSaveReopensToTheEditedBytesAndKeepsTheRest()",
+  "DocumentSaveTests.readOnlyDocumentGivesNoTicket()",
+  "DocumentSaveTests.readBackThatDiffersIsNotCountedAsSaved()",
+  "DocumentSaveTests.readBackThatDoesNotReopenAsEditableIsNotCountedAsSaved()",
+  "DocumentSaveTests.aReloadDuringTheSaveMakesTheTicketStale()",
+  "DocumentSaveTests.editsDuringTheSaveStayDirtyAndUndoDoesNotFakeClean()",
+  "DocumentSaveTests.bridgingEditIsTheSmallestRangeOnCharacterBoundaries()",
+  "DocumentSaveTests.bridgingEditNeverSplitsACRLFPair()",
+  "DocumentSaveTests.adoptKeepsExactlyOneByteOrderMarkWhateverTheTextBoxDoes()",
+  "DocumentSaveTests.aUserZeroWidthNoBreakSpaceOutsideTheChangeIsKept()",
+  "DocumentSaveTests.adoptRefusesNulAndStaleVersionAndChangesNothing()",
+  "DocumentSaveTests.adoptOnAReadOnlyDocumentIsRefused()",
+  "DocumentSaveTests.randomTextChangesAlwaysAdoptToTheExactTarget()",
+  "DocumentSaveTests.bigDocumentsGetTheUTF8ReopenCheck()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
 
