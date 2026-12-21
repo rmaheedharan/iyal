@@ -86,19 +86,36 @@ import Testing
     /// Read runs on the main thread (WorkspaceFiles.read), so the cost of a large file matters. 50 MB of mixed
     /// Markdown must tile, cover every byte and give the same bytes back in well under a few seconds (Linux debug
     /// build; the limit is generous so it only catches a quadratic slowdown).
-    @Test func fiftyMegabyteFileOpensFast() {
+    /// Builds `size` bytes of mixed Markdown (CRLF, lists, code, a table).
+    func sample(_ size: Int) -> [UInt8] {
         let unit = Array("# Title\r\n\r\nSome *text* with `code` and a [link](x).\r\n\r\n- a\n- b\n\n```\ncode\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n".utf8)
-        var b = [UInt8](); b.reserveCapacity(50_000_000 + unit.count)
-        while b.count < 50_000_000 { b.append(contentsOf: unit) }
+        var b = [UInt8](); b.reserveCapacity(size + unit.count)
+        while b.count < size { b.append(contentsOf: unit) }
+        return b
+    }
+
+    // The old limit was 30 s of wall clock. A loaded macOS runner in a Debug build took 31.7 s (PR 101 and PR 105,
+    // 2026-12-21), while the same work takes about 8 s on Linux. A wall-clock limit this tight tests the runner, not
+    // the code. The test now has two checks: a generous absolute limit that still catches a hang or a quadratic
+    // blow-up, and a growth check (5 times the bytes must not take more than 10 times as long) that is the real
+    // proof of linear scaling and does not depend on the speed of the machine.
+    @Test func fiftyMegabyteFileOpensFast() {
+        let small = sample(10_000_000)
+        let t0 = ContinuousClock.now
+        _ = SourceModel(bytes: small)
+        let smallTime = ContinuousClock.now - t0
+
+        let b = sample(50_000_000)
         let start = ContinuousClock.now
         let m = SourceModel(bytes: b)
         let tiled = ContinuousClock.now - start
         let out = m.serialize()
         let total = ContinuousClock.now - start
-        print("M1-19 50 MB: tiling \(tiled), tiling+serialize \(total), tiles \(m.tiles.count)")
+        print("M1-19 50 MB: tiling \(tiled), tiling+serialize \(total), 10 MB tiling \(smallTime), tiles \(m.tiles.count)")
         #expect(out == b)
         #expect(SourceModel.covers(m.tiles, count: b.count), "tiling gap")
         #expect(m.editability == .editable)
-        #expect(total < .seconds(30), "50 MB took \(total)")
+        #expect(total < .seconds(90), "50 MB took \(total)")
+        #expect(tiled < smallTime * 10, "tiling does not scale linearly: 10 MB \(smallTime), 50 MB \(tiled)")
     }
 }
