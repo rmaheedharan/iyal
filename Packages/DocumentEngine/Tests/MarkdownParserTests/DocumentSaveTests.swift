@@ -105,12 +105,20 @@ import Testing
         #expect(e.bytes == b("a\r\r\n\nb\r\nnew\n"))
     }
 
-    @Test func adoptKeepsTheByteOrderMarkAndRefusesToRemoveIt() throws {
-        var e = DocumentEditor(bytes: b("\u{FEFF}# T\n"))
-        try e.adopt(b("\u{FEFF}# Title\n"), expectedVersion: 0)
-        #expect(e.bytes == b("\u{FEFF}# Title\n"))
-        #expect(throws: EditError.touchesByteOrderMark) { try e.adopt(b("# Title\n"), expectedVersion: e.version) }
-        #expect(e.bytes == b("\u{FEFF}# Title\n"))
+    @Test func adoptKeepsTheByteOrderMarkWhateverTheTextBoxDoes() throws {
+        let bom = "\u{FEFF}"
+        var e = DocumentEditor(bytes: b(bom + "# T\n"))
+        try e.adopt(b(bom + "# Title\n"), expectedVersion: 0)
+        #expect(e.bytes == b(bom + "# Title\n"))
+        // Typing before the invisible U+FEFF (Vignesh PR 112 B1): the mark stays first, the typed text follows it.
+        try e.adopt(b("x" + bom + "# Title\n"), expectedVersion: e.version)
+        #expect(e.bytes == b(bom + "x" + bom + "# Title\n"))
+        // Select All and type: the text box no longer holds the mark; the mark is kept.
+        try e.adopt(b("bye\n"), expectedVersion: e.version)
+        #expect(e.bytes == b(bom + "bye\n"))
+        // Deleting only the mark keeps it too; nothing else changes.
+        #expect(try e.adopt(b("bye\n"), expectedVersion: e.version) == nil)
+        #expect(try saveAndReopen(&e) == b(bom + "bye\n"))
     }
 
     @Test func adoptRefusesNulAndStaleVersionAndChangesNothing() throws {

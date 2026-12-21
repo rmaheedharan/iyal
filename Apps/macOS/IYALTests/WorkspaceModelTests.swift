@@ -364,27 +364,44 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), Data(edited.utf8), "opening writes nothing")
     }
 
-    /// The engine refuses an edit that removes the byte order mark: nothing is written, the text and the Edited
-    /// mark stay, and the alert says why in plain words.
-    func testEngineRefusalKeepsTheTextAndTheFile() async throws {
-        let original = "\u{FEFF}# T\n"
-        let (dir, model) = try await openEdited(["b.md": original], select: "b.md", edit: "# T\n")
+    /// Vignesh PR 112 B1: in a file with a byte order mark, typing before the invisible U+FEFF, or Select All and
+    /// typing, saves, and the 3 mark bytes stay first on disk.
+    func testTypingAtTheStartOfABOMFileSavesAndKeepsTheMark() async throws {
+        let bom = "\u{FEFF}"
+        let (dir, model) = try await openEdited(["b.md": bom + "# T\n"], select: "b.md", edit: "x" + bom + "# T\n")
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("b.md")
         model.save()
-        XCTAssertEqual(model.errorTitle, "The document \u{201C}b.md\u{201D} could not be saved.")
-        XCTAssertTrue(model.errorMessage?.contains("byte order mark") ?? false)
-        XCTAssertTrue(model.errorMessage?.hasSuffix("Your changes are still in the window.") ?? false)
-        XCTAssertTrue(model.isEdited)
-        XCTAssertEqual(model.text, "# T\n")
-        XCTAssertEqual(try Data(contentsOf: url), Data(original.utf8))
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(model.isEdited)
+        XCTAssertEqual(try Data(contentsOf: url), Data((bom + "x" + bom + "# T\n").utf8))
 
-        // Putting the mark back and saving works: the engine took nothing from the refused try.
-        model.errorMessage = nil
-        model.text = "\u{FEFF}# Title\n"
+        model.text = "bye\n"   // Select All and type: the window text no longer holds the mark
         model.save()
         XCTAssertNil(model.errorMessage)
-        XCTAssertEqual(try Data(contentsOf: url), Data("\u{FEFF}# Title\n".utf8))
+        XCTAssertFalse(model.isEdited)
+        XCTAssertEqual(try Data(contentsOf: url), Data((bom + "bye\n").utf8))
+    }
+
+    /// The engine refuses text with a NUL character: nothing is written, the text and the Edited mark stay, and
+    /// the alert says why in plain words. Removing it and saving works.
+    func testEngineRefusalKeepsTheTextAndTheFile() async throws {
+        let (dir, model) = try await openEdited(["n.md": "ab\n"], select: "n.md", edit: "a\u{0}b\n")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("n.md")
+        model.save()
+        XCTAssertEqual(model.errorTitle, "The document \u{201C}n.md\u{201D} could not be saved.")
+        XCTAssertTrue(model.errorMessage?.contains("NUL") ?? false)
+        XCTAssertTrue(model.errorMessage?.hasSuffix("Your changes are still in the window.") ?? false)
+        XCTAssertTrue(model.isEdited)
+        XCTAssertEqual(model.text, "a\u{0}b\n")
+        XCTAssertEqual(try Data(contentsOf: url), Data("ab\n".utf8))
+
+        model.errorMessage = nil
+        model.text = "abc\n"
+        model.save()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertEqual(try Data(contentsOf: url), Data("abc\n".utf8))
         XCTAssertFalse(model.isEdited)
     }
 

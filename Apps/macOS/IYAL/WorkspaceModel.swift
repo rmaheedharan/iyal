@@ -403,6 +403,8 @@ final class WorkspaceModel {
             return
         }
         do {
+            // After a failed save `document` holds the adopted bytes that are not on disk (Vignesh PR 112 N3). That is
+            // safe: `adopt` always starts from the engine's bytes. M1-21 must not read `document` as "what is saved".
             defer { document = doc }
             let written = try WorkspaceFiles.save(&doc, to: file, expecting: expected)
             savedText = text
@@ -416,7 +418,15 @@ final class WorkspaceModel {
             keptOverDisk = false
             documentGeneration += 1
             if let disk, disk != written {
-                noteChanged(file, disk)   // another app wrote right after the swap: the banner shows it
+                // Another app wrote right after the swap: the banner shows it. The window is still Edited here, so this
+                // never reloads by itself (Vignesh PR 112 N2: a silent reload needs no edits and no undo history).
+                noteChanged(file, disk)
+            } else if disk != nil {
+                // Yazhini PR 112 finding 3: the disk holds exactly the written bytes, but the engine could not confirm
+                // that they reopen the same way.
+                errorTitle = "The document \u{201C}\(displayName(file))\u{201D} may not be saved correctly."
+                errorMessage = "IYAL saved the file, but could not confirm that it opens again exactly as saved. "
+                    + "Your changes are still in the window. Save again to make sure."
             } else {
                 errorTitle = "The document \u{201C}\(displayName(file))\u{201D} may not be saved."
                 errorMessage = "\(WorkspaceFileError.notVerified(written: written, diskData: disk).localizedDescription) "
@@ -532,7 +542,7 @@ extension WorkspaceModel {
         case .readOnly(.notUTF8)?: return "The file is not UTF-8 text, so IYAL opens it read only."
         case .readOnly(.tilingIncomplete)?:
             return "IYAL could not prove that it can save this file without changing other parts of it."
-        case .touchesByteOrderMark?:
+        case .touchesByteOrderMark?:   // not reached through `adopt`, which keeps the mark; kept for M1-21 edits
             return "The invisible byte order mark at the start of the file can\u{2019}t be changed or removed."
         case .replacementContainsNul?: return "The text contains a NUL character, which IYAL does not save."
         default: return "IYAL could not turn the changes into a safe edit."

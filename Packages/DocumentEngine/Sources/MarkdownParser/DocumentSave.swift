@@ -15,7 +15,7 @@
 // Bridge for the plain text box (until M1-21): the window holds `String` text today. `adopt(_:expectedVersion:)`
 // turns the whole new text into one typed `ByteEdit` (the smallest range that differs, moved out to character
 // and CRLF boundaries), so every save already goes through the engine rules (no NUL, valid UTF-8, the byte order
-// mark is protected, read-only refused). M1-21 replaces the bridge with one typed edit per keystroke and calls
+// mark is kept, read-only refused). M1-21 replaces the bridge with one typed edit per keystroke and calls
 // the same `saveTicket` and `confirmSaved`.
 
 import Foundation
@@ -80,6 +80,8 @@ extension DocumentEditor {
 
     // MARK: - Bridge for the plain text box (until M1-21)
 
+    static let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
+
     /// The one typed edit that turns `old` into `new`, or nil when they are equal. The range is the smallest one
     /// that differs, widened so that both ends are on UTF-8 character boundaries in `old` and in `new` and do not
     /// split a CRLF pair in `old`. The edit carries `expectedBytes`, so it applies only to the bytes it was made for.
@@ -110,9 +112,15 @@ extension DocumentEditor {
 
     /// Makes the editor hold `target` through one typed edit (one undo step), with the line breaks kept exactly
     /// as given (the text box already holds the bytes the user sees). Returns nil when nothing changes. All or
-    /// nothing: on an error (read only, NUL, the byte order mark touched, stale version) the editor is unchanged.
+    /// nothing: on an error (read only, NUL, stale version) the editor is unchanged.
+    ///
+    /// Byte order mark (Vignesh PR 112 B1): when the document starts with one, the mark is kept out of the edit.
+    /// A target that does not start with the mark is taken as the text after it, so typing before the invisible
+    /// U+FEFF, or Select All and typing, keeps the mark and saves. The text box cannot remove the mark.
     @discardableResult
     public mutating func adopt(_ target: [UInt8], expectedVersion: Int) throws -> EditResult? {
+        var target = target
+        if Self.startsWithBOM(bytes), !Self.startsWithBOM(target) { target = Self.bom + target }
         guard let edit = Self.bridgingEdit(from: bytes, to: target) else {
             guard expectedVersion == version else { throw EditError.staleVersion(expected: expectedVersion, actual: version) }
             return nil

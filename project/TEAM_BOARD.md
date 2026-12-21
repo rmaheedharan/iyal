@@ -348,3 +348,12 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 | Task ID | Task | Owner; review | Status | PR | Notes |
 |---|---|---|---|---|---|
 | M1-22 (engine part) | Save and reopen through the engine (AC-DOC-006, AC-WORK-013, FR-EXP-001). Engine: `saveTicket` (read-only gives none), `confirmSaved` (read-back must equal the ticket bytes and reopen the same; full reopen up to 2 MiB, UTF-8 check above), stale ticket after a reload, `adopt` bridge (window text to one typed edit on character and CRLF boundaries, line breaks kept as given). App: `WorkspaceFiles.open` and `save(_:to:expecting:)`; `SafeSave` reads the file back inside the coordinated block (step 7); `WorkspaceModel` keeps a `DocumentEditor` and saves through it; new error `notVerified` | Karthik; needs Vignesh and Yazhini (file saving) | IN REVIEW | branch `m0/save-engine` | For M1-21 (Aravind): send one typed edit per keystroke to `WorkspaceModel.document` and drop the `adopt` bridge; the Edited mark then follows `engineIsDirty`. Known: the BOM cannot be removed through the text box (the engine protects it); the displaced-file fingerprint of ADR-006 is still a follow-up |
+
+Review round 1 on PR 112 (head 8e20833). Fixed in this PR: Vignesh B1 (typing at the start of a file with a byte order mark, or Select All and typing, now saves and keeps the mark), N2 and N3 (comments for M1-21), Yazhini 1 in part (read-back opens with `O_NOFOLLOW` and needs an ordinary file) and 3 (own message when the disk holds the written bytes). Yazhini 4 is covered by `aReloadDuringTheSaveMakesTheTicketStale`.
+
+| Follow-up | From | What |
+|---|---|---|
+| M1-22-F1 | Yazhini 1 | Read-back on the same file: compare the inode of the staged file with the file read back (needs a Mac check that `replaceItemAt` keeps the staged inode) |
+| M1-22-F2 | Yazhini 2, Vignesh N4 | Run the save, the read-back and the full reopen check off the main actor when M1-21 lands; then drop the 2 MiB limit. AC-DOC-006 evidence: the full reopen check covers files up to 2 MiB |
+| M1-22-F3 | Vignesh N1 | `WorkspaceModelTests` for the two `notVerified` branches (needs a `SafeSave` seam in the model) |
+| M1-22-F4 | Vignesh N5 | Optional: a confirmed save after more edits stays dirty even with equal bytes (documented, conservative) |

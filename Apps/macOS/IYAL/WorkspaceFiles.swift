@@ -343,8 +343,9 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 ///    thrown; if they cannot be read, or the file vanished during the save, nothing is written (SHIP-10-F3).
 ///    A file that was already missing when the save started is put back, as before.
 ///
-/// 7. M1-22: right after the swap, still inside the coordinated block, the file is read back and the bytes are
-///    returned, so the engine can prove that the disk holds what it gave before it counts the document as saved.
+/// 7. M1-22: right after the swap, still inside the coordinated block, the file is read back (no link followed,
+///    ordinary files only) and the bytes are returned, so the engine can prove that the disk holds what it gave
+///    before it counts the document as saved.
 ///
 /// Known limits (follow-ups): a hard link to the file is split by the swap; an app that writes without file
 /// coordination can still change the bytes in the very short time between the final read and the swap; when the
@@ -401,7 +402,7 @@ struct SafeSave {
                 }
                 try replace(coordinated, with: data, exists: exists, expected: expected)
                 afterSwap?(coordinated)
-                readBack = try? Data(contentsOf: coordinated)
+                readBack = Self.readBack(coordinated)
             } catch {
                 failure = error
             }
@@ -448,6 +449,17 @@ struct SafeSave {
             try fm.moveItem(at: staged, to: target)
         }
         flushFolder(folder)
+    }
+
+    /// M1-22 step 7 (Yazhini PR 112 finding 1): reads the file just written without following a link put at its
+    /// path, and only when it is an ordinary file. Any other answer is nil (not verified), never success.
+    private static func readBack(_ url: URL) -> Data? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        do { return try handle.readToEnd() ?? Data() } catch { return nil }
     }
 
     /// SHIP-10-F3, F4: the file must still hold `expected`. A file that cannot be read is never saved over, because

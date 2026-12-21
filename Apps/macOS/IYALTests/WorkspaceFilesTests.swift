@@ -681,6 +681,24 @@ final class WorkspaceFilesTests: XCTestCase {
         XCTAssertTrue(editor.isDirty)
     }
 
+    /// Yazhini PR 112 finding 1: a link put at the path right after the swap is not followed by the read-back,
+    /// so the save is not confirmed and the outside file's bytes are never returned.
+    func testEngineSaveReadBackDoesNotFollowALinkPutAtThePath() throws {
+        let url = try put("l.md", Data("old".utf8))
+        let other = try put("other.md", Data("elsewhere".utf8))
+        var editor = DocumentEditor(bytes: Array("old".utf8))
+        try editor.adopt(Array("new".utf8), expectedVersion: 0)
+        let saver = SafeSave(afterSwap: { target in
+            try? FileManager.default.removeItem(at: target)
+            try? FileManager.default.createSymbolicLink(at: target, withDestinationURL: other)
+        })
+        XCTAssertThrowsError(try WorkspaceFiles.save(&editor, to: WorkspaceFile(relativePath: "l.md", url: url),
+                                                     expecting: Data("old".utf8), using: saver)) { error in
+            XCTAssertEqual(error as? WorkspaceFileError, .notVerified(written: Data("new".utf8), diskData: nil))
+        }
+        XCTAssertTrue(editor.isDirty)
+    }
+
     /// AC-WORK-013: a failure before the swap leaves the old bytes, a dirty editor and a clean folder.
     func testEngineSaveFailureBeforeTheSwapLeavesOldBytesAndDirtyEditor() throws {
         struct Injected: Error {}
