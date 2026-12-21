@@ -159,8 +159,7 @@ struct EditorTextView: NSViewRepresentable {
         textView.setAccessibilityLabel("Document text")
         textView.onCommit = { [weak coordinator = context.coordinator, weak textView] in
             MainActor.assumeIsolated {
-                if let textView { coordinator?.syncFromView(textView) }
-                coordinator?.reapplyLastStyle()
+                if let textView, coordinator?.syncFromView(textView) == false { coordinator?.reapplyLastStyle() }
             }
         }
         structure.onResult = { [weak coordinator = context.coordinator] document, snapshot in
@@ -244,9 +243,13 @@ struct EditorTextView: NSViewRepresentable {
         }
 
         /// After marked text ended without a text change, no new parse comes: style again from the last result.
+        /// It runs one turn later, never inside `unmarkText()`: changing attributes in the middle of an input
+        /// method's commit crashed the editor on the macOS runner (endless re-entry, then a stack overflow).
         func reapplyLastStyle() {
-            guard let last = lastStyled else { return }
-            applyStructure(last.document, for: last.text)
+            Task { @MainActor [weak self] in
+                guard let self, let last = self.lastStyled, let document = last.document else { return }
+                self.applyStructure(document, for: last.text)
+            }
         }
 
         /// Equal bytes, not just canonically equal text: style offsets are byte based.
@@ -276,8 +279,7 @@ struct EditorTextView: NSViewRepresentable {
                 textView.unmarkText()
                 textView.onCommit = { [weak self, weak textView] in
                     MainActor.assumeIsolated {
-                        if let textView { self?.syncFromView(textView) }
-                        self?.reapplyLastStyle()
+                        if let textView, self?.syncFromView(textView) == false { self?.reapplyLastStyle() }
                     }
                 }
             }
