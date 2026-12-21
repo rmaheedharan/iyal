@@ -1,4 +1,4 @@
-// Workspace shell: sidebar folder tree (SidebarView), plain-text editor detail. AC-WORK-002, AC-WORK-003.
+// Workspace shell: sidebar folder tree (SidebarView), source editor detail (EditorTextView, M1-21). AC-WORK-002, AC-WORK-003.
 // Unsaved edits (SHIP-05, UXC-EDIT-01): Edited mark and dot (E01), Save / Don't Save / Cancel sheet (S01..S06),
 // window close guard (L02). Each window owns its model (L05, PR #6 item 6).
 // Changed on disk (SHIP-10): banner, subtitle notice and announcements (UXC-SHELL-01-X01, X05, X06).
@@ -214,6 +214,8 @@ struct WorkspaceView: View {
     @Bindable var model: WorkspaceModel
     let terminal: TerminalPanelModel
     @State private var coordinator: WindowCoordinator
+    /// M1-21: keeps the document structure current while typing (asks again after busy or stale parses).
+    @State private var structure = StructureTracker()
 
     init(model: WorkspaceModel, registry: WindowRegistry, terminal: TerminalPanelModel = TerminalPanelModel()) {
         self.model = model
@@ -235,9 +237,8 @@ struct WorkspaceView: View {
                         ExternalChangeBanner(model: model, change: change, name: model.displayName(file))
                         Divider()
                     }
-                    TextEditor(text: $model.text)
-                        .font(.system(.body, design: .monospaced))
-                        .accessibilityLabel("Document text")
+                    // M1-21: native TextKit 2 source editor (EDITOR-TK2-001). Its accessibility label is "Document text".
+                    EditorTextView(text: $model.text, structure: structure)
                 }
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.

@@ -342,3 +342,9 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 |---|---|---|---|---|---|
 | M1-20 | Typed edits with preconditions and byte-exact undo/redo in `DocumentEditor` (package `DocumentEngine`, no manifest change). Version check, UTF-8/NUL/BOM/CRLF safety, line-break style kept, opt-in "localized" tile check, reload barrier, bounded history | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/typed-edits-undo` | M1-20-F1: the tile scan is a full rescan, run only for `requireLocalized` and `snapshot()` (50 MB takes 8 s, so never per keystroke); an incremental retile is a later task. F2: the editor wrapper on the main actor and the NSUndoManager bridge belong to M1-21 (Aravind) |
 
+
+## Update — M1-21 editor (Aravind, 2026-12-21)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-21 | TextKit 2 source editor in the window (`EditorTextView.swift`, `StructureTracker.swift`, `WorkspaceView.swift`): typing, selection, system undo and redo, Tamil input calls, Return and paste in the file's own line ending, marked text held until commit, no TextKit 1 fallback, tracker that asks the parser again after `.busy` or a stale result (M1-18-F1, M1-21-N). Automatic text changes ship OFF until M1-33 (a temporary step against TEXTSUBST-001) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-ui` | M1-21-F1: undo is the text view's own `NSUndoManager`; the `DocumentEditor` bridge (bytes as truth, dirty by saved undo step, M1-20-F2/F4) moves to M1-22 with save through the engine. M1-21-F2: the model still holds the whole `String`, so each key copies the text (O(n)); M1-22 changes ownership. M1-21-F3: the editor reads files that are not UTF-8 as refused (read-only view is later). Owner tries by hand: real Tamil99 and Anjal typing, Japanese/Chinese/Korean, emoji picker, VoiceOver reading and caret movement, Cmd-Z grouping while typing, paste from a web page |
