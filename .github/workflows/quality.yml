@@ -350,6 +350,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: iyal-app-${{ steps.testbuild.outputs.short }}
+          archive: false
           overwrite: true
           path: ${{ runner.temp }}/testbuild/IYAL-${{ steps.testbuild.outputs.short }}.zip
           if-no-files-found: error

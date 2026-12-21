@@ -35,6 +35,9 @@ final class StructureTracker {
     private(set) var limit: AnalysisLimit?
     /// Number of requests sent to the analyzer (tests read it).
     private(set) var requestCount = 0
+    /// Called on the main actor when a result is final for the text that was parsed: the structure and that text,
+    /// or nil structure when the service reached a limit (the editor then shows plain text). Styling uses it (M1-21).
+    var onResult: (@MainActor (MappedDocument?, String) -> Void)?
     /// The loop in progress; tests await it.
     private(set) var task: Task<Void, Never>?
 
@@ -74,16 +77,16 @@ final class StructureTracker {
             let fresh = asked == revision && analyzer.isNewest(outcome)
             switch outcome {
             case .mapped(let document, _):
-                if fresh { structure = document; limit = nil; return }
+                if fresh { structure = document; limit = nil; onResult?(document, snapshot); return }
             case .tilingOnly(let why, _):
                 if why == .busy {
                     break   // ask again below
                 }
-                if fresh { structure = nil; limit = why; return }
+                if fresh { structure = nil; limit = why; onResult?(nil, snapshot); return }
             }
             // `.busy`, not the newest, or the text changed meanwhile: ask again with the latest text.
             retries += 1
-            if retries > Self.maxRetries { structure = nil; limit = .busy; return }   // gave up: say so
+            if retries > Self.maxRetries { structure = nil; limit = .busy; onResult?(nil, text); return }   // gave up: say so
             // Still typing: wait for a pause. Otherwise the service was busy: a short wait.
             try? await Task.sleep(for: asked != revision ? debounce : retryDelay)
         }
