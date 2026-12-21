@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let windows = registry.open
+        // A Tamil syllable still being composed is committed first, so the Edited check below sees it.
+        for coordinator in windows { coordinator.model.commitPendingEdit?() }
         // A sheet is already up in some window: let the user answer it first (S06).
         if windows.contains(where: { $0.model.pendingAction != nil }) { return .terminateCancel }
         // UXC-TERM-01 C03: programs still running in any terminal ask once before quitting. Cancel is the default.
@@ -29,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Every terminal session ends before the app goes away (A05, C03): hang-up, a short wait, then SIGKILL to
     /// programs that ignore the hang-up (V-CORE-T2-N1). The app would exit before a later timer could fire.
     func applicationWillTerminate(_ notification: Notification) {
-        TerminalPanelModel.endAllForQuit(TerminalPanelModel.openPanels)
+        TerminalPanelModel.endAllForQuit(TerminalPanelModel.openPanels, stopNewShells: true)
     }
 }
 

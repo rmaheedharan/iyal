@@ -1388,7 +1388,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002", "AC-DOC-006"]
-cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing", "WorkspaceFilesTests.testSaveKeepsBOMAndLineEndingsByteForByte", "WorkspaceFilesTests.testReadRefusesTextThatIsNotUTF8", "WorkspaceFilesTests.testReadOfMissingFileGivesPlainMessage", "WorkspaceFilesTests.testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate", "WorkspaceFilesTests.testSaveThroughSymbolicLinkKeepsTheLink", "WorkspaceFilesTests.testFailureBeforeSwapLeavesFileAndFolderUntouched", "WorkspaceFilesTests.testSaveRefusesReadOnlyFile", "WorkspaceFilesTests.testSaveInLockedFolderFailsAndKeepsOldBytes", "WorkspaceFilesTests.testSaveRefusesFolder", "WorkspaceFilesTests.testSaveRecreatesFileRemovedOutsideTheApp", "WorkspaceFilesTests.testLinkToOutsideFileIsRefusedAndOutsideFileUnchanged", "WorkspaceFilesTests.testDotDotLinkOutsideIsRefused", "WorkspaceFilesTests.testLinkChainInsideIsFollowed", "WorkspaceFilesTests.testDanglingLinkIsRefused", "WorkspaceFilesTests.testWorkspaceFileKnowsItsRootAndReadsAndSaves", "WorkspaceFilesTests.testLockedFileIsRefusedAndUnchanged", "WorkspaceFilesTests.testSaveExpectingSameBytesWrites", "WorkspaceFilesTests.testSaveExpectingRefusesWhenDiskChanged", "WorkspaceFilesTests.testLateOutsideChangeDuringSaveIsCaught", "WorkspaceFilesTests.testUnreadableFileIsNotSavedOver", "WorkspaceFilesTests.testFileRemovedDuringSaveIsNotWritten", "WorkspaceFilesTests.testSaveExpectingPutsBackFileMissingAtStart", "WorkspaceFilesTests.testNewMarkdownFileIsEmptyAndTheOnlyChange", "WorkspaceFilesTests.testNewMarkdownFilePicksNextFreeNameIgnoringCase", "WorkspaceFilesTests.testNewMarkdownFileNeverOverwritesWhenAnotherAppWinsTheRace", "WorkspaceFilesTests.testNewMarkdownFileGoesInTheGivenSubfolder", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkToFolderInsideIsAllowed", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkOutsideOrDanglingIsRefused", "WorkspaceFilesTests.testNewMarkdownFileInLockedFolderFailsAndLeavesNothing", "WorkspaceFilesTests.testNewMarkdownFileInMissingFolderSaysSo", "WorkspaceFilesTests.testNameRulesAndMarkdownExtension", "WorkspaceFilesTests.testRenameNewFileGivesItTheTypedName", "WorkspaceFilesTests.testRenameNeverReplacesAnotherItem", "WorkspaceFilesTests.testRenameChangesOnlyCase", "WorkspaceFilesTests.testRenameOfLinkRenamesTheLinkAndMissingItemSaysSo"]
+cases = ["WorkspaceFilesTests.testListSkipsHiddenDirsAndNonMarkdown", "WorkspaceFilesTests.testSaveRoundTripsTamil", "WorkspaceFilesTests.testSaveLeavesNoExtraFiles", "WorkspaceFilesTests.testTreeFoldersFirstNaturalSortHidesDotNames", "WorkspaceFilesTests.testTreeShowsNestedFoldersAndNonMarkdownFiles", "WorkspaceFilesTests.testTreeKeepsTamilAndEmojiNames", "WorkspaceFilesTests.testUnreadableFolderIsMarkedAndSiblingsStillLoad", "WorkspaceFilesTests.testUnreadableRootIsReported", "WorkspaceFilesTests.testListingWritesNothing", "WorkspaceFilesTests.testSaveKeepsBOMAndLineEndingsByteForByte", "WorkspaceFilesTests.testReadThroughTheSourceModelKeepsEveryByte", "WorkspaceFilesTests.testReadRefusesTextThatIsNotUTF8", "WorkspaceFilesTests.testReadOfMissingFileGivesPlainMessage", "WorkspaceFilesTests.testSaveKeepsTagsExtendedAttributesPermissionsAndCreationDate", "WorkspaceFilesTests.testSaveThroughSymbolicLinkKeepsTheLink", "WorkspaceFilesTests.testFailureBeforeSwapLeavesFileAndFolderUntouched", "WorkspaceFilesTests.testSaveRefusesReadOnlyFile", "WorkspaceFilesTests.testSaveInLockedFolderFailsAndKeepsOldBytes", "WorkspaceFilesTests.testSaveRefusesFolder", "WorkspaceFilesTests.testSaveRecreatesFileRemovedOutsideTheApp", "WorkspaceFilesTests.testLinkToOutsideFileIsRefusedAndOutsideFileUnchanged", "WorkspaceFilesTests.testDotDotLinkOutsideIsRefused", "WorkspaceFilesTests.testLinkChainInsideIsFollowed", "WorkspaceFilesTests.testDanglingLinkIsRefused", "WorkspaceFilesTests.testWorkspaceFileKnowsItsRootAndReadsAndSaves", "WorkspaceFilesTests.testLockedFileIsRefusedAndUnchanged", "WorkspaceFilesTests.testSaveExpectingSameBytesWrites", "WorkspaceFilesTests.testSaveExpectingRefusesWhenDiskChanged", "WorkspaceFilesTests.testLateOutsideChangeDuringSaveIsCaught", "WorkspaceFilesTests.testUnreadableFileIsNotSavedOver", "WorkspaceFilesTests.testFileRemovedDuringSaveIsNotWritten", "WorkspaceFilesTests.testSaveExpectingPutsBackFileMissingAtStart", "WorkspaceFilesTests.testNewMarkdownFileIsEmptyAndTheOnlyChange", "WorkspaceFilesTests.testNewMarkdownFilePicksNextFreeNameIgnoringCase", "WorkspaceFilesTests.testNewMarkdownFileNeverOverwritesWhenAnotherAppWinsTheRace", "WorkspaceFilesTests.testNewMarkdownFileGoesInTheGivenSubfolder", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkToFolderInsideIsAllowed", "WorkspaceFilesTests.testNewMarkdownFileThroughLinkOutsideOrDanglingIsRefused", "WorkspaceFilesTests.testNewMarkdownFileInLockedFolderFailsAndLeavesNothing", "WorkspaceFilesTests.testNewMarkdownFileInMissingFolderSaysSo", "WorkspaceFilesTests.testNameRulesAndMarkdownExtension", "WorkspaceFilesTests.testRenameNewFileGivesItTheTypedName", "WorkspaceFilesTests.testRenameNeverReplacesAnotherItem", "WorkspaceFilesTests.testRenameChangesOnlyCase", "WorkspaceFilesTests.testRenameOfLinkRenamesTheLinkAndMissingItemSaysSo", "WorkspaceFilesTests.testEngineSaveAndReopenGiveTheSameBytes", "WorkspaceFilesTests.testEngineSaveRefusesAReadOnlyDocument", "WorkspaceFilesTests.testEngineSaveKeepsTheChangedOnDiskRule", "WorkspaceFilesTests.testEngineSaveIsNotConfirmedWhenTheFileChangesRightAfterTheSwap", "WorkspaceFilesTests.testEngineSaveIsNotConfirmedWhenTheFileVanishesRightAfterTheSwap", "WorkspaceFilesTests.testEngineSaveReadBackDoesNotFollowALinkPutAtThePath", "WorkspaceFilesTests.testEngineSaveFailureBeforeTheSwapLeavesOldBytesAndDirtyEditor"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1405,7 +1405,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-006", "AC-WORK-002"]
-cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent"]
+cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent", "WorkspaceModelTests.testSaveGoesThroughTheEngineAndReopenGivesTheSameBytes", "WorkspaceModelTests.testTypingAtTheStartOfABOMFileSavesAndKeepsTheMark", "WorkspaceModelTests.testEngineRefusalKeepsTheTextAndTheFile", "WorkspaceModelTests.testDontSaveResetsTheEngineToTheSavedBytes"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1689,6 +1689,134 @@ evidence = "junit"
 timeout_s = 900
 
 [[test]]
+test_id = "ENGINE-MD-003"
+name = "SourceModelTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/SourceModelTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-007"]
+cases = [
+  "SourceModelTests.emptyAndTinyInputs()",
+  "SourceModelTests.bomAndLineEndingsAreRecordedAndKept()",
+  "SourceModelTests.unknownConstructsAndControlBytesAreKept()",
+  "SourceModelTests.nonUTF8IsReadOnlyAndStillKeptByteForByte()",
+  "SourceModelTests.spikeFixturesRoundTrip()",
+  "SourceModelTests.randomBytesAlwaysTileExactly()",
+  "SourceModelTests.mappedPositionsUseTheModelTiles()",
+  "SourceModelTests.fiftyMegabyteFileOpensFast()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-MD-005"
+name = "ParseServiceTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/ParseServiceTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-NFR-004"]
+cases = [
+  "ParseServiceTests.theRealParseMatchesTheDirectOne()",
+  "ParseServiceTests.theWorkNeverRunsOnTheMainThread()",
+  "ParseServiceTests.aRequestWhileAParseRunsIsAnsweredBusyAtOnce()",
+  "ParseServiceTests.aStalledParseFallsBackToTilingThenTheServiceRecovers()",
+  "ParseServiceTests.waitUntilIdleReturnsAtOnceWhenFreeAndAfterTheParseWhenBusy()",
+  "ParseServiceTests.aStalledParseIsVisibleUntilItReturns()",
+  "ParseServiceTests.aCancelledCallerReturnsAtOnceWithTilingOnly()",
+  "ParseServiceTests.theResidentMemoryPeakIsRecordedForMonitoring()",
+  "ParseServiceTests.refusedInputAndReadOnlyDocumentsFallBackToTiling()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-MD-004"
+name = "DocumentEditorTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentEditorTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-005", "AC-DOC-008"]
+cases = [
+  "DocumentEditorTests.insertDeleteReplaceChangeOnlyTheirRange()",
+  "DocumentEditorTests.resultListsTheChangedRanges()",
+  "DocumentEditorTests.undoAndRedoRestoreTheExactBytes()",
+  "DocumentEditorTests.aTransactionIsOneUndoStep()",
+  "DocumentEditorTests.aNewEditClearsRedo()",
+  "DocumentEditorTests.staleVersionIsRefusedAndNothingChanges()",
+  "DocumentEditorTests.badRangesAndBytesAreRefused()",
+  "DocumentEditorTests.aFailedEditInATransactionChangesNothing()",
+  "DocumentEditorTests.aNoOpEditKeepsTheVersionAndHistory()",
+  "DocumentEditorTests.readOnlyDocumentsRefuseEveryEdit()",
+  "DocumentEditorTests.theByteOrderMarkIsProtected()",
+  "DocumentEditorTests.insertedLineBreaksTakeTheDocumentStyle()",
+  "DocumentEditorTests.editingOneBlockKeepsUnrelatedSourceByteForByte()",
+  "DocumentEditorTests.aSourceEditMayChangeTheStructureButARequiredLocalEditMayNot()",
+  "DocumentEditorTests.aSetextUnderlineAfterAParagraphIsNotLocal()",
+  "DocumentEditorTests.saveIsNotABarrierAndDirtyFollowsTheSavedStep()",
+  "DocumentEditorTests.dirtyFollowsTheSavedStepNotTheBytes()",
+  "DocumentEditorTests.aMismatchPartWayThroughAnUndoIsRolledBack()",
+  "DocumentEditorTests.trimmedHistoryKeepsTheDirtyFlagHonest()",
+  "DocumentEditorTests.reloadIsABarrierAndTheVersionKeepsGrowing()",
+  "DocumentEditorTests.historyIsBounded()",
+  "DocumentEditorTests.randomEditsAndFullUndoRestoreTheOriginal()",
+  "DocumentEditorTests.aByteOrderMarkMadeByAnEditIsProtectedToo()",
+  "DocumentEditorTests.replacingBytesWithTheSameBytesIsANoOp()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-MD-006"
+name = "DocumentSaveTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentSaveTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-006", "AC-DOC-007"]
+cases = [
+  "DocumentSaveTests.noEditSaveGivesTheSameBytes()",
+  "DocumentSaveTests.editedSaveReopensToTheEditedBytesAndKeepsTheRest()",
+  "DocumentSaveTests.readOnlyDocumentGivesNoTicket()",
+  "DocumentSaveTests.readBackThatDiffersIsNotCountedAsSaved()",
+  "DocumentSaveTests.readBackThatDoesNotReopenAsEditableIsNotCountedAsSaved()",
+  "DocumentSaveTests.aReloadDuringTheSaveMakesTheTicketStale()",
+  "DocumentSaveTests.editsDuringTheSaveStayDirtyAndUndoDoesNotFakeClean()",
+  "DocumentSaveTests.bridgingEditIsTheSmallestRangeOnCharacterBoundaries()",
+  "DocumentSaveTests.bridgingEditNeverSplitsACRLFPair()",
+  "DocumentSaveTests.adoptKeepsExactlyOneByteOrderMarkWhateverTheTextBoxDoes()",
+  "DocumentSaveTests.aUserZeroWidthNoBreakSpaceOutsideTheChangeIsKept()",
+  "DocumentSaveTests.adoptRefusesNulAndStaleVersionAndChangesNothing()",
+  "DocumentSaveTests.adoptOnAReadOnlyDocumentIsRefused()",
+  "DocumentSaveTests.randomTextChangesAlwaysAdoptToTheExactTarget()",
+  "DocumentSaveTests.bigDocumentsGetTheUTF8ReopenCheck()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
 test_id = "TERM-ENGINE-001"
 name = "PTYProcessTests.swift"
 path = "Packages/TerminalEngine/Tests/TerminalEngineTests/PTYProcessTests.swift"
@@ -1696,7 +1824,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-TERM-001", "AC-TERM-004", "AC-TERM-005", "AC-TERM-011"]
-cases = ["PTYProcessTests.testEnvironmentIsBuiltFromTheAllowListOnly", "PTYProcessTests.testChildSeesOnlyTheGivenEnvironment", "PTYProcessTests.testChildHasControllingTerminalAndStartsInTheFolder", "PTYProcessTests.testExitCodeAndSignalAreReported", "PTYProcessTests.testStartErrorsAreNamed", "PTYProcessTests.testResizeReachesTheProgram", "PTYProcessTests.testLastOutputArrivesBeforeTheExit", "PTYProcessTests.testCloseEndsTheProcessGroupAndReapsIt", "PTYProcessTests.testNoSignalIsSentAfterTheProcessWasReaped", "PTYProcessTests.testQuitEndsAProgramThatIgnoresHangUp", "PTYProcessTests.testQuitEndsAForegroundJobInItsOwnGroup", "PTYProcessTests.testForegroundProgramIsSeen", "PTYProcessTests.testManyStartsLeaveNoDescriptorsOrZombies"]
+cases = ["PTYProcessTests.testEnvironmentIsBuiltFromTheAllowListOnly", "PTYProcessTests.testChildSeesOnlyTheGivenEnvironment", "PTYProcessTests.testChildHasControllingTerminalAndStartsInTheFolder", "PTYProcessTests.testExitCodeAndSignalAreReported", "PTYProcessTests.testStartErrorsAreNamed", "PTYProcessTests.testResizeReachesTheProgram", "PTYProcessTests.testLastOutputArrivesBeforeTheExit", "PTYProcessTests.testCloseEndsTheProcessGroupAndReapsIt", "PTYProcessTests.testNoSignalIsSentAfterTheProcessWasReaped", "PTYProcessTests.testQuitEndsAProgramThatIgnoresHangUp", "PTYProcessTests.testQuitEndsAForegroundJobInItsOwnGroup", "PTYProcessTests.testLargeWriteArrivesWhole", "PTYProcessTests.testHighDescriptorDoesNotLeakIntoTheShell", "PTYProcessTests.testCloseBoundCoversTheHighestOpenDescriptor", "PTYProcessTests.testQuitKillsAShellThatIsStillBeingAdopted", "PTYProcessTests.testForegroundProgramIsSeen", "PTYProcessTests.testManyStartsLeaveNoDescriptorsOrZombies"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1713,7 +1841,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-TERM-003", "AC-TERM-004"]
-cases = ["TerminalEmulatorTests.testLibraryIsThePinnedVersion", "TerminalEmulatorTests.testTamilClusterWidths", "TerminalEmulatorTests.testFrameHasTextColoursAndWideCells", "TerminalEmulatorTests.testBoldAndUnderlineFlags", "TerminalEmulatorTests.testKeyEncoding", "TerminalEmulatorTests.testOptionTypesTheSystemCharacter", "TerminalEmulatorTests.testCursorKeysFollowApplicationMode", "TerminalEmulatorTests.testPasteEncoding", "TerminalEmulatorTests.testQueryRepliesGoBackToTheProgram", "TerminalEmulatorTests.testClipboardSequencesDoNothing", "TerminalEmulatorTests.testAlternateScreen", "TerminalEmulatorTests.testResizeChangesTheGrid", "TerminalEmulatorTests.testScrollback", "TerminalEmulatorTests.testSelectAllCopyAndClear", "TerminalEmulatorTests.testMouseSelectionByGesture", "TerminalEmulatorTests.testMouseReportingOnlyWhenAsked", "TerminalEmulatorTests.testColourContrast", "TerminalEmulatorTests.testOSC7FolderIsRead"]
+cases = ["TerminalEmulatorTests.testLibraryIsThePinnedVersion", "TerminalEmulatorTests.testTamilClusterWidths", "TerminalEmulatorTests.testFrameHasTextColoursAndWideCells", "TerminalEmulatorTests.testBoldAndUnderlineFlags", "TerminalEmulatorTests.testKeyEncoding", "TerminalEmulatorTests.testOptionTypesTheSystemCharacter", "TerminalEmulatorTests.testCursorKeysFollowApplicationMode", "TerminalEmulatorTests.testPasteEncoding", "TerminalEmulatorTests.testQueryRepliesGoBackToTheProgram", "TerminalEmulatorTests.testTitleQueriesGetNoReply", "TerminalEmulatorTests.testClipboardSequencesDoNothing", "TerminalEmulatorTests.testAlternateScreen", "TerminalEmulatorTests.testResizeChangesTheGrid", "TerminalEmulatorTests.testScrollback", "TerminalEmulatorTests.testSelectAllCopyAndClear", "TerminalEmulatorTests.testMouseSelectionByGesture", "TerminalEmulatorTests.testMouseReportingOnlyWhenAsked", "TerminalEmulatorTests.testColourContrast", "TerminalEmulatorTests.testOSC7FolderIsRead"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1730,7 +1858,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-TERM-001", "AC-TERM-004", "AC-TERM-005"]
-cases = ["TerminalSessionTests.testInputTypedWhileStartingIsKept", "TerminalSessionTests.testExitIsKeptWithTheOutput", "TerminalSessionTests.testMissingShellFailsWithAMessage", "TerminalSessionTests.testMissingFolderFails", "TerminalSessionTests.testSecondStartDoesNotStartASecondShell", "TerminalSessionTests.testResizeBothSides"]
+cases = ["TerminalSessionTests.testInputTypedWhileStartingIsKept", "TerminalSessionTests.testExitIsKeptWithTheOutput", "TerminalSessionTests.testMissingShellFailsWithAMessage", "TerminalSessionTests.testMissingFolderFails", "TerminalSessionTests.testSecondStartDoesNotStartASecondShell", "TerminalSessionTests.testCloseWhileStartingEndsTheNewShell", "TerminalSessionTests.testFolderClaimedByTheProgramIsNotTrusted", "TerminalSessionTests.testResizeBothSides"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1749,6 +1877,25 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-TERM-001", "AC-TERM-005", "AC-TERM-006", "AC-TERM-017"]
 cases = ["TerminalPanelModelTests.testToggleTitleFollowsShortcutState", "TerminalPanelModelTests.testFirstShowStartsOneSessionInTheWorkspaceRoot", "TerminalPanelModelTests.testHiddenSessionsKeepRunning", "TerminalPanelModelTests.testNextAndPreviousWrapAround", "TerminalPanelModelTests.testCloseAtIdlePromptClosesAndSelectsTheNeighbour", "TerminalPanelModelTests.testCloseQuestionCancelKeepsAndConfirmCloses", "TerminalPanelModelTests.testMissingFolderDisablesNewTerminal", "TerminalPanelModelTests.testIdentityStripNamesTerminalShellAndFolder", "TerminalPanelModelTests.testQuitQuestionCountsPrograms"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# M1-21 (Aravind): TextKit 2 source editor, Tamil input calls, undo and redo, line endings, structure tracker
+# (EDITOR-TK2-001; board rows M1-18-F1, M1-21-N).
+[[test]]
+test_id = "APP-EDIT-001"
+name = "EditorTextViewTests.swift"
+path = "Apps/macOS/IYALTests/EditorTextViewTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-005", "AC-DOC-009"]
+cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOffUntilTheGuardMerges", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
 fixtures = []
 required = true
 profiles = ["pr"]

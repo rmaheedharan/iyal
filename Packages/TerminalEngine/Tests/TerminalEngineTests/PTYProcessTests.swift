@@ -7,6 +7,7 @@
 // the App Sandbox (inside it TIOCSCTTY is refused, SPK-TERM-01).
 import Foundation
 import XCTest
+import CIYALPTY
 @testable import TerminalEngine
 
 /// Spins the main run loop (timers, main-queue deliveries) until `condition` holds or `timeout` passes.
@@ -186,6 +187,93 @@ final class PTYProcessTests: XCTestCase {
         XCTAssertTrue(spin(timeout: 5) { p.isFinished }, "foreground job still in the session")
     }
 
+    /// V-CORE-T2-N6: a large paste reaches a slow reader whole and in order (written from an offset, no copy of
+    /// the rest after each partial write).
+    func testLargeWriteArrivesWhole() throws {
+        let size = 4 << 20
+        let p = try PTYProcess(launch: launch("/bin/sh", ["-c", "stty raw -echo; echo READY; head -c \(size) | wc -c"]),
+                               rows: 24, cols: 80)
+        var out = Data()
+        var exit: TerminalExit?
+        p.onOutput = { out.append($0) }
+        p.onExit = { exit = $0 }
+        XCTAssertTrue(spin { String(decoding: out, as: UTF8.self).contains("READY") })
+        p.write([UInt8](repeating: UInt8(ascii: "a"), count: size))
+        XCTAssertTrue(spin(timeout: 30) { exit != nil }, "the reader did not get all bytes")
+        XCTAssertTrue(String(decoding: out, as: UTF8.self).contains("\(size)"), String(decoding: out, as: UTF8.self))
+    }
+
+    /// Yazhini Y-3: an app descriptor with a high number (above 65536 when the limit allows it) does not leak into
+    /// the shell. Before, the child closed descriptors only up to 65536.
+    func testHighDescriptorDoesNotLeakIntoTheShell() throws {
+        #if canImport(Darwin)
+        let files = RLIMIT_NOFILE
+        #else
+        let files = __rlimit_resource_t(RLIMIT_NOFILE.rawValue)
+        #endif
+        var saved = rlimit()
+        XCTAssertEqual(getrlimit(files, &saved), 0)
+        defer { _ = setrlimit(files, &saved) }
+        var raised = saved
+        raised.rlim_cur = min(saved.rlim_max, 70_000)
+        #if canImport(Darwin)
+        // macOS also caps each process at kern.maxfilesperproc. A limit above it can be set, but descriptors above
+        // it still cannot be opened, so ask for no more than the kernel allows.
+        var perProcess: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.maxfilesperproc", &perProcess, &size, nil, 0) == 0, perProcess > 0 {
+            raised.rlim_cur = min(raised.rlim_cur, rlim_t(perProcess))
+        }
+        #endif
+        _ = setrlimit(files, &raised)
+        let high = Int32(min(Int(getdtablesize()) - 1, 66_000))
+        // If this machine cannot open a descriptor above 65536, the old code also passed here. That case is proven by
+        // testCloseBoundCoversTheHighestOpenDescriptor, which needs no descriptors (Yazhini, PR #87).
+        guard high > 65_536 else { return }
+        let source = open("/dev/null", O_RDONLY)
+        XCTAssertGreaterThanOrEqual(source, 0)
+        XCTAssertEqual(dup2(source, high), high, "could not open descriptor \(high)")
+        Darwin_or_Glibc_close(source)
+        defer { Darwin_or_Glibc_close(high) }
+        let (out, exit) = try run(launch("/bin/sh", ["-c", "if [ -e /dev/fd/\(high) ]; then echo LEAKED; else echo CLOSED; fi"]))
+        XCTAssertEqual(exit, .code(0))
+        XCTAssertTrue(out.contains("CLOSED"), "descriptor \(high) reached the shell: \(out)")
+    }
+
+    /// Yazhini Y-3 (pure): the child closes up to the highest open descriptor plus 64, even above 65536.
+    func testCloseBoundCoversTheHighestOpenDescriptor() {
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 256, 5), 256)
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 1_000_000, 5), 65_536, "the soft limit is capped at 65536")
+        XCTAssertEqual(iyal_pty_close_bound(1, 1, 0, 5), 65_536, "no limit is capped at 65536")
+        XCTAssertEqual(iyal_pty_close_bound(0, 0, 0, 5), 256, "unknown limit")
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 1_000_000, 66_000), 66_065, "a descriptor above the cap is covered")
+        XCTAssertEqual(iyal_pty_close_bound(1, 1, 0, 70_000), 70_065)
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 256, 300), 365, "above a small limit too")
+        XCTAssertEqual(iyal_pty_close_bound(1, 0, 256, -1), 256, "highest unknown")
+    }
+
+    /// Yazhini (PR #87): a shell that was forked but not yet adopted when the app quits is killed.
+    func testQuitKillsAShellThatIsStillBeingAdopted() throws {
+        let gate = PTYProcess.SpawnGate.shared
+        defer { gate.resetForTests() }
+        // A shell is forked on a background thread; the main actor has not adopted it yet.
+        let raw = PTYProcess.spawnForTesting(launch("/bin/sh", ["-c", "trap '' HUP; sleep 30"]))
+        XCTAssertEqual(raw.fatal_stage, 0)
+        PTYProcess.endAll([], wait: 0.1)
+        var status: Int32 = 0
+        XCTAssertTrue(spin(timeout: 5) { waitpid(raw.pid, &status, WNOHANG) == raw.pid }, "the shell survived the quit")
+        XCTAssertEqual(status & 0x7f, SIGKILL)
+        _ = Darwin_or_Glibc_close(raw.master)
+        // After a quit has begun, a shell that finishes forking is killed at once.
+        gate.killUnadopted(stopNewShells: true)
+        let late = PTYProcess.spawnForTesting(launch("/bin/sh", ["-c", "trap '' HUP; sleep 30"]))
+        XCTAssertTrue(spin(timeout: 5) { waitpid(late.pid, &status, WNOHANG) == late.pid }, "a late shell survived the quit")
+        XCTAssertEqual(status & 0x7f, SIGKILL)
+        // The master of a late shell is still open, so the object that adopts it owns a valid descriptor.
+        XCTAssertNotEqual(fcntl(late.master, F_GETFD), -1, "the gate closed the master of a late shell")
+        _ = Darwin_or_Glibc_close(late.master)
+    }
+
     func testForegroundProgramIsSeen() throws {
         guard FileManager.default.isExecutableFile(atPath: "/bin/zsh") else { throw XCTSkip("needs /bin/zsh") }
         var env = TerminalEnvironment.build(account: .current, shell: "/bin/zsh", appEnvironment: [:])
@@ -215,3 +303,9 @@ final class PTYProcessTests: XCTestCase {
         XCTAssertEqual(openDescriptors(), before)
     }
 }
+
+#if canImport(Darwin)
+@discardableResult private func Darwin_or_Glibc_close(_ fd: Int32) -> Int32 { Darwin.close(fd) }
+#else
+@discardableResult private func Darwin_or_Glibc_close(_ fd: Int32) -> Int32 { Glibc.close(fd) }
+#endif

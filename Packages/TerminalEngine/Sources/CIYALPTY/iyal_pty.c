@@ -4,7 +4,9 @@
 #endif
 #include "iyal_pty.h"
 
+#include <dirent.h>
 #include <errno.h>
+#include <stdlib.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
@@ -47,6 +49,42 @@ static void child_report_write(int fd, int stage, int err) {
 static void child_fail(int fd, int stage) {
     child_report_write(fd, stage, errno);
     _exit(127);
+}
+
+/* Highest descriptor number open in this process now, or -1 if it cannot be read (Yazhini Y-3). Parent side,
+   before fork: it allocates, so it must never run in the child. */
+int iyal_pty_close_bound(int have_limit, int unlimited, unsigned long long soft_limit, int highest) {
+    int max_fd = 256;
+    if (have_limit) max_fd = (unlimited || soft_limit > 65536) ? 65536 : (int)soft_limit;
+    if (highest >= 0 && highest + 65 > max_fd) max_fd = highest + 65;
+    return max_fd;
+}
+
+static int highest_open_fd(void) {
+    int highest = -1;
+#if defined(__APPLE__)
+    int bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, NULL, 0);
+    if (bytes <= 0) return -1;
+    bytes += 64 * (int)sizeof(struct proc_fdinfo); /* room for descriptors opened meanwhile */
+    struct proc_fdinfo *fds = malloc((size_t)bytes);
+    if (!fds) return -1;
+    int got = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, fds, bytes);
+    for (int i = 0; got > 0 && i < got / (int)sizeof(struct proc_fdinfo); i++) {
+        if (fds[i].proc_fd > highest) highest = fds[i].proc_fd;
+    }
+    free(fds);
+#else
+    DIR *d = opendir("/proc/self/fd");
+    if (!d) return -1;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        int fd = atoi(e->d_name);
+        if (fd > highest) highest = fd;
+    }
+    closedir(d);
+#endif
+    return highest;
 }
 
 static void set_cloexec(int fd) {
@@ -92,12 +130,19 @@ iyal_pty_spawn_result iyal_pty_spawn(const char *path, char *const argv[], char 
     set_cloexec(pipefd[0]);
     set_cloexec(pipefd[1]);
 
-    /* Highest descriptor number to close in the child, read before fork (getrlimit is not async-signal-safe). */
-    int max_fd = 256;
+    /* Highest descriptor number to close in the child, read before fork (none of this is async-signal-safe).
+       The rlimit bound (at most 65536) covers the usual case; the highest descriptor actually open now covers a
+       descriptor above that bound (Yazhini Y-3), with room for a few opened by other threads before the fork. */
     struct rlimit rl;
-    if (getrlimit(RLIMIT_NOFILE, &rl) == 0) {
-        max_fd = (rl.rlim_cur == RLIM_INFINITY || rl.rlim_cur > 65536) ? 65536 : (int)rl.rlim_cur;
-    }
+    int have_limit = getrlimit(RLIMIT_NOFILE, &rl) == 0;
+    int max_fd = iyal_pty_close_bound(have_limit, have_limit && rl.rlim_cur == RLIM_INFINITY,
+                                      have_limit ? (unsigned long long)rl.rlim_cur : 0, highest_open_fd());
+
+    /* The default action for every signal, set up here so the child does not call memset (Yazhini Y-4). */
+    struct sigaction dfl;
+    memset(&dfl, 0, sizeof dfl);
+    dfl.sa_handler = SIG_DFL;
+    sigemptyset(&dfl.sa_mask);
 
     /* Block every signal across fork, so the child runs no app signal handler before it resets them. */
     sigset_t all, old;
@@ -109,10 +154,7 @@ iyal_pty_spawn_result iyal_pty_spawn(const char *path, char *const argv[], char 
         /* ---- child: async-signal-safe calls only, until execve ---- */
         int report = pipefd[1];
         for (int sig = 1; sig < NSIG; sig++) {
-            struct sigaction sa;
-            memset(&sa, 0, sizeof sa);
-            sa.sa_handler = SIG_DFL;
-            (void)sigaction(sig, &sa, NULL); /* fails for SIGKILL/SIGSTOP; that is fine */
+            (void)sigaction(sig, &dfl, NULL); /* fails for SIGKILL/SIGSTOP; that is fine */
         }
         if (setsid() < 0) child_fail(report, IYAL_PTY_STAGE_SETSID);
         if (ioctl(slave, TIOCSCTTY, 0) != 0) child_report_write(report, IYAL_PTY_STAGE_CTTY, errno);

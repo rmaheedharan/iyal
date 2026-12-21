@@ -4,6 +4,7 @@
 // AC-WORK-004 (partial, not yet evidenced: open/edit/save, no offline check), AC-DOC-006 (partial: save and reopen).
 // Safe save (SHIP-06): FR-EXP-001, AC-DOC-006, AC-WORK-013 (part); ADR-006 save path. Invariant: nothing is ever created in the workspace except the saved file itself.
 import Foundation
+import MarkdownParser
 
 struct WorkspaceFile: Hashable, Sendable, Identifiable {
     /// Path relative to the workspace root, for display and sorting.
@@ -62,6 +63,13 @@ struct WorkspaceTree: Sendable, Equatable {
         walk(nodes)
         return out
     }
+}
+
+/// M1-22: a file opened into the engine. `model.bytes`, `data` and the UTF-8 bytes of `text` are the same bytes.
+struct OpenedDocument: Sendable {
+    let model: SourceModel
+    let text: String
+    let data: Data
 }
 
 enum WorkspaceFiles {
@@ -143,6 +151,17 @@ enum WorkspaceFiles {
     /// that is not valid UTF-8 is refused, never decoded with replacement characters. A symbolic link is read only
     /// when its final target is inside `root` (`WorkspacePath`).
     static func read(_ url: URL, inside root: URL) throws -> String {
+        try open(url, inside: root).text
+    }
+
+    /// M1-22: opens a workspace file into the engine. See `open(_:inside:)`.
+    static func open(_ file: WorkspaceFile) throws -> OpenedDocument {
+        try open(file.url, inside: file.root)
+    }
+
+    /// M1-22: opens a file into the engine (the source model) and gives the text the window shows. The rules are
+    /// those of `read(_:inside:)`; the model's bytes and the text's UTF-8 bytes are the same bytes.
+    static func open(_ url: URL, inside root: URL) throws -> OpenedDocument {
         let target = try WorkspacePath.resolve(url, inside: root)
         let data: Data
         do {
@@ -150,8 +169,44 @@ enum WorkspaceFiles {
         } catch {
             throw WorkspaceFileError.readFailed(reason: WorkspaceFileError.reason(for: error))
         }
+        // M1-19 read hook: the source-aware model (DocumentEngine) takes the bytes first. It must give the same bytes
+        // back, or the file is not opened. A file that is not valid UTF-8 is read only in the model and is still
+        // refused here until the editor can show a read-only document (M1-21).
+        let model = SourceModel(data: data)
+        if model.editability == .readOnly(.notUTF8) { throw WorkspaceFileError.notUTF8 }
+        guard model.serializedData() == data else {
+            throw WorkspaceFileError.readFailed(reason: "The file could not be read without changing it.")
+        }
         guard let text = String(validating: data, as: UTF8.self) else { throw WorkspaceFileError.notUTF8 }
-        return text
+        return OpenedDocument(model: model, text: text, data: data)
+    }
+
+    /// M1-22: saves through the engine (AC-DOC-006, AC-WORK-013). The engine gives the bytes (a read-only document
+    /// gives none), `SafeSave` writes them only while the disk still holds `expected`, reads the file back inside
+    /// the same coordinated block, and the engine counts the document as saved only when the bytes read back are the
+    /// bytes it gave and reopen to the same bytes. Returns the bytes now on disk (the new baseline).
+    /// Throws `notVerified` when the new bytes were written but the check after the swap failed: the editor then
+    /// stays dirty, and the caller must take `written` as its new baseline.
+    @discardableResult
+    static func save(_ editor: inout DocumentEditor, to file: WorkspaceFile, expecting expected: Data,
+                     using safeSave: SafeSave = SafeSave()) throws -> Data {
+        let ticket: SaveTicket
+        do {
+            ticket = try editor.saveTicket()
+        } catch SaveError.readOnly(let why) {
+            throw WorkspaceFileError.saveFailed(reason: why == .notUTF8
+                ? "The file is not UTF-8 text, so IYAL opens it read only."
+                : "IYAL could not prove that it can save this file without changing other parts of it.")
+        }
+        let written = Data(ticket.bytes)
+        let readBack = try safeSave.write(written, to: file.url, inside: file.root, expecting: expected)
+        guard let readBack else { throw WorkspaceFileError.notVerified(written: written, diskData: nil) }
+        do {
+            try editor.confirmSaved(ticket, readBack: [UInt8](readBack))
+        } catch {
+            throw WorkspaceFileError.notVerified(written: written, diskData: readBack)
+        }
+        return readBack
     }
 
     static func save(_ text: String, to url: URL, inside root: URL) throws {
@@ -214,6 +269,9 @@ enum WorkspaceFileError: LocalizedError, Equatable {
     /// Another app changed the file since IYAL last read or wrote it (AC-WORK-006). Nothing was written.
     /// `diskData` is what the disk holds now.
     case changedOnDisk(diskData: Data)
+    /// M1-22: the new bytes were written, but the file read back afterwards was not the same bytes (another app
+    /// wrote at that moment) or could not be read (`diskData` nil). The document stays marked as edited.
+    case notVerified(written: Data, diskData: Data?)
 
     var errorDescription: String? {
         switch self {
@@ -231,6 +289,8 @@ enum WorkspaceFileError: LocalizedError, Equatable {
             return "\(reason) The file on disk was not changed."
         case .changedOnDisk:
             return "The file changed on disk since IYAL last read it, so IYAL did not save over it. The file on disk was not changed."
+        case .notVerified:
+            return "IYAL saved the file but could not check it afterwards, so it may not hold your latest changes."
         }
     }
 
@@ -283,6 +343,10 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 ///    thrown; if they cannot be read, or the file vanished during the save, nothing is written (SHIP-10-F3).
 ///    A file that was already missing when the save started is put back, as before.
 ///
+/// 7. M1-22: right after the swap, still inside the coordinated block, the file is read back (no link followed,
+///    ordinary files only) and the bytes are returned, so the engine can prove that the disk holds what it gave
+///    before it counts the document as saved.
+///
 /// Known limits (follow-ups): a hard link to the file is split by the swap; an app that writes without file
 /// coordination can still change the bytes in the very short time between the final read and the swap; when the
 /// workspace is itself a volume root on an external disk, the system may put its replacement folder
@@ -294,16 +358,24 @@ struct SafeSave {
     /// Test seam (SHIP-10-F4): runs inside the coordinated block, after staging, just before the final disk check of
     /// `expecting`. A test changes the file here to show that a late outside change is still caught.
     var beforeDiskCheck: ((_ target: URL) throws -> Void)?
+    /// Test seam (M1-22): runs inside the coordinated block right after the swap, before the read-back. A test
+    /// changes or removes the file here to show that the engine does not count such a save as done. It cannot
+    /// throw: the swap already happened.
+    var afterSwap: ((_ target: URL) -> Void)?
 
     init(beforeSwap: ((_ staged: URL) throws -> Void)? = nil,
-         beforeDiskCheck: ((_ target: URL) throws -> Void)? = nil) {
+         beforeDiskCheck: ((_ target: URL) throws -> Void)? = nil,
+         afterSwap: ((_ target: URL) -> Void)? = nil) {
         self.beforeSwap = beforeSwap
         self.beforeDiskCheck = beforeDiskCheck
+        self.afterSwap = afterSwap
     }
 
     /// Writes `data` safely. With `expected`, the save goes ahead only while the file still holds those bytes (or
-    /// was already missing when the save started); see step 6 above.
-    func write(_ data: Data, to url: URL, inside root: URL, expecting expected: Data? = nil) throws {
+    /// was already missing when the save started); see step 6 above. Returns the bytes read back from the file
+    /// right after the swap, inside the same coordinated block (step 7), or nil when they could not be read.
+    @discardableResult
+    func write(_ data: Data, to url: URL, inside root: URL, expecting expected: Data? = nil) throws -> Data? {
         let target: URL
         do {
             target = try WorkspacePath.resolve(url, inside: root)
@@ -319,6 +391,7 @@ struct SafeSave {
 
         var coordinationError: NSError?
         var failure: Error?
+        var readBack: Data?
         NSFileCoordinator(filePresenter: nil).coordinate(
             writingItemAt: target, options: exists ? .forReplacing : [], error: &coordinationError
         ) { coordinated in
@@ -328,6 +401,8 @@ struct SafeSave {
                     throw WorkspaceFileError.saveFailed(reason: "The file was moved or changed into a link while saving.")
                 }
                 try replace(coordinated, with: data, exists: exists, expected: expected)
+                afterSwap?(coordinated)
+                readBack = Self.readBack(coordinated)
             } catch {
                 failure = error
             }
@@ -336,6 +411,7 @@ struct SafeSave {
             if let known = error as? WorkspaceFileError { throw known }
             throw WorkspaceFileError.saveFailed(reason: WorkspaceFileError.reason(for: error))
         }
+        return readBack
     }
 
     private func replace(_ target: URL, with data: Data, exists: Bool, expected: Data?) throws {
@@ -373,6 +449,17 @@ struct SafeSave {
             try fm.moveItem(at: staged, to: target)
         }
         flushFolder(folder)
+    }
+
+    /// M1-22 step 7 (Yazhini PR 112 finding 1): reads the file just written without following a link put at its
+    /// path, and only when it is an ordinary file. Any other answer is nil (not verified), never success.
+    private static func readBack(_ url: URL) -> Data? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        do { return try handle.readToEnd() ?? Data() } catch { return nil }
     }
 
     /// SHIP-10-F3, F4: the file must still hold `expected`. A file that cannot be read is never saved over, because

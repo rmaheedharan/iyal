@@ -56,6 +56,11 @@ int iyal_pty_process_name(pid_t pid, char *buf, int cap);
 /// Current working folder of a process into buf (proc_pidinfo on macOS, /proc/<pid>/cwd on Linux). Length or 0.
 int iyal_pty_process_cwd(pid_t pid, char *buf, int cap);
 
+/// The descriptor number (exclusive) up to which the child closes descriptors: the soft limit (at most 65536, 256
+/// if it is unknown), raised to cover the highest open descriptor plus 64 spare. Pure, so a test can check it
+/// without opening 65536 descriptors.
+int iyal_pty_close_bound(int have_limit, int unlimited, unsigned long long soft_limit, int highest);
+
 #ifdef __cplusplus
 }
 #endif

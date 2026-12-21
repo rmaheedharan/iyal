@@ -293,11 +293,94 @@ Merged into `release/2026-12-20` so far (branch created from 874cc0b):
 | M1-35 | Sandbox OFF re-applied (revert of the revert) | DONE | PR #78, dd50ad8 (head 48ce293) | SBX-OFF-001 was on `main` by then; Vignesh and Yazhini re-approved the identical change |
 | TERM-XC-001 | Decision: the libghostty-vt package link | DONE | PR #79, acce52b | |
 | M1-17 (part 1) | Markdown parser in the product: `Packages/DocumentEngine` (cmark-gfm 0.29.0.gfm.14 vendored, C shim, position mapper), provenance and symbol checks in CI, CODEOWNERS for the parser files (DR-K8-PARSER-003 condition 5) | DONE | PR #80, 4ceab1b (head c21e20c; quality-gate, macos-build-and-test, gate-parity, review-gate green, run 50628150854) | Karthik; Vignesh and Yazhini approved. Owner approved the manifest (APPR-M1-17-PKG-01). 36 Swift tests on macos-26, corpus 257/257. Part 2 (Karthik, after PR #81): link into the app, `check-symbols.sh` on the final app binary (condition 2), M0-18-F2; the shim lock-scope comment (V-N1, Y-3) is in the part-2 branch |
-| CORE-T2 | Terminal panel: libghostty-vt core, own PTY, AppKit view, tabs, menus, close and quit questions | DONE | PR #81, 37749db (head ce29f4f) | Vignesh and Yazhini approved. Mac CI run 50632354183. Follow-ups: N1 and N3 in PR #84; N2/Y-5 `SSH_AUTH_SOCK` answered by the owner (TERM-ENV-001, pass it); N4 (start off the main actor), N6 (write offset), Y-1 (no reply to title queries test), Y-2 (OSC 7 folder stays display-only), Y-3 (fd close above 65536), Y-4 (memset in the child), Y-6 (out-of-memory at Core-1 exit review) are open; N7 real-Mac checks (Tamil in Core Text and zsh, IME, VoiceOver, Cmd+W) with Iniya; SPK-TERM-02 N2 waits for PR #63 |
+| CORE-T2 | Terminal panel: libghostty-vt core, own PTY, AppKit view, tabs, menus, close and quit questions | DONE | PR #81, 37749db (head ce29f4f) | Vignesh and Yazhini approved. Mac CI run 50632354183. Follow-ups: N1 and N3 in PR #84; N2/Y-5 `SSH_AUTH_SOCK` answered by the owner (TERM-ENV-001, pass it); N4 (start off the main actor), N6 (write offset), Y-1 (no reply to title queries test), Y-2 (OSC 7 folder stays display-only), Y-3 (fd close above 65536), Y-4 (memset in the child) are DONE in PR #87 (6abbeb8); the TSan data race in `PTYIO.start` is fixed in PR #91; Yazhini's notes on PR #87 (quit while a shell is still forking, sure high-fd proof) are in PR #94 and PR #95 (e590f48). Y-6 (out-of-memory at Core-1 exit review) is open; N7 real-Mac checks (Tamil in Core Text and zsh, IME, VoiceOver, Cmd+W) with Iniya; SPK-TERM-02 N2 waits for PR #63 |
 
 | BOARD-82 | Board and handoff: v0.3.0 and PRs 68 to 79 | DONE | PR #82, 129a0e1 | |
 | CORE-T2-F | Terminal follow-ups: quit stops programs that ignore hang-up; no double start | DONE | PR #84, c4869d5 (head 3504680) | Decision TERM-ENV-001 (pass `SSH_AUTH_SOCK`) |
 | M1-17 (part 2) | Parser linked into the app (`DocumentEngine`, product `MarkdownParser`; APPR-M1-17-XC-01, -02), one-cmark check on the built Debug and Release app (DR-K8-PARSER-003 condition 2), shim lock-scope comment | DONE | PR #83, 9e4597e (head c27e3c4; Mac CI run 50639563279: 192 app tests passed, one `cmark_parser_new` in each app) | Karthik; Vignesh approved. M0-18-F2 closed without change (the `Spec` exclusion skips the 65 gate fixtures). Conditions 1, 3, 4 are M1-18 |
 | CORE-T2-Q | Terminal quit also stops a foreground job in its own process group | DONE | PR #85, 49f9841 (head 51cb3b5) | Aravind; Yazhini follow-up from PR #84 |
+| M1-19 | Source-aware document model: `SourceModel` (bytes are the truth; BOM, line ending style, non-UTF-8 read only; tiling covers every byte once; no-op save gives the same bytes) in package `DocumentEngine`, read hook in `WorkspaceFiles.read` | IN REVIEW | PR (see handoff) | Karthik; needs Vignesh and Yazhini (file reading). Part of AC-DOC-007 and AC-IO-003; localized edits are M1-20 |
 
-Open: the daily release PR `release/2026-12-20` to `main` (v0.4.0) will be opened next; then it waits for the owner. The AC-DOC-010 question (offers recovery of unsaved work, against autosave into the file, AUTOSAVE-001) is still open with the owner in task M1-30. The editor ships with automatic text changes OFF until M1-33 merges (a temporary step against TEXTSUBST-001). The sandbox is OFF from the next release; the owner's Open Recent list starts empty once.
+| BOARD-86 | Board and handoff: PRs 82 to 85 | DONE | PR #86, 8f71ca3; sync PRs #89 (ab10cb7), #90 (be46b9b) | |
+| CORE-T2-S | Terminal small follow-ups (N4 start off the main actor, N6 write offset, Y-1 to Y-4) | DONE | PR #87, be856f6 (into `release/2026-12-21`) | Aravind |
+| TSAN-91 | Fix data race in `PTYIO.start` found by the TSan job on v0.4.0 | DONE | PR #91, f35bb0e (into `release/2026-12-20`) | Aravind. `macos-tsan` green on the release head |
+| DEC-92 | Decisions TERM-CORE-001, TERM-BIN-001, TERM-XC-001, TERM-ENV-001 on main first | DONE | PR #92, 47ad3e6 (into `main`, merged by the owner) | Needed so the approvals in the terminal PR pass V-SPC-003 |
+| SYNC-93 | Main merged into `release/2026-12-20` (no file changes) | DONE | PR #93, ac09fbe | Release PR #88 head ac09fbe1: quality-gate, macos-build-and-test, gate-parity, macos-tsan green (run 50659277110, download `iyal-app-ac09fbe1`) |
+| CORE-T2-Y | Terminal: close the quit-during-fork window, sure high-fd proof; leave the master open for a late shell | DONE | PR #94 (234d24f), PR #95 (e590f48) (into `release/2026-12-21`) | Yazhini notes |
+| SYNC-96 | `release/2026-12-20` merged into `release/2026-12-21` (TSan fix, decisions) | DONE | PR #96, 8d0a566 | |
+
+Open: the daily release PR #88 `release/2026-12-20` to `main` (v0.4.0) is open with all checks green; it waits for the owner to merge. The AC-DOC-010 question (offers recovery of unsaved work, against autosave into the file, AUTOSAVE-001) is still open with the owner in task M1-30. The editor ships with automatic text changes OFF until M1-33 merges (a temporary step against TEXTSUBST-001). The sandbox is OFF from the next release; the owner's Open Recent list starts empty once.
+
+## Update — daily branch `release/2026-12-21`, parser runtime rules (Karthik, 2026-12-21)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-18 (part: condition 3) | Parser runtime rules `ParseService` (DR-K8-PARSER-003 condition 3): serial private queue, never the main thread, try-lock (busy answer, no queue), watchdog (stalled means tiling only), newest wins by request id | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/parser-runtime-rules` | Still open in M1-18: the long fuzz campaign (condition 1) and memory monitoring (condition 4). Follow-ups of the 12-21 reviews (not yet tasks in a PR): M1-20-F4 rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name (dirty now follows the saved undo step); M1-20-F5 a test that forces a failure part way through an undo replay to prove the rollback; SourceModelTests-F1 the 50 MB test (`fiftyMegabyteFileOpensFast`) failed once at its 30 s wall-clock limit on a loaded Mac runner (PR #101 run 50716159374, passed on re-run): use CPU time or a growth check like GATE-SPEED-002 |
+
+## Update — review follow-ups of 2026-12-21 (Karthik)
+
+Not blocking; each one is a small task. Owner of all: Karthik unless stated.
+
+| ID | Source | Follow-up |
+|---|---|---|
+| M1-18-F1 (service side DONE in this PR: `waitUntilIdle()`; the editor loop is M1-21) | Yazhini on PR #105, **matters most for M1-21** | Lost update: every `ParseService.analyze` request bumps `lastID`, also a refused (`.busy`) one. If the user types while a parse runs, the finished parse is "not newest" and is dropped, and nobody asks again, so the structure stays old until the next edit. The editor (M1-21, Aravind) must ask again after every outcome that is `.busy` or not newest, for example once more when the running parse ends. Add a caller-side test. A later service-side fix: remember that a newer request was refused and let the caller await an "idle" signal |
+| M1-18-F2 (DONE: `stalledSince`) | Yazhini | A parse that never returns keeps `running` true, so every later request gets `.busy` for the rest of the run, and a thread is lost. Expose a stalled flag (`stalledSince`), log it once and show it in a debug indicator. Process isolation (XPC or helper) is the only real fix; note it in the risk list (no exploit detail, nothing for the security repo) |
+| M1-18-F3 (DONE: cancelled caller returns at once) | Yazhini | A cancelled caller still waits up to `timeout`. Use `withTaskCancellationHandler` to return early |
+| M1-18-F4 (DONE: test renamed; the main-thread test already asserts the thread) | Yazhini | Test `theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread` does not check the thread (the next test does): rename or add the check |
+| M1-18-F5 | Yazhini | `macos-tsan` is skipped on task PRs by policy: make sure it runs on the daily PR to `main` (thread code) |
+| M1-20-F4 (DONE in PR for `m0/editor-tests-f4-f5`) | Vignesh on PR #104 | Rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name: dirty now follows the saved undo step, not the bytes. Tell M1-21 and the owner docs (typing a letter and deleting it stays dirty, like NSDocument) |
+| M1-20-F5 (DONE in the same PR) | Vignesh on PR #104 | A test that forces a failure part way through an undo replay to prove the rollback |
+| M1-19-F6 | CI | The 50 MB test failed at its 30 s wall-clock limit on the Mac runner (31.7 s): fixed in PR #106 (growth check, 90 s limit) |
+| M1-19-F7 | Vignesh on PR #106 | The 50 MB growth check times a cold 10 MB run first; if it flakes, take the best of two runs. Also add a Release-build benchmark for the real "opens fast" number, and refresh the stale comment above `sample` |
+| M1-21-N | Vignesh and Yazhini | M1-21 (editor, Aravind) task row: after every `ParseService` outcome that is `.busy` or not newest, the editor asks again (M1-18-F1) |
+
+## Update — daily branch `release/2026-12-21` (Karthik, 2026-12-21)
+
+Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is open and waits for the owner.
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-20 | Typed edits with preconditions and byte-exact undo/redo in `DocumentEditor` (package `DocumentEngine`, no manifest change). Version check, UTF-8/NUL/BOM/CRLF safety, line-break style kept, opt-in "localized" tile check, reload barrier, bounded history | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/typed-edits-undo` | M1-20-F1: the tile scan is a full rescan, run only for `requireLocalized` and `snapshot()` (50 MB takes 8 s, so never per keystroke); an incremental retile is a later task. F2: the editor wrapper on the main actor and the NSUndoManager bridge belong to M1-21 (Aravind) |
+
+
+## Update — M1-21 editor (Aravind, 2026-12-21)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| M1-21 | TextKit 2 source editor in the window (`EditorTextView.swift`, `StructureTracker.swift`, `WorkspaceView.swift`): typing, selection, system undo and redo, Tamil input calls, Return and paste in the file's own line ending, marked text held until commit, no TextKit 1 fallback, tracker that asks the parser again after `.busy` or a stale result (M1-18-F1, M1-21-N). Automatic text changes ship OFF until M1-33 (a temporary step against TEXTSUBST-001) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-ui` | M1-21-F1: undo is the text view's own `NSUndoManager`; the `DocumentEditor` bridge (bytes as truth, dirty by saved undo step, M1-20-F2/F4) moves to M1-22 with save through the engine. M1-21-F2: the model still holds the whole `String`, so each key copies the text (O(n)); M1-22 changes ownership. M1-21-F3: the editor reads files that are not UTF-8 as refused (read-only view is later). Owner tries by hand: real Tamil99 and Anjal typing, Japanese/Chinese/Korean, emoji picker, VoiceOver reading and caret movement, Cmd-Z grouping while typing, paste from a web page |
+
+M1-21 round 1 (Vignesh): B1 fixed (marked text committed by `unmarkText()` and before save, close, quit and file switch). N1, N2, N4, N5 fixed. N3 goes to M1-21-F2: measure the keystroke cost with a 5 MB document before the owner opens big files (each key copies the text about twice). M1-21-F4: Writing Tools and inline prediction stay OFF until M1-33 decides.
+
+## Update — M1-18 finish (Karthik, 2026-12-21)
+
+One PR holds the rest of the engine work for the parser and editor engine (owner rule: one PR per feature with its follow-ups): ParseService F1 to F4 (`waitUntilIdle`, `stalledSince`, cancel at once, test name), condition 4 as monitoring only (`peakResidentBytes`, `ProcessMemory`), and the saved M1-20-F4 and F5 commit. Still open in M1-18: condition 1 (long fuzz campaign and a non-required nightly workflow; workflow files need owner review) and M1-18-F5 (run `macos-tsan` on the daily PR to main).
+
+**Hand-over for M1-21 (Aravind, editor):** `DocumentEditor` (M1-20) is the engine for typing: apply `ByteEdit` with `expectedVersion`, undo/redo from the engine, `isDirty` follows the saved undo step (like NSDocument), a reload is `reset(model:)`. Keep the engine's byte-level edits behind a main-actor wrapper and a NSUndoManager bridge. Run the parse only through `ParseService`; after a `.busy` or not-newest outcome call `waitUntilIdle()` and ask again with the newest model (M1-18-F1). Do not call `snapshot()` or `requireLocalized` per keystroke (full rescan, 8 s at 50 MB).
+
+## Update — PR #110 follow-ups (Yazhini, non-blocking, 2026-12-21)
+
+| ID | Follow-up |
+|---|---|
+| M1-18-F6 | `waitUntilIdle` ignores cancellation: with a parse that never returns, every call leaves a waiter that is never removed. Add `withTaskCancellationHandler` (remove the waiter and resume it) or one shared waiter list with a cap |
+| M1-18-F7 | Small race in `markStalled`: the watchdog can fire after `finishRun` but before `timer.cancel()`; a newly accepted parse is then marked stalled by mistake for a short time. Pass the request id and check it under the lock |
+| M1-18-F8 | A cancelled caller gets `.tilingOnly(.stalled)`, which is the wrong label. Add a separate `.cancelled` limit |
+| M1-18-F9 | Read the memory size before taking the state lock (on Linux it reads a file); say "sampled" in the comment, because the value is the size at two points around the parse, not a true peak |
+| M1-18-F10 | The comment in the new undo test (`"1ab2c"`) does not match the bytes: tidy it |
+
+M1-21 round 2 (Vignesh): Cmd-Q now commits marked text in every window (test added). Break keys while marked text is active now commit the composition first, then insert (M1-21-F5: confirm with a real input method that Return during composition is handled by the input method and never reaches here).
+
+## Update — M1-22 save through the engine, engine part (Karthik, 2026-12-21)
+
+| Task ID | Task | Owner; review | Status | PR | Notes |
+|---|---|---|---|---|---|
+| M1-22 (engine part) | Save and reopen through the engine (AC-DOC-006, AC-WORK-013, FR-EXP-001). Engine: `saveTicket` (read-only gives none), `confirmSaved` (read-back must equal the ticket bytes and reopen the same; full reopen up to 2 MiB, UTF-8 check above), stale ticket after a reload, `adopt` bridge (window text to one typed edit on character and CRLF boundaries, line breaks kept as given). App: `WorkspaceFiles.open` and `save(_:to:expecting:)`; `SafeSave` reads the file back inside the coordinated block (step 7); `WorkspaceModel` keeps a `DocumentEditor` and saves through it; new error `notVerified` | Karthik; needs Vignesh and Yazhini (file saving) | IN REVIEW | branch `m0/save-engine` | For M1-21 (Aravind): send one typed edit per keystroke to `WorkspaceModel.document` and drop the `adopt` bridge; the Edited mark then follows `engineIsDirty`. Known: the BOM cannot be removed through the text box (the engine protects it); the displaced-file fingerprint of ADR-006 is still a follow-up |
+
+Review rounds 1 and 2 on PR 112. Fixed in this PR: Vignesh B1 and B1b (typing at the start of a file with a byte order mark, or Select All and typing, now saves with exactly one mark first; the U+FEFF the caret moved is taken out of the text, a U+FEFF of the user elsewhere stays), N2 and N3 (comments for M1-21), Yazhini 1 in part (read-back opens with `O_NOFOLLOW` and needs an ordinary file) and 3 (own message when the disk holds the written bytes). Yazhini 4 is covered by `aReloadDuringTheSaveMakesTheTicketStale`.
+
+| Follow-up | From | What |
+|---|---|---|
+| M1-22-F1 | Yazhini 1 | Read-back on the same file: compare the inode of the staged file with the file read back (needs a Mac check that `replaceItemAt` keeps the staged inode) |
+| M1-22-F2 | Yazhini 2, Vignesh N4 | Run the save, the read-back and the full reopen check off the main actor when M1-21 lands; then drop the 2 MiB limit. AC-DOC-006 evidence: the full reopen check covers files up to 2 MiB |
+| M1-22-F3 | Vignesh N1 | `WorkspaceModelTests` for the two `notVerified` branches (needs a `SafeSave` seam in the model) |
+| M1-22-F4 | Vignesh N5 | Optional: a confirmed save after more edits stays dirty even with equal bytes (documented, conservative) |
+| M1-22-F5 | Vignesh re-check on 44bc3a9 | In a file with a byte order mark, a U+FEFF the user pastes inside the changed region is taken as the file's mark (the first one there). M1-21 removes this: the editor text never holds the mark |
