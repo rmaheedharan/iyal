@@ -252,13 +252,26 @@ struct EditorTextView: NSViewRepresentable {
             }
         }
 
+        private static func hasBaseTypingAttributes(_ textView: NSTextView) -> Bool {
+            let typing = textView.typingAttributes
+            let font = typing[.font] as? NSFont
+            return font == MarkdownStyler.baseFont && typing[.obliqueness] == nil
+                && typing[.backgroundColor] == nil && typing[.underlineStyle] == nil
+                && typing[.strikethroughStyle] == nil
+                && (typing[.foregroundColor] as? NSColor) == NSColor.textColor
+        }
+
         /// Equal bytes, not just canonically equal text: style offsets are byte based.
         private static func sameBytes(_ a: String, _ b: String) -> Bool { a.utf8.elementsEqual(b.utf8) }
 
         /// Typing next to styled text must not inherit its style (a bold or heading font) before the next parse.
         func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange,
                       replacementString: String?) -> Bool {
-            textView.typingAttributes = MarkdownStyler.baseAttributes
+            // Not while an input method composes (changing typing attributes there re-enters the composition),
+            // and only when they differ.
+            if !textView.hasMarkedText(), !Self.hasBaseTypingAttributes(textView) {
+                textView.typingAttributes = MarkdownStyler.baseAttributes
+            }
             return true
         }
 
