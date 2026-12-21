@@ -128,8 +128,8 @@ public struct DocumentEditor: Sendable {
     public private(set) var hasBOM: Bool
     public private(set) var lineEnding: LineEnding
     public private(set) var editability: Editability
-    private var undoStack: [Step] = []
-    private var redoStack: [Step] = []
+    var undoStack: [Step] = []   // internal for tests that corrupt the history
+    var redoStack: [Step] = []
     private var undoCost = 0
     /// Number of undo steps that were applied when the bytes were last saved; nil when that state can no longer
     /// be reached by undo and redo (so the document counts as changed).
