@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-21 — Styled Markdown source (Aravind)
+
+Branch `m0/styled-editor` from main eef1e56: the editor styles Markdown while typing (symbols stay visible; no hidden symbols, no tables or images in place). Also `archive: false` for the test download. Written without a Swift compiler (cloud Linux): the macOS CI result on the head commit is the first compile and test. Needs Vignesh. Next: fix what CI shows, then the owner's hand check (Tamil in a heading, Cmd-Z, dark mode).
+
 ## 2026-12-21 — M1-22 engine part (Karthik)
 
 Branch `m0/save-engine` from `release/2026-12-21` (e195fdd): save and reopen through the engine. Linux: 86 DocumentEngine tests pass (14 new in `DocumentSaveTests`). The app tests (6 new in `WorkspaceFilesTests`, 3 new in `WorkspaceModelTests`) run on the macOS CI. Needs Vignesh and Yazhini. Next: M1-21 sends typed edits to `WorkspaceModel.document`. See the team board, last section.

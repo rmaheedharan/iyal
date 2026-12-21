@@ -1,5 +1,6 @@
 // M1-21: the Markdown source editor. A native AppKit NSTextView on TextKit 2 (EDITOR-TK2-001, ADR TD-003 in
-// Spikes/SPK-ED/README.md). It shows the Markdown source as plain text; styled blocks come later.
+// Spikes/SPK-ED/README.md). It shows the Markdown source with light styling (MarkdownStyler): the symbols stay visible, only fonts and
+// colours change. Rendered blocks (hidden symbols, tables, images) come later.
 //
 // Rules this file keeps (ADR conditions):
 //   1. Return and paste insert the file's own line ending (`LineBreakStyle`), so typing in a CRLF file never
@@ -159,7 +160,11 @@ struct EditorTextView: NSViewRepresentable {
         textView.onCommit = { [weak coordinator = context.coordinator, weak textView] in
             MainActor.assumeIsolated {
                 if let textView { coordinator?.syncFromView(textView) }
+                coordinator?.reapplyLastStyle()
             }
+        }
+        structure.onResult = { [weak coordinator = context.coordinator] document, snapshot in
+            coordinator?.applyStructure(document, for: snapshot)
         }
         registerCommit { [weak textView] in textView?.unmarkText() }
         context.coordinator.observeTextKitSwitch(of: textView)
@@ -203,7 +208,51 @@ struct EditorTextView: NSViewRepresentable {
         /// True if the view ever left TextKit 2 (it must never). Tests assert it stays false.
         private(set) var textKit1SwitchSeen = false
 
+        /// The newest parse result that was (or is waiting to be) applied as style, with the text it belongs to.
+        private var lastStyled: (document: MappedDocument?, text: String)?
+        /// Bumped for every style request; an older answer that arrives late is dropped (newest wins).
+        private var styleGeneration = 0
+
         init(_ parent: EditorTextView) { self.parent = parent }
+
+        /// Styles the text from a parse result. Runs only if the view still holds exactly the parsed text and no
+        /// input method holds marked text (Tamil, Japanese, ...). The spans are computed off the main thread.
+        /// Attributes only: the bytes and the undo history do not change.
+        func applyStructure(_ document: MappedDocument?, for snapshot: String) {
+            lastStyled = (document, snapshot)
+            styleGeneration += 1
+            let generation = styleGeneration
+            guard let textView, !textView.hasMarkedText(), Self.sameBytes(textView.string, snapshot) else { return }
+            guard let document else {
+                if let storage = textView.textStorage { MarkdownStyler.clear(storage) }
+                return
+            }
+            Task { [weak self] in
+                let spans = await Task.detached(priority: .userInitiated) {
+                    MarkdownStyler.spans(for: snapshot, document: document)
+                }.value
+                guard let self, generation == self.styleGeneration, let textView = self.textView,
+                      !textView.hasMarkedText(), Self.sameBytes(textView.string, snapshot),
+                      let storage = textView.textStorage else { return }
+                MarkdownStyler.apply(spans, to: storage)
+            }
+        }
+
+        /// After marked text ended without a text change, no new parse comes: style again from the last result.
+        func reapplyLastStyle() {
+            guard let last = lastStyled else { return }
+            applyStructure(last.document, for: last.text)
+        }
+
+        /// Equal bytes, not just canonically equal text: style offsets are byte based.
+        private static func sameBytes(_ a: String, _ b: String) -> Bool { a.utf8.elementsEqual(b.utf8) }
+
+        /// Typing next to styled text must not inherit its style (a bold or heading font) before the next parse.
+        func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange,
+                      replacementString: String?) -> Bool {
+            textView.typingAttributes = MarkdownStyler.baseAttributes
+            return true
+        }
 
         func observeTextKitSwitch(of textView: NSTextView) {
             // The observer goes away with the text view it watches.
@@ -221,11 +270,15 @@ struct EditorTextView: NSViewRepresentable {
                 textView.onCommit = nil   // the new text replaces it: nothing to sync
                 textView.unmarkText()
                 textView.onCommit = { [weak self, weak textView] in
-                    MainActor.assumeIsolated { if let textView { self?.syncFromView(textView) } }
+                    MainActor.assumeIsolated {
+                        if let textView { self?.syncFromView(textView) }
+                        self?.reapplyLastStyle()
+                    }
                 }
             }
             let caret = textView.selectedRange()
             textView.string = text
+            lastStyled = nil
             textView.lineBreak = LineBreakStyle.detect(in: text)
             let length = (text as NSString).length
             let location = min(caret.location, length)

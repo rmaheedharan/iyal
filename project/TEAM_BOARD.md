@@ -384,3 +384,10 @@ Review rounds 1 and 2 on PR 112. Fixed in this PR: Vignesh B1 and B1b (typing at
 | M1-22-F3 | Vignesh N1 | `WorkspaceModelTests` for the two `notVerified` branches (needs a `SafeSave` seam in the model) |
 | M1-22-F4 | Vignesh N5 | Optional: a confirmed save after more edits stays dirty even with equal bytes (documented, conservative) |
 | M1-22-F5 | Vignesh re-check on 44bc3a9 | In a file with a byte order mark, a U+FEFF the user pastes inside the changed region is taken as the file's mark (the first one there). M1-21 removes this: the editor text never holds the mark |
+
+## Update — M1-21 medium step: styled Markdown source (Aravind, 2026-12-21)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| M1-21-STYLE | Style the Markdown source while typing (owner's "medium step"): headings sized, bold, italic, strike, inline code, links, quotes, list bullets, fenced code; the symbols stay visible. `MarkdownStyler.swift` (spans off the main thread from parser blocks plus a small inline scanner), applied by `EditorTextView.Coordinator.applyStructure` only when the view holds exactly the parsed bytes and no marked text; newest result wins; `StructureTracker.onResult` keeps the re-ask rule (M1-18-F1) | Aravind; Vignesh | IN REVIEW | branch `m0/styled-editor`; tests `MarkdownStylerTests` (APP-STYLE-001) | Attributes only: bytes and undo history never change. Not done on purpose: hidden symbols, tables and images drawn in place (word-processor mode). Styled only where the parser gave an exact top-level span; opaque blocks stay plain. Bold inside a heading keeps the heading size. Owner hand check: type Tamil inside a heading and a bold word, Cmd-Z, dark mode, a 1 MB file stays plain above 1,000,000 bytes |
+| TESTBUILD-002 | Test download is one plain zip (`archive: false` in the upload step) | Aravind | IN REVIEW | same PR | The artifact is the zip itself, not a zip inside a zip |

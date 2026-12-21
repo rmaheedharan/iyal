@@ -1898,6 +1898,19 @@ covers = ["AC-DOC-005", "AC-DOC-009"]
 cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOffUntilTheGuardMerges", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
 fixtures = []
 required = true
+
+# M1-21 medium step (Aravind): Markdown source styled while typing (symbols stay visible; bytes and undo unchanged).
+[[test]]
+test_id = "APP-STYLE-001"
+name = "MarkdownStylerTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownStylerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-005", "AC-DOC-009"]
+cases = ["MarkdownStylerTests.testHeadingBoldItalicCodeAndLinkGetSpans", "MarkdownStylerTests.testListQuoteAndSetextHeading", "MarkdownStylerTests.testTamilAndEmojiOffsetsAreUTF16", "MarkdownStylerTests.testFencedCodeIsNotStyledInline", "MarkdownStylerTests.testUnfinishedMarksStayPlain", "MarkdownStylerTests.testApplyChangesOnlyAttributes", "MarkdownStylerTests.testEditorStylesWithoutChangingTextOrUndo", "MarkdownStylerTests.testStyleIsDroppedWhenTheTextChangedAndWaitsForMarkedText"]
+fixtures = []
+required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
