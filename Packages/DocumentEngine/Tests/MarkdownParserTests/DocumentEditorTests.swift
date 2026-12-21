@@ -222,7 +222,7 @@ import Testing
         }
     }
 
-    @Test func saveIsNotABarrierAndDirtyFollowsTheBytes() throws {
+    @Test func saveIsNotABarrierAndDirtyFollowsTheSavedStep() throws {
         var e = DocumentEditor(bytes: b("abc"))
         try e.apply(.insert(b("x"), at: 3), expectedVersion: 0)
         #expect(e.isDirty)
@@ -232,6 +232,29 @@ import Testing
         #expect(e.isDirty)                    // differs from what is on disk
         try e.redo(expectedVersion: 2)
         #expect(!e.isDirty)                   // back to the saved bytes
+    }
+
+    @Test func aMismatchPartWayThroughAnUndoIsRolledBack() throws {
+        var e = DocumentEditor(bytes: b("abc"))
+        try e.apply([.insert(b("1"), at: 0), .insert(b("2"), at: 3)], expectedVersion: 0)   // "1ab2c"... two ops, one step
+        let before = e.bytes
+        let version = e.version
+        // Undo replays the ops newest first. Break the older op so the second replay step does not match.
+        e.undoStack[e.undoStack.count - 1].ops[0].inserted = b("X")
+        #expect(throws: EditError.historyCorrupt) { try e.undo(expectedVersion: version) }
+        #expect(e.bytes == before, "the first replay step must be put back")
+        #expect(e.version == version)
+        #expect(!e.canUndo); #expect(!e.canRedo)       // fails closed: the history is dropped
+        #expect(e.isDirty)
+        // the same for redo
+        var r = DocumentEditor(bytes: b("abc"))
+        try r.apply([.insert(b("1"), at: 0), .insert(b("2"), at: 3)], expectedVersion: 0)
+        try r.undo(expectedVersion: 1)
+        let afterUndo = r.bytes
+        r.redoStack[r.redoStack.count - 1].ops[1].removed = b("Y")
+        #expect(throws: EditError.historyCorrupt) { try r.redo(expectedVersion: 2) }
+        #expect(r.bytes == afterUndo)
+        #expect(!r.canRedo)
     }
 
     @Test func dirtyFollowsTheSavedStepNotTheBytes() throws {
