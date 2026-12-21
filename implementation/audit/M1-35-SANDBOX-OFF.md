@@ -35,7 +35,7 @@ Unchanged on purpose: hardened runtime stays ON in every configuration (`ENABLE_
 
 ## 4. ENT-BOOKMARK-001: what happens to it
 
-Team decision M1-35-ENT-001 (PROPOSED in `project/DECISION_LOG.md`; accepted when the reviewers approve this PR): the `files.bookmarks.app-scope` entitlement is removed, because without the sandbox it has no effect. The code keeps making and reading **security-scoped** bookmarks (`BookmarkCoder.securityScoped`), because macOS supports them outside the sandbox, they follow a moved folder, and they keep the sandboxed path open. The renamed test `testSecurityScopedBookmarkWorksInAppWithoutSandbox` proves on the macOS runner that they still work in the unsandboxed app.
+Team decision M1-35-ENT-001 (ACCEPTED by the human product owner on 2026-12-21; see `project/DECISION_LOG.md`): the `files.bookmarks.app-scope` entitlement is removed, because without the sandbox it has no effect. The code keeps making and reading **security-scoped** bookmarks (`BookmarkCoder.securityScoped`), because macOS supports them outside the sandbox, they follow a moved folder, and they keep the sandboxed path open. The renamed test `testSecurityScopedBookmarkWorksInAppWithoutSandbox` proves on the macOS runner that they still work in the unsandboxed app.
 
 Known one-time effect: the Open Recent list and "reopen the last folder" of an earlier (sandboxed) test build lived inside the container. The unsandboxed app reads its own record outside the container, so that list starts empty once. No document or user file is affected. No migration is added (only test builds exist).
 
