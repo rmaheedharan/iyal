@@ -323,13 +323,13 @@ Not blocking; each one is a small task. Owner of all: Karthik unless stated.
 
 | ID | Source | Follow-up |
 |---|---|---|
-| M1-18-F1 | Yazhini on PR #105, **matters most for M1-21** | Lost update: every `ParseService.analyze` request bumps `lastID`, also a refused (`.busy`) one. If the user types while a parse runs, the finished parse is "not newest" and is dropped, and nobody asks again, so the structure stays old until the next edit. The editor (M1-21, Aravind) must ask again after every outcome that is `.busy` or not newest, for example once more when the running parse ends. Add a caller-side test. A later service-side fix: remember that a newer request was refused and let the caller await an "idle" signal |
-| M1-18-F2 | Yazhini | A parse that never returns keeps `running` true, so every later request gets `.busy` for the rest of the run, and a thread is lost. Expose a stalled flag (`stalledSince`), log it once and show it in a debug indicator. Process isolation (XPC or helper) is the only real fix; note it in the risk list (no exploit detail, nothing for the security repo) |
-| M1-18-F3 | Yazhini | A cancelled caller still waits up to `timeout`. Use `withTaskCancellationHandler` to return early |
-| M1-18-F4 | Yazhini | Test `theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread` does not check the thread (the next test does): rename or add the check |
+| M1-18-F1 (service side DONE in this PR: `waitUntilIdle()`; the editor loop is M1-21) | Yazhini on PR #105, **matters most for M1-21** | Lost update: every `ParseService.analyze` request bumps `lastID`, also a refused (`.busy`) one. If the user types while a parse runs, the finished parse is "not newest" and is dropped, and nobody asks again, so the structure stays old until the next edit. The editor (M1-21, Aravind) must ask again after every outcome that is `.busy` or not newest, for example once more when the running parse ends. Add a caller-side test. A later service-side fix: remember that a newer request was refused and let the caller await an "idle" signal |
+| M1-18-F2 (DONE: `stalledSince`) | Yazhini | A parse that never returns keeps `running` true, so every later request gets `.busy` for the rest of the run, and a thread is lost. Expose a stalled flag (`stalledSince`), log it once and show it in a debug indicator. Process isolation (XPC or helper) is the only real fix; note it in the risk list (no exploit detail, nothing for the security repo) |
+| M1-18-F3 (DONE: cancelled caller returns at once) | Yazhini | A cancelled caller still waits up to `timeout`. Use `withTaskCancellationHandler` to return early |
+| M1-18-F4 (DONE: test renamed; the main-thread test already asserts the thread) | Yazhini | Test `theRealParseMatchesTheDirectOneAndRunsOffTheCallersThread` does not check the thread (the next test does): rename or add the check |
 | M1-18-F5 | Yazhini | `macos-tsan` is skipped on task PRs by policy: make sure it runs on the daily PR to `main` (thread code) |
-| M1-20-F4 | Vignesh on PR #104 | Rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name: dirty now follows the saved undo step, not the bytes. Tell M1-21 and the owner docs (typing a letter and deleting it stays dirty, like NSDocument) |
-| M1-20-F5 | Vignesh on PR #104 | A test that forces a failure part way through an undo replay to prove the rollback |
+| M1-20-F4 (DONE in PR for `m0/editor-tests-f4-f5`) | Vignesh on PR #104 | Rename test `saveIsNotABarrierAndDirtyFollowsTheBytes` and its catalogue name: dirty now follows the saved undo step, not the bytes. Tell M1-21 and the owner docs (typing a letter and deleting it stays dirty, like NSDocument) |
+| M1-20-F5 (DONE in the same PR) | Vignesh on PR #104 | A test that forces a failure part way through an undo replay to prove the rollback |
 | M1-19-F6 | CI | The 50 MB test failed at its 30 s wall-clock limit on the Mac runner (31.7 s): fixed in PR #106 (growth check, 90 s limit) |
 | M1-19-F7 | Vignesh on PR #106 | The 50 MB growth check times a cold 10 MB run first; if it flakes, take the best of two runs. Also add a Release-build benchmark for the real "opens fast" number, and refresh the stale comment above `sample` |
 | M1-21-N | Vignesh and Yazhini | M1-21 (editor, Aravind) task row: after every `ParseService` outcome that is `.busy` or not newest, the editor asks again (M1-18-F1) |
@@ -342,6 +342,11 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 |---|---|---|---|---|---|
 | M1-20 | Typed edits with preconditions and byte-exact undo/redo in `DocumentEditor` (package `DocumentEngine`, no manifest change). Version check, UTF-8/NUL/BOM/CRLF safety, line-break style kept, opt-in "localized" tile check, reload barrier, bounded history | Karthik; Vignesh and Yazhini | IN REVIEW | branch `m0/typed-edits-undo` | M1-20-F1: the tile scan is a full rescan, run only for `requireLocalized` and `snapshot()` (50 MB takes 8 s, so never per keystroke); an incremental retile is a later task. F2: the editor wrapper on the main actor and the NSUndoManager bridge belong to M1-21 (Aravind) |
 
+## Update — M1-18 finish (Karthik, 2026-12-21)
+
+One PR holds the rest of the engine work for the parser and editor engine (owner rule: one PR per feature with its follow-ups): ParseService F1 to F4 (`waitUntilIdle`, `stalledSince`, cancel at once, test name), condition 4 as monitoring only (`peakResidentBytes`, `ProcessMemory`), and the saved M1-20-F4 and F5 commit. Still open in M1-18: condition 1 (long fuzz campaign and a non-required nightly workflow; workflow files need owner review) and M1-18-F5 (run `macos-tsan` on the daily PR to main).
+
+**Hand-over for M1-21 (Aravind, editor):** `DocumentEditor` (M1-20) is the engine for typing: apply `ByteEdit` with `expectedVersion`, undo/redo from the engine, `isDirty` follows the saved undo step (like NSDocument), a reload is `reset(model:)`. Keep the engine's byte-level edits behind a main-actor wrapper and a NSUndoManager bridge. Run the parse only through `ParseService`; after a `.busy` or not-newest outcome call `waitUntilIdle()` and ask again with the newest model (M1-18-F1). Do not call `snapshot()` or `requireLocalized` per keystroke (full rescan, 8 s at 50 MB).
 
 ## Update — M1-22 save through the engine, engine part (Karthik, 2026-12-21)
 
@@ -357,3 +362,4 @@ Review rounds 1 and 2 on PR 112. Fixed in this PR: Vignesh B1 and B1b (typing at
 | M1-22-F2 | Yazhini 2, Vignesh N4 | Run the save, the read-back and the full reopen check off the main actor when M1-21 lands; then drop the 2 MiB limit. AC-DOC-006 evidence: the full reopen check covers files up to 2 MiB |
 | M1-22-F3 | Vignesh N1 | `WorkspaceModelTests` for the two `notVerified` branches (needs a `SafeSave` seam in the model) |
 | M1-22-F4 | Vignesh N5 | Optional: a confirmed save after more edits stays dirty even with equal bytes (documented, conservative) |
+| M1-22-F5 | Vignesh re-check on 44bc3a9 | In a file with a byte order mark, a U+FEFF the user pastes inside the changed region is taken as the file's mark (the first one there). M1-21 removes this: the editor text never holds the mark |
