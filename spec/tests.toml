@@ -1715,6 +1715,45 @@ evidence = "junit"
 timeout_s = 900
 
 [[test]]
+test_id = "ENGINE-MD-004"
+name = "DocumentEditorTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentEditorTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-005", "AC-DOC-008"]
+cases = [
+  "DocumentEditorTests.insertDeleteReplaceChangeOnlyTheirRange()",
+  "DocumentEditorTests.resultListsTheChangedRanges()",
+  "DocumentEditorTests.undoAndRedoRestoreTheExactBytes()",
+  "DocumentEditorTests.aTransactionIsOneUndoStep()",
+  "DocumentEditorTests.aNewEditClearsRedo()",
+  "DocumentEditorTests.staleVersionIsRefusedAndNothingChanges()",
+  "DocumentEditorTests.badRangesAndBytesAreRefused()",
+  "DocumentEditorTests.aFailedEditInATransactionChangesNothing()",
+  "DocumentEditorTests.aNoOpEditKeepsTheVersionAndHistory()",
+  "DocumentEditorTests.readOnlyDocumentsRefuseEveryEdit()",
+  "DocumentEditorTests.theByteOrderMarkIsProtected()",
+  "DocumentEditorTests.insertedLineBreaksTakeTheDocumentStyle()",
+  "DocumentEditorTests.editingOneBlockKeepsUnrelatedSourceByteForByte()",
+  "DocumentEditorTests.aSourceEditMayChangeTheStructureButARequiredLocalEditMayNot()",
+  "DocumentEditorTests.aSetextUnderlineAfterAParagraphIsNotLocal()",
+  "DocumentEditorTests.saveIsNotABarrierAndDirtyFollowsTheBytes()",
+  "DocumentEditorTests.reloadIsABarrierAndTheVersionKeepsGrowing()",
+  "DocumentEditorTests.historyIsBounded()",
+  "DocumentEditorTests.randomEditsAndFullUndoRestoreTheOriginal()",
+  "DocumentEditorTests.aByteOrderMarkMadeByAnEditIsProtectedToo()",
+  "DocumentEditorTests.replacingBytesWithTheSameBytesIsANoOp()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
 test_id = "TERM-ENGINE-001"
 name = "PTYProcessTests.swift"
 path = "Packages/TerminalEngine/Tests/TerminalEngineTests/PTYProcessTests.swift"
