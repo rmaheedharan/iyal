@@ -35,7 +35,9 @@ struct StyleSpan: Equatable, Sendable {
 
 enum MarkdownStyler {
     /// Larger texts stay plain (the parser refuses over 2 MiB; styling a huge text is not worth a pause).
-    static let maxBytes = 1_000_000
+    static let maxBytes = 300_000
+    /// How far an opener looks for its closer. Keeps the scan linear on odd text such as 100 000 unclosed `*`.
+    static let window = 2_000
 
     private struct ByteSpan { var start: Int; var end: Int; var kind: StyleKind }
 
@@ -46,6 +48,7 @@ enum MarkdownStyler {
         guard bytes.count <= maxBytes else { return [] }
         var found: [ByteSpan] = []
         for node in document.nodes where node.depth == 1 {
+            if Task.isCancelled { return [] }
             guard case .exact(let start, let rawEnd) = node.span, start >= 0, rawEnd <= bytes.count else { continue }
             let end = contentEnd(bytes, start, rawEnd)
             guard start < end else { continue }
@@ -232,10 +235,11 @@ enum MarkdownStyler {
                 var n = 0
                 while i + n < to, b[i + n] == 0x60 { n += 1 }
                 var j = i + n, close = -1
-                while j < to {
+                let reach = min(to, i + window)
+                while j < reach {
                     if b[j] == 0x60 {
                         var m = 0
-                        while j + m < to, b[j + m] == 0x60 { m += 1 }
+                        while j + m < reach, b[j + m] == 0x60 { m += 1 }
                         if m == n { close = j; break }
                         j += m
                     } else { j += 1 }
@@ -256,7 +260,7 @@ enum MarkdownStyler {
                     i += max(n, 1)
                     continue
                 }
-                if let close = findClose(b, c, len, from: after + 1, to: to) {
+                if let close = findClose(b, c, len, from: after + 1, to: min(to, after + window)) {
                     let kind: StyleKind = c == 0x7E ? .strike : (len == 2 ? .bold : .italic)
                     out.append(ByteSpan(start: i, end: close + len, kind: kind))
                     out.append(ByteSpan(start: i, end: after, kind: .marker))
@@ -272,20 +276,22 @@ enum MarkdownStyler {
                     open = i + 1
                 }
                 var j = open + 1, depth = 1
-                while j < to {
+                let reach = min(to, open + window)
+                while j < reach {
                     if b[j] == 0x5C { j += 2; continue }
                     if b[j] == 0x5B { depth += 1 } else if b[j] == 0x5D { depth -= 1; if depth == 0 { break } }
                     j += 1
                 }
-                guard j < to, depth == 0, j + 1 < to, b[j + 1] == 0x28 else { i += 1; continue }
+                guard j < reach, depth == 0, j + 1 < to, b[j + 1] == 0x28 else { i += 1; continue }
                 var k = j + 2, parens = 1
-                while k < to {
+                let urlReach = min(to, j + window)
+                while k < urlReach {
                     if b[k] == 0x5C { k += 2; continue }
                     if b[k] == 0x28 { parens += 1 } else if b[k] == 0x29 { parens -= 1; if parens == 0 { break } }
                     else if b[k] == 0x0A || b[k] == 0x0D { break }
                     k += 1
                 }
-                guard k < to, parens == 0 else { i += 1; continue }
+                guard k < urlReach, parens == 0 else { i += 1; continue }
                 if open + 1 < j { out.append(ByteSpan(start: open + 1, end: j, kind: .link)) }
                 out.append(ByteSpan(start: i, end: open + 1, kind: .marker))
                 out.append(ByteSpan(start: j, end: k + 1, kind: .marker))
@@ -293,7 +299,7 @@ enum MarkdownStyler {
                 i = open + 1
             case 0x3C:   // <https://autolink>
                 var k = i + 1
-                while k < to, b[k] != 0x3E, !isSpace(b[k]), b[k] != 0x3C { k += 1 }
+                while k < min(to, i + window), b[k] != 0x3E, !isSpace(b[k]), b[k] != 0x3C { k += 1 }
                 if k < to, b[k] == 0x3E, hasLinkPrefix(b, i + 1, k) {
                     out.append(ByteSpan(start: i, end: k + 1, kind: .link))
                     i = k + 1

@@ -212,6 +212,8 @@ struct EditorTextView: NSViewRepresentable {
         private var lastStyled: (document: MappedDocument?, text: String)?
         /// Bumped for every style request; an older answer that arrives late is dropped (newest wins).
         private var styleGeneration = 0
+        /// The style work in progress; a newer request cancels it.
+        private var styleTask: Task<Void, Never>?
 
         init(_ parent: EditorTextView) { self.parent = parent }
 
@@ -224,13 +226,16 @@ struct EditorTextView: NSViewRepresentable {
             let generation = styleGeneration
             guard let textView, !textView.hasMarkedText(), Self.sameBytes(textView.string, snapshot) else { return }
             guard let document else {
+                styleTask?.cancel()
                 if let storage = textView.textStorage { MarkdownStyler.clear(storage) }
                 return
             }
-            Task { [weak self] in
-                let spans = await Task.detached(priority: .userInitiated) {
+            styleTask?.cancel()
+            styleTask = Task { [weak self] in
+                let work = Task.detached(priority: .userInitiated) {
                     MarkdownStyler.spans(for: snapshot, document: document)
-                }.value
+                }
+                let spans = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
                 guard let self, generation == self.styleGeneration, let textView = self.textView,
                       !textView.hasMarkedText(), Self.sameBytes(textView.string, snapshot),
                       let storage = textView.textStorage else { return }

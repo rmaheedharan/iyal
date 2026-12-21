@@ -59,6 +59,22 @@ final class MarkdownStylerTests: XCTestCase {
         XCTAssertTrue(all.isEmpty)
     }
 
+    /// Vignesh B1: an opener with no closer must not make the scan quadratic. Loose time limit; the scan is linear now.
+    func testUnclosedOpenersStayFast() throws {
+        for unit in ["*a ", "`a ", "[a ", "_a ", "~~a ", "**a "] {
+            let text = String(repeating: unit, count: 99_000)
+            let document = try SourceModel(bytes: Array(text.utf8)).mapped()
+            let start = Date()
+            _ = MarkdownStyler.spans(for: text, document: document)
+            XCTAssertLessThan(Date().timeIntervalSince(start), 5, "opener \(unit)")
+        }
+    }
+
+    func testBOMFirstLineHeadingIsStyled() throws {
+        let text = "\u{FEFF}# Head\n"
+        XCTAssertTrue(try spans(text).contains { $0.kind == .heading(level: 1) })
+    }
+
     func testApplyChangesOnlyAttributes() throws {
         let text = "# Title\n\nSome **bold** text\n"
         let storage = NSTextStorage(string: text)
