@@ -576,7 +576,8 @@ final class WorkspaceModel {
             saved = record(outcome, text: snapshot, file: file)
         } else {
             // Reload on the banner replaced the document while the save ran. The result belongs to the old text; the
-            // disk is read again, so a difference shows.
+            // disk is read again, so a difference shows. An action that waited for the save is dropped on purpose: the
+            // user chose to look at the new text instead.
             checkDiskAfterSave = true
         }
         let again = saveAgain
@@ -593,9 +594,9 @@ final class WorkspaceModel {
     private func record(_ outcome: SaveOutcome, text snapshot: String, file: WorkspaceFile) -> Bool {
         switch outcome {
         case .saved(let proof):
+            diskBaseline = Data(proof.ticket.bytes)  // first: these bytes are on disk, whatever the engine answers
             do { try document?.recordSaved(proof) } catch { return false }  // stale only: checked by the caller
             savedText = snapshot
-            diskBaseline = Data(proof.ticket.bytes)
             keptOverDisk = false
             externalChange = nil  // a moved or deleted file is now back where it was
             documentGeneration += 1

@@ -45,7 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let models = windows.map(\.model)
-        guard models.contains(where: \.hasSaveInProgress) else { return .terminateNow }
+        guard models.contains(where: \.hasSaveInProgress) else {
+            // A save can end, and fail, while another window's alert is up (Vignesh PR 118 B1): its text is still only
+            // in the window, so the same rule as below decides.
+            return toBeSaved.contains(where: \.isEdited) ? .terminateCancel : .terminateNow
+        }
         quitTask = Task {
             for model in models { await model.waitForSaves() }
             quitTask = nil

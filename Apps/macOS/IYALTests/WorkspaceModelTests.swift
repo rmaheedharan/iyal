@@ -745,6 +745,53 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertTrue(second, "quit can be tried again")
     }
 
+    /// Vignesh PR 118 B1: the save of one window fails while the quit alert of another window is up. No save runs any
+    /// more when the alert is answered, but the first window's text is not on disk, so the app must not quit.
+    /// Not `async`: like the real alert, the answer runs the main run loop, and a main-actor task would block that.
+    func testQuitIsCancelledWhenASaveFailsDuringAnotherWindowsAlert() throws {
+        func spin(_ what: String, until done: () -> Bool) {
+            let end = Date(timeIntervalSinceNow: 20)
+            while !done(), Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+            XCTAssertTrue(done(), what)
+        }
+        let dir = try makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try write(dir, "a.md", "A")
+        try write(dir, "b.md", "B")
+        let saving = WorkspaceModel(), asking = WorkspaceModel()
+        for (model, rel) in [(saving, "a.md"), (asking, "b.md")] {
+            model.open(folder: dir)
+            spin("listed") { !model.isLoading }
+            model.selectRow(rel)
+            XCTAssertEqual(model.selection?.relativePath, rel)
+            model.text += " edited"
+        }
+        let mayFail = DispatchSemaphore(value: 0)
+        saving.makeSafeSave = {
+            SafeSave(beforeSwap: { _ in
+                _ = mayFail.wait(timeout: .now() + 20)
+                throw CocoaError(.fileWriteOutOfSpace)
+            })
+        }
+        saving.save()
+        XCTAssertTrue(saving.isSaving)
+
+        let quit = Quit([saving, asking])
+        var asked: [String] = []
+        quit.delegate.askUnsaved = { coordinator in
+            asked.append(coordinator.model.documentName)
+            mayFail.signal()
+            spin("the save ends while the alert is up") { !saving.isSaving }
+            return .dontSave
+        }
+        XCTAssertEqual(quit.delegate.applicationShouldTerminate(NSApplication.shared), .terminateCancel)
+        XCTAssertEqual(asked, ["b.md"])
+        XCTAssertTrue(saving.isEdited)
+        XCTAssertEqual(saving.text, "A edited")
+        XCTAssertNotNil(saving.errorMessage)
+        XCTAssertEqual(try disk(dir, "a.md"), "A")
+    }
+
     /// Quit with typing newer than the running save asks; Don't Save still waits for that save to end.
     func testQuitAsksForTypingNewerThanTheRunningSave() async throws {
         let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
