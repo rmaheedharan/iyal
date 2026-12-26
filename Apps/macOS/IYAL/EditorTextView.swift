@@ -165,6 +165,8 @@ struct EditorTextView: NSViewRepresentable {
     var registerCommit: (@escaping @MainActor () -> Void) -> Void = { _ in }
     /// Tells the model whether an input method is composing now: autosave waits for it (M1-24a, M1-31 G1).
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
+    /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
+    var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -207,6 +209,14 @@ struct EditorTextView: NSViewRepresentable {
         }
         registerCommit { [weak textView] in textView?.unmarkText() }
         registerComposing { [weak textView] in textView?.hasMarkedText() ?? false }
+        registerReveal { [weak textView] offset in
+            guard let textView else { return }
+            let length = (textView.string as NSString).length
+            let range = NSRange(location: min(max(offset, 0), length), length: 0)
+            textView.window?.makeFirstResponder(textView)
+            textView.setSelectedRange(range)
+            textView.scrollRangeToVisible(range)
+        }
         context.coordinator.observeTextKitSwitch(of: textView)
 
         let scroll = NSScrollView()

@@ -98,7 +98,7 @@ final class WorkspaceBookmarkStore {
     func claimLaunchRestore(defaults: UserDefaults = .standard) -> Bool {
         guard !launchRestoreClaimed else { return false }
         launchRestoreClaimed = true
-        return defaults.object(forKey: Self.restoreDefaultsKey) as? Bool ?? true
+        return defaults.object(forKey: Self.restoreDefaultsKey) == nil ? true : defaults.bool(forKey: Self.restoreDefaultsKey)
     }
 
     /// Puts the folder first, keeps at most `limit`, and saves. The caller must already have access to the folder.

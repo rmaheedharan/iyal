@@ -357,6 +357,21 @@ M1-21 round 1 (Vignesh): B1 fixed (marked text committed by `unmarkText()` and b
 |---|---|---|---|---|---|
 | SHIP-12 (with M1-34, M1-02 contract) | New Folder, Rename (inline field, extension sheet R04), Move To... (clash sheet, Keep Both), Move to Trash (confirm sheet, links named, Cancel default), undo and redo of file actions, links to the item named before a change (simple pattern, 2 s limit), hidden direction characters refused in names. Files: `FileItemOperations.swift`, `WorkspaceModel+FileOperations.swift`, `SidebarView.swift`, `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceFiles.swift`, tests in `FileOperationsTests.swift` | Aravind; Vignesh and Yazhini (it renames, moves and trashes user files) | IN REVIEW | branch `m0/file-operations` | SHIP-12-F1 drag and drop to move (V01, V02, needs a real pointer). F2 several rows at once (T03; the sidebar selects one row). F3 Cmd+Z in the sidebar uses `onKeyPress`; check on a Mac that it fires, the Edit menu item is the sure path. F4 greyed "Can't Undo" is found when the item is used, not when the menu opens. F5 the link scan uses a simple pattern, not the parser (L05). F6 A02 focus back on the row after Rename and sheets |
 
+## Update — SHIP-12 follow-up (Aravind, 2026-12-26)
+
+PR 115 merged into `release/2026-12-26` (Vignesh and Yazhini approved 2c2e215a). The follow-up PR `m0/file-operations-followup` fixes two quick findings (PR 122 already made Move, Trash and undo wait for a running save; this PR adds the wait to New Folder).
+
+| ID | Source | Follow-up | Status |
+|---|---|---|---|
+| SHIP-12-F7 | Vignesh 1, 2 | `WorkspaceLinks.targetsOf`: a line with only two fence marks, or an indented fence mark, counts as a fence; a `<...>` target with spaces is cut at the space (the sheet would still say complete) | OPEN |
+| SHIP-12-F8 | Yazhini 2, Vignesh 3 | Undo and redo of a rename do not check the typed-name rules again | DONE in this PR |
+| SHIP-12-F9 | Yazhini 3 | Trash uses the path read from the checked folder handle | DONE in this PR |
+| SHIP-12-F10 | Yazhini 1 | Undo and redo of Trash, Move and folder Rename find the item by path only. Record device and inode when trashing or moving and check before restoring | OPEN |
+| SHIP-12-F11 | Vignesh 4 | `performMove` uses the current root, not the root at the time of the request | OPEN |
+| SHIP-12-F12 | Vignesh 5 | `restore` renames out of `~/.Trash` by path; check it again if the app is sandboxed | OPEN |
+| SHIP-12-F13 | Yazhini 5 | Edits typed between the Trash sheet answer and the Trash are not in the "will be lost" warning; the undo history is not cleared when another folder opens | OPEN |
+| SHIP-12-F14 | Yazhini 4 | A save already running before a change: done in PR 122 (Move, Trash, undo) and in this PR (New Folder) | DONE |
+
 ## Update — M1-18 finish (Karthik, 2026-12-21)
 
 One PR holds the rest of the engine work for the parser and editor engine (owner rule: one PR per feature with its follow-ups): ParseService F1 to F4 (`waitUntilIdle`, `stalledSince`, cancel at once, test name), condition 4 as monitoring only (`peakResidentBytes`, `ProcessMemory`), and the saved M1-20-F4 and F5 commit. Still open in M1-18: condition 1 (long fuzz campaign and a non-required nightly workflow; workflow files need owner review) and M1-18-F5 (run `macos-tsan` on the daily PR to main).
@@ -442,3 +457,60 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | REL-1226-F4c | `autosaveCheckTask` is not cancelled when a new check starts | Karthik; Vignesh | READY | Vignesh note | Cancel the old task first |
 | REL-1226-F5 | Update check S05 of the M1-31 note: close, quit and switch commit the marked text first (Arul's ruling, UXC-AUTOSAVE-01 M1-36-F2). Timer, background, minimise and sleep saves still never force it | Yazhini | READY | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` S05 | Only Yazhini edits that note |
 | AC-DOC010-001 | Owner decision is in `spec/decisions.toml` and `project/DECISION_LOG.md` on `release/2026-12-26` and reaches main with the release PR | Arul | DONE (with the release PR) | PR #119 | Rule: a decision counts when it is on main |
+
+## Update — Quick Open (Kaviya pick, Aravind build, 2026-12-26)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| SHIP-13 | File > Open Quickly... (Cmd+P): type part of a file name, arrows choose, Return opens. Ranking: exact name, name prefix, name contains, path contains, letters in order; ignores case and accents; Tamil works; 50 rows at most. Opens through `select`, so the unsaved-edit question stays. P1 "Search filenames" (AC-IO-001, name part). Files: `QuickOpenMatcher.swift`, `QuickOpenView.swift`, small edits in `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceModel.swift`; tests `QuickOpenMatcherTests` | Aravind; Vignesh | IN REVIEW | branch `m0/quick-open` into `release/2026-12-26` | Matcher checked on Linux (4 cases). The sheet is written without a Mac build: the macOS CI on the head commit is the first compile. SHIP-13-F1 search inside document text (rest of AC-IO-001). F2 recent files first in an empty query. Needs UX contract check by Nila (no contract yet) |
+## Update — FR-DOC-006 document outline (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| OUTLINE-1 | Outline button in the toolbar (Opt+Cmd+O): a popover lists the headings of the open Markdown file, indented by level; a click or Return puts the caret there and focuses the editor. `DocumentOutline.swift` (reads text only, skips front matter and fenced code and Mermaid), `OutlineView.swift`; small hooks in `EditorTextView` and `WorkspaceView` | Aravind; Vignesh | IN REVIEW | branch `m0/document-outline`; `DocumentOutlineTests` (APP-OUTLINE-001) | Scanner checked on Linux (7 tests); the macOS CI on the head commit is the first compile of the views. Not done on purpose: underlined (setext) headings, headings inside quotes or lists, a mark for the current heading, a sidebar outline (M2). No new acceptance criterion exists for FR-DOC-006; Kaviya should write one. Owner hand check: open a file with headings, press Opt+Cmd+O, pick one |
+
+## Update — FR-TERM-009 Open Terminal Here (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| TERM-HERE-1 | Terminal > Open Terminal Here (AC-TERM-002): a new terminal starts in the folder of the open document. Only a folder inside the workspace (links resolved) is used; otherwise the item is greyed. `TerminalPanelModel.newSessionHere`, one menu item in `IYALApp.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/terminal-open-here`; `TerminalOpenHereTests` (APP-TERM-002) | Not done: a sidebar context-menu item for a folder (needs `SidebarView.swift`, a hot file), a shortcut, the choice of start folder in Settings (rest of FR-TERM-009). Owner hand check: open a file in a subfolder, Terminal > Open Terminal Here, type `pwd` |
+
+Follow-up rows from the outline (PR #130):
+
+| ID | Item | Owner | Status | Notes |
+|---|---|---|---|---|
+| OUTLINE-F1 | FR-DOC-006 has no acceptance criterion. Write one (list of headings, caret moves, skips front matter and code). Needs the owner's approval, because acceptance criteria change only with it | Kaviya | READY | Iniya must not write it |
+| OUTLINE-F2 | The outline list is rebuilt from the whole text on every redraw while open. Cache it by text version (or build it off the main actor) before big files | Aravind; Vignesh | READY | The scan is fast (huge-text test), but the redraw repeats it |
+| OUTLINE-F3 | Owner hand check: open a file with headings, press Opt+Cmd+O, pick one; the caret and scroll go there and typing continues | Owner | READY | First compile and run is on the Mac CI build |
+## Update — Find in Workspace (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| FINDWS-1 | Edit > Find in Workspace... (Shift+Cmd+F): a sheet searches the text of every Markdown file in the workspace (case and accents ignored, plain text). Each hit shows the line, file and line number; Return or double-click opens the file with the caret on the match. Read only: no index file, nothing written. `WorkspaceSearch.swift`, `FindInWorkspaceView.swift`; small hooks in `WorkspaceModel`, `WorkspaceView`, `IYALApp` | Aravind; Vignesh | IN REVIEW | branch `m0/find-replace`; `WorkspaceSearchTests` (APP-SEARCH-002, 9 tests, run on Linux) | Covers AC-IO-001 (no new criterion). The macOS CI on the head commit is the first compile of the view. Not done on purpose: replace, regex, whole-word, other file types, index for big workspaces, highlight of all hits in the open file |
+
+
+## Update — Daily release PR 2026-12-26, second PR (Aravind, 2026-12-26)
+
+PR 126 (v0.7.0) merged at 11:03 UTC. The same branch `release/2026-12-26` then took four more features, so a second daily PR goes to main. Label `release:minor`, so the next version is `v0.8.0`. Only the owner merges it (merge commit, not squash).
+
+| Feature | Task PR | Status |
+|---|---|---|
+| Quick Open (Cmd+P) | #129 | in release branch |
+| Document outline (Opt+Cmd+O) | #130 | in release branch |
+| Find in Workspace (Shift+Cmd+F) | #131 | in release branch |
+| Open Terminal Here | #133 | in release branch |
+
+Non-blocking follow-ups (none blocks the release):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| SHIP-13-F3 | Quick Open uses Cmd+P. Decide Cmd+P or Cmd+Shift+O (Xcode and macOS habit) | Nila; owner | READY |
+| SHIP-13-F4 | The Trash fallback in the file operations should throw, not carry on quietly | Aravind | READY |
+| SHIP-13-F5 | Write the UX contract for Quick Open, and a UI test that opens the sheet | Nila; Iniya | READY |
+| FINDWS-F1 | A new search must cancel the old one (old results must not appear later) | Aravind | READY |
+| FINDWS-F2 | Check the file size before reading the whole file (the 2 MB limit is checked after the read today) | Aravind | READY |
+| FINDWS-F3 | Use one parser model per file, not one shared object | Aravind | READY |
+| FINDWS-F4 | The 100 ms delay before the caret moves after opening a hit is a timer guess; make it wait for the editor | Aravind | READY |
+| TERM-HERE-F1 | Add a test with an odd folder name (spaces, Tamil, quotes, leading dash) | Aravind; Iniya | READY |
+| TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
+| OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |

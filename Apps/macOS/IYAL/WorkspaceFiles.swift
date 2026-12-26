@@ -799,9 +799,12 @@ struct WorkspaceFileOperations {
     /// nothing. A link is renamed itself, never its target (Y01). Returns the item's new URL.
     /// An empty name throws `invalidName(.empty)`; the caller (SHIP-11 part b) turns an empty commit into "keep the
     /// name" before calling, as NR01 says.
-    func rename(_ item: URL, to typed: String, inside root: URL) throws -> URL {
-        let name = FileNames.trimmed(typed)
-        if let problem = FileNames.problem(in: name) { throw FileOperationError.invalidName(problem) }
+    /// `enforceNameRules: false` is for undo and redo: the name is one an existing item had or has, so it is used as it
+    /// is, not trimmed and not checked again (SHIP-12-F8, Yazhini).
+    func rename(_ item: URL, to typed: String, inside root: URL, enforceNameRules: Bool = true) throws -> URL {
+        let name = enforceNameRules ? FileNames.trimmed(typed) : typed
+        if enforceNameRules, let problem = FileNames.problem(in: name) { throw FileOperationError.invalidName(problem) }
+        if name.isEmpty || name.contains("/") { throw FileOperationError.invalidName(.notAllowed) }  // never a path, even for undo
         let old = item.lastPathComponent
         let folder = item.deletingLastPathComponent()
         if name == old { return item }
