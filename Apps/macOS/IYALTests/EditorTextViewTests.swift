@@ -13,7 +13,7 @@ import XCTest
 
 @MainActor
 final class EditorTextViewTests: XCTestCase {
-    private final class Box { var commit: (@MainActor () -> Void)?; var text: String; init(_ text: String) { self.text = text } }
+    private final class Box { var commit: (@MainActor () -> Void)?; var composing: (@MainActor () -> Bool)?; var text: String; init(_ text: String) { self.text = text } }
 
     /// A real window with the editor in it, as the app shows it.
     @MainActor private struct Harness {
@@ -39,7 +39,7 @@ final class EditorTextViewTests: XCTestCase {
             debounce: .milliseconds(1), retryDelay: .milliseconds(1))
         let makeRoot = {
             EditorTextView(text: Binding(get: { box.text }, set: { box.text = $0 }), structure: tracker,
-                           registerCommit: { box.commit = $0 })
+                           registerCommit: { box.commit = $0 }, registerComposing: { box.composing = $0 })
         }
         let hosting = NSHostingView(rootView: makeRoot())
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
@@ -313,6 +313,55 @@ final class EditorTextViewTests: XCTestCase {
         h.box.commit?()
         XCTAssertFalse(tv.hasMarkedText())
         XCTAssertEqual(h.box.text, "xழ்")
+    }
+
+    /// M1-24a (UXC-AUTOSAVE-01-T03, T04, T06; S04, S05, S16): with the real text view, an autosave waits for the composition
+    /// without ending it, and moves neither the caret nor the undo history.
+    func testAutosaveLeavesTheCompositionTheCaretAndUndoAlone() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-edit-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("a.md")
+        try Data("x".utf8).write(to: file)
+        let suite = "iyal-edit-\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let model = WorkspaceModel(autosave: AutosaveSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))))
+        let time = ManualClock()
+        model.autosave.clock = time.clock
+        model.open(folder: dir)
+        await model.loadTask?.value
+        model.selectRow("a.md")
+        let h = await makeHarness(text: "x")
+        let tv = h.textView
+        model.isComposing = h.box.composing
+        model.commitPendingEdit = h.box.commit
+
+        tv.setSelectedRange(NSRange(location: 1, length: 0))
+        tv.insertText("y", replacementRange: Self.noRange)
+        model.text = h.box.text
+        tv.setMarkedText("க", selectedRange: NSRange(location: 1, length: 0), replacementRange: Self.noRange)
+        time.advance(60)
+        model.flushAutosave()
+        await model.waitForSaves()
+        XCTAssertTrue(tv.hasMarkedText(), "autosave never ends a composition")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "x")
+
+        tv.insertText("கி", replacementRange: Self.noRange)  // the commit
+        tv.setSelectedRange(NSRange(location: 1, length: 1))
+        XCTAssertTrue(tv.undoManager?.canUndo == true)
+        model.text = h.box.text
+        await model.waitForSaves()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "xyகி")
+        XCTAssertEqual(tv.selectedRange(), NSRange(location: 1, length: 1))
+        XCTAssertTrue(tv.undoManager?.canUndo == true)
+        XCTAssertEqual(tv.string, "xyகி")
+        tv.undoManager?.undo()
+        XCTAssertNotEqual(h.box.text, "xyகி", "undo goes back past the autosave")
+        model.text = h.box.text
+        XCTAssertTrue(model.isEdited)
+        time.advance(2)
+        await model.waitForSaves()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), h.box.text)
     }
 
     /// Cmd-Q: marked text is committed in every window before the Edited check (Vignesh round 2).

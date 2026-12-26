@@ -41,27 +41,6 @@ final class FileOperationsTests: XCTestCase {
         return model
     }
 
-    /// Holds the save of a model just before its swap until `open()`, so a test can start a file operation meanwhile.
-    private final class SaveGate: @unchecked Sendable {
-        private let started = DispatchSemaphore(value: 0)
-        private let mayGo = DispatchSemaphore(value: 0)
-
-        func hold() -> SafeSave {
-            SafeSave(beforeSwap: { [self] _ in
-                started.signal()
-                if mayGo.wait(timeout: .now() + 20) == .timedOut { throw CocoaError(.fileWriteUnknown) }
-            })
-        }
-
-        func open() { mayGo.signal() }
-
-        func waitUntilStaged() async -> Bool {
-            await withCheckedContinuation { done in
-                DispatchQueue.global().async { done.resume(returning: self.started.wait(timeout: .now() + 20) == .success) }
-            }
-        }
-    }
-
     private func entries(_ dir: URL) throws -> [String] {
         try FileManager.default.subpathsOfDirectory(atPath: dir.path).sorted()
     }
@@ -258,7 +237,7 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertNil(model.externalChange)
         XCTAssertEqual(model.announcement?.text, "Renamed to b.md.")
         model.save()
-        await model.waitForSaves()
+        await model.waitForSaves()  // saves run in the background (M1-22-F2)
         await settle(model)
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("b.md"), encoding: .utf8), "one two")
         XCTAssertEqual(try entries(dir), ["b.md"])
@@ -497,44 +476,6 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertFalse(model.canChange(row: "a.md"))
         model.answerFileSheet(0)
         XCTAssertTrue(model.canChange(row: "a.md"))
-    }
-
-    /// M1-22-F2 with SHIP-12: a rename or a Trash that starts while a save runs waits for the save, so the save cannot
-    /// put the old file back.
-    func testRenameAndTrashWaitForARunningSave() async throws {
-        let dir = try makeDir(["a.md": "one"])
-        let model = await openModel(dir)
-        model.selectRow("a.md")
-        let gate = SaveGate()
-        model.makeSafeSave = { gate.hold() }
-        model.text = "one two"
-        model.save()
-        let staged = await gate.waitUntilStaged()
-        XCTAssertTrue(staged)
-
-        model.renameRow("a.md")
-        model.nameDraft = "b.md"
-        model.commitName(fieldHasFocus: true)
-        XCTAssertEqual(try entries(dir), ["a.md"])  // the rename waits
-        gate.open()
-        await model.waitForSaves()
-        await settle(model)
-        XCTAssertEqual(try entries(dir), ["b.md"])
-        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("b.md"), encoding: .utf8), "one two")
-
-        model.text = "three"
-        model.save()
-        let stagedAgain = await gate.waitUntilStaged()
-        XCTAssertTrue(stagedAgain)
-        model.requestTrash(row: "b.md")
-        await model.fileTask?.value
-        model.answerFileSheet(1)
-        XCTAssertEqual(try entries(dir), ["b.md"])  // the Trash waits
-        gate.open()
-        await model.waitForSaves()
-        await settle(model)
-        XCTAssertEqual(try entries(dir), [])  // trashed, and not written back by the save
-        if let item = model.fileHistory.undoStack.last?.after { trashed.append(item) }
     }
 
     /// SHIP-12-F8: undo and redo of a rename use the names as they are: an item whose name breaks the typed-name rules

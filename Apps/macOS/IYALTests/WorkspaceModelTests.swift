@@ -872,7 +872,12 @@ final class WorkspaceModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         try write(dir, "a.md", "theirs")
         model.checkOpenDocument()
-        await model.diskCheckTask?.value
+        // The folder watcher may start a newer check meanwhile. The newest one wins and the older one shows nothing, so
+        // wait until no newer check replaced the one just awaited (as in ExternalChangeTests).
+        while let task = model.diskCheckTask {
+            await task.value
+            if model.diskCheckTask == task { break }
+        }
         XCTAssertNotNil(model.externalChange)
         gate.open()
         model.save()

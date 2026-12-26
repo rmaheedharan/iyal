@@ -353,14 +353,15 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 /// 6. With `expecting`, the file's bytes are read inside the coordinated block before staging, and once more
 ///    after the new bytes are staged, just before the swap (SHIP-10-F4). If they differ, `changedOnDisk` is
 ///    thrown; if they cannot be read, or the file vanished during the save, nothing is written (SHIP-10-F3).
-///    A file that was already missing when the save started is put back, as before.
+///    A file that was already missing when the save started is put back, as before. With `onlyIfExists` (autosave,
+///    M1-31 G2) it is not: a missing file stays missing, also when it vanishes during the save.
 ///
 /// 7. M1-22: right after the swap, still inside the coordinated block, the file is read back (no link followed,
 ///    ordinary files only) and the bytes are returned, so the engine can prove that the disk holds what it gave
 ///    before it counts the document as saved.
 ///
 /// Known limits (follow-ups): a hard link to the file is split by the swap; an app that writes without file
-/// coordination can still change the bytes in the very short time between the final read and the swap; when the
+/// coordination can still change the bytes (or remove the file) in the very short time between the final read and the swap; when the
 /// workspace is itself a volume root on an external disk, the system may put its replacement folder
 /// (`.TemporaryItems`) at that root (SPK-WS-01).
 struct SafeSave {
@@ -374,10 +375,16 @@ struct SafeSave {
     /// changes or removes the file here to show that the engine does not count such a save as done. It cannot
     /// throw: the swap already happened.
     var afterSwap: ((_ target: URL) -> Void)?
+    /// Test seam (M1-24a, AC-NFR-004): runs while the staged copy is made: the file is there, its bytes are not.
+    var whileStaging: ((_ staged: URL) throws -> Void)?
+    /// M1-31 G2: write only over a file that is there; never create one. Autosave sets it.
+    var onlyIfExists = false
 
     init(beforeSwap: ((_ staged: URL) throws -> Void)? = nil,
          beforeDiskCheck: ((_ target: URL) throws -> Void)? = nil,
-         afterSwap: ((_ target: URL) -> Void)? = nil) {
+         afterSwap: ((_ target: URL) -> Void)? = nil,
+         whileStaging: ((_ staged: URL) throws -> Void)? = nil) {
+        self.whileStaging = whileStaging
         self.beforeSwap = beforeSwap
         self.beforeDiskCheck = beforeDiskCheck
         self.afterSwap = afterSwap
@@ -396,6 +403,7 @@ struct SafeSave {
         }
         let values = try? target.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey])
         let exists = values != nil
+        if !exists && onlyIfExists { throw Self.fileIsGone }
         if exists && values?.isRegularFile != true { throw WorkspaceFileError.notAFile }
         if exists && !FileManager.default.isWritableFile(atPath: target.path) {
             throw WorkspaceFileError.saveFailed(reason: "The file is read-only.")
@@ -454,6 +462,8 @@ struct SafeSave {
             try checkDisk(target, holds: expected)
         }
         try beforeSwap?(staged)
+        // The swap itself must never make a file that was removed since the check above.
+        if onlyIfExists && !FileManager.default.fileExists(atPath: target.path) { throw Self.fileIsGone }
         if exists {
             _ = try fm.replaceItemAt(target, withItemAt: staged, backupItemName: nil, options: [])
         } else {
@@ -474,6 +484,8 @@ struct SafeSave {
         do { return try handle.readToEnd() ?? Data() } catch { return nil }
     }
 
+    private static let fileIsGone = WorkspaceFileError.saveFailed(reason: "The file was moved or deleted while saving.")
+
     /// SHIP-10-F3, F4: the file must still hold `expected`. A file that cannot be read is never saved over, because
     /// IYAL cannot tell whether another app changed it.
     private func checkDisk(_ target: URL, holds expected: Data) throws {
@@ -482,7 +494,7 @@ struct SafeSave {
             current = try Data(contentsOf: target)
         } catch {
             if !FileManager.default.fileExists(atPath: target.path) {
-                throw WorkspaceFileError.saveFailed(reason: "The file was moved or deleted while saving.")
+                throw Self.fileIsGone
             }
             throw WorkspaceFileError.saveFailed(
                 reason: "IYAL could not read the file on disk to check it for changes made by other apps."
@@ -498,6 +510,7 @@ struct SafeSave {
         }
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }
+        try whileStaging?(url)
         try handle.write(contentsOf: data)
         if fcntl(handle.fileDescriptor, F_FULLFSYNC) != 0 {
             try handle.synchronize()
