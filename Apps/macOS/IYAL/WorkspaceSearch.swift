@@ -32,16 +32,17 @@ struct SearchOutcome: Equatable, Sendable {
 }
 
 enum WorkspaceSearch {
-    /// A file larger than this many bytes is skipped and counted in `skippedFiles`.
-    static let maxFileBytes = 5_000_000
+    /// A file larger than this many bytes, one that is not valid UTF-8 (the safe read refuses it) or one with NUL bytes (binary) is skipped and counted in `skippedFiles`.
+    static let maxFileBytes = 2_000_000
     static let maxHitsPerFile = 50
     static let maxHits = 500
     /// A snippet shows at most this many characters before and after the match.
     static let context = 60
 
     /// Searches `files` for `query` (a plain string, not a pattern). Case and accents are ignored. A blank query finds
-    /// nothing. Order: the order of `files`, then position in the file. Stops early when the task is cancelled.
+    /// nothing. `live` gives the text the window holds for the open file. Order: the order of `files`, then position in the file. Stops early when the task is cancelled.
     static func search(_ files: [WorkspaceFile], query: String,
+                       live: (WorkspaceFile) -> String? = { _ in nil },
                        read: (WorkspaceFile) throws -> String = { try WorkspaceFiles.read($0) }) -> SearchOutcome {
         var out = SearchOutcome()
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,12 +51,13 @@ enum WorkspaceSearch {
             if Task.isCancelled { out.cancelled = true; break }
             let text: String
             do {
-                text = try read(file)
+                // The open file is searched as typed (unsaved text), not as the bytes on disk.
+                text = try live(file) ?? read(file)
             } catch {
                 out.skippedFiles += 1
                 continue
             }
-            if text.utf8.count > maxFileBytes { out.skippedFiles += 1; continue }
+            if text.utf8.count > maxFileBytes || text.utf8.contains(0) { out.skippedFiles += 1; continue }
             let room = maxHits - out.hits.count
             let found = hits(in: text, file: file, needle: needle, limit: min(maxHitsPerFile, room))
             out.hits += found.hits

@@ -77,4 +77,18 @@ final class WorkspaceSearchTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), before)
         XCTAssertEqual(try Data(contentsOf: url), Data("hello plan".utf8))
     }
+
+    func testOpenFileIsSearchedAsTypedNotAsOnDisk() {
+        let o = WorkspaceSearch.search([f("a.md")], query: "typed", live: { _ in "unsaved typed words" }) { _ in "old text" }
+        XCTAssertEqual(o.hits.count, 1)
+        let none = WorkspaceSearch.search([f("a.md")], query: "old", live: { _ in "unsaved typed words" }) { _ in "old text" }
+        XCTAssertTrue(none.hits.isEmpty)
+    }
+
+    func testBinaryAndBigFilesAreSkippedAndCounted() {
+        let big = String(repeating: "a", count: WorkspaceSearch.maxFileBytes + 1)
+        let o = run(["bin.md": "hit\u{0}hit", "big.md": big, "ok.md": "hit"], "hit")
+        XCTAssertEqual(o.skippedFiles, 2)
+        XCTAssertEqual(o.hits.map(\.file.relativePath), ["ok.md"])
+    }
 }

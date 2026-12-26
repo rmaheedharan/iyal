@@ -90,6 +90,7 @@ struct FindInWorkspaceView: View {
         searchTask?.cancel()
         let needle = query
         let files = model.files
+        let openFile = model.selection, openText = model.text  // unsaved typing counts
         guard !needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             outcome = SearchOutcome(); searching = false; chosen = nil
             return
@@ -98,7 +99,7 @@ struct FindInWorkspaceView: View {
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(200))
             if Task.isCancelled { return }
-            let result = await Task.detached(priority: .userInitiated) { WorkspaceSearch.search(files, query: needle) }.value
+            let result = await Task.detached(priority: .userInitiated) { WorkspaceSearch.search(files, query: needle, live: { $0 == openFile ? openText : nil }) }.value
             if Task.isCancelled { return }
             outcome = result
             chosen = result.hits.first?.id
