@@ -126,6 +126,43 @@ final class EditorTextViewTests: XCTestCase {
         XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true], "prose after the link")
     }
 
+    /// Sends the keys through the window, as a keyboard does (key event, input context, `insertText`).
+    private func press(_ keys: String, in h: Harness) {
+        for key in keys {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                let event = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: h.window.windowNumber, context: nil, characters: String(key),
+                    charactersIgnoringModifiers: String(key), isARepeat: false, keyCode: 0)
+                if let event { h.window.sendEvent(event) }
+            }
+        }
+    }
+
+    /// Vignesh PR 116, 4: typing with key events through the real view. In code, front matter and a link destination the
+    /// quotes and dashes reach the model exactly as typed; in prose the typed words are all there.
+    func testKeysTypedInCodeStayExactlyAsTyped() async {
+        let typed = "\"a\" -- 'b' "
+        for (before, after) in [("```\n", "\n```\n"), ("---\nt: ", "\n---\n"), ("x `", "` y"), ("[l](", ")")] {
+            let h = await makeHarness(text: before + after)
+            let tv = h.textView
+            tv.defaults = isolatedDefaults()
+            tv.setSelectedRange(NSRange(location: (before as NSString).length, length: 0))
+            press(typed, in: h)
+            await settle()
+            XCTAssertEqual(h.box.text, before + typed + after)
+            XCTAssertEqual(tv.string, h.box.text)
+        }
+        let h = await makeHarness(text: "")
+        h.textView.defaults = isolatedDefaults()
+        press("say \"hi\" now ", in: h)
+        await settle()
+        let straight = h.box.text.replacingOccurrences(of: "\u{201C}", with: "\"")
+            .replacingOccurrences(of: "\u{201D}", with: "\"")
+        XCTAssertEqual(straight, "say \"hi\" now ")
+        XCTAssertEqual(h.box.text, "say \u{201C}hi\u{201D} now ", "smart quotes are on in prose")
+    }
+
     /// The user's choice in the Substitutions menu is kept and wins in prose too.
     func testUserChoiceForAutomaticTextChangesIsKept() async {
         let h = await makeHarness(text: "plain")

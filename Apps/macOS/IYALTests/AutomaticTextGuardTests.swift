@@ -49,7 +49,24 @@ final class AutomaticTextGuardTests: XCTestCase {
     }
 
     func testVeryLargeTextIsGuardedWithoutScanning() {
-        let big = String(repeating: "a", count: AutomaticTextGuard.maxScanBytes + 1)
+        let big = String(repeating: "a", count: AutomaticTextGuard.maxScanUnits + 1)
         XCTAssertTrue(AutomaticTextGuard.isGuarded(big, caret: 5))
+    }
+
+    /// Vignesh PR 116, 1: a file of 1 to 2 MB is scanned right to its end, with the fences far above the caret.
+    func testLargeTextIsScannedToTheEnd() {
+        let paragraph = String(repeating: "தமிழ் words and more words\n  ~ not a fence\n", count: 25_000)
+        XCTAssertGreaterThan(paragraph.utf8.count, 1024 * 1024)
+        XCTAssertFalse(guarded("```\ncode\n```\n" + paragraph + "end \"|"))
+        XCTAssertTrue(guarded("```\ncode\n" + paragraph + "still code |"))
+        XCTAssertTrue(guarded("   ~~~~\r\n~~~\r\n" + paragraph + "a shorter fence does not close |"))
+    }
+
+    func testCaretAtTheEdges() {
+        XCTAssertFalse(guarded("|"))
+        XCTAssertFalse(guarded("|\r\n"))
+        XCTAssertTrue(guarded("|---\nk: v\n---\n"))
+        XCTAssertTrue(guarded("```\r\n|"))
+        XCTAssertFalse(guarded("```\r\n```\r\n|"))
     }
 }

@@ -7,46 +7,68 @@
 //   - the destination of a link or image (`](` up to the closing `)`) and a link reference definition line,
 //   - an angle-bracket construct (autolink or HTML tag) that is still open.
 // It reads the text only, so it is always available and does not wait for the parser. It is a pure function.
-// A text over `maxScanBytes` is treated as guarded: a slow scan on every key would hurt typing more than a missing
-// smart quote.
+// Speed (Vignesh PR 116, 1): it runs on every caret move. Whether a fence line opens or closes depends on the fences
+// above it, so the scan starts at the top, but it copies only the text up to the end of the caret's line, once, and
+// looks inside a line only when the line can be a fence. A text over `maxScanUnits` is treated as guarded: a slow scan
+// on every key would hurt typing more than a missing smart quote.
 import Foundation
 
 enum AutomaticTextGuard {
-    /// Above this size the guard answers "guarded" without scanning.
-    static let maxScanBytes = 2 * 1024 * 1024
+    /// Above this size (UTF-16 units) the guard answers "guarded" without scanning.
+    static let maxScanUnits = 2 * 1024 * 1024
 
     /// True when automatic changes must stay off at `caret` (a UTF-16 offset in `text`, as AppKit counts).
-    static func isGuarded(_ text: String, caret: Int) -> Bool {
-        if text.utf8.count > maxScanBytes { return true }
-        let units = Array(text.utf16)
-        let caret = max(0, min(caret, units.count))
-        // The line holding the caret.
+    static func isGuarded(_ text: String, caret: Int) -> Bool { isGuarded(text as NSString, caret: caret) }
+
+    /// The same for the text storage's own string, so the editor does not copy the whole text first.
+    static func isGuarded(_ text: NSString, caret: Int) -> Bool {
+        let length = text.length
+        if length > maxScanUnits { return true }
+        let caret = max(0, min(caret, length))
+        // The text up to the end of the caret's line; nothing after it matters.
+        var lineEnd = caret
+        while lineEnd < length, !isBreak(text.character(at: lineEnd)) { lineEnd += 1 }
+        let units = [UInt16](unsafeUninitializedCapacity: lineEnd) { buffer, count in
+            if let base = buffer.baseAddress, lineEnd > 0 {
+                text.getCharacters(base, range: NSRange(location: 0, length: lineEnd))
+            }
+            count = lineEnd
+        }
         var lineStart = caret
         while lineStart > 0, !isBreak(units[lineStart - 1]) { lineStart -= 1 }
         // Walk the lines before it to find out whether a front matter block or a fenced block is open.
         var state = BlockState()
-        var position = 0
-        var lineNumber = 0
-        while position < lineStart {
-            var end = position
-            while end < units.count, !isBreak(units[end]) { end += 1 }
-            state.feed(Array(units[position..<end]), lineNumber: lineNumber)
-            // Step over this line's break (CRLF is one break).
-            if end < units.count {
-                end += (units[end] == 0x0D && end + 1 < units.count && units[end + 1] == 0x0A) ? 2 : 1
+        units.withUnsafeBufferPointer { units in
+            var position = 0
+            var lineNumber = 0
+            while position < lineStart {
+                var end = position
+                while end < lineStart, !isBreak(units[end]) { end += 1 }
+                if lineNumber == 0 || state.inFrontMatter || mayBeFence(units, position, end) {
+                    state.feed(Array(units[position..<end]), lineNumber: lineNumber)
+                }
+                // Step over this line's break (CRLF is one break).
+                if end < lineStart {
+                    end += (units[end] == 0x0D && end + 1 < lineStart && units[end + 1] == 0x0A) ? 2 : 1
+                }
+                position = end
+                lineNumber += 1
             }
-            position = end
-            lineNumber += 1
         }
-        var lineEnd = caret
-        while lineEnd < units.count, !isBreak(units[lineEnd]) { lineEnd += 1 }
         let line = Array(units[lineStart..<lineEnd])
         let column = caret - lineStart
         if state.inFrontMatter || state.fence != nil { return true }
         // The caret's own line may open or close a block: front matter marks and fences are code-like all along.
-        if lineNumber == 0, isFrontMatterMark(line) { return true }
+        if lineStart == 0, isFrontMatterMark(line) { return true }
         if fenceMark(line) != nil { return true }
         return inInlineConstruct(line, column: column)
+    }
+
+    /// A cheap first look: the first character that is not a space is a backtick or a tilde.
+    private static func mayBeFence(_ units: UnsafeBufferPointer<UInt16>, _ start: Int, _ end: Int) -> Bool {
+        var i = start
+        while i < end, units[i] == 0x20 { i += 1 }
+        return i < end && (units[i] == 0x60 || units[i] == 0x7E)
     }
 
     // MARK: Blocks

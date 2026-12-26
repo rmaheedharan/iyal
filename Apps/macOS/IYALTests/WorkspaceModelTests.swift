@@ -1,6 +1,8 @@
 // covers: AC-DOC-006
 // covers: AC-WORK-002
 // Unsaved edits (SHIP-05): UXC-EDIT-01 E01, E02, S01..S06, L01..L05, F01, F02.
+import AppKit
+import Synchronization
 import XCTest
 @testable import IYAL
 
@@ -45,6 +47,7 @@ final class WorkspaceModelTests: XCTestCase {
 
         model.requestOpen(folder: b)
         XCTAssertNil(model.resolvePending(.save))
+        await model.waitForSaves()
         XCTAssertEqual(model.root, b)
         XCTAssertFalse(model.isEdited)
         XCTAssertEqual(try String(contentsOf: a.appendingPathComponent("n.md"), encoding: .utf8), "one edited")
@@ -113,6 +116,7 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertFalse(model.selectionIsMarkdown)
         XCTAssertFalse(model.isEdited)
         model.save()
+        await model.waitForSaves()
         XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent("pic.png")), Data("not really a png".utf8))
     }
 
@@ -145,6 +149,7 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertEqual(model.windowTitle, "a.md")
         model.text = "AC"
         model.save()
+        await model.waitForSaves()
         XCTAssertFalse(model.isEdited)
         XCTAssertEqual(model.windowTitle, "a.md")
     }
@@ -194,6 +199,7 @@ final class WorkspaceModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         model.selectRow("b.md")
         XCTAssertNil(model.resolvePending(.save))
+        await model.waitForSaves()
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "A edited")
         XCTAssertEqual(model.selection?.relativePath, "b.md")
         XCTAssertEqual(model.sidebarSelection, "b.md")
@@ -260,6 +266,7 @@ final class WorkspaceModelTests: XCTestCase {
         }
         model.selectRow("b.md")
         XCTAssertNil(model.resolvePending(.save))
+        await model.waitForSaves()
         XCTAssertNil(model.pendingAction)
         XCTAssertEqual(model.selection?.relativePath, "a.md")
         XCTAssertEqual(model.sidebarSelection, "a.md")
@@ -272,6 +279,7 @@ final class WorkspaceModelTests: XCTestCase {
         model.errorMessage = nil
         XCTAssertFalse(model.requestClose())
         XCTAssertNil(model.resolvePending(.save), "a failed save must not close the window")
+        await model.waitForSaves()
     }
 
     /// SHIP-06-F: the folder watcher (SHIP-08) can start a new listing while the first one runs, for example after
@@ -307,6 +315,7 @@ final class WorkspaceModelTests: XCTestCase {
         model.selectRow("b.md")
         XCTAssertEqual(model.pendingAction, .selectFile(try XCTUnwrap(model.files.last)))
         XCTAssertNil(model.resolvePending(.save))
+        await model.waitForSaves()
         XCTAssertEqual(model.selection?.relativePath, "a.md")
         XCTAssertTrue(model.isEdited)
         XCTAssertEqual(model.errorTitle, "The document \u{201C}a.md\u{201D} could not be saved.")
@@ -317,11 +326,16 @@ final class WorkspaceModelTests: XCTestCase {
     func testQuitDecision() async throws {
         let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "A edited")
         defer { try? FileManager.default.removeItem(at: dir) }
-        XCTAssertFalse(model.quitDecision(.cancel))
+        let quit = Quit([model])
+        let cancelled = await quit.run(.cancel)
+        XCTAssertFalse(cancelled)
         XCTAssertTrue(model.isEdited)
-        XCTAssertTrue(model.quitDecision(.dontSave))
+        let dropped = await quit.run(.dontSave)
+        XCTAssertTrue(dropped)
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "A")
-        XCTAssertTrue(model.quitDecision(.save))
+        let saved = await quit.run(.save)
+        XCTAssertTrue(saved)
+        XCTAssertEqual(quit.asked, 3)
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "A edited")
     }
 
@@ -350,6 +364,7 @@ final class WorkspaceModelTests: XCTestCase {
         model.text = edited
         XCTAssertTrue(model.isEdited)
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
         XCTAssertFalse(model.engineIsDirty)
@@ -372,12 +387,14 @@ final class WorkspaceModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("b.md")
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
         XCTAssertEqual(try Data(contentsOf: url), Data((bom + "x# T\n").utf8), "exactly one mark, first")
 
         model.text = "bye\n"   // Select All and type: the window text no longer holds the mark
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
         XCTAssertEqual(try Data(contentsOf: url), Data((bom + "bye\n").utf8))
@@ -390,6 +407,7 @@ final class WorkspaceModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("n.md")
         model.save()
+        await model.waitForSaves()
         XCTAssertEqual(model.errorTitle, "The document \u{201C}n.md\u{201D} could not be saved.")
         XCTAssertTrue(model.errorMessage?.contains("NUL") ?? false)
         XCTAssertTrue(model.errorMessage?.hasSuffix("Your changes are still in the window.") ?? false)
@@ -400,6 +418,7 @@ final class WorkspaceModelTests: XCTestCase {
         model.errorMessage = nil
         model.text = "abc\n"
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertEqual(try Data(contentsOf: url), Data("abc\n".utf8))
         XCTAssertFalse(model.isEdited)
@@ -415,6 +434,7 @@ final class WorkspaceModelTests: XCTestCase {
         model.selectRow("a.md")
         model.text = "A again\r\n"
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent("a.md")), Data("A again\r\n".utf8))
     }
@@ -444,7 +464,426 @@ final class WorkspaceModelTests: XCTestCase {
 
         // Opening and saving with no edit changes no byte (AC-DOC-007).
         model.save()
+        await model.waitForSaves()
         XCTAssertFalse(model.engineIsDirty)
         XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent("t.md")), Data("abcde\n".utf8))
+    }
+
+    // MARK: Save off the main actor (M1-22-F2; AC-DOC-006, AC-WORK-006, UXC-EDIT-01-S02, L04)
+
+    /// Holds every save of a model just before its swap until `open()`, so a test can act while the save runs.
+    private final class Gate: Sendable {
+        private let started = DispatchSemaphore(value: 0)
+        private let mayGo = DispatchSemaphore(value: 0)
+        private let log = Mutex<[Bool]>([])
+        /// For each save, whether it ran on the main thread.
+        var savesOnMainThread: [Bool] { log.withLock { $0 } }
+
+        func hold() -> SafeSave {
+            SafeSave(beforeSwap: { [self] _ in
+                log.withLock { $0.append(Thread.isMainThread) }
+                started.signal()
+                if mayGo.wait(timeout: .now() + 20) == .timedOut { throw CocoaError(.fileWriteUnknown) }
+            })
+        }
+
+        /// Lets one save go on (now or when it gets here).
+        func open() { mayGo.signal() }
+
+        /// Returns when a save has staged its bytes and waits. Off the main thread, so the main actor stays free.
+        func waitUntilStaged() async -> Bool {
+            await withCheckedContinuation { done in
+                DispatchQueue.global().async { done.resume(returning: self.started.wait(timeout: .now() + 20) == .success) }
+            }
+        }
+    }
+
+    /// Runs the app's quit guard on these models with a fixed answer. Returns whether the app would quit.
+    @MainActor private final class Quit {
+        let delegate = AppDelegate()
+        let coordinators: [WindowCoordinator]
+        private(set) var asked = 0
+        private(set) var waited = false
+
+        init(_ models: [WorkspaceModel]) {
+            let registry = delegate.registry
+            coordinators = models.map { WindowCoordinator(model: $0, registry: registry) }
+            coordinators.forEach(registry.add)
+        }
+
+        func run(_ choice: UnsavedChoice, whileWaiting: () -> Void = {}) async -> Bool {
+            delegate.askUnsaved = { [unowned self] _ in asked += 1; return choice }
+            let (answers, answer) = AsyncStream.makeStream(of: Bool.self)
+            delegate.replyToQuit = { answer.yield($0) }
+            switch delegate.applicationShouldTerminate(NSApplication.shared) {
+            case .terminateNow: return true
+            case .terminateLater:
+                waited = true
+                whileWaiting()
+                for await quits in answers { return quits }
+                return false
+            default: return false
+            }
+        }
+    }
+
+    private func disk(_ dir: URL, _ rel: String) throws -> String {
+        try String(contentsOf: dir.appendingPathComponent(rel), encoding: .utf8)
+    }
+
+    private func gated(_ files: [String: String], select rel: String, edit: String) async throws -> (URL, WorkspaceModel, Gate) {
+        let (dir, model) = try await openEdited(files, select: rel, edit: edit)
+        let gate = Gate()
+        model.makeSafeSave = { gate.hold() }
+        return (dir, model, gate)
+    }
+
+    /// Typing goes on while the save runs off the main thread. The disk gets the text as it was at Save; what was
+    /// typed after it stays in the window and stays marked Edited, and the next save writes it.
+    func testTypingDuringASaveIsKeptAndStaysEdited() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.save()
+        XCTAssertTrue(model.isSaving)
+        let staged = await gate.waitUntilStaged()
+        XCTAssertTrue(staged)
+        XCTAssertTrue(model.isEdited, "not proven yet")
+        XCTAssertEqual(try disk(dir, "a.md"), "A")
+        model.text = "ABC"
+        gate.open()
+        await model.waitForSaves()
+        XCTAssertEqual(gate.savesOnMainThread, [false])
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+        XCTAssertEqual(model.text, "ABC")
+        XCTAssertTrue(model.isEdited)
+        XCTAssertTrue(model.engineIsDirty)
+        XCTAssertNil(model.errorMessage)
+
+        gate.open()
+        model.save()
+        await model.waitForSaves()
+        XCTAssertEqual(try disk(dir, "a.md"), "ABC")
+        XCTAssertFalse(model.isEdited)
+        XCTAssertFalse(model.engineIsDirty)
+    }
+
+    /// Going back to the old saved text while a newer one is being written is an edit against the new file.
+    func testUndoToTheOldTextDuringASaveStaysEdited() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.save()
+        model.text = "A"
+        XCTAssertTrue(model.isEdited)
+        gate.open()
+        await model.waitForSaves()
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+        XCTAssertTrue(model.isEdited)
+        XCTAssertNil(model.errorMessage)
+    }
+
+    /// Save again during a save: one save at a time, and the newest text is written after the first.
+    func testSaveAgainDuringASaveWritesTheNewestText() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.save()
+        model.save()  // the same text: nothing more to do
+        model.text = "ABC"
+        model.save()
+        model.text = "ABCD"
+        model.save()
+        gate.open()
+        gate.open()
+        await model.waitForSaves()
+        XCTAssertEqual(gate.savesOnMainThread.count, 2)
+        XCTAssertEqual(try disk(dir, "a.md"), "ABCD")
+        XCTAssertFalse(model.isEdited)
+        XCTAssertNil(model.externalChange)
+    }
+
+    /// The app's own new bytes on disk, seen by a folder event before the save is recorded, are not a change from
+    /// outside. The check runs after the save instead.
+    func testDiskCheckDuringASaveWaitsForIt() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let swapped = DispatchSemaphore(value: 0), go = DispatchSemaphore(value: 0)
+        model.makeSafeSave = { SafeSave(afterSwap: { _ in swapped.signal(); _ = go.wait(timeout: .now() + 20) }) }
+        model.save()
+        let didSwap = await withCheckedContinuation { done in
+            DispatchQueue.global().async { done.resume(returning: swapped.wait(timeout: .now() + 20) == .success) }
+        }
+        XCTAssertTrue(didSwap)
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+        model.checkOpenDocument()
+        await model.diskCheckTask?.value
+        XCTAssertNil(model.externalChange)
+        go.signal()
+        await model.waitForSaves()
+        await model.diskCheckTask?.value
+        XCTAssertNil(model.externalChange)
+        XCTAssertNil(model.announcement)
+        XCTAssertFalse(model.isEdited)
+    }
+
+    /// Another file picked while a save runs: no question, the file opens when the save has ended.
+    func testSwitchDuringASaveWaitsForIt() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A", "b.md": "B"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.save()
+        model.selectRow("b.md")
+        XCTAssertNil(model.pendingAction)
+        XCTAssertEqual(model.selection?.relativePath, "a.md")
+        XCTAssertEqual(model.sidebarSelection, "a.md")
+        gate.open()
+        await model.waitForSaves()
+        XCTAssertEqual(model.selection?.relativePath, "b.md")
+        XCTAssertEqual(model.sidebarSelection, "b.md")
+        XCTAssertEqual(model.text, "B")
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+        XCTAssertEqual(try disk(dir, "b.md"), "B")
+    }
+
+    /// The same, with newer typing that no save covers: the sheet asks, and nothing is lost.
+    func testSwitchDuringASaveWithNewerTypingAsks() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A", "b.md": "B"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.save()
+        model.selectRow("b.md")
+        model.text = "ABC"
+        gate.open()
+        await model.waitForSaves()
+        XCTAssertNotNil(model.pendingAction)
+        XCTAssertEqual(model.text, "ABC")
+        XCTAssertEqual(model.selection?.relativePath, "a.md")
+    }
+
+    /// S02 on close: the window closes only after the save has ended, and text typed meanwhile is saved too.
+    func testCloseWaitsForTheSheetsSave() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var closed = 0
+        model.closeWindow = { closed += 1 }
+        XCTAssertFalse(model.requestClose())
+        XCTAssertNil(model.resolvePending(.save))
+        XCTAssertEqual(closed, 0)
+        XCTAssertFalse(model.requestClose(), "still saving")
+        XCTAssertNil(model.pendingAction, "no second question")
+        model.text = "ABC"
+        gate.open()
+        gate.open()
+        await model.waitForSaves()
+        XCTAssertEqual(closed, 1)
+        XCTAssertEqual(try disk(dir, "a.md"), "ABC")
+        XCTAssertTrue(model.requestClose())
+    }
+
+    /// F02: when the save fails, the window stays, with the edits and the reason.
+    func testCloseIsDroppedWhenTheSaveFails() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.makeSafeSave = { SafeSave(beforeSwap: { _ in throw CocoaError(.fileWriteOutOfSpace) }) }
+        var closed = 0
+        model.closeWindow = { closed += 1 }
+        XCTAssertFalse(model.requestClose())
+        XCTAssertNil(model.resolvePending(.save))
+        await model.waitForSaves()
+        XCTAssertEqual(closed, 0)
+        XCTAssertTrue(model.isEdited)
+        XCTAssertEqual(model.text, "AB")
+        XCTAssertEqual(model.errorMessage,
+                       "The disk is full. The file on disk was not changed. Your changes are still in the window.")
+        XCTAssertEqual(try disk(dir, "a.md"), "A")
+    }
+
+    /// Don't Save on the sheet while a save chosen in the menu runs: that save ends, the newer typing is dropped.
+    func testDontSaveDuringASaveDropsOnlyTheNewerTyping() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A", "b.md": "B"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.selectRow("b.md")
+        model.save()
+        model.text = "ABC"
+        XCTAssertNil(model.resolvePending(.dontSave))
+        XCTAssertEqual(model.selection?.relativePath, "a.md")
+        gate.open()
+        await model.waitForSaves()
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+        XCTAssertEqual(model.selection?.relativePath, "b.md")
+        XCTAssertFalse(model.isEdited)
+    }
+
+    /// L04: quit during a save asks nothing, waits, and goes on when the save is proven.
+    func testQuitWaitsForARunningSave() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.save()
+        let quit = Quit([model])
+        let quits = await quit.run(.cancel, whileWaiting: {
+            XCTAssertTrue(model.isSaving)
+            XCTAssertEqual(quit.delegate.applicationShouldTerminate(NSApplication.shared), .terminateLater)
+            gate.open()
+        })
+        XCTAssertTrue(quits)
+        XCTAssertTrue(quit.waited)
+        XCTAssertEqual(quit.asked, 0, "a running save covers the text")
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+    }
+
+    /// L04: Save on quit in two windows; one save fails, so the app does not quit and the edits stay.
+    func testQuitIsCancelledWhenOneSaveFails() async throws {
+        let (dir, good) = try await openEdited(["a.md": "A"], select: "a.md", edit: "AB")
+        let (dir2, bad) = try await openEdited(["b.md": "B"], select: "b.md", edit: "BC")
+        defer { for d in [dir, dir2] { try? FileManager.default.removeItem(at: d) } }
+        bad.makeSafeSave = { SafeSave(beforeSwap: { _ in throw CocoaError(.fileWriteOutOfSpace) }) }
+        let quit = Quit([good, bad])
+        let quits = await quit.run(.save)
+        XCTAssertFalse(quits)
+        XCTAssertEqual(quit.asked, 2)
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+        XCTAssertEqual(try disk(dir2, "b.md"), "B")
+        XCTAssertTrue(bad.isEdited)
+        XCTAssertNotNil(bad.errorMessage)
+        let second = await quit.run(.dontSave)
+        XCTAssertTrue(second, "quit can be tried again")
+    }
+
+    /// Vignesh PR 118 B1: the save of one window fails while the quit alert of another window is up. No save runs any
+    /// more when the alert is answered, but the first window's text is not on disk, so the app must not quit.
+    /// Not `async`: like the real alert, the answer runs the main run loop, and a main-actor task would block that.
+    func testQuitIsCancelledWhenASaveFailsDuringAnotherWindowsAlert() throws {
+        func spin(_ what: String, until done: () -> Bool) {
+            let end = Date(timeIntervalSinceNow: 20)
+            while !done(), Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+            XCTAssertTrue(done(), what)
+        }
+        let dir = try makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try write(dir, "a.md", "A")
+        try write(dir, "b.md", "B")
+        let saving = WorkspaceModel(), asking = WorkspaceModel()
+        for (model, rel) in [(saving, "a.md"), (asking, "b.md")] {
+            model.open(folder: dir)
+            spin("listed") { !model.isLoading }
+            model.selectRow(rel)
+            XCTAssertEqual(model.selection?.relativePath, rel)
+            model.text += " edited"
+        }
+        let mayFail = DispatchSemaphore(value: 0)
+        saving.makeSafeSave = {
+            SafeSave(beforeSwap: { _ in
+                _ = mayFail.wait(timeout: .now() + 20)
+                throw CocoaError(.fileWriteOutOfSpace)
+            })
+        }
+        saving.save()
+        XCTAssertTrue(saving.isSaving)
+
+        let quit = Quit([saving, asking])
+        var asked: [String] = []
+        quit.delegate.askUnsaved = { coordinator in
+            asked.append(coordinator.model.documentName)
+            mayFail.signal()
+            spin("the save ends while the alert is up") { !saving.isSaving }
+            return .dontSave
+        }
+        XCTAssertEqual(quit.delegate.applicationShouldTerminate(NSApplication.shared), .terminateCancel)
+        XCTAssertEqual(asked, ["b.md"])
+        XCTAssertTrue(saving.isEdited)
+        XCTAssertEqual(saving.text, "A edited")
+        XCTAssertNotNil(saving.errorMessage)
+        XCTAssertEqual(try disk(dir, "a.md"), "A")
+    }
+
+    /// Quit with typing newer than the running save asks; Don't Save still waits for that save to end.
+    func testQuitAsksForTypingNewerThanTheRunningSave() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.save()
+        model.text = "ABC"
+        let quit = Quit([model])
+        let quits = await quit.run(.dontSave, whileWaiting: { gate.open() })
+        XCTAssertTrue(quits)
+        XCTAssertTrue(quit.waited)
+        XCTAssertEqual(quit.asked, 1)
+        XCTAssertEqual(try disk(dir, "a.md"), "AB")
+    }
+
+    /// M1-22-F3: the file cannot be read back after the swap. The document stays Edited, even when the text goes back to
+    /// the old saved text, because the disk now holds the new bytes. The next save succeeds.
+    func testSaveThatCannotBeReadBackStaysEdited() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.makeSafeSave = { SafeSave(afterSwap: { try? FileManager.default.removeItem(at: $0) }) }
+        model.save()
+        await model.waitForSaves()
+        XCTAssertEqual(model.errorTitle, "The document \u{201C}a.md\u{201D} may not be saved.")
+        XCTAssertTrue(model.isEdited)
+        model.text = "A"
+        XCTAssertTrue(model.isEdited)
+        model.errorMessage = nil
+        model.makeSafeSave = { SafeSave() }
+        model.save()
+        await model.waitForSaves()
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(model.isEdited)
+        XCTAssertEqual(try disk(dir, "a.md"), "A")
+    }
+
+    /// M1-22-F3: another app writes right after the swap. Its version stays on disk and the banner shows it.
+    func testAnotherWriterRightAfterTheSwapShowsTheBanner() async throws {
+        let (dir, model) = try await openEdited(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        model.makeSafeSave = { SafeSave(afterSwap: { try? Data("theirs".utf8).write(to: $0) }) }
+        model.save()
+        await model.waitForSaves()
+        XCTAssertEqual(model.externalChange, .changed(diskText: "theirs", diskData: Data("theirs".utf8)))
+        XCTAssertEqual(model.text, "AB")
+        XCTAssertTrue(model.isEdited)
+        XCTAssertEqual(try disk(dir, "a.md"), "theirs")
+    }
+
+    /// A rename that starts while a save runs waits for it: the old name does not come back.
+    func testRenameWaitsForARunningSave() async throws {
+        let dir = try makeDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = WorkspaceModel()
+        model.open(folder: dir)
+        await model.loadTask?.value
+        model.newMarkdownFile(forRow: nil)
+        await model.fileTask?.value
+        let gate = Gate()
+        model.makeSafeSave = { gate.hold() }
+        model.text = "hello"
+        model.save()
+        model.nameDraft = "Plan"
+        model.commitName(fieldHasFocus: true)
+        let staged = await gate.waitUntilStaged()
+        XCTAssertTrue(staged)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Untitled.md").path))
+        gate.open()
+        await model.fileTask?.value
+        await model.waitForSaves()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), ["Plan.md"])
+        XCTAssertEqual(try disk(dir, "Plan.md"), "hello")
+        XCTAssertFalse(model.isEdited)
+    }
+
+    /// Reload on the banner while a save runs: the save's result belongs to the old text and is not recorded.
+    func testReloadDuringASaveDropsTheResult() async throws {
+        let (dir, model, gate) = try await gated(["a.md": "A"], select: "a.md", edit: "AB")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try write(dir, "a.md", "theirs")
+        model.checkOpenDocument()
+        await model.diskCheckTask?.value
+        XCTAssertNotNil(model.externalChange)
+        gate.open()
+        model.save()
+        model.reloadFromDisk()
+        XCTAssertEqual(model.text, "theirs")
+        await model.waitForSaves()
+        await model.diskCheckTask?.value
+        XCTAssertEqual(model.text, "theirs")
+        XCTAssertFalse(model.isEdited)
+        XCTAssertNil(model.externalChange)
+        XCTAssertEqual(try disk(dir, "a.md"), "theirs")
+        XCTAssertEqual(model.textBeforeReload, "AB")
     }
 }

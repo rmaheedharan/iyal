@@ -99,23 +99,25 @@ import Testing
     // the code. The test now has two checks: a generous absolute limit that still catches a hang or a quadratic
     // blow-up, and a growth check (5 times the bytes must not take more than 10 times as long) that is the real
     // proof of linear scaling and does not depend on the speed of the machine.
-    @Test func fiftyMegabyteFileOpensFast() {
-        let small = sample(10_000_000)
-        let t0 = ContinuousClock.now
-        _ = SourceModel(bytes: small)
-        let smallTime = ContinuousClock.now - t0
+    @Test func fiftyMegabyteFileOpensFast() async throws {
+        try await onOwnThread {
+            let small = sample(10_000_000)
+            let t0 = ContinuousClock.now
+            _ = SourceModel(bytes: small)
+            let smallTime = ContinuousClock.now - t0
 
-        let b = sample(50_000_000)
-        let start = ContinuousClock.now
-        let m = SourceModel(bytes: b)
-        let tiled = ContinuousClock.now - start
-        let out = m.serialize()
-        let total = ContinuousClock.now - start
-        print("M1-19 50 MB: tiling \(tiled), tiling+serialize \(total), 10 MB tiling \(smallTime), tiles \(m.tiles.count)")
-        #expect(out == b)
-        #expect(SourceModel.covers(m.tiles, count: b.count), "tiling gap")
-        #expect(m.editability == .editable)
-        #expect(total < .seconds(90), "50 MB took \(total)")
-        #expect(tiled < smallTime * 10, "tiling does not scale linearly: 10 MB \(smallTime), 50 MB \(tiled)")
+            let b = sample(50_000_000)
+            let start = ContinuousClock.now
+            let m = SourceModel(bytes: b)
+            let tiled = ContinuousClock.now - start
+            let out = m.serialize()
+            let total = ContinuousClock.now - start
+            print("M1-19 50 MB: tiling \(tiled), tiling+serialize \(total), 10 MB tiling \(smallTime), tiles \(m.tiles.count)")
+            #expect(out == b)
+            #expect(SourceModel.covers(m.tiles, count: b.count), "tiling gap")
+            #expect(m.editability == .editable)
+            #expect(total < .seconds(90), "50 MB took \(total)")
+            #expect(tiled < smallTime * 10, "tiling does not scale linearly: 10 MB \(smallTime), 50 MB \(tiled)")
+        }
     }
 }
