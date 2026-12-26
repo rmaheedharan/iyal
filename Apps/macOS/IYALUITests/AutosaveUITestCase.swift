@@ -83,8 +83,17 @@ class AutosaveUITestCase: XCTestCase {
         guard box.waitForExistence(timeout: 10) else { return XCTFail("No Settings checkbox") }
         if isOn(box) != on { box.click() }
         XCTAssertTrue(wait(5) { self.isOn(self.settingsCheckbox()) == on }, "The checkbox did not change to \(on)")
-        app.typeKey("w", modifierFlags: .command)
-        pause(0.3)
+        closeSettings()
+    }
+
+    /// Settings is a window of its own: close it with its close button, so the next key goes to the document window.
+    @MainActor func closeSettings() {
+        let settings = app.windows.matching(NSPredicate(format: "title ENDSWITH 'Settings'")).firstMatch
+        if settings.exists {
+            let close = settings.buttons[XCUIIdentifierCloseWindow]
+            if close.exists { close.click() } else { app.typeKey("w", modifierFlags: .command) }
+        }
+        XCTAssertTrue(wait(5) { !settings.exists }, "Settings did not close")
     }
 
     /// File > Open Recent > Clear Menu, so a test leaves no folder in the app's list (the first launch of the older UI
@@ -119,8 +128,9 @@ class AutosaveUITestCase: XCTestCase {
         app.typeKey(.return, modifierFlags: [])  // go to the folder
         pause(1)
         app.typeKey(.return, modifierFlags: [])  // Open
-        XCTAssertTrue(wait(15) { self.app.windows.firstMatch.title == self.dir.lastPathComponent },
-                      "The window never showed the folder; title is \(app.windows.firstMatch.title)")
+        let name = dir.lastPathComponent
+        XCTAssertTrue(wait(15) { self.app.windows.matching(NSPredicate(format: "title == %@", name)).count > 0 },
+                      "The window never showed the folder; windows: \(app.windows.allElementsBoundByIndex.map(\.title))")
     }
 
     @MainActor func select(_ name: String) {

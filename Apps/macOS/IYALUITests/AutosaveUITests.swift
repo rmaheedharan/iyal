@@ -195,6 +195,7 @@ final class AutosaveUITests: AutosaveUITestCase {
         XCTAssertFalse(isOn(box), "The choice was not kept between launches")
         box.click()  // leave it on
         XCTAssertTrue(wait(3) { self.isOn(self.settingsCheckbox()) })
+        closeSettings()
         XCTAssertEqual(folderListing, ["a.md"], "Settings must write nothing into the folder")
     }
 
@@ -223,8 +224,9 @@ final class AutosaveUITests: AutosaveUITestCase {
         XCTAssertTrue(box.waitForExistence(timeout: 10))
         if isOn(box) { box.click() }  // off
         XCTAssertTrue(wait(3) { !self.isOn(self.settingsCheckbox()) })
-        app.typeKey("w", modifierFlags: .command)  // close Settings
+        closeSettings()
         typeAtEnd("!")
+        XCTAssertTrue(isEdited("a.md"), "The key did not reach the editor; title is \(windowTitle)")
         pause(3)
         XCTAssertEqual(try disk(), "Hello", "Autosave wrote while it is off")
         app.typeKey(",", modifierFlags: .command)
@@ -240,16 +242,17 @@ final class AutosaveUITests: AutosaveUITestCase {
         XCTAssertLessThan(took, 1.9, "Turning autosave on must write at once (O04), not wait for the 2 s pause")
         XCTAssertTrue(wait(3) { self.windowTitle == "a.md" })
         // Off again with an edit pending: the edit stays and the document stays edited.
-        app.typeKey("w", modifierFlags: .command)
+        closeSettings()
         typeAtEnd("?")
         app.typeKey(",", modifierFlags: .command)
         settingsCheckbox().click()  // off
         XCTAssertTrue(wait(3) { !self.isOn(self.settingsCheckbox()) })
-        app.typeKey("w", modifierFlags: .command)
+        closeSettings()
         XCTAssertTrue(isEdited("a.md"), "The pending edit must stay; title is \(windowTitle)")
         XCTAssertEqual(editorText, "Hello!?")
         // leave it on for the next test
         app.typeKey(",", modifierFlags: .command)
         settingsCheckbox().click()
+        closeSettings()
     }
 }
