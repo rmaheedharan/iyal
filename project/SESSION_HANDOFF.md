@@ -4,6 +4,11 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Find in Workspace (Aravind)
+
+Branch `m0/find-replace` into `release/2026-12-26`. Shift+Cmd+F opens a sheet that searches all Markdown files for text; choosing a hit opens the file at the match. Read only. Search logic tested on Linux (9 tests); the view needs the macOS CI. Needs Vignesh. AC-IO-001 already covers it. Small hooks in `WorkspaceView.swift` (one sheet) and `IYALApp.swift` (one menu item): merge the release branch if they clash with Quick Open.
+
+
 ## 2026-12-26 — Quick Open (Aravind)
 
 Branch `m0/quick-open` into `release/2026-12-26`: File > Open Quickly... (Cmd+P) finds files by name. Matcher checked on Linux; the sheet is written without a Mac build, so the macOS CI result is the first compile. Next: CI, Vignesh review, owner hand check (Cmd+P, type, Return; Tamil name; unsaved edit question). Follow-ups SHIP-13-F1, F2 on the board.
