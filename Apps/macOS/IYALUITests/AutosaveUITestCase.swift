@@ -64,6 +64,8 @@ class AutosaveUITestCase: XCTestCase {
     /// `autosave`: nil leaves the preference alone; true or false sets it for this launch only (argument domain).
     @MainActor func launch(autosave: Bool? = true) {
         app = XCUIApplication()
+        // After a test closed the last window, macOS would bring the app back with no window at all.
+        app.launchArguments += ["-ApplePersistenceIgnoreState", "YES"]
         // The UI test runner is sandboxed: it cannot write the app's preferences or its list of recent folders. So the
         // checkbox is set through Settings, and the recent folders are cleared through File > Open Recent at the end.
         addTeardownBlock { @MainActor [self] in
