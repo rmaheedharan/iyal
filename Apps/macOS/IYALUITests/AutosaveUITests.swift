@@ -8,7 +8,7 @@
 import XCTest
 
 final class AutosaveUITests: AutosaveUITestCase {
-    private func open(_ files: [String: String] = ["a.md": "Hello"], select name: String = "a.md",
+    @MainActor private func open(_ files: [String: String] = ["a.md": "Hello"], select name: String = "a.md",
                       autosave: Bool? = true) throws {
         for (file, text) in files { try write(text, file) }
         launch(autosave: autosave)
@@ -25,7 +25,7 @@ final class AutosaveUITests: AutosaveUITestCase {
         XCTAssertTrue(isEdited("a.md"), "Title after typing: \(windowTitle)")
         XCTAssertTrue(wait(8) { self.windowTitle == "a.md" }, "The mark did not clear; title is \(windowTitle)")
         XCTAssertEqual(try disk(), "Hello world")
-        XCTAssertTrue(app.sheets.isEmpty, "A sheet appeared for a normal autosave (L06)")
+        XCTAssertTrue(app.sheets.count == 0, "A sheet appeared for a normal autosave (L06)")
         XCTAssertFalse(banner.exists)
     }
 
@@ -99,7 +99,7 @@ final class AutosaveUITests: AutosaveUITestCase {
         typeAtEnd("!")
         app.staticTexts["b.md"].firstMatch.click()
         pause(0.3)
-        XCTAssertTrue(app.sheets.isEmpty, "A sheet appeared when switching files")
+        XCTAssertTrue(app.sheets.count == 0, "A sheet appeared when switching files")
         XCTAssertTrue(wait(5) { self.windowTitle.hasPrefix("b.md") })
         XCTAssertEqual(try disk(), "Hello!")
         XCTAssertEqual(try disk("b.md"), "Other")
@@ -111,7 +111,7 @@ final class AutosaveUITests: AutosaveUITestCase {
         typeAtEnd("!")
         app.typeKey("w", modifierFlags: .command)
         pause(0.3)
-        XCTAssertTrue(app.sheets.isEmpty, "A sheet appeared when closing")
+        XCTAssertTrue(app.sheets.count == 0, "A sheet appeared when closing")
         XCTAssertTrue(wait(8) { self.app.windows.count == 0 }, "The window did not close")
         XCTAssertEqual(try disk(), "Hello!")
     }
@@ -207,7 +207,7 @@ final class AutosaveUITests: AutosaveUITestCase {
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(documentWindow.sheets.firstMatch.waitForExistence(timeout: 5), "No unsaved-changes sheet")
         app.typeKey(.escape, modifierFlags: [])  // Cancel: nothing changes
-        XCTAssertTrue(wait(3) { self.documentWindow.sheets.isEmpty })
+        XCTAssertTrue(wait(3) { self.documentWindow.sheets.count == 0 })
         XCTAssertEqual(try disk(), "Hello")
         app.typeKey("s", modifierFlags: .command)
         XCTAssertTrue(wait(3) { self.windowTitle == "a.md" })

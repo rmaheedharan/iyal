@@ -9,7 +9,7 @@ import XCTest
 final class AutosaveKillUITests: AutosaveUITestCase {
     private let base = "Base text\n"
 
-    private func start() throws {
+    @MainActor private func start() throws {
         try write(base, "a.md")
         launch()
         openFolder()
@@ -17,7 +17,7 @@ final class AutosaveKillUITests: AutosaveUITestCase {
     }
 
     /// The file is the old text plus a prefix of `typed`, and nothing else is in the folder.
-    private func assertAValidState(of typed: String, _ what: String, listing: Bool = true) throws {
+    @MainActor private func assertAValidState(of typed: String, _ what: String, listing: Bool = true) throws {
         let text = try disk()
         XCTAssertTrue(text.hasPrefix(base), "\(what): the old text is not kept: \(text.debugDescription)")
         let added = String(text.dropFirst(base.count))
@@ -30,10 +30,10 @@ final class AutosaveKillUITests: AutosaveUITestCase {
     }
 
     /// After a kill: a new launch opens the file with the same text and shows no recovery screen (AC-DOC-010).
-    private func assertNoRecoveryScreen(expecting text: String) throws {
+    @MainActor private func assertNoRecoveryScreen(expecting text: String) throws {
         launch()
-        XCTAssertTrue(app.sheets.isEmpty, "A sheet appeared after the restart")
-        XCTAssertTrue(app.dialogs.isEmpty, "A dialog appeared after the restart")
+        XCTAssertTrue(app.sheets.count == 0, "A sheet appeared after the restart")
+        XCTAssertTrue(app.dialogs.count == 0, "A dialog appeared after the restart")
         let words = NSPredicate(format: "label CONTAINS[c] 'recover' OR value CONTAINS[c] 'recover' OR label CONTAINS[c] 'restore'")
         XCTAssertEqual(app.staticTexts.matching(words).count, 0, "A recovery screen appeared")
         openFolder()

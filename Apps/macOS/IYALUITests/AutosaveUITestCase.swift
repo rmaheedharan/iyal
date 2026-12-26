@@ -3,12 +3,11 @@
 import AppKit
 import XCTest
 
-@MainActor
 class AutosaveUITestCase: XCTestCase {
     static let bundleID = "io.github.rmaheedharan.iyal"
     static let prefKey = "IYAL.saveAutomatically"
 
-    var app = XCUIApplication()
+    var app: XCUIApplication!
     var dir: URL!
 
     override func setUpWithError() throws {
@@ -62,7 +61,7 @@ class AutosaveUITestCase: XCTestCase {
     // MARK: Waiting
 
     @discardableResult
-    func wait(_ seconds: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
+    @MainActor func wait(_ seconds: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         while Date() < end {
             if condition() { return true }
@@ -71,12 +70,12 @@ class AutosaveUITestCase: XCTestCase {
         return condition()
     }
 
-    func pause(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+    @MainActor func pause(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
 
     // MARK: The app
 
     /// `autosave`: nil leaves the preference alone; true or false sets it for this launch only (argument domain).
-    func launch(autosave: Bool? = true) {
+    @MainActor func launch(autosave: Bool? = true) {
         app = XCUIApplication()
         app.launchArguments += ["-IYALRestoreLastFolder", "NO"]
         if let autosave { app.launchArguments += ["-\(Self.prefKey)", autosave ? "YES" : "NO"] }
@@ -85,7 +84,7 @@ class AutosaveUITestCase: XCTestCase {
     }
 
     /// Opens `dir` through the Open Folder panel (Cmd+O, Go to Folder, Open). Waits until the window shows the folder.
-    func openFolder() {
+    @MainActor func openFolder() {
         app.typeKey("o", modifierFlags: .command)
         pause(1)
         app.typeKey("g", modifierFlags: [.command, .shift])
@@ -99,7 +98,7 @@ class AutosaveUITestCase: XCTestCase {
                       "The window never showed the folder; title is \(app.windows.firstMatch.title)")
     }
 
-    func select(_ name: String) {
+    @MainActor func select(_ name: String) {
         let row = app.staticTexts[name].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "\(name) is not in the sidebar")
         row.click()
@@ -107,30 +106,30 @@ class AutosaveUITestCase: XCTestCase {
     }
 
     /// The document window (the one with the editor), not Settings.
-    var documentWindow: XCUIElement { app.windows.containing(.textView, identifier: nil).firstMatch }
-    var windowTitle: String { documentWindow.title }
-    var editor: XCUIElement { documentWindow.textViews.firstMatch }
-    var editorText: String { (editor.value as? String) ?? "" }
-    var banner: XCUIElement { app.descendants(matching: .any).matching(identifier: "autosave-banner").firstMatch }
+    @MainActor var documentWindow: XCUIElement { app.windows.containing(.textView, identifier: nil).firstMatch }
+    @MainActor var windowTitle: String { documentWindow.title }
+    @MainActor var editor: XCUIElement { documentWindow.textViews.firstMatch }
+    @MainActor var editorText: String { (editor.value as? String) ?? "" }
+    @MainActor var banner: XCUIElement { app.descendants(matching: .any).matching(identifier: "autosave-banner").firstMatch }
 
     /// Puts the cursor at the end of the text and types `text`.
-    func typeAtEnd(_ text: String) {
+    @MainActor func typeAtEnd(_ text: String) {
         editor.click()
         app.typeKey(.downArrow, modifierFlags: .command)
         app.typeText(text)
     }
 
-    func isEdited(_ name: String) -> Bool { windowTitle == "\(name) \u{2014} Edited" }
+    @MainActor func isEdited(_ name: String) -> Bool { windowTitle == "\(name) \u{2014} Edited" }
 
-    func forceQuit() {
+    @MainActor func forceQuit() {
         for runner in NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID) { runner.forceTerminate() }
         XCTAssertTrue(wait(10) { NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty },
                       "The app did not stop")
     }
 
-    func settingsCheckbox() -> XCUIElement {
+    @MainActor func settingsCheckbox() -> XCUIElement {
         app.checkBoxes.matching(identifier: "save-automatically").firstMatch
     }
 
-    func isOn(_ box: XCUIElement) -> Bool { "\(box.value ?? "")" == "1" }
+    @MainActor func isOn(_ box: XCUIElement) -> Bool { "\(box.value ?? "")" == "1" }
 }
