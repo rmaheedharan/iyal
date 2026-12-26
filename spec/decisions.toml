@@ -585,3 +585,11 @@ approved_by = "human product owner"
 date = "2026-12-21"
 summary = "ENT-BOOKMARK-001 after SBX-OFF-001: the com.apple.security.files.bookmarks.app-scope and files.user-selected.read-write entitlements are removed with the sandbox, because they have no effect without it. The app keeps making and reading security-scoped bookmarks, so a sandboxed build stays possible later."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AC-DOC010-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-26"
+summary = "AC-DOC-010 with autosave into the file (M1-30, AUTOSAVE-001): the owner approved option A, a wording change. There is no recovery screen. After an abnormal termination the file is valid and holds all edits up to the last autosave (at most 10 seconds of typing lost, UXC-AUTOSAVE-01 section 1); the file is never corrupted. The new AC-DOC-010 wording is written by Kaviya in a follow-up task; the acceptance text is not edited by this decision entry. A small recovery copy (option B) was not chosen."
+source = "project/DECISION_LOG.md"

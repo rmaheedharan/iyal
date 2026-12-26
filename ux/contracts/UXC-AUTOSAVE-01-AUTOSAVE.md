@@ -114,7 +114,9 @@ UXC-EDIT-01 section 0 ("interim model") gets a one-line pointer to this file. It
 
 ## 9. For the owner (information; one open question)
 
-**Open question (AC-DOC-010).** AC-DOC-010 says the app "offers recovery of unsaved work" after an abnormal termination. With autosave into the file there is no recovery copy and nothing to offer: after a crash the file simply holds the text up to the last autosave. Under this contract the most that can be lost is **10 seconds of typing**. The AC itself is **not changed here**; only the owner can approve a change. The options are on a decision card in the thread:
+**ANSWERED 2026-12-26: option A (decision AC-DOC010-001).** Kaviya writes the new AC-DOC-010 wording in a follow-up task. The question as asked:
+
+**Question (AC-DOC-010).** AC-DOC-010 says the app "offers recovery of unsaved work" after an abnormal termination. With autosave into the file there is no recovery copy and nothing to offer: after a crash the file simply holds the text up to the last autosave. Under this contract the most that can be lost is **10 seconds of typing**. The AC itself is **not changed here**; only the owner can approve a change. The options are on a decision card in the thread:
 - **A (recommended): change the wording.** AC-DOC-010 becomes "Edits are saved into the file automatically; after an abnormal termination the file is valid and holds all edits up to the last autosave (at most 10 seconds lost); the file is never corrupted." No recovery screen.
 - **B: keep the wording and add a tiny recovery copy** of only the unsaved last seconds in application storage (never in the workspace), offered on next launch. This goes against AUTOSAVE-001 ("no separate recovery copy") and adds the code and risk that choice avoided.
 
