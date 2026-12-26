@@ -148,8 +148,11 @@ enum AutosaveProblem: Equatable, Sendable {
         let target: URL
         do {
             target = try WorkspacePath.resolve(file.url, inside: file.root)
-        } catch let error as WorkspaceFileError where error == .linkOutsideWorkspace || error == .danglingLink {
-            return .refused(reason: error.localizedDescription)
+        } catch WorkspaceFileError.linkOutsideWorkspace {
+            let refusal = FileOperationError.linkOutsideWorkspace(item: file.url.lastPathComponent)
+            return .refused(reason: "\(refusal.title) \(refusal.message)")  // B04: the words of UXC-FILEOPS-01-E05
+        } catch WorkspaceFileError.danglingLink {
+            return .refused(reason: WorkspaceFileError.danglingLink.localizedDescription)
         } catch {
             return nil  // gone: that is the "moved or deleted" banner
         }

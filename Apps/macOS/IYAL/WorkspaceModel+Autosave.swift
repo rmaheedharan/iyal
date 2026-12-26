@@ -130,17 +130,16 @@ extension WorkspaceModel {
         if !problem.stopsAutosave { autosave.schedule.saveFailed(at: autosave.clock.now()) }
     }
 
-    /// The disk was looked at again, or the app is active again: a file that was read-only may not be any more (G3).
+    /// The disk was looked at again, or the app is active again: a file that was read-only may not be any more (G3), and a
+    /// file whose save failed may have turned read-only, which stops the tries (B01).
     func recheckAutosaveProblem() {
         updateAutosave()
         guard let file = selection, let problem = autosaveProblem else { return }
-        switch problem {
-        case .failed, .unsaveableText: return
-        case .readOnly, .refused: break
-        }
+        if case .unsaveableText = problem { return }
         autosaveCheckTask = Task { [weak self] in
             let obstacle = await Task.detached(priority: .utility) { AutosaveProblem.obstacle(for: file) }.value
             guard let self, self.selection == file, self.autosaveProblem == problem, obstacle != problem else { return }
+            if obstacle == nil, !problem.stopsAutosave { return }  // a failed save keeps its own times
             self.autosaveProblem = obstacle
             self.updateAutosave()
         }

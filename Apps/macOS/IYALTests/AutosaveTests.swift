@@ -302,6 +302,22 @@ final class AutosaveTests: XCTestCase {
         XCTAssertEqual(try f.disk(), "ABC")
     }
 
+    /// B01, B07: a file that turns read-only after a failed save gets the read-only banner, and the tries stop.
+    func testAFailedSaveThenReadOnlyStopsTheRetries() async throws {
+        let f = try await makeFixture()
+        f.model.makeSafeSave = { SafeSave(beforeSwap: { _ in throw CocoaError(.fileWriteOutOfSpace) }) }
+        f.model.text = "AB"
+        await pass(f, 2)
+        await check(f.model)
+        guard case .failed? = f.model.visibleAutosaveProblem else { return XCTFail("no failed banner") }
+        XCTAssertTrue(f.time.hasTimer)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: f.file.path)
+        try XCTSkipIf(FileManager.default.isWritableFile(atPath: f.file.path), "root can write any file")
+        await check(f.model)
+        XCTAssertEqual(f.model.visibleAutosaveProblem, .readOnly)
+        XCTAssertFalse(f.time.hasTimer)
+    }
+
     func testNoWriteThroughALinkThatLeadsOutside() async throws {
         let f = try await makeFixture()
         let outside = FileManager.default.realTemporaryDirectory.appendingPathComponent("iyal-out-\(UUID().uuidString).md")
@@ -312,8 +328,8 @@ final class AutosaveTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: f.file, withDestinationURL: outside)
         await pass(f, 2)
         XCTAssertEqual(try String(contentsOf: outside, encoding: .utf8), "A")
-        let refusal = WorkspaceFileError.linkOutsideWorkspace.localizedDescription
-        XCTAssertEqual(f.model.visibleAutosaveProblem, .refused(reason: refusal), "the words of a manual save")
+        XCTAssertEqual(f.model.visibleAutosaveProblem, .refused(reason: "\"a.md\" can't be changed. This is a link to "
+            + "something outside the workspace. IYAL does not follow it."))
         XCTAssertFalse(f.time.hasTimer)
         await pass(f, 60)
         XCTAssertEqual(f.log.count, 0)
