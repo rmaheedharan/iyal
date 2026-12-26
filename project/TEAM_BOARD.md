@@ -351,6 +351,12 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 
 M1-21 round 1 (Vignesh): B1 fixed (marked text committed by `unmarkText()` and before save, close, quit and file switch). N1, N2, N4, N5 fixed. N3 goes to M1-21-F2: measure the keystroke cost with a 5 MB document before the owner opens big files (each key copies the text about twice). M1-21-F4: Writing Tools and inline prediction stay OFF until M1-33 decides.
 
+## Update — SHIP-12 file operations in the sidebar (Aravind, 2026-12-26)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| SHIP-12 (with M1-34, M1-02 contract) | New Folder, Rename (inline field, extension sheet R04), Move To... (clash sheet, Keep Both), Move to Trash (confirm sheet, links named, Cancel default), undo and redo of file actions, links to the item named before a change (simple pattern, 2 s limit), hidden direction characters refused in names. Files: `FileItemOperations.swift`, `WorkspaceModel+FileOperations.swift`, `SidebarView.swift`, `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceFiles.swift`, tests in `FileOperationsTests.swift` | Aravind; Vignesh and Yazhini (it renames, moves and trashes user files) | IN REVIEW | branch `m0/file-operations` | SHIP-12-F1 drag and drop to move (V01, V02, needs a real pointer). F2 several rows at once (T03; the sidebar selects one row). F3 Cmd+Z in the sidebar uses `onKeyPress`; check on a Mac that it fires, the Edit menu item is the sure path. F4 greyed "Can't Undo" is found when the item is used, not when the menu opens. F5 the link scan uses a simple pattern, not the parser (L05). F6 A02 focus back on the row after Rename and sheets |
+
 ## Update — M1-18 finish (Karthik, 2026-12-21)
 
 One PR holds the rest of the engine work for the parser and editor engine (owner rule: one PR per feature with its follow-ups): ParseService F1 to F4 (`waitUntilIdle`, `stalledSince`, cancel at once, test name), condition 4 as monitoring only (`peakResidentBytes`, `ProcessMemory`), and the saved M1-20-F4 and F5 commit. Still open in M1-18: condition 1 (long fuzz campaign and a non-required nightly workflow; workflow files need owner review) and M1-18-F5 (run `macos-tsan` on the daily PR to main).
@@ -394,3 +400,45 @@ Review rounds 1 and 2 on PR 112. Fixed in this PR: Vignesh B1 and B1b (typing at
 
 M1-21-STYLE round 1 (Vignesh): B1 fixed (an opener looks for its closer only 300 bytes ahead (Mac Debug build measured 9 s with 2,000), so the scan is linear; the style task is cancelled by a newer request and checks cancellation between blocks; `maxBytes` lowered to 300,000; test with 99,000 repeats of each opener). N2 checked: a BOM first line already gets its heading (the parser's body starts after the BOM). N3 done: README says the artifact is `IYAL-<short sha>.zip`. N1 (measure the main-thread write on a Mac for a 300 KB file) and the full-storage reset stay open as M1-21-STYLE-F1: apply only the changed block range.
 Owner hand check added: open a 300 KB Markdown file, type and hold a key in the middle, and tell us if typing stutters after you pause (M1-21-STYLE-F1).
+
+| M1-30 | Autosave UX contract `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` (pause 2 s, longest wait 10 s, banner states, Settings off switch) | Nila; Kaviya checks IDs | DONE (PR #117) | merged into `release/2026-12-26` | AC-DOC-010 question answered: option A (AC-DOC010-001). |
+| AC-DOC010-WORDING | New AC-DOC-010 wording (autosave into the file; 10 s plus one save; no recovery screen); `spec/acceptance.toml` hash and wording approval `APPR-AC-DOC010-001-WORDING` | Kaviya; Vignesh | IN REVIEW | branch `m0/ac-doc-010-autosave` | Allowed only by owner decision AC-DOC010-001. Iniya must not change it. |
+| M1-31 | Autosave safety note (Yazhini) | Yazhini; Vignesh | DONE (PR) | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` | Note written. M1-24a may start; it must close G1 to G3. |
+| M1-36 | Contract fixes from the PR 117 review. One row each below (F1 to F6) | Nila; Kaviya checks IDs | DONE (PR #121) | `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` | "App now" says what the M1-24a branch does. |
+| M1-36-F1 | "At most 10 seconds lost" is 10 s plus one save | Kaviya | DONE | AC-DOC-010 wording, PR #119 | App now: the save starts at most 10 s after the first unsaved edit. |
+| M1-36-F2 | T03: marked text at close or quit | Nila | DONE | PR #121 | App now: close, quit, switch and Cmd+S commit the text, then save. Timer, background, minimise and sleep saves wait. This follows Arul's ruling of 2026-12-26 and DIFFERS from check S05 of the M1-31 note as written; Yazhini judges it in the review. |
+| M1-36-F3 | B01 and B05: which banner for a file that turns read-only | Nila | DONE | PR #121 | App now: the read-only banner wins and retries stop. |
+| M1-36-F4 | B04: name the refusal text | Nila | DONE | PR #121 | App now: the text of UXC-FILEOPS-01-E05, as the contract says. |
+| M1-36-F5 | Section 10: list E02, T02 and L03 as UNIT | Nila | DONE | PR #121 | Unit tests are in `AutosaveTests` and `AutosaveQuitTests`. |
+| M1-36-F6 | E04: undo to the disk text while a save runs | Nila | DONE | PR #121 | App now: the save ends, the mark stays on, and one more autosave writes the undone text. |
+| M1-24a / 24b | Autosave engine and model (Karthik) with the window part and Settings (Aravind scope), one feature in one PR | Karthik; Vignesh, Yazhini | IN REVIEW | branch `m0/autosave`; `AutosaveTests`, `AutosaveQuitTests` | For G1 to G3 of M1-31. AC-DOC-010, AC-NFR-004, FR-WS-005. |
+| M1-24c | Autosave acceptance tests, with the kill-the-app tests (S17, S19) and UI checks | Iniya; Vignesh | BLOCKED | none yet | Waits for the M1-24a / 24b PR. |
+| M1-24-F1 | A file with more than one hard link is split by the safe-save swap, and autosave makes that happen sooner: warn or refuse (M1-31 section 4) | Karthik | READY | none yet | Known limit of `SafeSave`, not new. |
+| M1-24-F2 | With autosave on, two texts of file operations need a look: the Trash sheet can say "It has unsaved changes. They will be lost." although autosave saves them a moment later; and Undo Rename is refused after an autosave, because the file changed on disk since the rename (U01) | Nila | READY | none yet | Both are safe (nothing is lost). Seen when PR #115 and M1-24a met. |
+## Update — M1-33 guard and editor typing through the engine (Karthik with Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| M1-33 | Automatic text changes ON (TEXTSUBST-001) with a guard: off in front matter, fenced code (Mermaid too), inline code, link and image destinations, reference definitions, open HTML tags. The user's choice in Edit > Substitutions is kept in app preferences. `AutomaticTextGuard.swift` reads text only | Aravind; Vignesh | DONE | PR #116, e056789 | Replaces the temporary OFF step of OWNER-1219. Not guarded yet: indented code blocks, HTML blocks longer than one line (follow-up M1-33-F1) |
+| M1-22 (editor part) | Every change of the window text is one typed edit in the engine at once (`typeIntoEngine`); Save no longer does the first adopt | Karthik; Vignesh | DONE | PR #116, e056789 | The Edited mark still compares window text with the saved text, so undo back to the saved text clears it (the text box keeps its own system undo, one engine step per change). M1-22-F2 (save off the main actor, drop the 2 MiB limit) is NOT done: quit and the Save sheet need the save to finish first, so it needs its own change (M1-22-F2) |
+
+## Update — M1-22-F2 save off the main actor (Karthik, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| M1-22-F2 | The write, the read-back and the full reopen check run on a background thread (AC-DOC-006, AC-WORK-006, AC-WORK-013). Typing goes on during a save and stays marked Edited. One save at a time. Close, Open Folder, file switch, New File and rename wait for a running save; quit waits with `.terminateLater` and is cancelled when a save fails. The 2 MiB limit of the full reopen check is gone | Karthik; Vignesh, Yazhini | IN REVIEW | branch `m0/save-off-main` | PR #115 (file operations): its rename, move and Trash tasks must `await waitForRunningSave()` before they touch the disk, as New File and rename do here |
+| M1-22-F3 | Model tests for the `notVerified` branches (`makeSafeSave` seam). Fixed on the way: after a save that could not be confirmed, going back to the old text no longer clears the Edited mark | Karthik; Vignesh, Yazhini | IN REVIEW | same PR | |
+| PR #116 follow-ups 1, 4 | The guard copies the text once, up to the caret's line, and looks only inside lines that can be a fence; a test types through the real view with key events | Karthik; Vignesh | IN REVIEW | same PR | A scan backward from the nearest fence would be wrong: whether a fence opens or closes depends on all fences above it. Items 2 and 3 of that review stay open |
+
+## Update — Release 2026-12-26 follow-ups (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| REL-1226-F1 | Quit or logout has no time limit if a save hangs: the app waits with `.terminateLater` for ever. Add a time limit, then ask the user what to do | Karthik; Vignesh, Yazhini | READY | none yet | From M1-22-F2 / M1-24a. Data is safe (the file is not touched until the swap); the user is stuck |
+| REL-1226-F2 | A save at sleep may not finish before the Mac sleeps. The UX contract needs one line that says what the app promises (autosave runs before sleep; if it did not finish, the next wake saves again and the Edited mark stays) | Nila; Kaviya checks IDs | READY | none yet | `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` |
+| REL-1226-F3 | A failed save cancels a logout, then the app asks again. Show the alerts in the same quit round, so the user answers once | Karthik / Aravind | READY | none yet | Related: M1-22-F2 round 1 (a save that fails during another window's quit alert cancels the quit) |
+| REL-1226-F4a | Keep the `hold()` check when `ask()` changes | Karthik; Vignesh | READY | Vignesh note | Do not drop it in a later refactor of the quit path |
+| REL-1226-F4b | Cmd+S that joins a running autosave must keep `onlyIfExists` | Karthik; Vignesh | READY | Vignesh note | Otherwise Cmd+S could put back a deleted file |
+| REL-1226-F4c | `autosaveCheckTask` is not cancelled when a new check starts | Karthik; Vignesh | READY | Vignesh note | Cancel the old task first |
+| REL-1226-F5 | Update check S05 of the M1-31 note: close, quit and switch commit the marked text first (Arul's ruling, UXC-AUTOSAVE-01 M1-36-F2). Timer, background, minimise and sleep saves still never force it | Yazhini | READY | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` S05 | Only Yazhini edits that note |
+| AC-DOC010-001 | Owner decision is in `spec/decisions.toml` and `project/DECISION_LOG.md` on `release/2026-12-26` and reaches main with the release PR | Arul | DONE (with the release PR) | PR #119 | Rule: a decision counts when it is on main |

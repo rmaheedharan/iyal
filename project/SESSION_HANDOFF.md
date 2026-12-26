@@ -1,8 +1,32 @@
 # Session Handoff
 
-**Last updated:** 2026-12-20 (release v0.4.0 ready: PR #88 head ac09fbe1 all checks green, waits for the owner to merge; `release/2026-12-21` has the TSan fix, PRs #87, #91 to #96 done; M1-35-ENT-001 stays PROPOSED until the owner confirms it)
+**Last updated:** 2026-12-26 (daily release PR release/2026-12-26 into main; the owner merges)
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
+
+## 2026-12-26 — Daily release PR (Aravind)
+
+Release PR `release/2026-12-26` into main: sidebar file operations (SHIP-12), autosave into the file (M1-24a/24b), typing guard (M1-33), save off the main thread (M1-22-F2). Not merged by us; the owner merges (merge commit, not squash). Decision AC-DOC010-001 reaches main with it. New follow-ups REL-1226-F1 to F5 are on the team board: no time limit when a save hangs at quit or logout; save at sleep (UX contract line); one quit round for a failed save; three Vignesh notes; Yazhini's S05 wording. Next: the owner's hand checks, then M1-24c (Iniya).
+
+## 2026-12-26 — M1-24a and M1-24b autosave into the file (Karthik)
+
+Branch `m0/autosave` into `release/2026-12-26`. Edits are saved 2 s after the last one, and at the latest after 10 s, through the same safe save as Cmd+S. Close, switch and quit save first and ask only when that fails. New: Settings checkbox, and a banner for read-only, refused and failed saves (retry after 10 s, then every 30 s). Autosave does not put back a deleted file, overwrite a changed one or end a Tamil composition. Checked on Linux with stand-ins for the Mac parts; the macOS CI result on the head commit is the real check. Open for the review: close, quit and switch commit marked text first (Arul's ruling), which differs from S05 of the M1-31 note. Next: reviews by Vignesh and Yazhini, then M1-24c (Iniya). For PR #115: autosave stays off while `isChangingFiles` is true, and `changeEnded()` starts it again.
+
+## 2026-12-26 — M1-22-F2 save off the main actor (Karthik)
+
+Branch `m0/save-off-main` into `release/2026-12-26`. Saves run in the background; quit, close and the Save sheet wait for the save. Checked on Linux with a small stand-in for the Mac parts (model, new-file and changed-on-disk tests); the macOS CI result on the head commit is the real check. Next: reviews by Vignesh and Yazhini (file saving needs both). PR #115 must wait for a running save before it renames, moves or trashes.
+
+## 2026-12-26 — AC-DOC-010 new wording (Kaviya)
+
+Branch `m0/ac-doc-010-autosave`, docs only, into `release/2026-12-26`. Owner decision AC-DOC010-001 (option A) allows the wording change. New text: edits are saved into the file; after an abnormal end the file is valid and holds edits up to the last autosave; at most 10 s plus one save can be lost (Vignesh follow-up 1); no recovery screen or copy. `spec/acceptance.toml` hash updated with approval `APPR-AC-DOC010-001-WORDING`. M1-24 is split into M1-24a (Karthik), M1-24b (Aravind), M1-24c (Iniya); new M1-36 (Nila) for review follow-ups 2 to 6. Next: Yazhini writes the M1-31 note, then Karthik starts M1-24a.
+
+## 2026-12-26 — M1-33 guard and engine typing (Karthik with Aravind)
+
+Branch `m0/editor-engine`, PR #116 into `release/2026-12-26`. Written without a Swift compiler: the macOS CI result on the head commit is the first real check. Done: `AutomaticTextGuard` (checked on Linux with 21 cases), editor policy ON with the guard, user choice kept, every window text change typed into the engine. Not done: M1-22-F2 (save off the main actor) because quit and the Save sheet need the save to finish first. Next: CI result, review by Vignesh, then M1-22-F2 as its own task (Opus).
+
+## 2026-12-26 — File operations in the sidebar (Aravind)
+
+Branch `m0/file-operations` from main f7e9326: New Folder, Rename, Move To..., Move to Trash with sheets, undo and redo, links named before a change, hidden direction characters refused (M1-34). Written on cloud Linux (syntax checked only): the macOS CI on the head commit is the first compile and test. Needs Vignesh and Yazhini. Next: fix what CI shows, reviews, then the owner's hand check (Move to Trash and Put Back in Finder, Cmd+Delete only in the sidebar, Return renames). Follow-ups SHIP-12-F1..F6 on the board.
 
 ## 2026-12-21 — Styled Markdown source (Aravind)
 

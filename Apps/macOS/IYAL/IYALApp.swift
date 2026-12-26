@@ -3,29 +3,125 @@ import SwiftUI
 
 /// Quit guard (UXC-EDIT-01-L04): each window with unsaved edits asks Save / Don't Save / Cancel, one after another.
 /// Quit is app-wide, so the alert is app-modal here (allowed by L04 in SHIP-05). Cancel cancels the quit.
+/// Saves run in the background (M1-22-F2), so quit waits (`.terminateLater`) until every save has ended, and it goes
+/// on only when each one is proven. A failed save cancels the quit and its window shows why.
+/// With autosave on (UXC-AUTOSAVE-01-L05) every edited window is saved first; only windows whose save failed ask.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = WindowRegistry()
+    /// Shows the unsaved-changes alert. Tests answer it here.
+    var askUnsaved: (WindowCoordinator) -> UnsavedChoice = { coordinator in
+        coordinator.window?.makeKeyAndOrderFront(nil)
+        return unsavedChoice(for: makeUnsavedChangesAlert(for: coordinator.model).runModal())
+    }
+    /// The late answer after `.terminateLater`. Tests read it here.
+    var replyToQuit: (Bool) -> Void = { NSApplication.shared.reply(toApplicationShouldTerminate: $0) }
+    /// Asks AppKit to quit again, for the questions after a failed autosave. From the run loop, not from a task or the
+    /// main queue: a modal alert there would hold back the end of every save. Tests replace it.
+    var quitAgain: () -> Void = {
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated { NSApplication.shared.terminate(nil) }
+        }
+    }
+    /// Waits for the saves of a quit in progress.
+    private var quitTask: Task<Void, Never>?
+    /// This quit has saved every window it could, and the terminal question was answered.
+    private var savedBeforeQuit = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // UXC-AUTOSAVE-01-T02: the edits are on disk before the Mac sleeps.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(flushAutosaves), name: NSWorkspace.willSleepNotification, object: nil)
+    }
+
+    /// UXC-AUTOSAVE-01-T02: another app comes to the front (it may read or change the file).
+    func applicationDidResignActive(_ notification: Notification) { flushAutosaves() }
+
+    /// The user may have changed a read-only file in Finder or a terminal.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        for coordinator in registry.open { coordinator.model.recheckAutosaveProblem() }
+    }
+
+    @objc private func flushAutosaves() {
+        for coordinator in registry.open { coordinator.model.flushAutosave() }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if quitTask != nil { return .terminateLater }  // already waiting for the saves
+        // No timer saves text while the questions are up: the user may answer Don't Save.
+        holdAutosaves(true)
+        let reply = decideQuit()
+        if reply == .terminateCancel { holdAutosaves(false) }
+        return reply
+    }
+
+    private func holdAutosaves(_ held: Bool) {
+        for coordinator in registry.open { coordinator.model.holdAutosave(held) }
+    }
+
+    private func decideQuit() -> NSApplication.TerminateReply {
+        let alreadySaved = savedBeforeQuit
+        savedBeforeQuit = false
         let windows = registry.open
         // A Tamil syllable still being composed is committed first, so the Edited check below sees it.
         for coordinator in windows { coordinator.model.commitPendingEdit?() }
         // A sheet is already up in some window: let the user answer it first (S06).
         if windows.contains(where: { $0.model.pendingAction != nil }) { return .terminateCancel }
         // UXC-TERM-01 C03: programs still running in any terminal ask once before quitting. Cancel is the default.
-        if let question = TerminalPanelModel.runningProgramsQuestion(for: TerminalPanelModel.openPanels) {
+        if !alreadySaved, let question = TerminalPanelModel.runningProgramsQuestion(for: TerminalPanelModel.openPanels) {
             let alert = makeTerminalCloseAlert(question, confirmTitle: "Quit")
             if alert.runModal() != .alertSecondButtonReturn { return .terminateCancel }
         }
-        for coordinator in windows where coordinator.model.isEdited {
-            coordinator.window?.makeKeyAndOrderFront(nil)
-            let alert = makeUnsavedChangesAlert(for: coordinator.model)
-            if !coordinator.model.quitDecision(unsavedChoice(for: alert.runModal())) {
-                return .terminateCancel
+        if !alreadySaved, windows.contains(where: { $0.model.autosaveOn && $0.model.flushForQuit() }) {
+            for coordinator in windows where coordinator.model.autosaveOn { _ = coordinator.model.flushForQuit() }
+            return waitForAutosaves(windows.map(\.model))
+        }
+        // The alerts run here, not in a task: a modal alert inside a main-actor task would hold back the main actor,
+        // and with it the end of every save.
+        var toBeSaved = windows.map(\.model)
+        for coordinator in windows where coordinator.model.needsQuitQuestion {
+            let model = coordinator.model
+            switch askUnsaved(coordinator) {
+            case .cancel: return .terminateCancel
+            case .dontSave: toBeSaved.removeAll { $0 === model }
+            case .save:
+                model.saveFromSheet()
+                // Refused before anything was written (the reason shows in the window).
+                if model.isEdited && !model.hasSaveInProgress { return .terminateCancel }
             }
         }
-        return .terminateNow
+        let models = windows.map(\.model)
+        guard models.contains(where: \.hasSaveInProgress) else {
+            // A save can end, and fail, while another window's alert is up (Vignesh PR 118 B1): its text is still only
+            // in the window, so the same rule as below decides.
+            return toBeSaved.contains(where: \.isEdited) ? .terminateCancel : .terminateNow
+        }
+        quitTask = Task {
+            for model in models { await model.waitForSaves() }
+            quitTask = nil
+            let mayQuit = !toBeSaved.contains(where: \.isEdited)
+            if !mayQuit { holdAutosaves(false) }
+            replyToQuit(mayQuit)
+        }
+        return .terminateLater
+    }
+
+    /// UXC-AUTOSAVE-01-L05: quits when every autosave worked. If not, this quit is answered with no and asked again at
+    /// once, and the second time the windows that are still Edited show the alert.
+    private func waitForAutosaves(_ models: [WorkspaceModel]) -> NSApplication.TerminateReply {
+        quitTask = Task {
+            for model in models { await model.waitForSaves() }
+            quitTask = nil
+            if !models.contains(where: \.isEdited) {
+                replyToQuit(true)
+                return
+            }
+            holdAutosaves(false)
+            savedBeforeQuit = true
+            replyToQuit(false)
+            quitAgain()
+        }
+        return .terminateLater
     }
 
     /// Every terminal session ends before the app goes away (A05, C03): hang-up, a short wait, then SIGKILL to
@@ -76,6 +172,7 @@ struct TerminalCommands: Commands {
 /// File menu commands act on the focused window's model (one model per window, PR #6 item 6).
 struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspaceModel) private var model
+    @FocusedValue(\.sidebarFocused) private var sidebarFocused
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -86,6 +183,21 @@ struct WorkspaceCommands: Commands {
                 .disabled(model?.canCreateNewFile != true)
                 .help(model?.newFileStateAllows == true && model?.newFileTargetWritable == false
                       ? WorkspaceModel.folderCannotChangeHelp : "")
+            // UXC-FILEOPS-01-M02: New Folder, in the folder of the selected row (T01).
+            Button("New Folder") { model?.newFolder() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(model?.canCreateNewFile != true)
+            Divider()
+            // M03..M05: the items stay in the menu and are greyed when they cannot apply (T05). Return renames in the
+            // sidebar (no menu shortcut, so Return keeps working in text). Cmd+Delete moves to the Trash only while the
+            // sidebar has focus, so it never takes Cmd+Delete from the text.
+            Button("Rename") { model?.renameRow(model?.sidebarSelection) }
+                .disabled(model?.canChange(row: model?.sidebarSelection) != true)
+            Button("Move To\u{2026}") { if let model { presentMovePanel(for: model, row: model.sidebarSelection) } }
+                .disabled(model?.canChange(row: model?.sidebarSelection) != true)
+            Button("Move to Trash") { model?.requestTrash(row: model?.sidebarSelection) }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(sidebarFocused != true || model?.canChange(row: model?.sidebarSelection) != true)
             Divider()
             Button("Open Folder\u{2026}") { if let model { presentOpenFolderPanel(for: model) } }
                 .keyboardShortcut("o", modifiers: .command)
@@ -102,6 +214,11 @@ struct WorkspaceCommands: Commands {
             // Decision P-1: the text from before a reload from disk stays reachable by a visible command.
             Button("Undo Reload from Disk") { model?.undoReloadFromDisk() }
                 .disabled(model?.textBeforeReload == nil)
+            // UXC-FILEOPS-01-M06, U01: the last file action by name; greyed "Can't Undo ..." when it no longer applies.
+            Button(model?.fileHistory.undoTitle ?? "Undo File Action") { model?.undoFileAction() }
+                .disabled(model?.canUndoFileAction != true)
+            Button(model?.fileHistory.redoTitle ?? "Redo File Action") { model?.redoFileAction() }
+                .disabled(model?.canRedoFileAction != true)
         }
     }
 }
@@ -141,5 +258,7 @@ struct IYALApp: App {
             WorkspaceCommands()
             TerminalCommands()
         }
+        // UXC-AUTOSAVE-01-O01: IYAL > Settings (Cmd+,).
+        Settings { AutosaveSettingsView(settings: .shared) }
     }
 }

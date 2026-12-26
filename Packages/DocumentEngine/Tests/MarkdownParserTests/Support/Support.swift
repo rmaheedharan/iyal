@@ -4,6 +4,15 @@
 import Foundation
 @testable import MarkdownParser
 
+/// Runs seconds of plain computing on a thread of its own. Swift Testing runs tests side by side on the few threads
+/// of the concurrency pool; heavy tests that fill them all delay every timer, and the watchdog tests of `ParseService`
+/// then see a late answer (CI run 51897728309, 3 cores).
+func onOwnThread<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { done in
+        Thread.detachNewThread { done.resume(with: Result { try work() }) }
+    }
+}
+
 /// Deterministic RNG (SplitMix64) so every run with the same seed is identical.
 struct SplitMix64: RandomNumberGenerator {
     var state: UInt64

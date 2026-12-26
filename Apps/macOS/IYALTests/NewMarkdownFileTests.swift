@@ -165,7 +165,7 @@ final class NewMarkdownFileTests: XCTestCase {
     }
 
     /// Yazhini PR 55 B1: a save while the rename runs waits for it and writes to the new name. The old name is not
-    /// put back, and the quit guard does not quit while the save waits.
+    /// put back, and a quit started then waits for the rename and the save (M1-22-F2).
     func testSaveDuringRenameWritesToTheNewName() async throws {
         let dir = try makeDir()
         let model = await openModel(dir)
@@ -174,9 +174,11 @@ final class NewMarkdownFileTests: XCTestCase {
         model.text = "hello"
         model.commitName(fieldHasFocus: false)
         XCTAssertTrue(model.isChangingFiles)
-        XCTAssertFalse(model.saveForQuit())
         model.save()
+        XCTAssertFalse(model.isSaving, "the save must not start before the rename ends")
+        XCTAssertTrue(model.hasSaveInProgress, "quit must see that a save waits")
         await model.fileTask?.value
+        await model.waitForSaves()
 
         XCTAssertEqual(try entries(dir), ["Plan.md"])
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("Plan.md"), encoding: .utf8), "hello")

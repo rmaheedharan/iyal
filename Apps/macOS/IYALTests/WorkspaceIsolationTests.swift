@@ -741,6 +741,7 @@ final class WorkspaceIsolationTests: XCTestCase {
         model.select(try file(model, rel))
         model.text = newText
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
 
@@ -771,6 +772,7 @@ final class WorkspaceIsolationTests: XCTestCase {
         model.select(try file(model, rel))
         model.text = "cannot be written"
         model.save()
+        await model.waitForSaves()
         XCTAssertNotNil(model.errorMessage, "save into a read-only folder must fail")
         XCTAssertTrue(model.isEdited, "the edits stay in the window")
 
@@ -1020,6 +1022,7 @@ final class WorkspaceIsolationTests: XCTestCase {
         model?.select(try file(try XCTUnwrap(model), rel))
         model?.text = newText
         model?.save()
+        await model?.waitForSaves()
         XCTAssertNil(model?.errorMessage)
         model = nil
         try FileManager.default.removeItem(at: fx.appState)

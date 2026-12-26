@@ -1405,7 +1405,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-006", "AC-WORK-002"]
-cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent", "WorkspaceModelTests.testSaveGoesThroughTheEngineAndReopenGivesTheSameBytes", "WorkspaceModelTests.testTypingAtTheStartOfABOMFileSavesAndKeepsTheMark", "WorkspaceModelTests.testEngineRefusalKeepsTheTextAndTheFile", "WorkspaceModelTests.testDontSaveResetsTheEngineToTheSavedBytes"]
+cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent", "WorkspaceModelTests.testSaveGoesThroughTheEngineAndReopenGivesTheSameBytes", "WorkspaceModelTests.testTypingAtTheStartOfABOMFileSavesAndKeepsTheMark", "WorkspaceModelTests.testEngineRefusalKeepsTheTextAndTheFile", "WorkspaceModelTests.testDontSaveResetsTheEngineToTheSavedBytes", "WorkspaceModelTests.testEveryChangeIsATypedEditInTheEngineBeforeSave", "WorkspaceModelTests.testTypingDuringASaveIsKeptAndStaysEdited", "WorkspaceModelTests.testUndoToTheOldTextDuringASaveStaysEdited", "WorkspaceModelTests.testSaveAgainDuringASaveWritesTheNewestText", "WorkspaceModelTests.testDiskCheckDuringASaveWaitsForIt", "WorkspaceModelTests.testSwitchDuringASaveWaitsForIt", "WorkspaceModelTests.testSwitchDuringASaveWithNewerTypingAsks", "WorkspaceModelTests.testCloseWaitsForTheSheetsSave", "WorkspaceModelTests.testCloseIsDroppedWhenTheSaveFails", "WorkspaceModelTests.testDontSaveDuringASaveDropsOnlyTheNewerTyping", "WorkspaceModelTests.testQuitWaitsForARunningSave", "WorkspaceModelTests.testQuitIsCancelledWhenOneSaveFails", "WorkspaceModelTests.testQuitIsCancelledWhenASaveFailsDuringAnotherWindowsAlert", "WorkspaceModelTests.testQuitAsksForTypingNewerThanTheRunningSave", "WorkspaceModelTests.testSaveThatCannotBeReadBackStaysEdited", "WorkspaceModelTests.testAnotherWriterRightAfterTheSwapShowsTheBanner", "WorkspaceModelTests.testRenameWaitsForARunningSave", "WorkspaceModelTests.testReloadDuringASaveDropsTheResult"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1422,7 +1422,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-002"]
-cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsNewAndRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testNoRenameOrTrashItemsYet", "SidebarContextMenuTests.testSeparatorAfterNewAndBeforeFinderItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
+cases = ["SidebarContextMenuTests.testFileRowOffersOpenRevealAndBothCopyPaths", "SidebarContextMenuTests.testFolderRowHasNoOpenItem", "SidebarContextMenuTests.testBlankAreaShowsNewAndRevealWorkspace", "SidebarContextMenuTests.testAccessNeededRowHasNoMenu", "SidebarContextMenuTests.testRenameMoveAndTrashItemsAreOnRowsOnly", "SidebarContextMenuTests.testSeparatorAfterNewAndBeforeFinderItems", "SidebarContextMenuTests.testNodeLookupFindsNestedRowsById", "SidebarContextMenuTests.testCopyPutsPlainUnquotedPathOnPasteboard"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1806,7 +1806,8 @@ cases = [
   "DocumentSaveTests.adoptRefusesNulAndStaleVersionAndChangesNothing()",
   "DocumentSaveTests.adoptOnAReadOnlyDocumentIsRefused()",
   "DocumentSaveTests.randomTextChangesAlwaysAdoptToTheExactTarget()",
-  "DocumentSaveTests.bigDocumentsGetTheUTF8ReopenCheck()",
+  "DocumentSaveTests.bigDocumentsGetTheFullReopenCheck()",
+  "DocumentSaveTests.aSaveIsVerifiedAwayFromTheEditorAndRecordedLater()",
 ]
 fixtures = []
 required = true
@@ -1894,8 +1895,21 @@ path = "Apps/macOS/IYALTests/EditorTextViewTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-DOC-005", "AC-DOC-009"]
-cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOffUntilTheGuardMerges", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
+covers = ["AC-DOC-005", "AC-DOC-007", "AC-DOC-009"]
+cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOnInProseAndOthersStayOff", "EditorTextViewTests.testAutomaticTextChangesAreOffWhereTheyWouldBreakMarkdown", "EditorTextViewTests.testKeysTypedInCodeStayExactlyAsTyped", "EditorTextViewTests.testUserChoiceForAutomaticTextChangesIsKept", "EditorTextViewTests.testLoadingWithAutomaticChangesOnKeepsEveryByte", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testAutosaveLeavesTheCompositionTheCaretAndUndoAlone", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
+fixtures = []
+required = true
+
+# M1-33 (TEXTSUBST-001): where automatic text changes stay off (front matter, code, Mermaid, link destinations).
+[[test]]
+test_id = "APP-GUARD-001"
+name = "AutomaticTextGuardTests.swift"
+path = "Apps/macOS/IYALTests/AutomaticTextGuardTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-007", "AC-DOC-009"]
+cases = ["AutomaticTextGuardTests.testProseIsNotGuarded", "AutomaticTextGuardTests.testFrontMatterIsGuardedUntilItCloses", "AutomaticTextGuardTests.testFencedCodeAndMermaidAreGuarded", "AutomaticTextGuardTests.testInlineCodeIsGuarded", "AutomaticTextGuardTests.testLinkImageAndHTMLSyntaxIsGuarded", "AutomaticTextGuardTests.testVeryLargeTextIsGuardedWithoutScanning", "AutomaticTextGuardTests.testLargeTextIsScannedToTheEnd", "AutomaticTextGuardTests.testCaretAtTheEdges"]
 fixtures = []
 required = true
 
@@ -1909,6 +1923,60 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-005", "AC-DOC-009"]
 cases = ["MarkdownStylerTests.testHeadingBoldItalicCodeAndLinkGetSpans", "MarkdownStylerTests.testListQuoteAndSetextHeading", "MarkdownStylerTests.testTamilAndEmojiOffsetsAreUTF16", "MarkdownStylerTests.testFencedCodeIsNotStyledInline", "MarkdownStylerTests.testUnfinishedMarksStayPlain", "MarkdownStylerTests.testUnclosedOpenersStayFast", "MarkdownStylerTests.testBOMFirstLineHeadingIsStyled", "MarkdownStylerTests.testApplyChangesOnlyAttributes", "MarkdownStylerTests.testEditorStylesWithoutChangingTextOrUndo", "MarkdownStylerTests.testStaleStyleResultIsDropped", "MarkdownStylerTests.testNoStyleIsWrittenWhileMarkedTextIsHeld"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-AUTOSAVE-001"
+name = "AutosaveTests.swift"
+path = "Apps/macOS/IYALTests/AutosaveTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-010", "AC-NFR-004"]
+cases = ["AutosaveTests.testOneWriteTwoSecondsAfterTheLastEdit", "AutosaveTests.testTypingWithoutAPauseIsWrittenEveryTenSeconds", "AutosaveTests.testNoEditWaitsLongerThanTenSeconds", "AutosaveTests.testOpenWithoutTypingAndUndoToTheDiskTextWriteNothing", "AutosaveTests.testNothingIsWrittenWithoutAMarkdownFile", "AutosaveTests.testNoWriteDuringACompositionAndNoForcedCommit", "AutosaveTests.testACancelledCompositionLetsTheEarlierEditBeWritten", "AutosaveTests.testAFileChangedOnDiskIsNeverOverwrittenUntilTheUserChooses", "AutosaveTests.testReloadStopsTheAutosaveOfTheOldText", "AutosaveTests.testAChangeAfterTheAutosaveStartedIsKept", "AutosaveTests.testAReadOnlyFileIsNotWrittenAndNotRetriedUntilItCanBeWritten", "AutosaveTests.testAFailedSaveThenReadOnlyStopsTheRetries", "AutosaveTests.testNoWriteThroughALinkThatLeadsOutside", "AutosaveTests.testALinkPutInPlaceDuringTheAutosaveIsNotFollowed", "AutosaveTests.testADeletedFileIsNotPutBackByAutosaveButSaveDoes", "AutosaveTests.testAFileDeletedDuringTheAutosaveIsNotPutBack", "AutosaveTests.testAFailedWriteIsTriedAfterTenSecondsThenEveryThirty", "AutosaveTests.testAnInterruptedAutosaveLeavesTheOldOrTheNewBytes", "AutosaveTests.testTextTheEngineRefusesWaitsForTheNextGoodEdit", "AutosaveTests.testSaveDuringAnAutosaveWritesOnceAndAnswersTheUser", "AutosaveTests.testTypingOrUndoDuringAnAutosaveIsWrittenByTheNextOne", "AutosaveTests.testSwitchingFilesSavesWithoutAsking", "AutosaveTests.testClosingCommitsMarkedTextThenSaves", "AutosaveTests.testAFailedFlushAsksAndEachAnswerWorks", "AutosaveTests.testABlockedDocumentAsksAtOnceAndNeverOverwrites", "AutosaveTests.testASwitchThatWaitsForAFailingAutosaveAsks", "AutosaveTests.testAutosaveWaitsForARename", "AutosaveTests.testMoveAndTrashWaitForARunningAutosave", "AutosaveTests.testTurningAutosaveOffAndOn", "AutosaveTests.testTheSettingIsOnByDefaultAndKeptInPreferences", "AutosaveTests.testAutosaveAddsNothingToTheWorkspace"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-AUTOSAVE-002"
+name = "AutosaveQuitTests.swift"
+path = "Apps/macOS/IYALTests/AutosaveQuitTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-010"]
+cases = ["AutosaveQuitTests.testQuitSavesEveryWindowWithoutAsking", "AutosaveQuitTests.testOnlyTheWindowThatCouldNotSaveAsks", "AutosaveQuitTests.testNoAutosaveWhileTheQuitQuestionsAreUp", "AutosaveQuitTests.testAFileChangedOnDiskAsksAndIsNotOverwritten", "AutosaveQuitTests.testWithAutosaveOffQuitAsksAsBefore", "AutosaveQuitTests.testLeavingTheAppSavesAtOnce"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# SHIP-12 (Aravind): file operations in the sidebar: New Folder, Rename, Move To..., Move to Trash, undo and redo, the
+# links named before a change, and hidden direction characters in names (FR-WS-003; UXC-FILEOPS-01 N01, N02, N06, R01..R08,
+# V03..V06, D01..D06, U01, L01..L05, Y01, NR06; M1-34).
+[[test]]
+test_id = "APP-FILEOPS-001"
+name = "FileOperationsTests.swift"
+path = "Apps/macOS/IYALTests/FileOperationsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007", "AC-WORK-008"]
+cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets"]
 fixtures = []
 required = true
 profiles = ["pr"]

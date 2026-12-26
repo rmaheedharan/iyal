@@ -1,0 +1,43 @@
+// Autosave window parts (M1-24b): the banner for a blocked or failed autosave (UXC-AUTOSAVE-01-B01, B04, B05, B09) and
+// the Settings checkbox (O01). The banner looks like ExternalChangeBanner: above the text, not modal, never takes focus.
+import SwiftUI
+
+struct AutosaveBanner: View {
+    let model: WorkspaceModel
+    let problem: AutosaveProblem
+    let name: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: problem == .readOnly ? "lock" : "exclamationmark.triangle")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(problem.message(name: name))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            switch problem {
+            case .failed: Button("Try Again") { model.tryAutosaveAgain() }
+            case .refused: Button("Close") { model.requestCloseDocument() }
+            case .readOnly, .unsaveableText: EmptyView()
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("autosave-banner")
+    }
+}
+
+struct AutosaveSettingsView: View {
+    @Bindable var settings: AutosaveSettings
+
+    var body: some View {
+        Form {
+            Toggle("Save changes automatically", isOn: $settings.isOn)
+                .accessibilityIdentifier("save-automatically")
+        }
+        .padding(20)
+        .frame(width: 360)
+    }
+}

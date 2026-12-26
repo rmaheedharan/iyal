@@ -1,4 +1,5 @@
 // covers: AC-DOC-005
+// covers: AC-DOC-007
 // covers: AC-DOC-009
 // M1-21: the TextKit 2 source editor (EDITOR-TK2-001, ADR TD-003 conditions 1, 6 and 7), Tamil input through the
 // same calls an input method makes, undo and redo, and the structure tracker that asks again after a busy or
@@ -12,7 +13,7 @@ import XCTest
 
 @MainActor
 final class EditorTextViewTests: XCTestCase {
-    private final class Box { var commit: (@MainActor () -> Void)?; var text: String; init(_ text: String) { self.text = text } }
+    private final class Box { var commit: (@MainActor () -> Void)?; var composing: (@MainActor () -> Bool)?; var text: String; init(_ text: String) { self.text = text } }
 
     /// A real window with the editor in it, as the app shows it.
     @MainActor private struct Harness {
@@ -38,7 +39,7 @@ final class EditorTextViewTests: XCTestCase {
             debounce: .milliseconds(1), retryDelay: .milliseconds(1))
         let makeRoot = {
             EditorTextView(text: Binding(get: { box.text }, set: { box.text = $0 }), structure: tracker,
-                           registerCommit: { box.commit = $0 })
+                           registerCommit: { box.commit = $0 }, registerComposing: { box.composing = $0 })
         }
         let hosting = NSHostingView(rootView: makeRoot())
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
@@ -76,16 +77,115 @@ final class EditorTextViewTests: XCTestCase {
         XCTAssertFalse(tv.isRichText)
     }
 
-    /// TEXTSUBST-001 is ON in the product; until the guard M1-33 merges the editor ships with every automatic
-    /// change OFF. When M1-33 lands, this test changes with it.
-    func testAutomaticTextChangesAreOffUntilTheGuardMerges() async {
-        let tv = (await makeHarness()).textView
-        XCTAssertFalse(tv.isAutomaticQuoteSubstitutionEnabled)
-        XCTAssertFalse(tv.isAutomaticDashSubstitutionEnabled)
-        XCTAssertFalse(tv.isAutomaticTextReplacementEnabled)
-        XCTAssertFalse(tv.isAutomaticSpellingCorrectionEnabled)
+    private func isolatedDefaults() -> UserDefaults {
+        let name = "IYALTests.textChanges.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        return defaults
+    }
+
+    private func substitutionsAreOn(_ tv: NSTextView) -> [Bool] {
+        [tv.isAutomaticQuoteSubstitutionEnabled, tv.isAutomaticDashSubstitutionEnabled,
+         tv.isAutomaticTextReplacementEnabled, tv.isAutomaticSpellingCorrectionEnabled]
+    }
+
+    /// M1-33 / TEXTSUBST-001: ON in ordinary prose, always OFF for the changes that touch bytes the user did not type.
+    func testAutomaticTextChangesAreOnInProseAndOthersStayOff() async {
+        let h = await makeHarness(text: "plain words")
+        let tv = h.textView
+        tv.defaults = isolatedDefaults()
+        h.coordinator.refreshTextChangePolicy(of: tv)
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true])
         XCTAssertFalse(tv.isAutomaticLinkDetectionEnabled)
+        XCTAssertFalse(tv.isAutomaticDataDetectionEnabled)
+        XCTAssertFalse(tv.isAutomaticTextCompletionEnabled)
         XCTAssertFalse(tv.smartInsertDeleteEnabled)
+    }
+
+    /// M1-33: inside code, front matter and link destinations the changes are off; back in prose they are on again.
+    func testAutomaticTextChangesAreOffWhereTheyWouldBreakMarkdown() async {
+        let text = "---\ntitle: x\n---\nprose\n```mermaid\ngraph TD\n```\nafter `code` and [a](http://b) end"
+        let h = await makeHarness(text: text)
+        let tv = h.textView
+        tv.defaults = isolatedDefaults()
+        let ns = text as NSString
+        func caret(after needle: String, offset: Int = 0) {
+            tv.setSelectedRange(NSRange(location: ns.range(of: needle).upperBound + offset, length: 0))
+        }
+        caret(after: "title: x")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "front matter")
+        caret(after: "prose")
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true], "prose")
+        caret(after: "graph TD")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "Mermaid fence")
+        caret(after: "after `co")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "inline code")
+        caret(after: "[a](http://")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "link destination")
+        caret(after: "http://b) end")
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true], "prose after the link")
+    }
+
+    /// Sends the keys through the window, as a keyboard does (key event, input context, `insertText`).
+    private func press(_ keys: String, in h: Harness) {
+        for key in keys {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                let event = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: h.window.windowNumber, context: nil, characters: String(key),
+                    charactersIgnoringModifiers: String(key), isARepeat: false, keyCode: 0)
+                if let event { h.window.sendEvent(event) }
+            }
+        }
+    }
+
+    /// Vignesh PR 116, 4: typing with key events through the real view. In code, front matter and a link destination the
+    /// quotes and dashes reach the model exactly as typed; in prose the typed words are all there.
+    func testKeysTypedInCodeStayExactlyAsTyped() async {
+        let typed = "\"a\" -- 'b' "
+        for (before, after) in [("```\n", "\n```\n"), ("---\nt: ", "\n---\n"), ("x `", "` y"), ("[l](", ")")] {
+            let h = await makeHarness(text: before + after)
+            let tv = h.textView
+            tv.defaults = isolatedDefaults()
+            tv.setSelectedRange(NSRange(location: (before as NSString).length, length: 0))
+            press(typed, in: h)
+            await settle()
+            XCTAssertEqual(h.box.text, before + typed + after)
+            XCTAssertEqual(tv.string, h.box.text)
+        }
+        let h = await makeHarness(text: "")
+        h.textView.defaults = isolatedDefaults()
+        press("say \"hi\" now ", in: h)
+        await settle()
+        let straight = h.box.text.replacingOccurrences(of: "\u{201C}", with: "\"")
+            .replacingOccurrences(of: "\u{201D}", with: "\"")
+        XCTAssertEqual(straight, "say \"hi\" now ")
+        XCTAssertEqual(h.box.text, "say \u{201C}hi\u{201D} now ", "smart quotes are on in prose")
+    }
+
+    /// The user's choice in the Substitutions menu is kept and wins in prose too.
+    func testUserChoiceForAutomaticTextChangesIsKept() async {
+        let h = await makeHarness(text: "plain")
+        let tv = h.textView
+        let defaults = isolatedDefaults()
+        tv.defaults = defaults
+        h.coordinator.refreshTextChangePolicy(of: tv)
+        tv.toggleAutomaticQuoteSubstitution(nil)
+        XCTAssertFalse(TextChangePreferences.isOn(.quotes, in: defaults))
+        XCTAssertEqual(substitutionsAreOn(tv), [false, true, true, true])
+        tv.toggleAutomaticQuoteSubstitution(nil)
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true])
+    }
+
+    /// AC-DOC-007 (M1-33): with the changes ON, loading a text with straight quotes and double dashes changes no
+    /// byte, and nothing reaches the model until the user edits.
+    func testLoadingWithAutomaticChangesOnKeepsEveryByte() async {
+        let text = "He said \"hi\" -- it's ... fine (c)\r\n```\n\"code\" -- x\n```\n"
+        let h = await makeHarness(text: text)
+        h.textView.defaults = isolatedDefaults()
+        h.coordinator.refreshTextChangePolicy(of: h.textView)
+        XCTAssertTrue(h.textView.string.utf8.elementsEqual(text.utf8))
+        XCTAssertEqual(h.box.text, text)
     }
 
     // MARK: typing, loading, keyboard
@@ -213,6 +313,55 @@ final class EditorTextViewTests: XCTestCase {
         h.box.commit?()
         XCTAssertFalse(tv.hasMarkedText())
         XCTAssertEqual(h.box.text, "xழ்")
+    }
+
+    /// M1-24a (UXC-AUTOSAVE-01-T03, T04, T06; S04, S05, S16): with the real text view, an autosave waits for the composition
+    /// without ending it, and moves neither the caret nor the undo history.
+    func testAutosaveLeavesTheCompositionTheCaretAndUndoAlone() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-edit-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("a.md")
+        try Data("x".utf8).write(to: file)
+        let suite = "iyal-edit-\(UUID().uuidString)"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let model = WorkspaceModel(autosave: AutosaveSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite))))
+        let time = ManualClock()
+        model.autosave.clock = time.clock
+        model.open(folder: dir)
+        await model.loadTask?.value
+        model.selectRow("a.md")
+        let h = await makeHarness(text: "x")
+        let tv = h.textView
+        model.isComposing = h.box.composing
+        model.commitPendingEdit = h.box.commit
+
+        tv.setSelectedRange(NSRange(location: 1, length: 0))
+        tv.insertText("y", replacementRange: Self.noRange)
+        model.text = h.box.text
+        tv.setMarkedText("க", selectedRange: NSRange(location: 1, length: 0), replacementRange: Self.noRange)
+        time.advance(60)
+        model.flushAutosave()
+        await model.waitForSaves()
+        XCTAssertTrue(tv.hasMarkedText(), "autosave never ends a composition")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "x")
+
+        tv.insertText("கி", replacementRange: Self.noRange)  // the commit
+        tv.setSelectedRange(NSRange(location: 1, length: 1))
+        XCTAssertTrue(tv.undoManager?.canUndo == true)
+        model.text = h.box.text
+        await model.waitForSaves()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "xyகி")
+        XCTAssertEqual(tv.selectedRange(), NSRange(location: 1, length: 1))
+        XCTAssertTrue(tv.undoManager?.canUndo == true)
+        XCTAssertEqual(tv.string, "xyகி")
+        tv.undoManager?.undo()
+        XCTAssertNotEqual(h.box.text, "xyகி", "undo goes back past the autosave")
+        model.text = h.box.text
+        XCTAssertTrue(model.isEdited)
+        time.advance(2)
+        await model.waitForSaves()
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), h.box.text)
     }
 
     /// Cmd-Q: marked text is committed in every window before the Edited check (Vignesh round 2).

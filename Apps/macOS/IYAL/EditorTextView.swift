@@ -10,9 +10,11 @@
 //   7. Undo is the system undo of the text view; Cmd-V pastes plain text only.
 //   TextKit 2 only: the view is made with `usingTextLayoutManager: true`, and nothing here touches `layoutManager`
 //   (reading it would switch the view to TextKit 1). A notification observer records any switch; a test fails on it.
-//   TEXTSUBST-001: automatic text changes are ON by default in the product. Until the guard M1-33 merges they ship
-//   OFF, so Markdown is never changed by a quote, dash or replacement the user did not type. This is a temporary
-//   step the owner knows about (board row OWNER-1219).
+//   TEXTSUBST-001 / M1-33: smart quotes, smart dashes, text replacement and spelling correction are ON by default
+//   (the user can turn each off in Edit > Substitutions; the choice is kept). They are switched off for as long as
+//   the caret is where they would break Markdown: front matter, fenced code (Mermaid too), inline code, link and
+//   image destinations, reference definitions and open HTML tags (`AutomaticTextGuard`). Every automatic change is
+//   an ordinary edit: it goes through the edit hook and the undo manager. Opening and saving change no byte.
 import AppKit
 import MarkdownParser
 import SwiftUI
@@ -77,9 +79,42 @@ enum LineBreakStyle: Equatable {
     }
 }
 
-/// The text view of the editor. It exists only to give Return and paste the document's line ending.
+/// The user's choice for each automatic text change (TEXTSUBST-001). All are ON until the user turns one off.
+/// The choice is an app setting, kept in the app's own preferences, never in the workspace.
+enum TextChangePreferences {
+    enum Kind: String, CaseIterable {
+        case quotes = "IYAL.autoSmartQuotes"
+        case dashes = "IYAL.autoSmartDashes"
+        case replacement = "IYAL.autoTextReplacement"
+        case spelling = "IYAL.autoSpellingCorrection"
+    }
+
+    static func isOn(_ kind: Kind, in defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: kind.rawValue) as? Bool ?? true
+    }
+
+    static func set(_ kind: Kind, _ on: Bool, in defaults: UserDefaults = .standard) {
+        defaults.set(on, forKey: kind.rawValue)
+    }
+}
+
+/// The text view of the editor. It gives Return and paste the document's line ending, and keeps the user's
+/// choice for automatic text changes when the user toggles one in the Substitutions menu.
 final class SourceTextView: NSTextView {
     var lineBreak: LineBreakStyle = .lf
+    /// Called after the user changed a Substitutions menu item, so the editor applies the new choice at the caret.
+    var onTextChangeChoice: (() -> Void)?
+    var defaults: UserDefaults = .standard
+
+    private func toggle(_ kind: TextChangePreferences.Kind) {
+        TextChangePreferences.set(kind, !TextChangePreferences.isOn(kind, in: defaults), in: defaults)
+        onTextChangeChoice?()
+    }
+
+    override func toggleAutomaticQuoteSubstitution(_ sender: Any?) { toggle(.quotes) }
+    override func toggleAutomaticDashSubstitution(_ sender: Any?) { toggle(.dashes) }
+    override func toggleAutomaticTextReplacement(_ sender: Any?) { toggle(.replacement) }
+    override func toggleAutomaticSpellingCorrection(_ sender: Any?) { toggle(.spelling) }
     /// Called after marked text was committed by `unmarkText()` (a click elsewhere, focus loss, some input
     /// methods). AppKit sends no change notification for that, so the editor syncs the model itself (Vignesh B1).
     var onCommit: (() -> Void)?
@@ -128,6 +163,8 @@ struct EditorTextView: NSViewRepresentable {
     let structure: StructureTracker
     /// Gives the model a way to commit marked text before save, close and quit (Vignesh B1).
     var registerCommit: (@escaping @MainActor () -> Void) -> Void = { _ in }
+    /// Tells the model whether an input method is composing now: autosave waits for it (M1-24a, M1-31 G1).
+    var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -152,11 +189,14 @@ struct EditorTextView: NSViewRepresentable {
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
-        Self.applyAutomaticTextChangePolicy(to: textView)
+        Self.applyAutomaticTextChangePolicy(to: textView, guarded: false)
         // Writing Tools and inline prediction can change text on their own: off for source (TEXTSUBST-001 / M1-33).
         textView.writingToolsBehavior = .none
         textView.inlinePredictionType = .no
         textView.setAccessibilityLabel("Document text")
+        textView.onTextChangeChoice = { [weak coordinator = context.coordinator, weak textView] in
+            MainActor.assumeIsolated { if let textView { coordinator?.refreshTextChangePolicy(of: textView) } }
+        }
         textView.onCommit = { [weak coordinator = context.coordinator, weak textView] in
             MainActor.assumeIsolated {
                 if let textView, coordinator?.syncFromView(textView) == false { coordinator?.reapplyLastStyle() }
@@ -166,6 +206,7 @@ struct EditorTextView: NSViewRepresentable {
             coordinator?.applyStructure(document, for: snapshot)
         }
         registerCommit { [weak textView] in textView?.unmarkText() }
+        registerComposing { [weak textView] in textView?.hasMarkedText() ?? false }
         context.coordinator.observeTextKitSwitch(of: textView)
 
         let scroll = NSScrollView()
@@ -185,12 +226,16 @@ struct EditorTextView: NSViewRepresentable {
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
     }
 
-    /// TEXTSUBST-001 / M1-33: every automatic change is OFF until the guard that keeps Markdown safe is merged.
-    static func applyAutomaticTextChangePolicy(to textView: NSTextView) {
-        textView.isAutomaticQuoteSubstitutionEnabled = false
-        textView.isAutomaticDashSubstitutionEnabled = false
-        textView.isAutomaticTextReplacementEnabled = false
-        textView.isAutomaticSpellingCorrectionEnabled = false
+    /// TEXTSUBST-001 / M1-33: each automatic change follows the user's choice, except where `guarded` (the caret is in
+    /// front matter, code, a link destination and so on): there it is off. Link and data detection, completion and
+    /// smart insert and delete stay off always: they change bytes the user did not type.
+    static func applyAutomaticTextChangePolicy(to textView: NSTextView, guarded: Bool,
+                                               defaults: UserDefaults = .standard) {
+        func on(_ kind: TextChangePreferences.Kind) -> Bool { !guarded && TextChangePreferences.isOn(kind, in: defaults) }
+        textView.isAutomaticQuoteSubstitutionEnabled = on(.quotes)
+        textView.isAutomaticDashSubstitutionEnabled = on(.dashes)
+        textView.isAutomaticTextReplacementEnabled = on(.replacement)
+        textView.isAutomaticSpellingCorrectionEnabled = on(.spelling)
         textView.isAutomaticLinkDetectionEnabled = false
         textView.isAutomaticDataDetectionEnabled = false
         textView.isAutomaticTextCompletionEnabled = false
@@ -286,6 +331,20 @@ struct EditorTextView: NSViewRepresentable {
             return true
         }
 
+        /// Switches the automatic changes for the caret's place. Not while an input method composes.
+        func refreshTextChangePolicy(of textView: SourceTextView) {
+            guard !textView.hasMarkedText() else { return }
+            let anyOn = TextChangePreferences.Kind.allCases.contains { TextChangePreferences.isOn($0, in: textView.defaults) }
+            let text: NSString = textView.textStorage?.mutableString ?? textView.string as NSString
+            let guarded = anyOn && AutomaticTextGuard.isGuarded(text, caret: textView.selectedRange().location)
+            EditorTextView.applyAutomaticTextChangePolicy(to: textView, guarded: guarded, defaults: textView.defaults)
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let textView = notification.object as? SourceTextView else { return }
+            refreshTextChangePolicy(of: textView)
+        }
+
         func observeTextKitSwitch(of textView: NSTextView) {
             // The observer goes away with the text view it watches.
             _ = NotificationCenter.default.addObserver(
@@ -315,6 +374,7 @@ struct EditorTextView: NSViewRepresentable {
             let location = min(caret.location, length)
             textView.setSelectedRange(NSRange(location: location, length: min(caret.length, length - location)))
             textView.undoManager?.removeAllActions()
+            refreshTextChangePolicy(of: textView)
             lastSyncedText = text
             parent.structure.textChanged(text)
         }

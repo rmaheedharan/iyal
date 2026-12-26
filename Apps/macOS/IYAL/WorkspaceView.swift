@@ -26,7 +26,7 @@ func makeUnsavedChangesAlert(for model: WorkspaceModel) -> NSAlert {
     let alert = NSAlert()
     alert.alertStyle = .warning
     alert.messageText = model.unsavedSheetTitle
-    alert.informativeText = WorkspaceModel.unsavedSheetMessage
+    alert.informativeText = model.unsavedSheetMessage
     alert.addButton(withTitle: "Save")
     let dontSave = alert.addButton(withTitle: "Don\u{2019}t Save")
     dontSave.keyEquivalent = "d"
@@ -62,7 +62,7 @@ func makeTerminalCloseAlert(_ question: (title: String, message: String), confir
 /// Root of one window: owns the window's model and publishes it to the menu commands.
 struct WorkspaceWindow: View {
     let registry: WindowRegistry
-    @State private var model = WorkspaceModel(recentStore: .shared)
+    @State private var model = WorkspaceModel(recentStore: .shared, autosave: .shared)
     @State private var terminal = TerminalPanelModel()  // CORE-T2: one terminal panel per window
 
     var body: some View {
@@ -106,7 +106,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     private(set) weak var window: NSWindow?
     private weak var registry: WindowRegistry?
     nonisolated(unsafe) private weak var forwardee: NSObject?
-    private var sheetShown = false
+    var sheetShown = false
 
     init(model: WorkspaceModel, registry: WindowRegistry) {
         self.model = model
@@ -123,7 +123,10 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
             forwardee = window.delegate as? NSObject
             window.delegate = self
         }
-        window.isDocumentEdited = model.isEdited
+        window.isDocumentEdited = model.showsEditedDot
+        // M1-22-F2: a close that waited for a save goes on here. Set on the live coordinator only: SwiftUI makes and
+        // drops others.
+        model.closeWindow = { [weak self] in self?.closeAfterSave() }
     }
 
     /// Shows the sheet for the model's waiting action, if any (S01). One sheet at a time (S06).
@@ -140,6 +143,12 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
                 }
             }
         }
+    }
+
+    /// The save that a close waited for has ended. The close questions run again (newer edits, running programs).
+    private func closeAfterSave() {
+        guard let window, windowShouldClose(window) else { return }
+        window.close()
     }
 
     // MARK: NSWindowDelegate
@@ -174,6 +183,12 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
         }
     }
 
+    /// UXC-AUTOSAVE-01-T02: a minimised window has its edits on disk.
+    func windowDidMiniaturize(_ notification: Notification) {
+        model.flushAutosave()
+        (forwardee as? NSWindowDelegate)?.windowDidMiniaturize?(notification)
+    }
+
     func windowWillClose(_ notification: Notification) {
         terminal?.closeAll()  // hang-up to every session of this window
         registry?.remove(self)
@@ -196,8 +211,8 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 /// Finds the hosting NSWindow and keeps the coordinator attached to it.
 private struct WindowAccessor: NSViewRepresentable {
     let coordinator: WindowCoordinator
-    /// Passed so SwiftUI calls `updateNSView` when the edited state changes (E01 dot, E02 clear).
-    let isEdited: Bool
+    /// Passed so SwiftUI calls `updateNSView` when the dot changes (UXC-EDIT-01-E01, E02; none with autosave on).
+    let showsEditedDot: Bool
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
@@ -233,13 +248,18 @@ struct WorkspaceView: View {
             if let file = model.selection, model.selectionIsMarkdown {
                 VStack(spacing: 0) {
                     // SHIP-10 (X05, X06, P-1): non-modal banner above the text; it never takes focus.
-                    if let change = model.externalChange {
+                    // M1-24b (UXC-AUTOSAVE-01-B07): one banner at a time.
+                    if let problem = model.visibleAutosaveProblem {
+                        AutosaveBanner(model: model, problem: problem, name: model.displayName(file))
+                        Divider()
+                    } else if let change = model.externalChange {
                         ExternalChangeBanner(model: model, change: change, name: model.displayName(file))
                         Divider()
                     }
                     // M1-21: native TextKit 2 source editor (EDITOR-TK2-001). Its accessibility label is "Document text".
                     EditorTextView(text: $model.text, structure: structure,
-                                   registerCommit: { [model] in model.commitPendingEdit = $0 })
+                                   registerCommit: { [model] in model.commitPendingEdit = $0 },
+                                   registerComposing: { [model] in model.isComposing = $0 })
                 }
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
@@ -255,7 +275,7 @@ struct WorkspaceView: View {
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
         .frame(minWidth: 520, minHeight: 320)
-        .background(WindowAccessor(coordinator: coordinator, isEdited: model.isEdited))
+        .background(WindowAccessor(coordinator: coordinator, showsEditedDot: model.showsEditedDot))
         .onChange(of: model.announcement) { _, note in
             if let note { postAnnouncement(note.text) }
         }
@@ -263,6 +283,9 @@ struct WorkspaceView: View {
         .onChange(of: model.missingFolder != nil, initial: true) { _, missing in terminal.workspaceMissing = missing }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
+        }
+        .onChange(of: model.fileSheet) { _, sheet in
+            if sheet != nil { coordinator.presentFileSheetIfNeeded() }  // SHIP-12
         }
         .alert(model.errorTitle ?? "IYAL",
                isPresented: Binding(get: { model.errorMessage != nil },

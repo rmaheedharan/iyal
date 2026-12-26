@@ -181,32 +181,44 @@ enum WorkspaceFiles {
         return OpenedDocument(model: model, text: text, data: data)
     }
 
-    /// M1-22: saves through the engine (AC-DOC-006, AC-WORK-013). The engine gives the bytes (a read-only document
-    /// gives none), `SafeSave` writes them only while the disk still holds `expected`, reads the file back inside
-    /// the same coordinated block, and the engine counts the document as saved only when the bytes read back are the
-    /// bytes it gave and reopen to the same bytes. Returns the bytes now on disk (the new baseline).
-    /// Throws `notVerified` when the new bytes were written but the check after the swap failed: the editor then
-    /// stays dirty, and the caller must take `written` as its new baseline.
-    @discardableResult
-    static func save(_ editor: inout DocumentEditor, to file: WorkspaceFile, expecting expected: Data,
-                     using safeSave: SafeSave = SafeSave()) throws -> Data {
-        let ticket: SaveTicket
+    /// M1-22: the bytes a save writes. A read-only document gives none.
+    static func ticket(for editor: DocumentEditor) throws -> SaveTicket {
         do {
-            ticket = try editor.saveTicket()
+            return try editor.saveTicket()
         } catch SaveError.readOnly(let why) {
             throw WorkspaceFileError.saveFailed(reason: why == .notUTF8
                 ? "The file is not UTF-8 text, so IYAL opens it read only."
                 : "IYAL could not prove that it can save this file without changing other parts of it.")
         }
+    }
+
+    /// M1-22, M1-22-F2: the slow part of a save (AC-DOC-006, AC-WORK-013). It needs no editor and no actor, so the
+    /// window runs it on a background thread. `SafeSave` writes the ticket's bytes only while the disk still holds
+    /// `expected` and reads the file back inside the same coordinated block; the proof is given only when the bytes
+    /// read back are the ticket's bytes and reopen to the same bytes. The proof then goes to the live editor
+    /// (`DocumentEditor.recordSaved`), and `proof.ticket.bytes` are the bytes on disk (the new baseline).
+    /// Throws `notVerified` when the new bytes were written but the check after the swap failed: the editor then
+    /// stays dirty, and the caller must take `written` as its new baseline.
+    static func write(_ ticket: SaveTicket, to file: WorkspaceFile, expecting expected: Data,
+                      using safeSave: SafeSave = SafeSave()) throws -> VerifiedSave {
         let written = Data(ticket.bytes)
         let readBack = try safeSave.write(written, to: file.url, inside: file.root, expecting: expected)
         guard let readBack else { throw WorkspaceFileError.notVerified(written: written, diskData: nil) }
         do {
-            try editor.confirmSaved(ticket, readBack: [UInt8](readBack))
+            return try ticket.verified(readBack: [UInt8](readBack))
         } catch {
             throw WorkspaceFileError.notVerified(written: written, diskData: readBack)
         }
-        return readBack
+    }
+
+    /// M1-22: all steps of a save in one call, for a caller that owns the editor (tests). The window uses `ticket`,
+    /// `write` and `recordSaved` apart. Returns the bytes now on disk.
+    @discardableResult
+    static func save(_ editor: inout DocumentEditor, to file: WorkspaceFile, expecting expected: Data,
+                     using safeSave: SafeSave = SafeSave()) throws -> Data {
+        let proof = try write(ticket(for: editor), to: file, expecting: expected, using: safeSave)
+        try editor.recordSaved(proof)
+        return Data(proof.ticket.bytes)
     }
 
     static func save(_ text: String, to url: URL, inside root: URL) throws {
@@ -341,14 +353,15 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 /// 6. With `expecting`, the file's bytes are read inside the coordinated block before staging, and once more
 ///    after the new bytes are staged, just before the swap (SHIP-10-F4). If they differ, `changedOnDisk` is
 ///    thrown; if they cannot be read, or the file vanished during the save, nothing is written (SHIP-10-F3).
-///    A file that was already missing when the save started is put back, as before.
+///    A file that was already missing when the save started is put back, as before. With `onlyIfExists` (autosave,
+///    M1-31 G2) it is not: a missing file stays missing, also when it vanishes during the save.
 ///
 /// 7. M1-22: right after the swap, still inside the coordinated block, the file is read back (no link followed,
 ///    ordinary files only) and the bytes are returned, so the engine can prove that the disk holds what it gave
 ///    before it counts the document as saved.
 ///
 /// Known limits (follow-ups): a hard link to the file is split by the swap; an app that writes without file
-/// coordination can still change the bytes in the very short time between the final read and the swap; when the
+/// coordination can still change the bytes (or remove the file) in the very short time between the final read and the swap; when the
 /// workspace is itself a volume root on an external disk, the system may put its replacement folder
 /// (`.TemporaryItems`) at that root (SPK-WS-01).
 struct SafeSave {
@@ -362,10 +375,16 @@ struct SafeSave {
     /// changes or removes the file here to show that the engine does not count such a save as done. It cannot
     /// throw: the swap already happened.
     var afterSwap: ((_ target: URL) -> Void)?
+    /// Test seam (M1-24a, AC-NFR-004): runs while the staged copy is made: the file is there, its bytes are not.
+    var whileStaging: ((_ staged: URL) throws -> Void)?
+    /// M1-31 G2: write only over a file that is there; never create one. Autosave sets it.
+    var onlyIfExists = false
 
     init(beforeSwap: ((_ staged: URL) throws -> Void)? = nil,
          beforeDiskCheck: ((_ target: URL) throws -> Void)? = nil,
-         afterSwap: ((_ target: URL) -> Void)? = nil) {
+         afterSwap: ((_ target: URL) -> Void)? = nil,
+         whileStaging: ((_ staged: URL) throws -> Void)? = nil) {
+        self.whileStaging = whileStaging
         self.beforeSwap = beforeSwap
         self.beforeDiskCheck = beforeDiskCheck
         self.afterSwap = afterSwap
@@ -384,6 +403,7 @@ struct SafeSave {
         }
         let values = try? target.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey])
         let exists = values != nil
+        if !exists && onlyIfExists { throw Self.fileIsGone }
         if exists && values?.isRegularFile != true { throw WorkspaceFileError.notAFile }
         if exists && !FileManager.default.isWritableFile(atPath: target.path) {
             throw WorkspaceFileError.saveFailed(reason: "The file is read-only.")
@@ -442,6 +462,8 @@ struct SafeSave {
             try checkDisk(target, holds: expected)
         }
         try beforeSwap?(staged)
+        // The swap itself must never make a file that was removed since the check above.
+        if onlyIfExists && !FileManager.default.fileExists(atPath: target.path) { throw Self.fileIsGone }
         if exists {
             _ = try fm.replaceItemAt(target, withItemAt: staged, backupItemName: nil, options: [])
         } else {
@@ -462,6 +484,8 @@ struct SafeSave {
         do { return try handle.readToEnd() ?? Data() } catch { return nil }
     }
 
+    private static let fileIsGone = WorkspaceFileError.saveFailed(reason: "The file was moved or deleted while saving.")
+
     /// SHIP-10-F3, F4: the file must still hold `expected`. A file that cannot be read is never saved over, because
     /// IYAL cannot tell whether another app changed it.
     private func checkDisk(_ target: URL, holds expected: Data) throws {
@@ -470,7 +494,7 @@ struct SafeSave {
             current = try Data(contentsOf: target)
         } catch {
             if !FileManager.default.fileExists(atPath: target.path) {
-                throw WorkspaceFileError.saveFailed(reason: "The file was moved or deleted while saving.")
+                throw Self.fileIsGone
             }
             throw WorkspaceFileError.saveFailed(
                 reason: "IYAL could not read the file on disk to check it for changes made by other apps."
@@ -486,6 +510,7 @@ struct SafeSave {
         }
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }
+        try whileStaging?(url)
         try handle.write(contentsOf: data)
         if fcntl(handle.fileDescriptor, F_FULLFSYNC) != 0 {
             try handle.synchronize()
@@ -542,6 +567,10 @@ enum FileNameProblem: Equatable, Sendable {
 enum FileNames {
     /// NR04: the disk limit for one name, in UTF-8 bytes, extension included.
     static let maxBytes = 255
+    /// M1-34: the Unicode direction-control characters (marks, embeddings, overrides, isolates). Joiners such as
+    /// U+200C and U+200D are NOT in this list: Tamil and other scripts need them in ordinary names.
+    static let directionControls: Set<UInt32> =
+        Set<UInt32>([0x061C, 0x200E, 0x200F]).union(0x202A...0x202E).union(0x2066...0x2069)
     /// NR05: a warning only; the name is still allowed.
     static let hiddenWarning = "Names that start with a dot are hidden in Finder."
 
@@ -554,6 +583,8 @@ enum FileNames {
         if name == "." || name == ".." { return .notAllowed }
         if name.contains("/") || name.contains(":") { return .slashOrColon }
         if name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) { return .notAllowed }
+        // M1-34, NAME-BIDI-001: hidden direction-control characters can make a name read differently from what it is.
+        if name.unicodeScalars.contains(where: { directionControls.contains($0.value) }) { return .notAllowed }
         if name.utf8.count > maxBytes { return .tooLong }
         return nil
     }
@@ -597,6 +628,8 @@ enum FileOperationError: LocalizedError, Equatable {
     case linkOutsideWorkspace(item: String)
     /// E07.
     case failed(item: String, reason: String)
+    /// D07: macOS can't move the item to the Trash (for example a volume with no Trash). IYAL never deletes instead.
+    case cannotTrash(item: String, reason: String)
 
     var title: String {
         switch self {
@@ -605,6 +638,7 @@ enum FileOperationError: LocalizedError, Equatable {
         case .noPermission(let item), .linkOutsideWorkspace(let item), .failed(let item, _):
             return "\"\(item)\" can't be changed."
         case .diskFull(let item): return "\"\(item)\" can't be created."
+        case .cannotTrash: return "This item can't be moved to the Trash."
         case .itemMissing(let item): return "\"\(item)\" is no longer there."
         case .folderMissing(let folder): return "The folder \"\(folder)\" is no longer there."
         }
@@ -619,7 +653,7 @@ enum FileOperationError: LocalizedError, Equatable {
         case .itemMissing: return "It was moved or deleted outside IYAL. The sidebar has been updated."
         case .folderMissing: return "Nothing was changed."
         case .linkOutsideWorkspace: return "This is a link to something outside the workspace. IYAL does not follow it."
-        case .failed(_, let reason): return reason
+        case .failed(_, let reason), .cannotTrash(_, let reason): return reason
         }
     }
 
@@ -640,7 +674,7 @@ enum FileOperationError: LocalizedError, Equatable {
 /// A workspace folder opened for a change (SYMLINK-001, UXC-FILEOPS-01-Y02). It may be the root itself or reached
 /// through links, but its real path must be inside the root. The check is made again on the open descriptor, so a
 /// folder swapped for a link after the first check is refused; every change is then made relative to that descriptor.
-private struct OpenWorkspaceFolder {
+struct OpenWorkspaceFolder {
     let fd: Int32
     /// The folder's name as the caller gave it, for messages.
     let name: String
@@ -694,7 +728,7 @@ private struct OpenWorkspaceFolder {
     /// Makes the new directory entry durable. Best effort: the change already happened.
     func flush() { if fcntl(fd, F_FULLFSYNC) != 0 { _ = fsync(fd) } }
 
-    private static func path(of fd: Int32) -> String? {
+    static func path(of fd: Int32) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &buffer) == 0 else { return nil }
         return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)

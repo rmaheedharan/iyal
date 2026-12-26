@@ -8,6 +8,7 @@
 
 - This is a **UX contract**, not an acceptance specification. It adds, removes or changes no acceptance criterion. A failing `UXC-EDIT-01-xxx` item is a design defect.
 - It follows the **standard macOS document behaviour** (TextEdit, Preview, Xcode): an "Edited" mark in the title, and a Save / Don't Save / Cancel sheet before edits could be thrown away. No new UI is invented.
+- **Autosave (M1-30):** `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` changes the Edited dot and when the sheet appears when autosave is on. This file is still the contract for autosave off. See its section 8.
 - **Interim model.** The app saves by hand today (Cmd+S). FR-WS-005 asks for autosave in M1/M2. When the autosave policy (AC-DOC-010) is approved, this contract will be revised: native autosave apps do not ask on close or switch. Until then, every path that could drop edits must ask.
 - HIG facts are from working knowledge, not re-checked against the macOS 26 docs in this cloud session (**UNVERIFIED**, same rule as UXC-SHELL-01 section 0). Aravind confirms on the macOS CI build.
 - Nothing in this contract writes into the workspace. "Don't Save" changes nothing on disk.
