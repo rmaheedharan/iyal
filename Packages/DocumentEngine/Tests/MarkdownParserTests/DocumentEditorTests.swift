@@ -301,17 +301,19 @@ import Testing
         #expect(throws: EditError.readOnly(.notUTF8)) { try e.apply(.insert(b("q"), at: 0), expectedVersion: e.version) }
     }
 
-    @Test func historyIsBounded() throws {
-        var e = DocumentEditor(bytes: b(""))
-        for i in 0..<(DocumentEditor.maxUndoSteps + 50) { try e.apply(.insert(b("a"), at: i), expectedVersion: e.version) }
-        #expect(e.undoDepth == DocumentEditor.maxUndoSteps)
-        var big = DocumentEditor(bytes: [])
-        let chunk = [UInt8](repeating: 0x61, count: 8 * 1024 * 1024)
-        for _ in 0..<6 { try big.apply(.insert(chunk, at: big.bytes.count), expectedVersion: big.version) }
-        #expect(big.undoDepth <= 4)           // 32 MiB budget, 8 MiB per step
-        #expect(big.canUndo)
-        try big.undo(expectedVersion: big.version)
-        #expect(big.bytes.count == 5 * chunk.count)
+    @Test func historyIsBounded() async throws {
+        try await onOwnThread {
+            var e = DocumentEditor(bytes: b(""))
+            for i in 0..<(DocumentEditor.maxUndoSteps + 50) { try e.apply(.insert(b("a"), at: i), expectedVersion: e.version) }
+            #expect(e.undoDepth == DocumentEditor.maxUndoSteps)
+            var big = DocumentEditor(bytes: [])
+            let chunk = [UInt8](repeating: 0x61, count: 8 * 1024 * 1024)
+            for _ in 0..<6 { try big.apply(.insert(chunk, at: big.bytes.count), expectedVersion: big.version) }
+            #expect(big.undoDepth <= 4)           // 32 MiB budget, 8 MiB per step
+            #expect(big.canUndo)
+            try big.undo(expectedVersion: big.version)
+            #expect(big.bytes.count == 5 * chunk.count)
+        }
     }
 
     @Test func randomEditsAndFullUndoRestoreTheOriginal() throws {

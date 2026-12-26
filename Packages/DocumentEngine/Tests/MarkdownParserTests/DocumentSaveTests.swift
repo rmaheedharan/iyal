@@ -194,19 +194,21 @@ import Testing
     }
 
     /// M1-22-F2: the full reopen check has no size limit any more (it was 2 MiB while saves ran on the main actor).
-    @Test func bigDocumentsGetTheFullReopenCheck() throws {
-        let line = Array("தமிழ் line\n".utf8)
-        let size = 2 * 1024 * 1024
-        var big = [UInt8](); big.reserveCapacity(size + 64)
-        while big.count <= size { big += line }
-        #expect(SaveTicket.reopensTheSame(big))
-        #expect(!SaveTicket.reopensTheSame(big + [0xFF]))
-        #expect(!SaveTicket.reopensTheSame([0xFF]))
-        var e = DocumentEditor(bytes: big)
-        try e.adopt(big + Array("end\n".utf8), expectedVersion: 0)
-        let t = try e.saveTicket()
-        try e.confirmSaved(t, readBack: t.bytes)
-        #expect(!e.isDirty)
+    @Test func bigDocumentsGetTheFullReopenCheck() async throws {
+        try await onOwnThread {
+            let line = Array("தமிழ் line\n".utf8)
+            let size = 2 * 1024 * 1024
+            var big = [UInt8](); big.reserveCapacity(size + 64)
+            while big.count <= size { big += line }
+            #expect(SaveTicket.reopensTheSame(big))
+            #expect(!SaveTicket.reopensTheSame(big + [0xFF]))
+            #expect(!SaveTicket.reopensTheSame([0xFF]))
+            var e = DocumentEditor(bytes: big)
+            try e.adopt(big + Array("end\n".utf8), expectedVersion: 0)
+            let t = try e.saveTicket()
+            try e.confirmSaved(t, readBack: t.bytes)
+            #expect(!e.isDirty)
+        }
     }
 }
 
