@@ -482,4 +482,9 @@ Follow-up rows from the outline (PR #130):
 | OUTLINE-F1 | FR-DOC-006 has no acceptance criterion. Write one (list of headings, caret moves, skips front matter and code). Needs the owner's approval, because acceptance criteria change only with it | Kaviya | READY | Iniya must not write it |
 | OUTLINE-F2 | The outline list is rebuilt from the whole text on every redraw while open. Cache it by text version (or build it off the main actor) before big files | Aravind; Vignesh | READY | The scan is fast (huge-text test), but the redraw repeats it |
 | OUTLINE-F3 | Owner hand check: open a file with headings, press Opt+Cmd+O, pick one; the caret and scroll go there and typing continues | Owner | READY | First compile and run is on the Mac CI build |
+## Update — Find in Workspace (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| FINDWS-1 | Edit > Find in Workspace... (Shift+Cmd+F): a sheet searches the text of every Markdown file in the workspace (case and accents ignored, plain text). Each hit shows the line, file and line number; Return or double-click opens the file with the caret on the match. Read only: no index file, nothing written. `WorkspaceSearch.swift`, `FindInWorkspaceView.swift`; small hooks in `WorkspaceModel`, `WorkspaceView`, `IYALApp` | Aravind; Vignesh | IN REVIEW | branch `m0/find-replace`; `WorkspaceSearchTests` (APP-SEARCH-002, 9 tests, run on Linux) | Covers AC-IO-001 (no new criterion). The macOS CI on the head commit is the first compile of the view. Not done on purpose: replace, regex, whole-word, other file types, index for big workspaces, highlight of all hits in the open file |
 

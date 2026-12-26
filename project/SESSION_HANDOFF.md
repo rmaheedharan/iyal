@@ -7,6 +7,10 @@
 ## 2026-12-26 — Open Terminal Here (Aravind)
 
 Branch `m0/terminal-open-here` into `release/2026-12-26`. Terminal > Open Terminal Here starts a terminal in the open document's folder (AC-TERM-002); refused outside the workspace. Needs Vignesh; the macOS CI is the first compile. Board has the outline follow-up rows (OUTLINE-F1 to F3). The text-search PR 132 was closed as a duplicate of PR 131.
+## 2026-12-26 — Find in Workspace (Aravind)
+
+Branch `m0/find-replace` into `release/2026-12-26`. Shift+Cmd+F opens a sheet that searches all Markdown files for text; choosing a hit opens the file at the match. Read only. Search logic tested on Linux (9 tests); the view needs the macOS CI. Needs Vignesh. AC-IO-001 already covers it. Small hooks in `WorkspaceView.swift` (one sheet) and `IYALApp.swift` (one menu item): merge the release branch if they clash with Quick Open.
+
 
 ## 2026-12-26 — Quick Open (Aravind)
 
