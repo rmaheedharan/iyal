@@ -275,6 +275,7 @@ struct WorkspaceView: View {
             }
             }
         }
+        .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
