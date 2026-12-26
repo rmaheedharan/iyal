@@ -1405,7 +1405,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-006", "AC-WORK-002"]
-cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent", "WorkspaceModelTests.testSaveGoesThroughTheEngineAndReopenGivesTheSameBytes", "WorkspaceModelTests.testTypingAtTheStartOfABOMFileSavesAndKeepsTheMark", "WorkspaceModelTests.testEngineRefusalKeepsTheTextAndTheFile", "WorkspaceModelTests.testDontSaveResetsTheEngineToTheSavedBytes"]
+cases = ["WorkspaceModelTests.testOpenFolderAsksWhileEdited", "WorkspaceModelTests.testOpenShowsTreeWithoutRewritingContents", "WorkspaceModelTests.testSelectingFolderKeepsDocument", "WorkspaceModelTests.testNonMarkdownFileSelectsToPlaceholder", "WorkspaceModelTests.testEditedMarkFollowsText", "WorkspaceModelTests.testSheetText", "WorkspaceModelTests.testSwitchAsksAndCancelKeepsEverything", "WorkspaceModelTests.testPickingOpenFileDoesNotAsk", "WorkspaceModelTests.testSwitchSaveWritesThenOpens", "WorkspaceModelTests.testSwitchDontSaveLeavesDiskUntouched", "WorkspaceModelTests.testSecondLosingActionIgnoredWhileAsking", "WorkspaceModelTests.testCloseAsksOnlyWhenEdited", "WorkspaceModelTests.testFailedSaveKeepsEditsAndCancelsAction", "WorkspaceModelTests.testFailedSaveAfterWatcherRefreshDuringFirstListing", "WorkspaceModelTests.testQuitDecision", "WorkspaceModelTests.testWindowsAreIndependent", "WorkspaceModelTests.testSaveGoesThroughTheEngineAndReopenGivesTheSameBytes", "WorkspaceModelTests.testTypingAtTheStartOfABOMFileSavesAndKeepsTheMark", "WorkspaceModelTests.testEngineRefusalKeepsTheTextAndTheFile", "WorkspaceModelTests.testDontSaveResetsTheEngineToTheSavedBytes", "WorkspaceModelTests.testEveryChangeIsATypedEditInTheEngineBeforeSave"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1894,8 +1894,21 @@ path = "Apps/macOS/IYALTests/EditorTextViewTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-DOC-005", "AC-DOC-009"]
-cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOffUntilTheGuardMerges", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
+covers = ["AC-DOC-005", "AC-DOC-007", "AC-DOC-009"]
+cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOnInProseAndOthersStayOff", "EditorTextViewTests.testAutomaticTextChangesAreOffWhereTheyWouldBreakMarkdown", "EditorTextViewTests.testUserChoiceForAutomaticTextChangesIsKept", "EditorTextViewTests.testLoadingWithAutomaticChangesOnKeepsEveryByte", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
+fixtures = []
+required = true
+
+# M1-33 (TEXTSUBST-001): where automatic text changes stay off (front matter, code, Mermaid, link destinations).
+[[test]]
+test_id = "APP-GUARD-001"
+name = "AutomaticTextGuardTests.swift"
+path = "Apps/macOS/IYALTests/AutomaticTextGuardTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-007", "AC-DOC-009"]
+cases = ["AutomaticTextGuardTests.testProseIsNotGuarded", "AutomaticTextGuardTests.testFrontMatterIsGuardedUntilItCloses", "AutomaticTextGuardTests.testFencedCodeAndMermaidAreGuarded", "AutomaticTextGuardTests.testInlineCodeIsGuarded", "AutomaticTextGuardTests.testLinkImageAndHTMLSyntaxIsGuarded", "AutomaticTextGuardTests.testVeryLargeTextIsGuardedWithoutScanning"]
 fixtures = []
 required = true
 

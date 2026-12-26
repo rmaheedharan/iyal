@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — M1-33 guard and engine typing (Karthik with Aravind)
+
+Branch `m0/editor-engine`, PR #116 into `release/2026-12-26`. Written without a Swift compiler: the macOS CI result on the head commit is the first real check. Done: `AutomaticTextGuard` (checked on Linux with 21 cases), editor policy ON with the guard, user choice kept, every window text change typed into the engine. Not done: M1-22-F2 (save off the main actor) because quit and the Save sheet need the save to finish first. Next: CI result, review by Vignesh, then M1-22-F2 as its own task (Opus).
+
 ## 2026-12-26 — File operations in the sidebar (Aravind)
 
 Branch `m0/file-operations` from main f7e9326: New Folder, Rename, Move To..., Move to Trash with sheets, undo and redo, links named before a change, hidden direction characters refused (M1-34). Written on cloud Linux (syntax checked only): the macOS CI on the head commit is the first compile and test. Needs Vignesh and Yazhini. Next: fix what CI shows, reviews, then the owner's hand check (Move to Trash and Put Back in Finder, Cmd+Delete only in the sidebar, Return renames). Follow-ups SHIP-12-F1..F6 on the board.
