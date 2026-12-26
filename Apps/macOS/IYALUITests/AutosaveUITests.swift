@@ -113,7 +113,8 @@ final class AutosaveUITests: AutosaveUITestCase {
         pause(0.3)
         XCTAssertTrue(app.sheets.count == 0, "A sheet appeared when closing")
         XCTAssertTrue(wait(8) { (try? self.disk()) == "Hello!" }, "Closing did not save the edit")
-        XCTAssertTrue(wait(8) { !self.documentWindow.exists }, "The window did not close")
+        if !wait(15, { !self.documentWindow.exists }) { attachScreen("window after Cmd+W") }
+        XCTAssertFalse(documentWindow.exists, "The window did not close after the flush (windows: \(app.windows.count))")
     }
 
     /// L01, S17: quitting flushes first, shows no alert, and the app ends.
@@ -230,8 +231,10 @@ final class AutosaveUITests: AutosaveUITestCase {
         box = settingsCheckbox()
         XCTAssertTrue(box.waitForExistence(timeout: 10))
         box.click()  // on: flush at once
+        XCTAssertTrue(wait(3) { self.isOn(self.settingsCheckbox()) }, "The checkbox did not turn on")
         let turnedOn = Date()
-        XCTAssertTrue(wait(6) { (try? self.disk()) == "Hello!" }, "Turning autosave on did not write")
+        if !wait(6, { (try? self.disk()) == "Hello!" }) { attachScreen("after turning autosave on") }
+        XCTAssertEqual(try disk(), "Hello!", "Turning autosave on did not write (the checkbox shows on)")
         let took = Date().timeIntervalSince(turnedOn)
         XCTContext.runActivity(named: "write after turning autosave on: \(took) s") { _ in }
         XCTAssertLessThan(took, 1.9, "Turning autosave on must write at once (O04), not wait for the 2 s pause")

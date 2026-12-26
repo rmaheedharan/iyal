@@ -12,8 +12,6 @@ class AutosaveUITestCase: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
-        Self.putRecentsAside()
-        Self.resetPreference()
         dir = URL(fileURLWithPath: NSTemporaryDirectory())
             .resolvingSymlinksInPath()
             .appendingPathComponent("iyal-ui-autosave-\(UUID().uuidString)")
@@ -29,53 +27,7 @@ class AutosaveUITestCase: XCTestCase {
             }
             try? FileManager.default.removeItem(at: dir)
         }
-        Self.resetPreference()
-        Self.putRecentsBack()
         super.tearDown()
-    }
-
-    static let restoreKey = "IYALRestoreLastFolder"
-
-    private static func defaults(_ args: [String]) {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
-        task.arguments = args
-        task.standardError = FileHandle.nullDevice
-        task.standardOutput = FileHandle.nullDevice
-        try? task.run()
-        task.waitUntilExit()
-    }
-
-    /// The checkbox is kept in the app's own preferences. Tests start from the default (on) and never reopen the
-    /// folder of an earlier launch. Both values are written as real booleans: the app reads them with `as? Bool`, which
-    /// does not accept the text a launch argument gives (finding F1 in the PR), so launch arguments cannot set them.
-    static func resetPreference() {
-        defaults(["delete", bundleID, prefKey])
-        defaults(["delete", bundleID, restoreKey])
-    }
-
-    static func setPreference(_ key: String, _ on: Bool) {
-        defaults(["write", bundleID, key, "-bool", on ? "true" : "false"])
-    }
-
-    /// The app's own list of recent folders (application storage, not a workspace). It is put aside while a test runs, so
-    /// a test never leaves a folder in it and never loses the list of the person who runs the tests.
-    private static var recentsFile: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(bundleID).appendingPathComponent("RecentFolders.json")
-    }
-    private static var recentsBackup: URL { recentsFile.appendingPathExtension("ui-test-backup") }
-
-    static func putRecentsAside() {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: recentsFile.path), !fm.fileExists(atPath: recentsBackup.path) else { return }
-        try? fm.moveItem(at: recentsFile, to: recentsBackup)
-    }
-
-    static func putRecentsBack() {
-        let fm = FileManager.default
-        try? fm.removeItem(at: recentsFile)
-        if fm.fileExists(atPath: recentsBackup.path) { try? fm.moveItem(at: recentsBackup, to: recentsFile) }
     }
 
     // MARK: Files
@@ -111,11 +63,49 @@ class AutosaveUITestCase: XCTestCase {
 
     /// `autosave`: nil leaves the preference alone; true or false sets it for this launch only (argument domain).
     @MainActor func launch(autosave: Bool? = true) {
-        Self.setPreference(Self.restoreKey, false)
-        if let autosave { Self.setPreference(Self.prefKey, autosave) }
         app = XCUIApplication()
+        // The UI test runner is sandboxed: it cannot write the app's preferences or its list of recent folders. So the
+        // checkbox is set through Settings, and the recent folders are cleared through File > Open Recent at the end.
+        addTeardownBlock { @MainActor [self] in
+            guard app.state == .runningForeground || app.state == .runningBackground else { return }
+            setAutosave(true)
+            clearRecents()
+        }
         app.launch()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20), "No window appeared")
+        if let autosave { setAutosave(autosave) }
+    }
+
+    /// Sets the Settings checkbox through the real Settings window, then closes it.
+    @MainActor func setAutosave(_ on: Bool) {
+        app.typeKey(",", modifierFlags: .command)
+        let box = settingsCheckbox()
+        guard box.waitForExistence(timeout: 10) else { return XCTFail("No Settings checkbox") }
+        if isOn(box) != on { box.click() }
+        XCTAssertTrue(wait(5) { self.isOn(self.settingsCheckbox()) == on }, "The checkbox did not change to \(on)")
+        app.typeKey("w", modifierFlags: .command)
+        pause(0.3)
+    }
+
+    /// File > Open Recent > Clear Menu, so a test leaves no folder in the app's list (the first launch of the older UI
+    /// test expects none). Best effort.
+    @MainActor func clearRecents() {
+        app.menuBars.menuBarItems["File"].click()
+        app.menuBars.menuItems["Open Recent"].click()
+        let clear = app.menuItems["Clear Menu"]
+        if clear.waitForExistence(timeout: 2) { clear.click() } else { app.typeKey(.escape, modifierFlags: []); app.typeKey(.escape, modifierFlags: []) }
+    }
+
+    /// Writes what the app shows into the test report, to read a failure without a Mac.
+    @MainActor func attachScreen(_ name: String) {
+        let text = XCTAttachment(string: app.debugDescription)
+        text.name = name
+        text.lifetime = .keepAlways
+        add(text)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     /// Opens `dir` through the Open Folder panel (Cmd+O, Go to Folder, Open). Waits until the window shows the folder.
