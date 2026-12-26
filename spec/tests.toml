@@ -1984,3 +1984,39 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# M1-24c (Iniya): UI checks for UXC-AUTOSAVE-01 and the kill-the-app checks S17/S19 of M1-31. Tests only; AC-DOC-010 is not changed.
+[[test]]
+test_id = "APP-AUTOSAVE-003"
+name = "AutosaveUITests.swift"
+path = "Apps/macOS/IYALUITests/AutosaveUITests.swift"
+framework = "xctest"
+kind = "ui"
+environment = "macos-hosted"
+covers = ["AC-DOC-010", "AC-DOC-006", "AC-WORK-006"]
+cases = ["AutosaveUITests.testTheTitleSaysEditedThenTheAutosaveClearsIt", "AutosaveUITests.testTypingWithoutAPauseIsWrittenWithinTenSeconds", "AutosaveUITests.testTheMarkComesBackWithTheNextKeyAfterASave", "AutosaveUITests.testCommandSWritesAtOnce", "AutosaveUITests.testAnAutosaveDoesNotMoveTheCursor", "AutosaveUITests.testUndoWorksAcrossAnAutosave", "AutosaveUITests.testSwitchingFilesSavesWithoutASheet", "AutosaveUITests.testClosingTheWindowSavesWithoutASheet", "AutosaveUITests.testQuittingSavesWithoutAsking", "AutosaveUITests.testAReadOnlyFileShowsTheBannerAndIsNotWritten", "AutosaveUITests.testAFileChangedOnDiskIsNotOverwritten", "AutosaveUITests.testAFailedSaveShowsTryAgainAndWorksAfterTheFix", "AutosaveUITests.testTheSettingsCheckboxIsOnByDefaultAndKept", "AutosaveUITests.testWithAutosaveOffNothingIsWrittenAndTheSheetAsks", "AutosaveUITests.testTurningTheSettingOnWritesAPendingEditAtOnce"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 300
+evidence = "xcresult"
+timeout_s = 1800
+
+# M1-24c (Iniya): UI checks for UXC-AUTOSAVE-01 and the kill-the-app checks S17/S19 of M1-31. Tests only; AC-DOC-010 is not changed.
+[[test]]
+test_id = "APP-AUTOSAVE-004"
+name = "AutosaveKillUITests.swift"
+path = "Apps/macOS/IYALUITests/AutosaveKillUITests.swift"
+framework = "xctest"
+kind = "ui"
+environment = "macos-hosted"
+covers = ["AC-DOC-010", "AC-NFR-004"]
+cases = ["AutosaveKillUITests.testKillAfterThePauseKeepsTheAutosavedText", "AutosaveKillUITests.testKillWhileTypingLeavesAValidFile", "AutosaveKillUITests.testKillAroundTheAutosaveLeavesTheOldOrTheNewText"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 300
+evidence = "xcresult"
+timeout_s = 1800
