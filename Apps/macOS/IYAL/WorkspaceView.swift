@@ -276,6 +276,7 @@ struct WorkspaceView: View {
             }
         }
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
+        .toolbar { ToolbarItem { SearchButton(model: model, controller: outline) } }   // FR-WS-007
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
         .frame(minWidth: 520, minHeight: 320)

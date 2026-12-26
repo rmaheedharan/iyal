@@ -448,3 +448,19 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | ID | Item | Owner | Status | Evidence | Notes |
 |---|---|---|---|---|---|
 | OUTLINE-1 | Outline button in the toolbar (Opt+Cmd+O): a popover lists the headings of the open Markdown file, indented by level; a click or Return puts the caret there and focuses the editor. `DocumentOutline.swift` (reads text only, skips front matter and fenced code and Mermaid), `OutlineView.swift`; small hooks in `EditorTextView` and `WorkspaceView` | Aravind; Vignesh | IN REVIEW | branch `m0/document-outline`; `DocumentOutlineTests` (APP-OUTLINE-001) | Scanner checked on Linux (7 tests); the macOS CI on the head commit is the first compile of the views. Not done on purpose: underlined (setext) headings, headings inside quotes or lists, a mark for the current heading, a sidebar outline (M2). No new acceptance criterion exists for FR-DOC-006; Kaviya should write one. Owner hand check: open a file with headings, press Opt+Cmd+O, pick one |
+
+## Update — FR-WS-007 workspace text search (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| SEARCH-1 | Search button in the toolbar (Shift+Cmd+F): a popover with a field; matching lines of the Markdown files in the folder are listed under each file with the line number; a click or Return on the first one opens the file and puts the caret on the match. `WorkspaceSearch.swift` (reads only; skips non-UTF-8, binary and files over 2 MB; first 500 matches; searches the typed, unsaved text of the open file), `WorkspaceSearchView.swift`; one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/workspace-search`; `WorkspaceSearchTests` (APP-SEARCH-001, AC-IO-001) | Filename search is Quick Open (PR #129). No index and no cache are written (AC-IO-001). Not done on purpose: case or whole-word switches, regex, replace, non-Markdown files, a results panel in the sidebar. Owner hand check: press Shift+Cmd+F, type a word, pick a result in another file, check the caret is on the line |
+| SEARCH-1-F1 | Search wants a Mac compile check and a look at the popover size and focus (first compile is the macOS CI) | Aravind | READY | none yet | |
+
+Follow-up rows from the outline (PR #130, `m0/document-outline`):
+
+| ID | Item | Owner | Status | Notes |
+|---|---|---|---|---|
+| OUTLINE-F1 | FR-DOC-006 has no acceptance criterion. Write one for the outline (list of headings, caret moves, skips front matter and code). Needs the owner's approval, because acceptance criteria change only with it | Kaviya | READY | Iniya must not write it |
+| OUTLINE-F2 | The outline list is rebuilt from the whole text on every redraw while open. Cache it by text version (or build it off the main actor) before big files | Aravind; Vignesh | READY | Test `testEmptyAndHugeTextGiveNoCrash` shows the scan is fast, but the redraw repeats it |
+| OUTLINE-F3 | Owner hand check: open a file with headings, press Opt+Cmd+O, pick one; the caret and scroll go there and typing continues | Owner | READY | First compile and run is on the Mac CI build |
+

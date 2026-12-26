@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Workspace text search (Aravind)
+
+Branch `m0/workspace-search` into `release/2026-12-26`. Toolbar button Search (Shift+Cmd+F): a popover lists matching lines per file; a pick opens the file and moves the caret. Reads only, no index. Scanner written without a Swift compiler here: the macOS CI is the first compile. Needs Vignesh. Board has the outline follow-up rows (OUTLINE-F1 to F3).
+
 ## 2026-12-26 — Document outline (Aravind)
 
 Branch `m0/document-outline` into `release/2026-12-26`. Toolbar button Outline (Opt+Cmd+O) lists the headings; choosing one moves the caret. Text is only read. Scanner tested on Linux; views need the macOS CI. Needs Vignesh. FR-DOC-006 has no acceptance criterion yet (asked Kaviya). Small hooks in files PR 129 also edits (`WorkspaceView.swift`): merge the release branch if they clash.

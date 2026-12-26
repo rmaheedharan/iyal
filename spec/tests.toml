@@ -2002,3 +2002,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-WS-007 (Aravind): search the text of the Markdown files in the folder, in a toolbar popover (Shift+Cmd+F).
+[[test]]
+test_id = "APP-SEARCH-001"
+name = "WorkspaceSearchTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceSearchTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-IO-001"]
+cases = ["WorkspaceSearchTests.testFindsLinesIgnoringCaseWithOffsets", "WorkspaceSearchTests.testOneHitPerLineAtTheFirstMatch", "WorkspaceSearchTests.testEmptyQueryAndNoMatch", "WorkspaceSearchTests.testLineBreakStylesAndTamilOffsetsInUTF16", "WorkspaceSearchTests.testLimitStopsTheScan", "WorkspaceSearchTests.testLongLineIsCutAroundTheMatchWithoutSplittingACharacter", "WorkspaceSearchTests.testHugeTextGivesNoCrash", "WorkspaceSearchTests.testSearchReadsFilesSkipsBadOnesAndNeverWrites", "WorkspaceSearchTests.testLiveTextOfTheOpenFileIsSearchedInsteadOfTheDisk", "WorkspaceSearchTests.testTooManyHitsAreCutAndMarked"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
