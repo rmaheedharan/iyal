@@ -351,6 +351,12 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 
 M1-21 round 1 (Vignesh): B1 fixed (marked text committed by `unmarkText()` and before save, close, quit and file switch). N1, N2, N4, N5 fixed. N3 goes to M1-21-F2: measure the keystroke cost with a 5 MB document before the owner opens big files (each key copies the text about twice). M1-21-F4: Writing Tools and inline prediction stay OFF until M1-33 decides.
 
+## Update — SHIP-12 file operations in the sidebar (Aravind, 2026-12-26)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| SHIP-12 (with M1-34, M1-02 contract) | New Folder, Rename (inline field, extension sheet R04), Move To... (clash sheet, Keep Both), Move to Trash (confirm sheet, links named, Cancel default), undo and redo of file actions, links to the item named before a change (simple pattern, 2 s limit), hidden direction characters refused in names. Files: `FileItemOperations.swift`, `WorkspaceModel+FileOperations.swift`, `SidebarView.swift`, `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceFiles.swift`, tests in `FileOperationsTests.swift` | Aravind; Vignesh and Yazhini (it renames, moves and trashes user files) | IN REVIEW | branch `m0/file-operations` | SHIP-12-F1 drag and drop to move (V01, V02, needs a real pointer). F2 several rows at once (T03; the sidebar selects one row). F3 Cmd+Z in the sidebar uses `onKeyPress`; check on a Mac that it fires, the Edit menu item is the sure path. F4 greyed "Can't Undo" is found when the item is used, not when the menu opens. F5 the link scan uses a simple pattern, not the parser (L05). F6 A02 focus back on the row after Rename and sheets |
+
 ## Update — M1-18 finish (Karthik, 2026-12-21)
 
 One PR holds the rest of the engine work for the parser and editor engine (owner rule: one PR per feature with its follow-ups): ParseService F1 to F4 (`waitUntilIdle`, `stalledSince`, cancel at once, test name), condition 4 as monitoring only (`peakResidentBytes`, `ProcessMemory`), and the saved M1-20-F4 and F5 commit. Still open in M1-18: condition 1 (long fuzz campaign and a non-required nightly workflow; workflow files need owner review) and M1-18-F5 (run `macos-tsan` on the daily PR to main).
@@ -408,6 +414,7 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | M1-24a / 24b | Autosave engine and model (Karthik) with the window part and Settings (Aravind scope), one feature in one PR | Karthik; Vignesh, Yazhini | IN REVIEW | branch `m0/autosave`; `AutosaveTests`, `AutosaveQuitTests` | For G1 to G3 of M1-31. AC-DOC-010, AC-NFR-004, FR-WS-005. |
 | M1-24c | Autosave acceptance tests, with the kill-the-app tests (S17, S19) and UI checks | Iniya; Vignesh | BLOCKED | none yet | Waits for the M1-24a / 24b PR. |
 | M1-24-F1 | A file with more than one hard link is split by the safe-save swap, and autosave makes that happen sooner: warn or refuse (M1-31 section 4) | Karthik | READY | none yet | Known limit of `SafeSave`, not new. |
+| M1-24-F2 | With autosave on, two texts of file operations need a look: the Trash sheet can say "It has unsaved changes. They will be lost." although autosave saves them a moment later; and Undo Rename is refused after an autosave, because the file changed on disk since the rename (U01) | Nila | READY | none yet | Both are safe (nothing is lost). Seen when PR #115 and M1-24a met. |
 ## Update — M1-33 guard and editor typing through the engine (Karthik with Aravind, 2026-12-26)
 
 | ID | Item | Owner | Status | Evidence | Notes |

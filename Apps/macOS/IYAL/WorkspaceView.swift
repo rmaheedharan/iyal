@@ -106,7 +106,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     private(set) weak var window: NSWindow?
     private weak var registry: WindowRegistry?
     nonisolated(unsafe) private weak var forwardee: NSObject?
-    private var sheetShown = false
+    var sheetShown = false
 
     init(model: WorkspaceModel, registry: WindowRegistry) {
         self.model = model
@@ -283,6 +283,9 @@ struct WorkspaceView: View {
         .onChange(of: model.missingFolder != nil, initial: true) { _, missing in terminal.workspaceMissing = missing }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
+        }
+        .onChange(of: model.fileSheet) { _, sheet in
+            if sheet != nil { coordinator.presentFileSheetIfNeeded() }  // SHIP-12
         }
         .alert(model.errorTitle ?? "IYAL",
                isPresented: Binding(get: { model.errorMessage != nil },

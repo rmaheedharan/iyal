@@ -74,7 +74,11 @@ final class AutosaveTests: XCTestCase {
         let dir = FileManager.default.realTemporaryDirectory.appendingPathComponent("iyal-autosave-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
-        for (name, text) in files { try Data(text.utf8).write(to: dir.appendingPathComponent(name)) }
+        for (name, text) in files {
+            let url = dir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
         let settings = AutosaveSettings(defaults: try makeDefaults())
         settings.isOn = on
         let model = WorkspaceModel(autosave: settings)
@@ -629,6 +633,41 @@ final class AutosaveTests: XCTestCase {
         await pass(f, 2)
         XCTAssertEqual(try f.disk("note.md"), "typed")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: f.dir.path).sorted(), ["a.md", "note.md"])
+    }
+
+    /// SHIP-12: a move or Trash of the open file while its autosave runs waits for that save. The new text goes along, and
+    /// nothing is left or shown for the old place.
+    func testMoveAndTrashWaitForARunningAutosave() async throws {
+        let slow: @Sendable () -> SafeSave = { SafeSave(beforeSwap: { _ in Thread.sleep(forTimeInterval: 0.4) }) }
+        let f = try await makeFixture(["a.md": "A", "sub/b.md": "B"])
+        f.model.makeSafeSave = slow
+        f.model.text = "AB"
+        f.time.advance(2)
+        XCTAssertTrue(f.model.isSaving)
+        f.model.moveRow("a.md", to: f.dir.appendingPathComponent("sub"))
+        await f.model.fileTask?.value  // looks for clashes and links
+        await f.model.fileTask?.value  // moves
+        await f.model.loadTask?.value
+        await f.model.waitForSaves()
+        XCTAssertEqual(try f.disk("sub/a.md"), "AB")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: f.file.path))
+        XCTAssertEqual(f.model.selection?.relativePath, "sub/a.md")
+        XCTAssertFalse(f.model.isEdited)
+        XCTAssertNil(f.model.externalChange)
+
+        f.model.text = "ABC"
+        f.time.advance(2)
+        XCTAssertTrue(f.model.isSaving)
+        f.model.requestTrash(row: "sub/a.md")
+        await f.model.fileTask?.value
+        XCTAssertNotNil(f.model.fileSheet)
+        f.model.answerFileSheet(1)
+        await f.model.fileTask?.value
+        await f.model.waitForSaves()
+        let trashed = try XCTUnwrap(f.model.fileHistory.undoStack.last?.after)
+        addTeardownBlock { try? FileManager.default.removeItem(at: trashed) }
+        XCTAssertEqual(try String(contentsOf: trashed, encoding: .utf8), "ABC")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: f.dir.appendingPathComponent("sub/a.md").path))
     }
 
     // MARK: Setting (O02..O04, S18) and the workspace (S12)

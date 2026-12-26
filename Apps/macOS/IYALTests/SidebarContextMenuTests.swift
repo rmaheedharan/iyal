@@ -1,6 +1,7 @@
 // covers: AC-WORK-002
 // Sidebar context menu (SHIP-09), part of browsing the folder (FR-WS-002): UXC-SHELL-01-S23 menu items per row
-// kind. UXC-FILEOPS-01 section 3 (SHIP-11): New Markdown File first, then a separator; no rename or trash items yet.
+// kind. UXC-FILEOPS-01 section 3 (SHIP-11, SHIP-12): New items first, Rename and Move To..., the S23 items, and Move to
+// Trash last, with separators between the groups.
 import AppKit
 import XCTest
 @testable import IYAL
@@ -15,18 +16,21 @@ final class SidebarContextMenuTests: XCTestCase {
 
     func testFileRowOffersOpenRevealAndBothCopyPaths() {
         XCTAssertEqual(SidebarMenuItem.items(for: file("notes/a.md"), hasWorkspace: true),
-                       [.newMarkdownFile, .openWithDefaultApplication, .revealInFinder, .copyPath, .copyRelativePath])
+                       [.newMarkdownFile, .newFolder, .rename, .moveTo, .openWithDefaultApplication, .revealInFinder,
+                        .copyPath, .copyRelativePath, .moveToTrash])
     }
 
     func testFolderRowHasNoOpenItem() {
         let folder = WorkspaceNode(kind: .folder, name: "notes", relativePath: "notes",
                                    url: root.appendingPathComponent("notes"), children: [])
         XCTAssertEqual(SidebarMenuItem.items(for: folder, hasWorkspace: true),
-                       [.newMarkdownFile, .revealInFinder, .copyPath, .copyRelativePath])
+                       [.newMarkdownFile, .newFolder, .rename, .moveTo, .revealInFinder, .copyPath, .copyRelativePath,
+                        .moveToTrash])
     }
 
     func testBlankAreaShowsNewAndRevealWorkspace() {
-        XCTAssertEqual(SidebarMenuItem.items(for: nil, hasWorkspace: true), [.newMarkdownFile, .revealWorkspaceInFinder])
+        XCTAssertEqual(SidebarMenuItem.items(for: nil, hasWorkspace: true),
+                       [.newMarkdownFile, .newFolder, .revealWorkspaceInFinder])
         XCTAssertEqual(SidebarMenuItem.items(for: nil, hasWorkspace: false), [])
     }
 
@@ -36,24 +40,23 @@ final class SidebarContextMenuTests: XCTestCase {
         XCTAssertEqual(SidebarMenuItem.items(for: row, hasWorkspace: true), [])
     }
 
-    func testNoRenameOrTrashItemsYet() {
-        // UXC-SHELL-01-S12: rename and trash arrive with SHIP-12; no disabled stubs. New is the only "New" item.
-        let all = [file("a.md")].flatMap { SidebarMenuItem.items(for: $0, hasWorkspace: true) }
-            + SidebarMenuItem.items(for: nil, hasWorkspace: true)
-        for item in all {
-            for word in ["Rename", "Delete", "Trash", "Move", "Folder\u{2026}"] {
-                XCTAssertFalse(item.title.contains(word), item.title)
-            }
-        }
-        XCTAssertEqual(all.filter { $0.title.contains("New") }, [.newMarkdownFile, .newMarkdownFile])
+    func testRenameMoveAndTrashItemsAreOnRowsOnly() {
+        // UXC-FILEOPS-01 M03..M05: row menus have them (greyed by the model when they cannot apply); the blank area has none.
+        let blank = SidebarMenuItem.items(for: nil, hasWorkspace: true)
+        for item in [SidebarMenuItem.rename, .moveTo, .moveToTrash] { XCTAssertFalse(blank.contains(item)) }
+        XCTAssertEqual(SidebarMenuItem.items(for: file("a.md"), hasWorkspace: true).last, .moveToTrash)
         XCTAssertEqual(SidebarMenuItem.newMarkdownFile.title, "New Markdown File")
+        XCTAssertEqual(SidebarMenuItem.newFolder.title, "New Folder")
+        XCTAssertEqual(SidebarMenuItem.moveTo.title, "Move To\u{2026}")
+        XCTAssertEqual(SidebarMenuItem.moveToTrash.title, "Move to Trash")
     }
 
     func testSeparatorAfterNewAndBeforeFinderItems() {
         let items = SidebarMenuItem.items(for: file("a.md"), hasWorkspace: true)
-        XCTAssertEqual(items.indices.filter { SidebarMenuItem.hasDivider(before: $0, in: items) }, [1, 2])
+        // After the New items, after Move To..., before the Finder items, and before Move to Trash.
+        XCTAssertEqual(items.indices.filter { SidebarMenuItem.hasDivider(before: $0, in: items) }, [2, 4, 5, 8])
         let blank = SidebarMenuItem.items(for: nil, hasWorkspace: true)
-        XCTAssertEqual(blank.indices.filter { SidebarMenuItem.hasDivider(before: $0, in: blank) }, [1])
+        XCTAssertEqual(blank.indices.filter { SidebarMenuItem.hasDivider(before: $0, in: blank) }, [2])
     }
 
     func testNodeLookupFindsNestedRowsById() {
