@@ -151,6 +151,9 @@ struct TerminalCommands: Commands {
             Button("New Terminal") { panel?.newSession() }
                 .keyboardShortcut("`", modifiers: [.control, .shift])
                 .disabled(panel?.canCreateSession != true)
+            // AC-TERM-002: starts in the folder of the open document.
+            Button("Open Terminal Here") { panel?.newSessionHere() }
+                .disabled(panel?.canOpenHere != true)
             Button("Close Terminal") { panel?.requestClose() }
                 .disabled(panel?.selected == nil || panel?.isVisible != true)
             Divider()

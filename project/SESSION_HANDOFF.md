@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Open Terminal Here (Aravind)
+
+Branch `m0/terminal-open-here` into `release/2026-12-26`. Terminal > Open Terminal Here starts a terminal in the open document's folder (AC-TERM-002); refused outside the workspace. Needs Vignesh; the macOS CI is the first compile. Board has the outline follow-up rows (OUTLINE-F1 to F3). The text-search PR 132 was closed as a duplicate of PR 131.
+
 ## 2026-12-26 — Quick Open (Aravind)
 
 Branch `m0/quick-open` into `release/2026-12-26`: File > Open Quickly... (Cmd+P) finds files by name. Matcher checked on Linux; the sheet is written without a Mac build, so the macOS CI result is the first compile. Next: CI, Vignesh review, owner hand check (Cmd+P, type, Return; Tamil name; unsaved edit question). Follow-ups SHIP-13-F1, F2 on the board.
