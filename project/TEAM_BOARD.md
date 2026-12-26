@@ -397,7 +397,7 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 
 | M1-30 | Autosave UX contract `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` (pause 2 s, longest wait 10 s, banner states, Settings off switch) | Nila; Kaviya checks IDs | DONE (PR #117) | merged into `release/2026-12-26` | AC-DOC-010 question answered: option A (AC-DOC010-001). |
 | AC-DOC010-WORDING | New AC-DOC-010 wording (autosave into the file; 10 s plus one save; no recovery screen); `spec/acceptance.toml` hash and wording approval `APPR-AC-DOC010-001-WORDING` | Kaviya; Vignesh | IN REVIEW | branch `m0/ac-doc-010-autosave` | Allowed only by owner decision AC-DOC010-001. Iniya must not change it. |
-| M1-31 | Autosave safety note (Yazhini) | Yazhini; Vignesh | READY | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` | Starts when the wording PR is merged. |
+| M1-31 | Autosave safety note (Yazhini) | Yazhini; Vignesh | DONE (PR) | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` | Note written. M1-24a may start; it must close G1 to G3. |
 | M1-36 | Contract fixes from PR 117 review (follow-ups 2 to 6) | Nila; Kaviya checks IDs | READY | `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` | Small docs change. |
 | M1-24a / 24b / 24c | Autosave: engine and model (Karthik); window and Settings (Aravind); acceptance tests (Iniya) | see `implementation/M1_BACKLOG.md` | BLOCKED | none yet | 24a waits for M1-31; 24b for 24a and M1-36; 24c for 24a and 24b. |
 ## Update — M1-33 guard and editor typing through the engine (Karthik with Aravind, 2026-12-26)
