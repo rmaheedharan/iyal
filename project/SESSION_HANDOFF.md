@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — M1-22-F2 save off the main actor (Karthik)
+
+Branch `m0/save-off-main` into `release/2026-12-26`. Saves run in the background; quit, close and the Save sheet wait for the save. Checked on Linux with a small stand-in for the Mac parts (model, new-file and changed-on-disk tests); the macOS CI result on the head commit is the real check. Next: reviews by Vignesh and Yazhini (file saving needs both). PR #115 must wait for a running save before it renames, moves or trashes.
+
 ## 2026-12-26 — M1-33 guard and engine typing (Karthik with Aravind)
 
 Branch `m0/editor-engine`, PR #116 into `release/2026-12-26`. Written without a Swift compiler: the macOS CI result on the head commit is the first real check. Done: `AutomaticTextGuard` (checked on Linux with 21 cases), editor policy ON with the guard, user choice kept, every window text change typed into the engine. Not done: M1-22-F2 (save off the main actor) because quit and the Save sheet need the save to finish first. Next: CI result, review by Vignesh, then M1-22-F2 as its own task (Opus).

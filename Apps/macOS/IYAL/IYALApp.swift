@@ -3,11 +3,23 @@ import SwiftUI
 
 /// Quit guard (UXC-EDIT-01-L04): each window with unsaved edits asks Save / Don't Save / Cancel, one after another.
 /// Quit is app-wide, so the alert is app-modal here (allowed by L04 in SHIP-05). Cancel cancels the quit.
+/// Saves run in the background (M1-22-F2), so quit waits (`.terminateLater`) until every save has ended, and it goes
+/// on only when each one is proven. A failed save cancels the quit and its window shows why.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let registry = WindowRegistry()
+    /// Shows the unsaved-changes alert. Tests answer it here.
+    var askUnsaved: (WindowCoordinator) -> UnsavedChoice = { coordinator in
+        coordinator.window?.makeKeyAndOrderFront(nil)
+        return unsavedChoice(for: makeUnsavedChangesAlert(for: coordinator.model).runModal())
+    }
+    /// The late answer after `.terminateLater`. Tests read it here.
+    var replyToQuit: (Bool) -> Void = { NSApplication.shared.reply(toApplicationShouldTerminate: $0) }
+    /// Waits for the saves of a quit in progress.
+    private var quitTask: Task<Void, Never>?
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if quitTask != nil { return .terminateLater }  // already waiting for the saves
         let windows = registry.open
         // A Tamil syllable still being composed is committed first, so the Edited check below sees it.
         for coordinator in windows { coordinator.model.commitPendingEdit?() }
@@ -18,14 +30,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let alert = makeTerminalCloseAlert(question, confirmTitle: "Quit")
             if alert.runModal() != .alertSecondButtonReturn { return .terminateCancel }
         }
-        for coordinator in windows where coordinator.model.isEdited {
-            coordinator.window?.makeKeyAndOrderFront(nil)
-            let alert = makeUnsavedChangesAlert(for: coordinator.model)
-            if !coordinator.model.quitDecision(unsavedChoice(for: alert.runModal())) {
-                return .terminateCancel
+        // The alerts run here, not in a task: a modal alert inside a main-actor task would hold back the main actor,
+        // and with it the end of every save.
+        var toBeSaved = windows.map(\.model)
+        for coordinator in windows where coordinator.model.needsQuitQuestion {
+            let model = coordinator.model
+            switch askUnsaved(coordinator) {
+            case .cancel: return .terminateCancel
+            case .dontSave: toBeSaved.removeAll { $0 === model }
+            case .save:
+                model.save()
+                // Refused before anything was written (the reason shows in the window).
+                if model.isEdited && !model.hasSaveInProgress { return .terminateCancel }
             }
         }
-        return .terminateNow
+        let models = windows.map(\.model)
+        guard models.contains(where: \.hasSaveInProgress) else { return .terminateNow }
+        quitTask = Task {
+            for model in models { await model.waitForSaves() }
+            quitTask = nil
+            replyToQuit(!toBeSaved.contains(where: \.isEdited))
+        }
+        return .terminateLater
     }
 
     /// Every terminal session ends before the app goes away (A05, C03): hang-up, a short wait, then SIGKILL to

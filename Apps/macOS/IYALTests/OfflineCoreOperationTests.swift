@@ -147,6 +147,7 @@ final class OfflineCoreOperationTests: XCTestCase {
         // Edit and save the new file.
         model.text = "# Offline\n\nwritten with no network\n"
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
         XCTAssertEqual(try read(dir.appendingPathComponent("Offline.md")), "# Offline\n\nwritten with no network\n")
@@ -156,6 +157,7 @@ final class OfflineCoreOperationTests: XCTestCase {
         XCTAssertEqual(model.text, "# A\n\nfirst\n")
         model.text = "# A\n\nfirst\nsecond\n"
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertEqual(try read(dir.appendingPathComponent("notes/a.md")), "# A\n\nfirst\nsecond\n")
 

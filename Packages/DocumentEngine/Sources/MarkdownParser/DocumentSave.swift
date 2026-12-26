@@ -6,11 +6,13 @@
 //   1. `saveTicket()` gives the bytes and the version they belong to. A read-only document (not UTF-8, or a
 //      tiling that did not cover every byte) gives no ticket: IYAL never writes over such a file.
 //   2. The app writes `ticket.bytes` and reads the file back.
-//   3. `confirmSaved(_:readBack:)` checks that the read-back bytes equal the ticket bytes and that the bytes on
-//      disk open to the same bytes again (the "reopen gives the same bytes" rule; full check up to 2 MiB, see
-//      `fullReopenCheckLimit`). Only then the editor records
-//      the save (`markSaved`). If the version moved on while the save ran (the user kept typing), the editor
+//   3. `SaveTicket.verified(readBack:)` checks that the read-back bytes equal the ticket bytes and that the bytes
+//      on disk open to the same bytes again (the "reopen gives the same bytes" rule, for every size). It needs
+//      only the ticket, so the app runs it off the main actor, together with the write (M1-22-F2).
+//   4. `recordSaved(_:)` takes that proof (a `VerifiedSave` can be made in no other way) and records the save in
+//      the live editor (`markSaved`). If the version moved on while the save ran (the user kept typing), the editor
 //      stays dirty, and undo back to the written state does not make it clean (it cannot be proven the same).
+// `confirmSaved(_:readBack:)` does steps 3 and 4 in one call, for a caller that owns the editor all along.
 //
 // Bridge for the plain text box (until M1-21): the window holds `String` text today. `adopt(_:expectedVersion:)`
 // turns the whole new text into one typed `ByteEdit` (the smallest range that differs, moved out to character
@@ -40,6 +42,29 @@ public struct SaveTicket: Sendable, Equatable {
     let epoch: Int
 }
 
+/// Proof that the disk held exactly the bytes of `ticket` after the write and that they reopen to the same bytes.
+/// Only `SaveTicket.verified(readBack:)` makes one.
+public struct VerifiedSave: Sendable, Equatable {
+    public let ticket: SaveTicket
+    fileprivate init(ticket: SaveTicket) { self.ticket = ticket }
+}
+
+extension SaveTicket {
+    /// Step 3: checks the bytes read back after the write. It needs no editor, so it can run on any thread. For a
+    /// very big file the full reopen check takes seconds: never call it on the main actor.
+    public func verified(readBack: [UInt8]) throws -> VerifiedSave {
+        guard readBack == bytes else { throw SaveError.readBackMismatch }
+        guard Self.reopensTheSame(readBack) else { throw SaveError.reopenMismatch }
+        return VerifiedSave(ticket: self)
+    }
+
+    /// Opens the bytes as a fresh source model (tiling, serialize, editability), as opening the file would.
+    static func reopensTheSame(_ bytes: [UInt8]) -> Bool {
+        let reopened = SourceModel(bytes: bytes)
+        return reopened.editability == .editable && reopened.serialize() == bytes
+    }
+}
+
 extension DocumentEditor {
     /// Step 1: the bytes to write. Refuses a read-only document.
     public func saveTicket() throws -> SaveTicket {
@@ -47,15 +72,16 @@ extension DocumentEditor {
         return SaveTicket(bytes: bytes, version: version, epoch: resetEpoch)
     }
 
-    /// Step 3: records the save only when the disk holds exactly the ticket bytes and they reopen the same.
+    /// False when the document was reloaded since the ticket was made (a reload is a barrier).
+    public func accepts(_ ticket: SaveTicket) -> Bool { ticket.epoch == resetEpoch }
+
+    /// Step 4: records a save that `SaveTicket.verified(readBack:)` has proven.
     /// When the editor moved on since the ticket (more edits), the save is not recorded as the clean state; going
     /// back to it never makes the document clean (the engine cannot prove it is the same state), and the newer
     /// edits stay dirty.
-    public mutating func confirmSaved(_ ticket: SaveTicket, readBack: [UInt8]) throws {
-        guard ticket.epoch == resetEpoch else { throw SaveError.staleTicket }
-        guard readBack == ticket.bytes else { throw SaveError.readBackMismatch }
-        guard Self.reopensTheSame(readBack) else { throw SaveError.reopenMismatch }
-        if ticket.version == version {
+    public mutating func recordSaved(_ save: VerifiedSave) throws {
+        guard accepts(save.ticket) else { throw SaveError.staleTicket }
+        if save.ticket.version == version {
             markSaved()
         } else {
             // The editor moved on while the save ran. The written state may no longer be reachable by undo (the
@@ -64,18 +90,11 @@ extension DocumentEditor {
         }
     }
 
-    /// Documents up to this size get the full reopen check (a fresh source model: tiling, serialize, editability).
-    /// A full scan of a 50 MB file takes seconds, and the save runs on the main actor today, so a bigger file gets
-    /// the UTF-8 check only: the bytes are already proven equal to the ticket, and an editable document's tiling
-    /// covers every byte by construction (M1-19 tests), so the UTF-8 check is the part that could differ.
-    public static let fullReopenCheckLimit = 2 * 1024 * 1024
-
-    static func reopensTheSame(_ bytes: [UInt8]) -> Bool {
-        if bytes.count <= fullReopenCheckLimit {
-            let reopened = SourceModel(bytes: bytes)
-            return reopened.editability == .editable && reopened.serialize() == bytes
-        }
-        return String(validating: bytes, as: UTF8.self) != nil
+    /// Steps 3 and 4 together: records the save only when the disk holds exactly the ticket bytes and they reopen
+    /// the same.
+    public mutating func confirmSaved(_ ticket: SaveTicket, readBack: [UInt8]) throws {
+        guard accepts(ticket) else { throw SaveError.staleTicket }
+        try recordSaved(ticket.verified(readBack: readBack))
     }
 
     // MARK: - Bridge for the plain text box (until M1-21)

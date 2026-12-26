@@ -124,6 +124,9 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
             window.delegate = self
         }
         window.isDocumentEdited = model.isEdited
+        // M1-22-F2: a close that waited for a save goes on here. Set on the live coordinator only: SwiftUI makes and
+        // drops others.
+        model.closeWindow = { [weak self] in self?.closeAfterSave() }
     }
 
     /// Shows the sheet for the model's waiting action, if any (S01). One sheet at a time (S06).
@@ -140,6 +143,12 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
                 }
             }
         }
+    }
+
+    /// The save that a close waited for has ended. The close questions run again (newer edits, running programs).
+    private func closeAfterSave() {
+        guard let window, windowShouldClose(window) else { return }
+        window.close()
     }
 
     // MARK: NSWindowDelegate

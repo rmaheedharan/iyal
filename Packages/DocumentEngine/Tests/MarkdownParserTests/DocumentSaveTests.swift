@@ -70,6 +70,27 @@ import Testing
         #expect(e.bytes == b("disk\n"))
     }
 
+    /// M1-22-F2: the check needs the ticket only, so it runs on another thread while the editor takes more edits. The
+    /// proof is then recorded in the live editor; after a reload it is refused.
+    @Test func aSaveIsVerifiedAwayFromTheEditorAndRecordedLater() async throws {
+        var e = DocumentEditor(bytes: b("one\n"))
+        try e.adopt(b("two\n"), expectedVersion: 0)
+        let t = try e.saveTicket()
+        let proof = try await Task.detached { try t.verified(readBack: t.bytes) }.value
+        var typed = e
+        try typed.adopt(b("two more\n"), expectedVersion: typed.version)
+        try typed.recordSaved(proof)
+        #expect(typed.isDirty)
+        #expect(typed.bytes == b("two more\n"))   // recording a save never touches the newer text
+        var reloaded = e
+        reloaded.reset(model: SourceModel(bytes: b("disk\n")))
+        #expect(!reloaded.accepts(t))
+        #expect(throws: SaveError.staleTicket) { try reloaded.recordSaved(proof) }
+        try e.recordSaved(proof)
+        #expect(!e.isDirty)
+        #expect(throws: SaveError.readBackMismatch) { try t.verified(readBack: b("other\n")) }
+    }
+
     @Test func editsDuringTheSaveStayDirtyAndUndoDoesNotFakeClean() throws {
         var e = DocumentEditor(bytes: b("a"))
         try e.adopt(b("ab"), expectedVersion: 0)
@@ -172,13 +193,15 @@ import Testing
         #expect(try saveAndReopen(&e) == b(text))
     }
 
-    @Test func bigDocumentsGetTheUTF8ReopenCheck() throws {
+    /// M1-22-F2: the full reopen check has no size limit any more (it was 2 MiB while saves ran on the main actor).
+    @Test func bigDocumentsGetTheFullReopenCheck() throws {
         let line = Array("தமிழ் line\n".utf8)
-        var big = [UInt8](); big.reserveCapacity(DocumentEditor.fullReopenCheckLimit + 64)
-        while big.count <= DocumentEditor.fullReopenCheckLimit { big += line }
-        #expect(DocumentEditor.reopensTheSame(big))
-        #expect(!DocumentEditor.reopensTheSame(big + [0xFF]))
-        #expect(!DocumentEditor.reopensTheSame([0xFF]))
+        let size = 2 * 1024 * 1024
+        var big = [UInt8](); big.reserveCapacity(size + 64)
+        while big.count <= size { big += line }
+        #expect(SaveTicket.reopensTheSame(big))
+        #expect(!SaveTicket.reopensTheSame(big + [0xFF]))
+        #expect(!SaveTicket.reopensTheSame([0xFF]))
         var e = DocumentEditor(bytes: big)
         try e.adopt(big + Array("end\n".utf8), expectedVersion: 0)
         let t = try e.saveTicket()

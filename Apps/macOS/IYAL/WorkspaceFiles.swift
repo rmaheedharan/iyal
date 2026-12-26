@@ -181,32 +181,44 @@ enum WorkspaceFiles {
         return OpenedDocument(model: model, text: text, data: data)
     }
 
-    /// M1-22: saves through the engine (AC-DOC-006, AC-WORK-013). The engine gives the bytes (a read-only document
-    /// gives none), `SafeSave` writes them only while the disk still holds `expected`, reads the file back inside
-    /// the same coordinated block, and the engine counts the document as saved only when the bytes read back are the
-    /// bytes it gave and reopen to the same bytes. Returns the bytes now on disk (the new baseline).
-    /// Throws `notVerified` when the new bytes were written but the check after the swap failed: the editor then
-    /// stays dirty, and the caller must take `written` as its new baseline.
-    @discardableResult
-    static func save(_ editor: inout DocumentEditor, to file: WorkspaceFile, expecting expected: Data,
-                     using safeSave: SafeSave = SafeSave()) throws -> Data {
-        let ticket: SaveTicket
+    /// M1-22: the bytes a save writes. A read-only document gives none.
+    static func ticket(for editor: DocumentEditor) throws -> SaveTicket {
         do {
-            ticket = try editor.saveTicket()
+            return try editor.saveTicket()
         } catch SaveError.readOnly(let why) {
             throw WorkspaceFileError.saveFailed(reason: why == .notUTF8
                 ? "The file is not UTF-8 text, so IYAL opens it read only."
                 : "IYAL could not prove that it can save this file without changing other parts of it.")
         }
+    }
+
+    /// M1-22, M1-22-F2: the slow part of a save (AC-DOC-006, AC-WORK-013). It needs no editor and no actor, so the
+    /// window runs it on a background thread. `SafeSave` writes the ticket's bytes only while the disk still holds
+    /// `expected` and reads the file back inside the same coordinated block; the proof is given only when the bytes
+    /// read back are the ticket's bytes and reopen to the same bytes. The proof then goes to the live editor
+    /// (`DocumentEditor.recordSaved`), and `proof.ticket.bytes` are the bytes on disk (the new baseline).
+    /// Throws `notVerified` when the new bytes were written but the check after the swap failed: the editor then
+    /// stays dirty, and the caller must take `written` as its new baseline.
+    static func write(_ ticket: SaveTicket, to file: WorkspaceFile, expecting expected: Data,
+                      using safeSave: SafeSave = SafeSave()) throws -> VerifiedSave {
         let written = Data(ticket.bytes)
         let readBack = try safeSave.write(written, to: file.url, inside: file.root, expecting: expected)
         guard let readBack else { throw WorkspaceFileError.notVerified(written: written, diskData: nil) }
         do {
-            try editor.confirmSaved(ticket, readBack: [UInt8](readBack))
+            return try ticket.verified(readBack: [UInt8](readBack))
         } catch {
             throw WorkspaceFileError.notVerified(written: written, diskData: readBack)
         }
-        return readBack
+    }
+
+    /// M1-22: all steps of a save in one call, for a caller that owns the editor (tests). The window uses `ticket`,
+    /// `write` and `recordSaved` apart. Returns the bytes now on disk.
+    @discardableResult
+    static func save(_ editor: inout DocumentEditor, to file: WorkspaceFile, expecting expected: Data,
+                     using safeSave: SafeSave = SafeSave()) throws -> Data {
+        let proof = try write(ticket(for: editor), to: file, expecting: expected, using: safeSave)
+        try editor.recordSaved(proof)
+        return Data(proof.ticket.bytes)
     }
 
     static func save(_ text: String, to url: URL, inside root: URL) throws {

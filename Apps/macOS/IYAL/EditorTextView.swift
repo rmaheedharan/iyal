@@ -332,7 +332,8 @@ struct EditorTextView: NSViewRepresentable {
         func refreshTextChangePolicy(of textView: SourceTextView) {
             guard !textView.hasMarkedText() else { return }
             let anyOn = TextChangePreferences.Kind.allCases.contains { TextChangePreferences.isOn($0, in: textView.defaults) }
-            let guarded = anyOn && AutomaticTextGuard.isGuarded(textView.string, caret: textView.selectedRange().location)
+            let text: NSString = textView.textStorage?.mutableString ?? textView.string as NSString
+            let guarded = anyOn && AutomaticTextGuard.isGuarded(text, caret: textView.selectedRange().location)
             EditorTextView.applyAutomaticTextChangePolicy(to: textView, guarded: guarded, defaults: textView.defaults)
         }
 

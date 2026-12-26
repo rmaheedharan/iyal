@@ -125,6 +125,7 @@ final class ExternalChangeTests: XCTestCase {
         XCTAssertEqual(model.externalChange, .changed(diskText: "theirs", diskData: Data("theirs".utf8)))
 
         model.save()
+        await model.waitForSaves()
         XCTAssertEqual(try onDisk(dir, "a.md"), "theirs", "Save must not write over the other app's version")
         XCTAssertNotNil(model.errorMessage)
         XCTAssertEqual(model.text, "mine")
@@ -135,6 +136,7 @@ final class ExternalChangeTests: XCTestCase {
         XCTAssertNil(model.externalChange)
         XCTAssertTrue(model.isEdited)
         model.save()
+        await model.waitForSaves()
         XCTAssertNil(model.errorMessage)
         XCTAssertFalse(model.isEdited)
         XCTAssertEqual(try onDisk(dir, "a.md"), "mine")
@@ -148,6 +150,7 @@ final class ExternalChangeTests: XCTestCase {
         model.text = "mine"
         try write(dir, "a.md", "theirs")
         model.save()
+        await model.waitForSaves()
         XCTAssertEqual(try onDisk(dir, "a.md"), "theirs")
         XCTAssertEqual(model.text, "mine")
         XCTAssertNotNil(model.externalChange)
@@ -163,6 +166,7 @@ final class ExternalChangeTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o200], ofItemAtPath: path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }
         model.save()
+        await model.waitForSaves()
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
         XCTAssertEqual(try onDisk(dir, "a.md"), "old")
         XCTAssertEqual(model.text, "mine")
@@ -183,6 +187,7 @@ final class ExternalChangeTests: XCTestCase {
         XCTAssertTrue(model.isEdited)
         XCTAssertEqual(model.windowTitle, "a.md \u{2014} Edited")
         model.save()
+        await model.waitForSaves()
         XCTAssertEqual(try onDisk(dir, "a.md"), "same")
     }
 
@@ -236,6 +241,7 @@ final class ExternalChangeTests: XCTestCase {
         let model = try await openFile(dir, "a.md")
         model.text = "saved by me"
         model.save()
+        await model.waitForSaves()
         XCTAssertFalse(model.isEdited)
         await check(model)
         _ = await waitUntil(1) { false }  // let the watcher event from the save pass
@@ -276,6 +282,7 @@ final class ExternalChangeTests: XCTestCase {
         XCTAssertEqual(model.pendingAction, .closeDocument)
         XCTAssertEqual(model.text, "unsaved")
         XCTAssertNil(model.resolvePending(.save))
+        await model.waitForSaves()
         XCTAssertEqual(try onDisk(dir, "a.md"), "unsaved")
         XCTAssertNil(model.selection)
     }
@@ -316,7 +323,8 @@ final class ExternalChangeTests: XCTestCase {
         model.text = "mine"
         try FileManager.default.removeItem(at: sub)
 
-        model.save()  // no await: the banner must be there when save returns
+        model.save()  // the banner must be there when the save ends
+        await model.waitForSaves()
         XCTAssertEqual(model.externalChange, .deleted)
         XCTAssertEqual(model.announcement?.text, "a.md was moved or deleted")
         XCTAssertNotNil(model.errorMessage)
@@ -438,6 +446,7 @@ final class ExternalChangeTests: XCTestCase {
         model.keepMyText()
 
         model.save()
+        await model.waitForSaves()
         XCTAssertNotNil(model.errorMessage)
         XCTAssertEqual(model.externalChange, .unreadable(noPermission: true))
         XCTAssertTrue(model.isEdited)
