@@ -112,8 +112,8 @@ final class AutosaveUITests: AutosaveUITestCase {
         app.typeKey("w", modifierFlags: .command)
         pause(0.3)
         XCTAssertTrue(app.sheets.count == 0, "A sheet appeared when closing")
-        XCTAssertTrue(wait(8) { self.app.windows.count == 0 }, "The window did not close")
-        XCTAssertEqual(try disk(), "Hello!")
+        XCTAssertTrue(wait(8) { (try? self.disk()) == "Hello!" }, "Closing did not save the edit")
+        XCTAssertTrue(wait(8) { !self.documentWindow.exists }, "The window did not close")
     }
 
     /// L01, S17: quitting flushes first, shows no alert, and the app ends.
@@ -182,7 +182,7 @@ final class AutosaveUITests: AutosaveUITestCase {
         app.typeKey(",", modifierFlags: .command)
         var box = settingsCheckbox()
         XCTAssertTrue(box.waitForExistence(timeout: 10), "No Settings checkbox")
-        XCTAssertEqual(box.title, "Save changes automatically")
+        XCTAssertEqual(box.label, "Save changes automatically")
         XCTAssertTrue(isOn(box), "Autosave must be on by default")
         box.click()
         XCTAssertTrue(wait(3) { !self.isOn(self.settingsCheckbox()) })
@@ -230,7 +230,11 @@ final class AutosaveUITests: AutosaveUITestCase {
         box = settingsCheckbox()
         XCTAssertTrue(box.waitForExistence(timeout: 10))
         box.click()  // on: flush at once
-        XCTAssertTrue(wait(1.5) { (try? self.disk()) == "Hello!" }, "Turning autosave on did not write at once")
+        let turnedOn = Date()
+        XCTAssertTrue(wait(6) { (try? self.disk()) == "Hello!" }, "Turning autosave on did not write")
+        let took = Date().timeIntervalSince(turnedOn)
+        XCTContext.runActivity(named: "write after turning autosave on: \(took) s") { _ in }
+        XCTAssertLessThan(took, 1.9, "Turning autosave on must write at once (O04), not wait for the 2 s pause")
         XCTAssertTrue(wait(3) { self.windowTitle == "a.md" })
         // Off again with an edit pending: the edit stays and the document stays edited.
         app.typeKey("w", modifierFlags: .command)
