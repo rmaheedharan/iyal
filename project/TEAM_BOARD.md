@@ -351,6 +351,12 @@ Daily PR #101 (`release/2026-12-21` to `main`, label `release:minor`, v0.5.0) is
 
 M1-21 round 1 (Vignesh): B1 fixed (marked text committed by `unmarkText()` and before save, close, quit and file switch). N1, N2, N4, N5 fixed. N3 goes to M1-21-F2: measure the keystroke cost with a 5 MB document before the owner opens big files (each key copies the text about twice). M1-21-F4: Writing Tools and inline prediction stay OFF until M1-33 decides.
 
+## Update — SHIP-12 file operations in the sidebar (Aravind, 2026-12-26)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| SHIP-12 (with M1-34, M1-02 contract) | New Folder, Rename (inline field, extension sheet R04), Move To... (clash sheet, Keep Both), Move to Trash (confirm sheet, links named, Cancel default), undo and redo of file actions, links to the item named before a change (simple pattern, 2 s limit), hidden direction characters refused in names. Files: `FileItemOperations.swift`, `WorkspaceModel+FileOperations.swift`, `SidebarView.swift`, `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceFiles.swift`, tests in `FileOperationsTests.swift` | Aravind; Vignesh and Yazhini (it renames, moves and trashes user files) | IN REVIEW | branch `m0/file-operations` | SHIP-12-F1 drag and drop to move (V01, V02, needs a real pointer). F2 several rows at once (T03; the sidebar selects one row). F3 Cmd+Z in the sidebar uses `onKeyPress`; check on a Mac that it fires, the Edit menu item is the sure path. F4 greyed "Can't Undo" is found when the item is used, not when the menu opens. F5 the link scan uses a simple pattern, not the parser (L05). F6 A02 focus back on the row after Rename and sheets |
+
 ## Update — M1-18 finish (Karthik, 2026-12-21)
 
 One PR holds the rest of the engine work for the parser and editor engine (owner rule: one PR per feature with its follow-ups): ParseService F1 to F4 (`waitUntilIdle`, `stalledSince`, cancel at once, test name), condition 4 as monitoring only (`peakResidentBytes`, `ProcessMemory`), and the saved M1-20-F4 and F5 commit. Still open in M1-18: condition 1 (long fuzz campaign and a non-required nightly workflow; workflow files need owner review) and M1-18-F5 (run `macos-tsan` on the daily PR to main).
@@ -401,10 +407,3 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 |---|---|---|---|---|---|
 | M1-33 | Automatic text changes ON (TEXTSUBST-001) with a guard: off in front matter, fenced code (Mermaid too), inline code, link and image destinations, reference definitions, open HTML tags. The user's choice in Edit > Substitutions is kept in app preferences. `AutomaticTextGuard.swift` reads text only | Aravind; Vignesh | IN REVIEW | branch `m0/editor-engine`, PR #116 | Replaces the temporary OFF step of OWNER-1219. Not guarded yet: indented code blocks, HTML blocks longer than one line (follow-up M1-33-F1) |
 | M1-22 (editor part) | Every change of the window text is one typed edit in the engine at once (`typeIntoEngine`); Save no longer does the first adopt | Karthik; Vignesh | IN REVIEW | PR #116 | The Edited mark still compares window text with the saved text, so undo back to the saved text clears it (the text box keeps its own system undo, one engine step per change). M1-22-F2 (save off the main actor, drop the 2 MiB limit) is NOT done: quit and the Save sheet need the save to finish first, so it needs its own change (M1-22-F2) |
-
-## Update — SHIP-12 file operations in the sidebar (Aravind, 2026-12-26)
-
-| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
-|---|---|---|---|---|---|
-| SHIP-12 (with M1-34, M1-02 contract) | New Folder, Rename (inline field, extension sheet R04), Move To... (clash sheet, Keep Both), Move to Trash (confirm sheet, links named, Cancel default), undo and redo of file actions, links to the item named before a change (simple pattern, 2 s limit), hidden direction characters refused in names. Files: `FileItemOperations.swift`, `WorkspaceModel+FileOperations.swift`, `SidebarView.swift`, `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceFiles.swift`, tests in `FileOperationsTests.swift` | Aravind; Vignesh and Yazhini (it renames, moves and trashes user files) | IN REVIEW | branch `m0/file-operations` | SHIP-12-F1 drag and drop to move (V01, V02, needs a real pointer). F2 several rows at once (T03; the sidebar selects one row). F3 Cmd+Z in the sidebar uses `onKeyPress`; check on a Mac that it fires, the Edit menu item is the sure path. F4 greyed "Can't Undo" is found when the item is used, not when the menu opens. F5 the link scan uses a simple pattern, not the parser (L05). F6 A02 focus back on the row after Rename and sheets |
-
