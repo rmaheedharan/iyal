@@ -226,6 +226,7 @@ extension WorkspaceModel {
         let folder = target.url, folderPath = target.relativePath
         isChangingFiles = true
         fileTask = Task { [weak self] in
+            await self?.waitForRunningSave()  // M1-22-F2: a running save ends first, so it cannot put the old name back
             let result = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.run(item: folder.lastPathComponent) {
                     try WorkspaceFileOperations().newFolder(in: folder, inside: root)
@@ -320,6 +321,7 @@ extension WorkspaceModel {
         guard let root, !isChangingFiles else { return }
         isChangingFiles = true
         fileTask = Task { [weak self] in
+            await self?.waitForRunningSave()  // M1-22-F2: a running save ends first, so it cannot put the old name back
             let result = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.run(item: node.name) {
                     try WorkspaceFileOperations().move(node.url, into: folder, inside: root,
@@ -400,6 +402,7 @@ extension WorkspaceModel {
         let nearest = nearestRow(to: node.id)
         isChangingFiles = true
         fileTask = Task { [weak self] in
+            await self?.waitForRunningSave()  // M1-22-F2: a running save ends first, so it cannot put the old name back
             let result = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.run(item: node.name) { try WorkspaceFileOperations().trash(node.url, inside: root) }
             }.value
@@ -468,6 +471,7 @@ extension WorkspaceModel {
         commitPendingEdit?()
         isChangingFiles = true
         fileTask = Task { [weak self] in
+            await self?.waitForRunningSave()  // M1-22-F2: a running save ends first, so it cannot put the old name back
             let outcome = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.step(entry, undo: undo, root: root)
             }.value
@@ -519,9 +523,9 @@ extension WorkspaceModel {
             case (.renamed, true):
                 // U01: still at the new name, and not changed on disk since the rename.
                 if let stamp = entry.stamp, FileStamp.of(entry.after) != stamp { return .blocked }
-                _ = try ops.rename(entry.after, to: entry.before.lastPathComponent, inside: root)
+                _ = try ops.rename(entry.after, to: entry.before.lastPathComponent, inside: root, enforceNameRules: false)
             case (.renamed, false):
-                _ = try ops.rename(entry.before, to: entry.after.lastPathComponent, inside: root)
+                _ = try ops.rename(entry.before, to: entry.after.lastPathComponent, inside: root, enforceNameRules: false)
             case (.moved, true):
                 _ = try ops.move(entry.after, into: entry.before.deletingLastPathComponent(), inside: root,
                                  onClash: .refuse, finalName: entry.before.lastPathComponent)
