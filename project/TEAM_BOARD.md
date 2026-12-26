@@ -488,3 +488,29 @@ Follow-up rows from the outline (PR #130):
 |---|---|---|---|---|---|
 | FINDWS-1 | Edit > Find in Workspace... (Shift+Cmd+F): a sheet searches the text of every Markdown file in the workspace (case and accents ignored, plain text). Each hit shows the line, file and line number; Return or double-click opens the file with the caret on the match. Read only: no index file, nothing written. `WorkspaceSearch.swift`, `FindInWorkspaceView.swift`; small hooks in `WorkspaceModel`, `WorkspaceView`, `IYALApp` | Aravind; Vignesh | IN REVIEW | branch `m0/find-replace`; `WorkspaceSearchTests` (APP-SEARCH-002, 9 tests, run on Linux) | Covers AC-IO-001 (no new criterion). The macOS CI on the head commit is the first compile of the view. Not done on purpose: replace, regex, whole-word, other file types, index for big workspaces, highlight of all hits in the open file |
 
+
+## Update — Daily release PR 2026-12-26, second PR (Aravind, 2026-12-26)
+
+PR 126 (v0.7.0) merged at 11:03 UTC. The same branch `release/2026-12-26` then took four more features, so a second daily PR goes to main. Label `release:minor`, so the next version is `v0.8.0`. Only the owner merges it (merge commit, not squash).
+
+| Feature | Task PR | Status |
+|---|---|---|
+| Quick Open (Cmd+P) | #129 | in release branch |
+| Document outline (Opt+Cmd+O) | #130 | in release branch |
+| Find in Workspace (Shift+Cmd+F) | #131 | in release branch |
+| Open Terminal Here | #133 | in release branch |
+
+Non-blocking follow-ups (none blocks the release):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| SHIP-13-F3 | Quick Open uses Cmd+P. Decide Cmd+P or Cmd+Shift+O (Xcode and macOS habit) | Nila; owner | READY |
+| SHIP-13-F4 | The Trash fallback in the file operations should throw, not carry on quietly | Aravind | READY |
+| SHIP-13-F5 | Write the UX contract for Quick Open, and a UI test that opens the sheet | Nila; Iniya | READY |
+| FINDWS-F1 | A new search must cancel the old one (old results must not appear later) | Aravind | READY |
+| FINDWS-F2 | Check the file size before reading the whole file (the 2 MB limit is checked after the read today) | Aravind | READY |
+| FINDWS-F3 | Use one parser model per file, not one shared object | Aravind | READY |
+| FINDWS-F4 | The 100 ms delay before the caret moves after opening a hit is a timer guess; make it wait for the editor | Aravind | READY |
+| TERM-HERE-F1 | Add a test with an odd folder name (spaces, Tamil, quotes, leading dash) | Aravind; Iniya | READY |
+| TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
+| OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |

@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Second daily release PR (Aravind)
+
+PR 126 (v0.7.0) merged. Branch `release/2026-12-26` then took Quick Open (#129), Document outline (#130), Find in Workspace (#131) and Open Terminal Here (#133). A second PR into main carries them, label `release:minor`, next version `v0.8.0`. The owner merges it (merge commit). The follow-ups are on the team board (SHIP-13-F3 to F5, FINDWS-F1 to F4, TERM-HERE-F1, F2, OUTLINE-F1 to F3). Owner hand checks: Cmd+P, Opt+Cmd+O, Shift+Cmd+F, Terminal > Open Terminal Here, and the earlier ones (Trash and Put Back, autosave after 2 seconds, quit with unsaved edits).
+
 ## 2026-12-26 — Open Terminal Here (Aravind)
 
 Branch `m0/terminal-open-here` into `release/2026-12-26`. Terminal > Open Terminal Here starts a terminal in the open document's folder (AC-TERM-002); refused outside the workspace. Needs Vignesh; the macOS CI is the first compile. Board has the outline follow-up rows (OUTLINE-F1 to F3). The text-search PR 132 was closed as a duplicate of PR 131.
