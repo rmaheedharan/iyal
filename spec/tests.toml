@@ -1984,3 +1984,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-DOC-006 (Aravind): document outline, the list of headings in a popover that moves the caret.
+[[test]]
+test_id = "APP-OUTLINE-001"
+name = "DocumentOutlineTests.swift"
+path = "Apps/macOS/IYALTests/DocumentOutlineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentOutlineTests.testListsAtxHeadingsWithLevelsLinesAndOffsets", "DocumentOutlineTests.testAMarkWithoutASpaceIsNotAHeading", "DocumentOutlineTests.testIndentAndClosingMarks", "DocumentOutlineTests.testFencedCodeAndMermaidAreSkipped", "DocumentOutlineTests.testFrontMatterIsSkippedOnlyWhenItCloses", "DocumentOutlineTests.testLineBreaksAndOffsetsInUTF16", "DocumentOutlineTests.testEmptyAndHugeTextGiveNoCrash"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

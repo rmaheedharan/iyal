@@ -442,3 +442,9 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | REL-1226-F4c | `autosaveCheckTask` is not cancelled when a new check starts | Karthik; Vignesh | READY | Vignesh note | Cancel the old task first |
 | REL-1226-F5 | Update check S05 of the M1-31 note: close, quit and switch commit the marked text first (Arul's ruling, UXC-AUTOSAVE-01 M1-36-F2). Timer, background, minimise and sleep saves still never force it | Yazhini | READY | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` S05 | Only Yazhini edits that note |
 | AC-DOC010-001 | Owner decision is in `spec/decisions.toml` and `project/DECISION_LOG.md` on `release/2026-12-26` and reaches main with the release PR | Arul | DONE (with the release PR) | PR #119 | Rule: a decision counts when it is on main |
+
+## Update — FR-DOC-006 document outline (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| OUTLINE-1 | Outline button in the toolbar (Opt+Cmd+O): a popover lists the headings of the open Markdown file, indented by level; a click or Return puts the caret there and focuses the editor. `DocumentOutline.swift` (reads text only, skips front matter and fenced code and Mermaid), `OutlineView.swift`; small hooks in `EditorTextView` and `WorkspaceView` | Aravind; Vignesh | IN REVIEW | branch `m0/document-outline`; `DocumentOutlineTests` (APP-OUTLINE-001) | Scanner checked on Linux (7 tests); the macOS CI on the head commit is the first compile of the views. Not done on purpose: underlined (setext) headings, headings inside quotes or lists, a mark for the current heading, a sidebar outline (M2). No new acceptance criterion exists for FR-DOC-006; Kaviya should write one. Owner hand check: open a file with headings, press Opt+Cmd+O, pick one |

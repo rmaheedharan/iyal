@@ -231,6 +231,8 @@ struct WorkspaceView: View {
     @State private var coordinator: WindowCoordinator
     /// M1-21: keeps the document structure current while typing (asks again after busy or stale parses).
     @State private var structure = StructureTracker()
+    /// FR-DOC-006: the outline moves the editor's caret through this.
+    @State private var outline = OutlineController()
 
     init(model: WorkspaceModel, registry: WindowRegistry, terminal: TerminalPanelModel = TerminalPanelModel()) {
         self.model = model
@@ -259,7 +261,8 @@ struct WorkspaceView: View {
                     // M1-21: native TextKit 2 source editor (EDITOR-TK2-001). Its accessibility label is "Document text".
                     EditorTextView(text: $model.text, structure: structure,
                                    registerCommit: { [model] in model.commitPendingEdit = $0 },
-                                   registerComposing: { [model] in model.isComposing = $0 })
+                                   registerComposing: { [model] in model.isComposing = $0 },
+                                   registerReveal: { [outline] in outline.reveal = $0 })
                 }
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
@@ -272,6 +275,7 @@ struct WorkspaceView: View {
             }
             }
         }
+        .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
         .frame(minWidth: 520, minHeight: 320)
