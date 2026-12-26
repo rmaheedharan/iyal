@@ -1,4 +1,5 @@
 // covers: AC-DOC-005
+// covers: AC-DOC-007
 // covers: AC-DOC-009
 // M1-21: the TextKit 2 source editor (EDITOR-TK2-001, ADR TD-003 conditions 1, 6 and 7), Tamil input through the
 // same calls an input method makes, undo and redo, and the structure tracker that asks again after a busy or
@@ -76,16 +77,78 @@ final class EditorTextViewTests: XCTestCase {
         XCTAssertFalse(tv.isRichText)
     }
 
-    /// TEXTSUBST-001 is ON in the product; until the guard M1-33 merges the editor ships with every automatic
-    /// change OFF. When M1-33 lands, this test changes with it.
-    func testAutomaticTextChangesAreOffUntilTheGuardMerges() async {
-        let tv = (await makeHarness()).textView
-        XCTAssertFalse(tv.isAutomaticQuoteSubstitutionEnabled)
-        XCTAssertFalse(tv.isAutomaticDashSubstitutionEnabled)
-        XCTAssertFalse(tv.isAutomaticTextReplacementEnabled)
-        XCTAssertFalse(tv.isAutomaticSpellingCorrectionEnabled)
+    private func isolatedDefaults() -> UserDefaults {
+        let name = "IYALTests.textChanges.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: name) }
+        return defaults
+    }
+
+    private func substitutionsAreOn(_ tv: NSTextView) -> [Bool] {
+        [tv.isAutomaticQuoteSubstitutionEnabled, tv.isAutomaticDashSubstitutionEnabled,
+         tv.isAutomaticTextReplacementEnabled, tv.isAutomaticSpellingCorrectionEnabled]
+    }
+
+    /// M1-33 / TEXTSUBST-001: ON in ordinary prose, always OFF for the changes that touch bytes the user did not type.
+    func testAutomaticTextChangesAreOnInProseAndOthersStayOff() async {
+        let h = await makeHarness(text: "plain words")
+        let tv = h.textView
+        tv.defaults = isolatedDefaults()
+        h.coordinator.refreshTextChangePolicy(of: tv)
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true])
         XCTAssertFalse(tv.isAutomaticLinkDetectionEnabled)
+        XCTAssertFalse(tv.isAutomaticDataDetectionEnabled)
+        XCTAssertFalse(tv.isAutomaticTextCompletionEnabled)
         XCTAssertFalse(tv.smartInsertDeleteEnabled)
+    }
+
+    /// M1-33: inside code, front matter and link destinations the changes are off; back in prose they are on again.
+    func testAutomaticTextChangesAreOffWhereTheyWouldBreakMarkdown() async {
+        let text = "---\ntitle: x\n---\nprose\n```mermaid\ngraph TD\n```\nafter `code` and [a](http://b) end"
+        let h = await makeHarness(text: text)
+        let tv = h.textView
+        tv.defaults = isolatedDefaults()
+        let ns = text as NSString
+        func caret(after needle: String, offset: Int = 0) {
+            tv.setSelectedRange(NSRange(location: ns.range(of: needle).upperBound + offset, length: 0))
+        }
+        caret(after: "title: x")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "front matter")
+        caret(after: "prose")
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true], "prose")
+        caret(after: "graph TD")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "Mermaid fence")
+        caret(after: "after `co")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "inline code")
+        caret(after: "[a](http://")
+        XCTAssertEqual(substitutionsAreOn(tv), [false, false, false, false], "link destination")
+        caret(after: "http://b) end")
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true], "prose after the link")
+    }
+
+    /// The user's choice in the Substitutions menu is kept and wins in prose too.
+    func testUserChoiceForAutomaticTextChangesIsKept() async {
+        let h = await makeHarness(text: "plain")
+        let tv = h.textView
+        let defaults = isolatedDefaults()
+        tv.defaults = defaults
+        h.coordinator.refreshTextChangePolicy(of: tv)
+        tv.toggleAutomaticQuoteSubstitution(nil)
+        XCTAssertFalse(TextChangePreferences.isOn(.quotes, in: defaults))
+        XCTAssertEqual(substitutionsAreOn(tv), [false, true, true, true])
+        tv.toggleAutomaticQuoteSubstitution(nil)
+        XCTAssertEqual(substitutionsAreOn(tv), [true, true, true, true])
+    }
+
+    /// AC-DOC-007 (M1-33): with the changes ON, loading a text with straight quotes and double dashes changes no
+    /// byte, and nothing reaches the model until the user edits.
+    func testLoadingWithAutomaticChangesOnKeepsEveryByte() async {
+        let text = "He said \"hi\" -- it's ... fine (c)\r\n```\n\"code\" -- x\n```\n"
+        let h = await makeHarness(text: text)
+        h.textView.defaults = isolatedDefaults()
+        h.coordinator.refreshTextChangePolicy(of: h.textView)
+        XCTAssertTrue(h.textView.string.utf8.elementsEqual(text.utf8))
+        XCTAssertEqual(h.box.text, text)
     }
 
     // MARK: typing, loading, keyboard

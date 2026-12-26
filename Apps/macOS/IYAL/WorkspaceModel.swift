@@ -63,6 +63,7 @@ final class WorkspaceModel {
             guard !loadingText, text != oldValue else { return }
             hasUndoHistory = true
             textBeforeReload = nil
+            typeIntoEngine()
         }
     }
     private var savedText: String = ""
@@ -73,6 +74,9 @@ final class WorkspaceModel {
     @ObservationIgnored private var diskBaseline: Data?
     /// M1-22: the open document in the engine. It holds the bytes last saved or adopted; nil for no document.
     @ObservationIgnored private(set) var document: DocumentEditor?
+    /// M1-22: why the engine refused the latest edit (read only, a NUL character, the byte order mark), or nil.
+    /// The window keeps the text; Save shows the same reason in words. Cleared by the next edit the engine takes.
+    @ObservationIgnored private(set) var engineRefusal: Error?
     /// M1-22: the engine's own dirty state for the bytes it holds (false after a confirmed save). The Edited mark
     /// still follows the window text (`isEdited`) until the editor (M1-21) sends its edits to the engine directly.
     var engineIsDirty: Bool { document?.isDirty ?? false }
@@ -388,6 +392,20 @@ final class WorkspaceModel {
     /// Save, close and quit call it first, so no typed character is left out of the file.
     @ObservationIgnored var commitPendingEdit: (@MainActor () -> Void)?
 
+    /// M1-22: every change of the window text is one typed edit in the engine, made when the change happens (one per
+    /// key; `adopt` finds the smallest range that differs, on character boundaries). The engine, not the text box,
+    /// holds the bytes that Save writes. A refused edit leaves the engine as it was and keeps the text in the window.
+    private func typeIntoEngine() {
+        var doc = document ?? DocumentEditor(bytes: Array(savedText.utf8))
+        do {
+            try doc.adopt(Array(text.utf8), expectedVersion: doc.version)
+            engineRefusal = nil
+        } catch {
+            engineRefusal = error
+        }
+        document = doc
+    }
+
     func save() {
         commitPendingEdit?()
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
@@ -398,8 +416,10 @@ final class WorkspaceModel {
         // AC-WORK-006: never save over a version another app wrote that the user has not seen. SafeSave compares
         // the disk with the baseline right before its swap (SHIP-10-F4), so a change the watcher has not reported
         // yet is still caught, and a file it cannot read is not saved over (SHIP-10-F3).
-        // M1-22: the text goes into the engine as one typed edit first; the engine gives the bytes to write and
-        // counts them as saved only after the file is read back. A refused edit keeps the text and the Edited mark.
+        // M1-22: the text went into the engine as typed edits while the user typed (`typeIntoEngine`); adopting again
+        // here is a safety net that finds nothing to do (and shows a refusal in words). The engine gives the bytes
+        // to write and counts them as saved only after the file is read back. A refused edit keeps the text and the
+        // Edited mark.
         let expected = diskBaseline ?? Data(savedText.utf8)
         var doc = document ?? DocumentEditor(bytes: Array(savedText.utf8))
         do {
