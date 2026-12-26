@@ -398,8 +398,16 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | M1-30 | Autosave UX contract `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` (pause 2 s, longest wait 10 s, banner states, Settings off switch) | Nila; Kaviya checks IDs | DONE (PR #117) | merged into `release/2026-12-26` | AC-DOC-010 question answered: option A (AC-DOC010-001). |
 | AC-DOC010-WORDING | New AC-DOC-010 wording (autosave into the file; 10 s plus one save; no recovery screen); `spec/acceptance.toml` hash and wording approval `APPR-AC-DOC010-001-WORDING` | Kaviya; Vignesh | IN REVIEW | branch `m0/ac-doc-010-autosave` | Allowed only by owner decision AC-DOC010-001. Iniya must not change it. |
 | M1-31 | Autosave safety note (Yazhini) | Yazhini; Vignesh | DONE (PR) | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` | Note written. M1-24a may start; it must close G1 to G3. |
-| M1-36 | Contract fixes from PR 117 review (follow-ups 2 to 6) | Nila; Kaviya checks IDs | READY | `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` | Small docs change. |
-| M1-24a / 24b / 24c | Autosave: engine and model (Karthik); window and Settings (Aravind); acceptance tests (Iniya) | see `implementation/M1_BACKLOG.md` | BLOCKED | none yet | 24a waits for M1-31; 24b for 24a and M1-36; 24c for 24a and 24b. |
+| M1-36 | Contract fixes from the PR 117 review. One row each below (F1 to F6) | Nila; Kaviya checks IDs | READY | `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` | Small docs change. "App now" says what the M1-24a branch does. |
+| M1-36-F1 | "At most 10 seconds lost" is 10 s plus one save | Kaviya | DONE | AC-DOC-010 wording, PR #119 | App now: the save starts at most 10 s after the first unsaved edit. |
+| M1-36-F2 | T03: marked text at close or quit | Nila | READY | as M1-36 | App now: close, quit, switch and Cmd+S commit the text, then save. Timer, background, minimise and sleep saves wait. This follows Arul's ruling of 2026-12-26 and DIFFERS from check S05 of the M1-31 note as written; Yazhini judges it in the review. |
+| M1-36-F3 | B01 and B05: which banner for a file that turns read-only | Nila | READY | as M1-36 | App now: the read-only banner wins and retries stop. |
+| M1-36-F4 | B04: name the refusal text | Nila | READY | as M1-36 | App now: the text of `WorkspaceFileError.linkOutsideWorkspace`. |
+| M1-36-F5 | Section 10: list E02, T02 and L03 as UNIT | Nila | READY | as M1-36 | Unit tests are in `AutosaveTests` and `AutosaveQuitTests`. |
+| M1-36-F6 | E04: undo to the disk text while a save runs | Nila | READY | as M1-36 | App now: the save ends, the mark stays on, and one more autosave writes the undone text. |
+| M1-24a / 24b | Autosave engine and model (Karthik) with the window part and Settings (Aravind scope), one feature in one PR | Karthik; Vignesh, Yazhini | IN REVIEW | branch `m0/autosave`; `AutosaveTests`, `AutosaveQuitTests` | For G1 to G3 of M1-31. AC-DOC-010, AC-NFR-004, FR-WS-005. |
+| M1-24c | Autosave acceptance tests, with the kill-the-app tests (S17, S19) and UI checks | Iniya; Vignesh | BLOCKED | none yet | Waits for the M1-24a / 24b PR. |
+| M1-24-F1 | A file with more than one hard link is split by the safe-save swap, and autosave makes that happen sooner: warn or refuse (M1-31 section 4) | Karthik | READY | none yet | Known limit of `SafeSave`, not new. |
 ## Update — M1-33 guard and editor typing through the engine (Karthik with Aravind, 2026-12-26)
 
 | ID | Item | Owner | Status | Evidence | Notes |

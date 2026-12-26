@@ -18,6 +18,7 @@
 // writes, reads back and checks them on a background thread, and `finishSave` records the result here. The user can
 // type all that time. One save runs at a time. The document stays marked Edited until the save is proven, and
 // everything that would replace the document, close the window or quit waits for it. See "Save" below.
+// Autosave into the file (M1-24a): UXC-AUTOSAVE-01. Timer and states in WorkspaceModel+Autosave; it saves through `save`.
 import Foundation
 import MarkdownParser
 import Observation
@@ -66,6 +67,7 @@ final class WorkspaceModel {
             hasUndoHistory = true
             textBeforeReload = nil
             typeIntoEngine()
+            noteEditForAutosave()
         }
     }
     private var savedText: String = ""
@@ -86,8 +88,10 @@ final class WorkspaceModel {
     private var savingText: String?
     /// The running (or last) save, with everything that `finishSave` does; quit and tests await it.
     @ObservationIgnored private(set) var saveTask: Task<Void, Never>?
+    /// Who asked for the running save. Cmd+S during an autosave raises it, so a failure answers the user.
+    @ObservationIgnored private var savingKind = SaveKind.manual
     /// Save was asked again while a save ran, and the text had changed: the newer text is saved next.
-    @ObservationIgnored private var saveAgain = false
+    @ObservationIgnored private var saveAgain: SaveKind?
     /// A folder event came while a save ran: the disk is read again when the save ends.
     @ObservationIgnored private var checkDiskAfterSave = false
     /// A losing action that waits for the running save.
@@ -96,19 +100,28 @@ final class WorkspaceModel {
     @ObservationIgnored var makeSafeSave: @Sendable () -> SafeSave = { SafeSave() }
     /// Set by the window: closes it when a held Close Window may go on. The window asks its own close questions again.
     @ObservationIgnored var closeWindow: (@MainActor () -> Void)?
+    /// M1-24a: the app's autosave choice; nil means autosave is off (most unit tests).
+    let autosaveSettings: AutosaveSettings?
+    @ObservationIgnored var autosave = AutosaveState()
+    /// Why the last autosave could not write (UXC-AUTOSAVE-01 section 5), or nil.
+    var autosaveProblem: AutosaveProblem?
+    /// The check whether a read-only file can be written again; tests await it.
+    @ObservationIgnored var autosaveCheckTask: Task<Void, Never>?
     /// The user chose Keep My Version (or a save could not be confirmed): the window differs from the disk even if the
     /// text equals what was loaded.
     private var keptOverDisk = false
     /// The user chose Keep My Text on the "can't be read" banner (M1-06). Background checks do not show it again
     /// until the file can be read again, another document opens, or a save fails because of it.
-    @ObservationIgnored private var unreadableDismissed = false
+    @ObservationIgnored private(set) var unreadableDismissed = false
     /// Bumped whenever the open document is loaded or saved; a disk check started before is dropped.
     @ObservationIgnored private var documentGeneration = 0
     @ObservationIgnored private var diskCheckRequest = 0
     /// The disk check in progress (SHIP-10); tests await it.
     @ObservationIgnored private(set) var diskCheckTask: Task<Void, Never>?
     /// The open file changed on disk and the user must choose, or it was moved or deleted (banner).
-    private(set) var externalChange: ExternalChange?
+    private(set) var externalChange: ExternalChange? {
+        didSet { if externalChange != oldValue { updateAutosave() } }
+    }
     /// Short status shown as the window subtitle, such as "Updated from disk" (UXC-SHELL-01-X01).
     private(set) var statusNotice: String?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -121,7 +134,9 @@ final class WorkspaceModel {
     /// Title of the error alert; nil uses the app name.
     var errorTitle: String?
     /// The losing action waiting for an answer on the unsaved-changes sheet. Only one at a time (UXC-EDIT-01-S06).
-    private(set) var pendingAction: LosingAction?
+    private(set) var pendingAction: LosingAction? {
+        didSet { if pendingAction != oldValue { updateAutosave() } }
+    }
     /// Bumped when a sidebar pick is held or cancelled, so the sidebar redraws the edited file as selected (L01).
     private(set) var sidebarRevision = 0
     /// Folder rows that are open in the sidebar, by id. Kept across live updates; a new file's folder is opened
@@ -139,7 +154,7 @@ final class WorkspaceModel {
     private(set) var isChangingFiles = false
     /// Save was asked while a create or rename ran: it runs when that ends, against the file's new name
     /// (Yazhini PR 55 B1: a save in that window would put the old name back on disk).
-    @ObservationIgnored private var saveWhenChangeEnds = false
+    @ObservationIgnored private var saveWhenChangeEnds: SaveKind?
     /// The create or name step in progress; tests await it.
     @ObservationIgnored private(set) var fileTask: Task<Void, Never>?
     /// N05: the folder that New would use now can be changed. Checked off the main thread.
@@ -170,8 +185,10 @@ final class WorkspaceModel {
     @ObservationIgnored
     private var recentRequest = 0
 
-    init(recentStore: WorkspaceBookmarkStore? = nil) {
+    init(recentStore: WorkspaceBookmarkStore? = nil, autosave settings: AutosaveSettings? = nil) {
         self.recentStore = recentStore
+        autosaveSettings = settings
+        settings?.add(self)
     }
 
     /// Markdown files in tree order.
@@ -221,8 +238,19 @@ final class WorkspaceModel {
     }
 
     /// Holds the action until the user answers. A second losing action while one waits is ignored (S06).
-    private func ask(_ action: LosingAction) {
+    /// UXC-AUTOSAVE-01-L01, L02: with autosave on the edits are saved first, and the user is asked only if that fails.
+    private func ask(_ action: LosingAction, savingFirst: Bool = true) {
         guard pendingAction == nil, held?.answer == nil else { return }
+        if autosaveOn && savingFirst {
+            commitPendingEdit?()  // the user acts, so a syllable still being composed is part of the text
+            if !autosaveIsBlocked {
+                held = HeldAction(action: action, answer: nil)
+                sidebarRevision += 1
+                save(.autosave)
+                if !hasSaveInProgress { settleHeldAction(saved: !isEdited, reported: false) }
+                return
+            }
+        }
         pendingAction = action
         sidebarRevision += 1
     }
@@ -288,12 +316,16 @@ final class WorkspaceModel {
     /// The Save answer: the action is done only after the save is proven.
     private func saveThenPerform(_ action: LosingAction) {
         held = HeldAction(action: action, answer: .save)
-        save()
-        if !isSaving && !saveWhenChangeEnds { settleHeldAction(saved: !isEdited) }  // nothing to wait for
+        saveFromSheet()
+        if !hasSaveInProgress { settleHeldAction(saved: !isEdited, reported: true) }  // nothing to wait for
     }
 
+    /// Save on the unsaved-changes sheet or the quit alert.
+    func saveFromSheet() { save(autosaveOn ? .sheet : .manual) }
+
     /// A save ended (or could not start): the waiting action goes on, or is dropped when the save failed (S02, F02).
-    private func settleHeldAction(saved: Bool) {
+    /// `reported` is false when no alert told the user about the failure, as for an autosave: then the sheet asks.
+    private func settleHeldAction(saved: Bool, reported: Bool) {
         guard !isSaving, let next = held else { return }
         held = nil
         switch next.answer {
@@ -303,6 +335,7 @@ final class WorkspaceModel {
         case .save, .cancel, nil:
             if !saved {
                 sidebarRevision += 1
+                if next.answer == nil, isEdited, !reported { ask(next.action, savingFirst: false) }
             } else if !isEdited {
                 perform(next.action)
             } else if next.answer == .save {
@@ -316,15 +349,15 @@ final class WorkspaceModel {
     /// Quit (L04): there are edits the user was not asked about and that no running save covers.
     var needsQuitQuestion: Bool {
         guard isSaving else { return isEdited }
-        return text != savingText && !saveAgain && held?.answer == nil
+        return text != savingText && saveAgain == nil && held?.answer == nil
     }
 
     /// A save runs, or waits for a create or rename to end.
-    var hasSaveInProgress: Bool { isSaving || saveWhenChangeEnds }
+    var hasSaveInProgress: Bool { isSaving || saveWhenChangeEnds != nil }
 
     /// Ends when no save runs or waits any more. Quit awaits it.
     func waitForSaves() async {
-        if saveWhenChangeEnds { await fileTask?.value }
+        if saveWhenChangeEnds != nil { await fileTask?.value }
         await waitForRunningSave()
     }
 
@@ -495,18 +528,26 @@ final class WorkspaceModel {
         document = doc
     }
 
+    /// Set by the editor: an input method holds marked text now. Autosave waits for it and never ends it (T03).
+    @ObservationIgnored var isComposing: (@MainActor () -> Bool)?
+
     // MARK: Save (M1-22, M1-22-F2)
 
+    /// File > Save (Cmd+S).
+    func save() { save(.manual) }
+
     /// Starts a save and returns at once. `finishSave` records the result; until then the document stays Edited.
-    func save() {
-        commitPendingEdit?()
+    func save(_ kind: SaveKind) {
+        if kind != .autosave { commitPendingEdit?() }  // M1-31 G1: only a save the user asked for ends a composition
         guard let file = selection, selectionIsMarkdown, isEdited else { return }
         guard !isChangingFiles else {
-            saveWhenChangeEnds = true  // runs when the create or rename ends; quit waits for both
+            // Runs when the create or rename ends; quit waits for both.
+            saveWhenChangeEnds = max(kind, saveWhenChangeEnds ?? kind)
             return
         }
         if let savingText {
-            if text != savingText { saveAgain = true }
+            savingKind = max(savingKind, kind)
+            if text != savingText { saveAgain = max(kind, saveAgain ?? kind) }
             return
         }
         // AC-WORK-006: never save over a version another app wrote that the user has not seen. SafeSave compares
@@ -528,17 +569,26 @@ final class WorkspaceModel {
         } catch {
             let reason = (error as? WorkspaceFileError)?.localizedDescription
                 ?? "\(Self.saveRefusal(error)) The file on disk was not changed."
-            errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."
-            errorMessage = "\(reason) Your changes are still in the window."
+            if kind == .manual {
+                errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."
+                errorMessage = "\(reason) Your changes are still in the window."
+            }
+            noteAutosaveProblem(.unsaveableText(reason: reason), file: file)
+            updateAutosave()
             return
         }
         let snapshot = text
         let makeSafeSave = makeSafeSave
         savingText = snapshot
+        savingKind = kind
+        autosave.schedule.saveStarted()
+        updateAutosave()  // no timer while a save runs
         // The task keeps the model until the save has ended, so its result is never lost.
         saveTask = Task {
             let outcome = await Task.detached(priority: .userInitiated) {
-                WorkspaceModel.runSave(ticket, to: file, expecting: expected, using: makeSafeSave())
+                var safeSave = makeSafeSave()
+                safeSave.onlyIfExists = kind == .autosave  // M1-31 G2
+                return WorkspaceModel.runSave(ticket, to: file, expecting: expected, using: safeSave)
             }.value
             finishSave(outcome, ticket: ticket, text: snapshot, file: file)
         }
@@ -550,7 +600,8 @@ final class WorkspaceModel {
         case notVerified(written: Data, disk: Data?)
         case changedOnDisk(Data)
         /// Nothing was written. `disk` is what the disk held right after, so the right banner shows at once.
-        case failed(reason: String, disk: DiskState)
+        /// `obstacle` is set when trying again cannot help (read-only, a link that leads outside).
+        case failed(reason: String, disk: DiskState, obstacle: AutosaveProblem?)
     }
 
     /// The slow part of a save, on a background thread: write, read back, check.
@@ -563,7 +614,8 @@ final class WorkspaceModel {
         } catch WorkspaceFileError.changedOnDisk(let data) {
             return .changedOnDisk(data)
         } catch {
-            return .failed(reason: error.localizedDescription, disk: diskState(of: file, baseline: expected))
+            return .failed(reason: error.localizedDescription, disk: diskState(of: file, baseline: expected),
+                           obstacle: AutosaveProblem.obstacle(for: file))
         }
     }
 
@@ -571,9 +623,10 @@ final class WorkspaceModel {
     private func finishSave(_ outcome: SaveOutcome, ticket: SaveTicket, text snapshot: String, file: WorkspaceFile) {
         savingText = nil
         var saved = false
+        let kind = savingKind
         let current = document?.accepts(ticket) == true
         if current {
-            saved = record(outcome, text: snapshot, file: file)
+            saved = record(outcome, text: snapshot, file: file, kind: kind)
         } else {
             // Reload on the banner replaced the document while the save ran. The result belongs to the old text; the
             // disk is read again, so a difference shows. An action that waited for the save is dropped on purpose: the
@@ -581,23 +634,32 @@ final class WorkspaceModel {
             checkDiskAfterSave = true
         }
         let again = saveAgain
-        saveAgain = false
-        if again && (saved || !current) { save() }  // the newer text the user asked to save
+        saveAgain = nil
+        if let again, saved || !current { save(again) }  // the newer text the user asked to save
         if checkDiskAfterSave {
             checkDiskAfterSave = false
             checkOpenDocument()  // waits again if a save runs
         }
-        settleHeldAction(saved: saved)
+        settleHeldAction(saved: saved, reported: kind == .manual || !current)
+        updateAutosave()  // typed or undone during the save, or a failed save to try again
     }
 
     /// Returns true when the save is proven. The window text may be newer than `snapshot`; it is never touched here.
-    private func record(_ outcome: SaveOutcome, text snapshot: String, file: WorkspaceFile) -> Bool {
+    /// An alert answers Cmd+S; any other save answers with a banner (UXC-AUTOSAVE-01 section 8, F01).
+    private func record(_ outcome: SaveOutcome, text snapshot: String, file: WorkspaceFile, kind: SaveKind) -> Bool {
+        func alert(_ title: String, _ message: String) {
+            guard kind == .manual else { return }
+            errorTitle = title
+            errorMessage = message
+        }
         switch outcome {
         case .saved(let proof):
             diskBaseline = Data(proof.ticket.bytes)  // first: these bytes are on disk, whatever the engine answers
             do { try document?.recordSaved(proof) } catch { return false }  // stale only: checked by the caller
             savedText = snapshot
             keptOverDisk = false
+            autosaveProblem = nil
+            autosave.schedule.saveSucceeded()
             externalChange = nil  // a moved or deleted file is now back where it was
             documentGeneration += 1
             return true
@@ -614,24 +676,27 @@ final class WorkspaceModel {
             } else if disk != nil {
                 // Yazhini PR 112 finding 3: the disk holds exactly the written bytes, but the engine could not confirm
                 // that they reopen the same way.
-                errorTitle = "The document \u{201C}\(displayName(file))\u{201D} may not be saved correctly."
-                errorMessage = "IYAL saved the file, but could not confirm that it opens again exactly as saved. "
-                    + "Your changes are still in the window. Save again to make sure."
+                let reason = "IYAL saved the file, but could not confirm that it opens again exactly as saved."
+                alert("The document \u{201C}\(displayName(file))\u{201D} may not be saved correctly.",
+                      "\(reason) Your changes are still in the window. Save again to make sure.")
+                noteAutosaveProblem(.failed(reason: reason), file: file)
             } else {
-                errorTitle = "The document \u{201C}\(displayName(file))\u{201D} may not be saved."
-                errorMessage = "\(WorkspaceFileError.notVerified(written: written, diskData: disk).localizedDescription) "
-                    + "Your changes are still in the window. Save again to make sure."
+                let reason = WorkspaceFileError.notVerified(written: written, diskData: disk).localizedDescription
+                alert("The document \u{201C}\(displayName(file))\u{201D} may not be saved.",
+                      "\(reason) Your changes are still in the window. Save again to make sure.")
+                noteAutosaveProblem(.failed(reason: reason), file: file)
                 checkOpenDocument()
             }
         case .changedOnDisk(let data):
             noteChanged(file, data)
-            errorTitle = "The document \u{201C}\(displayName(file))\u{201D} was not saved."
-            errorMessage = "It changed on disk. Choose Keep My Version to save over it, or Reload to see the new "
-                + "version. Your changes are still in the window."
-        case .failed(let reason, let disk):
+            alert("The document \u{201C}\(displayName(file))\u{201D} was not saved.",
+                  "It changed on disk. Choose Keep My Version to save over it, or Reload to see the new "
+                    + "version. Your changes are still in the window.")
+        case .failed(let reason, let disk, let obstacle):
             // UXC-EDIT-01-F01: the edits and the Edited mark stay.
-            errorTitle = "The document \u{201C}\(documentName)\u{201D} could not be saved."
-            errorMessage = "\(reason) Your changes are still in the window."
+            alert("The document \u{201C}\(documentName)\u{201D} could not be saved.",
+                  "\(reason) Your changes are still in the window.")
+            if disk != .missing { noteAutosaveProblem(obstacle ?? .failed(reason: reason), file: file) }
             // M1-06: when the reason is that the file cannot be read, the banner shows how to fix it.
             // M1-07 (SHIP-10-F10): when the file (or its folder) is gone, the "moved or deleted" banner shows now,
             // not only when the watcher reports it. A check that started before this save is older, so it is dropped.
@@ -717,6 +782,7 @@ extension WorkspaceModel {
         externalChange = nil
         textBeforeReload = nil
         documentGeneration += 1
+        updateAutosave()
     }
 
     func displayName(_ file: WorkspaceFile) -> String { file.url.lastPathComponent }
@@ -795,6 +861,7 @@ extension WorkspaceModel {
         case .changed(let data):
             noteChanged(file, data)
         }
+        recheckAutosaveProblem()
     }
 
     /// X05: the "moved or deleted" banner, announced politely once. The window text is kept.
@@ -865,8 +932,8 @@ extension WorkspaceModel {
     /// Nothing is read or written. Save still checks the disk first, so it cannot save over a file IYAL cannot read.
     func keepMyText() {
         guard case .unreadable = externalChange else { return }
+        unreadableDismissed = true  // first: autosave stays off until the file can be read again
         externalChange = nil
-        unreadableDismissed = true
     }
 
     /// Close on the "moved or deleted" or "can't be read" banner (X05, M1-06). With unsaved edits the Save / Don't Save / Cancel sheet
@@ -1226,11 +1293,12 @@ extension WorkspaceModel {
     /// The create or rename is over: a save asked meanwhile runs now, after the selection follows the new name.
     private func changeEnded() {
         isChangingFiles = false
-        if saveWhenChangeEnds {
-            saveWhenChangeEnds = false
-            save()
-            settleHeldAction(saved: !isEdited)  // only when no save had to start
+        if let kind = saveWhenChangeEnds {
+            saveWhenChangeEnds = nil
+            save(kind)
+            settleHeldAction(saved: !isEdited, reported: kind == .manual)  // only when no save had to start
         }
+        updateAutosave()  // the timer waited for the change
     }
 
     private func endNaming() {
@@ -1246,7 +1314,7 @@ extension WorkspaceModel {
         errorMessage = error.message
     }
 
-    private func announceNow(_ text: String) {
+    func announceNow(_ text: String) {
         announcement = Announcement(id: (announcement?.id ?? 0) + 1, text: text)
     }
 

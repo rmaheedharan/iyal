@@ -163,6 +163,8 @@ struct EditorTextView: NSViewRepresentable {
     let structure: StructureTracker
     /// Gives the model a way to commit marked text before save, close and quit (Vignesh B1).
     var registerCommit: (@escaping @MainActor () -> Void) -> Void = { _ in }
+    /// Tells the model whether an input method is composing now: autosave waits for it (M1-24a, M1-31 G1).
+    var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -204,6 +206,7 @@ struct EditorTextView: NSViewRepresentable {
             coordinator?.applyStructure(document, for: snapshot)
         }
         registerCommit { [weak textView] in textView?.unmarkText() }
+        registerComposing { [weak textView] in textView?.hasMarkedText() ?? false }
         context.coordinator.observeTextKitSwitch(of: textView)
 
         let scroll = NSScrollView()

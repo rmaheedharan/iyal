@@ -1896,7 +1896,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-005", "AC-DOC-007", "AC-DOC-009"]
-cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOnInProseAndOthersStayOff", "EditorTextViewTests.testAutomaticTextChangesAreOffWhereTheyWouldBreakMarkdown", "EditorTextViewTests.testKeysTypedInCodeStayExactlyAsTyped", "EditorTextViewTests.testUserChoiceForAutomaticTextChangesIsKept", "EditorTextViewTests.testLoadingWithAutomaticChangesOnKeepsEveryByte", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
+cases = ["EditorTextViewTests.testEditorIsTextKit2AndNeverSwitchesToTextKit1", "EditorTextViewTests.testAutomaticTextChangesAreOnInProseAndOthersStayOff", "EditorTextViewTests.testAutomaticTextChangesAreOffWhereTheyWouldBreakMarkdown", "EditorTextViewTests.testKeysTypedInCodeStayExactlyAsTyped", "EditorTextViewTests.testUserChoiceForAutomaticTextChangesIsKept", "EditorTextViewTests.testLoadingWithAutomaticChangesOnKeepsEveryByte", "EditorTextViewTests.testTypingReachesTheModelAndModelTextLoadsIntoTheView", "EditorTextViewTests.testKeyboardSelectionAndDeleteWork", "EditorTextViewTests.testUndoAndRedoRestoreTheExactText", "EditorTextViewTests.testLineBreakStyleDetectsAndNormalizes", "EditorTextViewTests.testReturnAndPasteInACRLFFileInsertCRLF", "EditorTextViewTests.testReturnInAnLFFileInsertsLF", "EditorTextViewTests.testMarkedTextIsHeldUntilTheInputMethodCommits", "EditorTextViewTests.testUnmarkTextCommitsTheComposedTextToTheModel", "EditorTextViewTests.testCommitHookCommitsMarkedTextBeforeSave", "EditorTextViewTests.testAutosaveLeavesTheCompositionTheCaretAndUndoAlone", "EditorTextViewTests.testQuitCommitsMarkedTextInEveryWindow", "EditorTextViewTests.testEveryLineBreakCommandAndDroppedTextUseTheFileEnding", "EditorTextViewTests.testCancelledCompositionLeavesNothing", "EditorTextViewTests.testTamilWordsTypedDirectlyKeepEveryCharacter", "EditorTextViewTests.testTrackerAsksAgainAfterBusy", "EditorTextViewTests.testTrackerAsksAgainWhenTheResultIsNotTheNewest", "EditorTextViewTests.testTrackerStopsAtALimitAndKeepsTypingFree"]
 fixtures = []
 required = true
 
@@ -1923,6 +1923,40 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-005", "AC-DOC-009"]
 cases = ["MarkdownStylerTests.testHeadingBoldItalicCodeAndLinkGetSpans", "MarkdownStylerTests.testListQuoteAndSetextHeading", "MarkdownStylerTests.testTamilAndEmojiOffsetsAreUTF16", "MarkdownStylerTests.testFencedCodeIsNotStyledInline", "MarkdownStylerTests.testUnfinishedMarksStayPlain", "MarkdownStylerTests.testUnclosedOpenersStayFast", "MarkdownStylerTests.testBOMFirstLineHeadingIsStyled", "MarkdownStylerTests.testApplyChangesOnlyAttributes", "MarkdownStylerTests.testEditorStylesWithoutChangingTextOrUndo", "MarkdownStylerTests.testStaleStyleResultIsDropped", "MarkdownStylerTests.testNoStyleIsWrittenWhileMarkedTextIsHeld"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-AUTOSAVE-001"
+name = "AutosaveTests.swift"
+path = "Apps/macOS/IYALTests/AutosaveTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-010", "AC-NFR-004"]
+cases = ["AutosaveTests.testOneWriteTwoSecondsAfterTheLastEdit", "AutosaveTests.testTypingWithoutAPauseIsWrittenEveryTenSeconds", "AutosaveTests.testNoEditWaitsLongerThanTenSeconds", "AutosaveTests.testOpenWithoutTypingAndUndoToTheDiskTextWriteNothing", "AutosaveTests.testNothingIsWrittenWithoutAMarkdownFile", "AutosaveTests.testNoWriteDuringACompositionAndNoForcedCommit", "AutosaveTests.testACancelledCompositionLetsTheEarlierEditBeWritten", "AutosaveTests.testAFileChangedOnDiskIsNeverOverwrittenUntilTheUserChooses", "AutosaveTests.testReloadStopsTheAutosaveOfTheOldText", "AutosaveTests.testAChangeAfterTheAutosaveStartedIsKept", "AutosaveTests.testAReadOnlyFileIsNotWrittenAndNotRetriedUntilItCanBeWritten", "AutosaveTests.testNoWriteThroughALinkThatLeadsOutside", "AutosaveTests.testALinkPutInPlaceDuringTheAutosaveIsNotFollowed", "AutosaveTests.testADeletedFileIsNotPutBackByAutosaveButSaveDoes", "AutosaveTests.testAFileDeletedDuringTheAutosaveIsNotPutBack", "AutosaveTests.testAFailedWriteIsTriedAfterTenSecondsThenEveryThirty", "AutosaveTests.testAnInterruptedAutosaveLeavesTheOldOrTheNewBytes", "AutosaveTests.testTextTheEngineRefusesWaitsForTheNextGoodEdit", "AutosaveTests.testSaveDuringAnAutosaveWritesOnceAndAnswersTheUser", "AutosaveTests.testTypingOrUndoDuringAnAutosaveIsWrittenByTheNextOne", "AutosaveTests.testSwitchingFilesSavesWithoutAsking", "AutosaveTests.testClosingCommitsMarkedTextThenSaves", "AutosaveTests.testAFailedFlushAsksAndEachAnswerWorks", "AutosaveTests.testABlockedDocumentAsksAtOnceAndNeverOverwrites", "AutosaveTests.testASwitchThatWaitsForAFailingAutosaveAsks", "AutosaveTests.testAutosaveWaitsForARename", "AutosaveTests.testTurningAutosaveOffAndOn", "AutosaveTests.testTheSettingIsOnByDefaultAndKeptInPreferences", "AutosaveTests.testAutosaveAddsNothingToTheWorkspace"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-AUTOSAVE-002"
+name = "AutosaveQuitTests.swift"
+path = "Apps/macOS/IYALTests/AutosaveQuitTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-010"]
+cases = ["AutosaveQuitTests.testQuitSavesEveryWindowWithoutAsking", "AutosaveQuitTests.testOnlyTheWindowThatCouldNotSaveAsks", "AutosaveQuitTests.testNoAutosaveWhileTheQuitQuestionsAreUp", "AutosaveQuitTests.testAFileChangedOnDiskAsksAndIsNotOverwritten", "AutosaveQuitTests.testWithAutosaveOffQuitAsksAsBefore", "AutosaveQuitTests.testLeavingTheAppSavesAtOnce"]
 fixtures = []
 required = true
 profiles = ["pr"]

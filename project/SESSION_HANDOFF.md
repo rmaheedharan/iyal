@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — M1-24a and M1-24b autosave into the file (Karthik)
+
+Branch `m0/autosave` into `release/2026-12-26`. Edits are saved 2 s after the last one, and at the latest after 10 s, through the same safe save as Cmd+S. Close, switch and quit save first and ask only when that fails. New: Settings checkbox, and a banner for read-only, refused and failed saves (retry after 10 s, then every 30 s). Autosave does not put back a deleted file, overwrite a changed one or end a Tamil composition. Checked on Linux with stand-ins for the Mac parts; the macOS CI result on the head commit is the real check. Open for the review: close, quit and switch commit marked text first (Arul's ruling), which differs from S05 of the M1-31 note. Next: reviews by Vignesh and Yazhini, then M1-24c (Iniya). For PR #115: autosave stays off while `isChangingFiles` is true, and `changeEnded()` starts it again.
+
 ## 2026-12-26 — M1-22-F2 save off the main actor (Karthik)
 
 Branch `m0/save-off-main` into `release/2026-12-26`. Saves run in the background; quit, close and the Save sheet wait for the save. Checked on Linux with a small stand-in for the Mac parts (model, new-file and changed-on-disk tests); the macOS CI result on the head commit is the real check. Next: reviews by Vignesh and Yazhini (file saving needs both). PR #115 must wait for a running save before it renames, moves or trashes.
