@@ -3,6 +3,7 @@
 import AppKit
 import XCTest
 
+@MainActor
 class AutosaveUITestCase: XCTestCase {
     static let bundleID = "io.github.rmaheedharan.iyal"
     static let prefKey = "IYAL.saveAutomatically"
