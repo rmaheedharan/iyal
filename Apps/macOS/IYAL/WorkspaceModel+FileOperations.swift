@@ -320,6 +320,7 @@ extension WorkspaceModel {
         guard let root, !isChangingFiles else { return }
         isChangingFiles = true
         fileTask = Task { [weak self] in
+            await self?.waitForRunningSave()  // a save must not write to a path that is moving away (M1-22-F2, M1-24a)
             let result = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.run(item: node.name) {
                     try WorkspaceFileOperations().move(node.url, into: folder, inside: root,
@@ -400,6 +401,7 @@ extension WorkspaceModel {
         let nearest = nearestRow(to: node.id)
         isChangingFiles = true
         fileTask = Task { [weak self] in
+            await self?.waitForRunningSave()  // a save must not write to a path that is moving away (M1-22-F2, M1-24a)
             let result = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.run(item: node.name) { try WorkspaceFileOperations().trash(node.url, inside: root) }
             }.value
@@ -468,6 +470,7 @@ extension WorkspaceModel {
         commitPendingEdit?()
         isChangingFiles = true
         fileTask = Task { [weak self] in
+            await self?.waitForRunningSave()  // a save must not write to a path that is moving away (M1-22-F2, M1-24a)
             let outcome = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.step(entry, undo: undo, root: root)
             }.value

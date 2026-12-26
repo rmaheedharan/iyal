@@ -237,6 +237,7 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertNil(model.externalChange)
         XCTAssertEqual(model.announcement?.text, "Renamed to b.md.")
         model.save()
+        await model.waitForSaves()  // saves run in the background (M1-22-F2)
         await settle(model)
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("b.md"), encoding: .utf8), "one two")
         XCTAssertEqual(try entries(dir), ["b.md"])
