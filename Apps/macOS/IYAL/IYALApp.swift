@@ -206,6 +206,9 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)
             OpenRecentMenu(model: model)
+            Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
+                .keyboardShortcut("p", modifiers: .command)
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
         }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.

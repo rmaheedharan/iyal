@@ -164,6 +164,8 @@ final class WorkspaceModel {
     @ObservationIgnored private(set) var availabilityTask: Task<Void, Never>?
     /// Bumped when the name step ends, so the window moves keyboard focus to the document (UXC-FILEOPS-01-A01).
     private(set) var documentFocusRequest = 0
+    /// Quick Open (P1, search filenames): the file finder sheet is showing.
+    var quickOpenShown = false
     /// SHIP-12: a sheet of a file operation (extension change, name clash, links, Trash) waits for an answer.
     var fileSheet: FileSheet?
     @ObservationIgnored var fileSheetHandler: ((Int) -> Void)?

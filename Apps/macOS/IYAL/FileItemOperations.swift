@@ -162,9 +162,12 @@ extension WorkspaceFileOperations {
         guard fstatat(parent.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
             throw FileOperationError.itemMissing(item: name)
         }
+        // The path of the folder that was checked, not the caller's path: a folder swapped for a link after the check
+        // cannot send another item to the Trash (SHIP-12-F9, Yazhini).
+        let checked = OpenWorkspaceFolder.path(of: parent.fd).map { URL(fileURLWithPath: $0).appendingPathComponent(name) } ?? item
         do {
             var result: NSURL?
-            try FileManager.default.trashItem(at: item, resultingItemURL: &result)
+            try FileManager.default.trashItem(at: checked, resultingItemURL: &result)
             parent.flush()
             return (result as URL?) ?? item
         } catch let error as NSError {
