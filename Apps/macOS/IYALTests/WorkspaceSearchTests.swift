@@ -7,10 +7,10 @@ final class WorkspaceSearchTests: XCTestCase {
     private let root = URL(fileURLWithPath: "/tmp/ws", isDirectory: true)
     private func f(_ rel: String) -> WorkspaceFile { WorkspaceFile(relativePath: rel, url: root.appendingPathComponent(rel)) }
     private func run(_ texts: [String: String], _ query: String) -> SearchOutcome {
-        WorkspaceSearch.search(texts.keys.sorted().map(f), query: query) { file in
+        WorkspaceSearch.search(texts.keys.sorted().map(f), query: query, read: { file in
             guard let t = texts[file.relativePath] else { throw CocoaError(.fileReadNoSuchFile) }
             return t
-        }
+        })
     }
 
     func testHitHasFileLineAndUTF16Location() {
@@ -42,10 +42,10 @@ final class WorkspaceSearchTests: XCTestCase {
     }
 
     func testUnreadableFileIsCountedAndOthersStillSearched() {
-        let o = WorkspaceSearch.search([f("bad.md"), f("ok.md")], query: "hi") { file in
+        let o = WorkspaceSearch.search([f("bad.md"), f("ok.md")], query: "hi", read: { file in
             if file.relativePath == "bad.md" { throw CocoaError(.fileReadNoSuchFile) }
             return "hi"
-        }
+        })
         XCTAssertEqual(o.skippedFiles, 1)
         XCTAssertEqual(o.hits.count, 1)
     }
@@ -79,9 +79,9 @@ final class WorkspaceSearchTests: XCTestCase {
     }
 
     func testOpenFileIsSearchedAsTypedNotAsOnDisk() {
-        let o = WorkspaceSearch.search([f("a.md")], query: "typed", live: { _ in "unsaved typed words" }) { _ in "old text" }
+        let o = WorkspaceSearch.search([f("a.md")], query: "typed", live: { _ in "unsaved typed words" }, read: { _ in "old text" })
         XCTAssertEqual(o.hits.count, 1)
-        let none = WorkspaceSearch.search([f("a.md")], query: "old", live: { _ in "unsaved typed words" }) { _ in "old text" }
+        let none = WorkspaceSearch.search([f("a.md")], query: "old", live: { _ in "unsaved typed words" }, read: { _ in "old text" })
         XCTAssertTrue(none.hits.isEmpty)
     }
 
