@@ -269,7 +269,7 @@ requirement_ids = ["FR-WS-005", "REL-002"]  # Kaviya crosswalk
 priority = "P0"  # AC-PRI-001 (owner-approved 2026-12-06)
 domain = "DOC"
 source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-010--autosave-and-recovery", line = 60, line_end = 61 }
-text_sha256 = "e7d99ee91da3f2cba4fd709043f11fbc296a8af8b375776ffecba9fc063987a0"
+text_sha256 = "545eb627866b52b2bd749266de4680bc61970fc1618d039464cec0709c680b05"
 automation = { class = "I", status = "planned" }
 environments = ["linux-portable", "macos-hosted"]
 fixtures = ["FX-WS-06"]

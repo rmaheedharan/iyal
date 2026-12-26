@@ -395,7 +395,11 @@ Review rounds 1 and 2 on PR 112. Fixed in this PR: Vignesh B1 and B1b (typing at
 M1-21-STYLE round 1 (Vignesh): B1 fixed (an opener looks for its closer only 300 bytes ahead (Mac Debug build measured 9 s with 2,000), so the scan is linear; the style task is cancelled by a newer request and checks cancellation between blocks; `maxBytes` lowered to 300,000; test with 99,000 repeats of each opener). N2 checked: a BOM first line already gets its heading (the parser's body starts after the BOM). N3 done: README says the artifact is `IYAL-<short sha>.zip`. N1 (measure the main-thread write on a Mac for a 300 KB file) and the full-storage reset stay open as M1-21-STYLE-F1: apply only the changed block range.
 Owner hand check added: open a 300 KB Markdown file, type and hold a key in the middle, and tell us if typing stutters after you pause (M1-21-STYLE-F1).
 
-| M1-30 | Autosave UX contract `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` (pause 2 s, longest wait 10 s, banner states, Settings off switch) | Nila; Kaviya checks IDs | IN REVIEW | branch m0/autosave-ux | Open with the owner: AC-DOC-010 wording (decision card, option A recommended). M1-31 (Yazhini) can start. |
+| M1-30 | Autosave UX contract `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` (pause 2 s, longest wait 10 s, banner states, Settings off switch) | Nila; Kaviya checks IDs | DONE (PR #117) | merged into `release/2026-12-26` | AC-DOC-010 question answered: option A (AC-DOC010-001). |
+| AC-DOC010-WORDING | New AC-DOC-010 wording (autosave into the file; 10 s plus one save; no recovery screen); `spec/acceptance.toml` hash and wording approval `APPR-AC-DOC010-001-WORDING` | Kaviya; Vignesh | IN REVIEW | branch `m0/ac-doc-010-autosave` | Allowed only by owner decision AC-DOC010-001. Iniya must not change it. |
+| M1-31 | Autosave safety note (Yazhini) | Yazhini; Vignesh | READY | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` | Starts when the wording PR is merged. |
+| M1-36 | Contract fixes from PR 117 review (follow-ups 2 to 6) | Nila; Kaviya checks IDs | READY | `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` | Small docs change. |
+| M1-24a / 24b / 24c | Autosave: engine and model (Karthik); window and Settings (Aravind); acceptance tests (Iniya) | see `implementation/M1_BACKLOG.md` | BLOCKED | none yet | 24a waits for M1-31; 24b for 24a and M1-36; 24c for 24a and 24b. |
 ## Update — M1-33 guard and editor typing through the engine (Karthik with Aravind, 2026-12-26)
 
 | ID | Item | Owner | Status | Evidence | Notes |
