@@ -8,6 +8,10 @@
 
 Branch `m0/save-off-main` into `release/2026-12-26`. Saves run in the background; quit, close and the Save sheet wait for the save. Checked on Linux with a small stand-in for the Mac parts (model, new-file and changed-on-disk tests); the macOS CI result on the head commit is the real check. Next: reviews by Vignesh and Yazhini (file saving needs both). PR #115 must wait for a running save before it renames, moves or trashes.
 
+## 2026-12-26 — AC-DOC-010 new wording (Kaviya)
+
+Branch `m0/ac-doc-010-autosave`, docs only, into `release/2026-12-26`. Owner decision AC-DOC010-001 (option A) allows the wording change. New text: edits are saved into the file; after an abnormal end the file is valid and holds edits up to the last autosave; at most 10 s plus one save can be lost (Vignesh follow-up 1); no recovery screen or copy. `spec/acceptance.toml` hash updated with approval `APPR-AC-DOC010-001-WORDING`. M1-24 is split into M1-24a (Karthik), M1-24b (Aravind), M1-24c (Iniya); new M1-36 (Nila) for review follow-ups 2 to 6. Next: Yazhini writes the M1-31 note, then Karthik starts M1-24a.
+
 ## 2026-12-26 — M1-33 guard and engine typing (Karthik with Aravind)
 
 Branch `m0/editor-engine`, PR #116 into `release/2026-12-26`. Written without a Swift compiler: the macOS CI result on the head commit is the first real check. Done: `AutomaticTextGuard` (checked on Linux with 21 cases), editor policy ON with the guard, user choice kept, every window text change typed into the engine. Not done: M1-22-F2 (save off the main actor) because quit and the Save sheet need the save to finish first. Next: CI result, review by Vignesh, then M1-22-F2 as its own task (Opus).

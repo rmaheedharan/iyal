@@ -1184,3 +1184,12 @@ file = "Apps/macOS/IYAL.xcodeproj/project.pbxproj"
 sha256 = "f0b06f01dd1b861f341543a432a05c8cad65b635c55742a8bc125e6331681d9e"
 approved_by = "rmaheedharan"
 decision_log_ref = "DR-K8-PARSER-003"
+
+[[approval]]
+id = "APPR-AC-DOC010-001-WORDING"
+target_id = "AC-DOC-010"
+change_type = "wording"
+old = "e7d99ee91da3f2cba4fd709043f11fbc296a8af8b375776ffecba9fc063987a0"
+new = "545eb627866b52b2bd749266de4680bc61970fc1618d039464cec0709c680b05"
+approved_by = "rmaheedharan"
+decision_log_ref = "AC-DOC010-001"
