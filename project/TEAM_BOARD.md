@@ -394,3 +394,10 @@ Review rounds 1 and 2 on PR 112. Fixed in this PR: Vignesh B1 and B1b (typing at
 
 M1-21-STYLE round 1 (Vignesh): B1 fixed (an opener looks for its closer only 300 bytes ahead (Mac Debug build measured 9 s with 2,000), so the scan is linear; the style task is cancelled by a newer request and checks cancellation between blocks; `maxBytes` lowered to 300,000; test with 99,000 repeats of each opener). N2 checked: a BOM first line already gets its heading (the parser's body starts after the BOM). N3 done: README says the artifact is `IYAL-<short sha>.zip`. N1 (measure the main-thread write on a Mac for a 300 KB file) and the full-storage reset stay open as M1-21-STYLE-F1: apply only the changed block range.
 Owner hand check added: open a 300 KB Markdown file, type and hold a key in the middle, and tell us if typing stutters after you pause (M1-21-STYLE-F1).
+
+## Update — SHIP-12 file operations in the sidebar (Aravind, 2026-12-26)
+
+| Task ID | Task | Owner; review | Status | PR | Follow-ups (not blocking) |
+|---|---|---|---|---|---|
+| SHIP-12 (with M1-34, M1-02 contract) | New Folder, Rename (inline field, extension sheet R04), Move To... (clash sheet, Keep Both), Move to Trash (confirm sheet, links named, Cancel default), undo and redo of file actions, links to the item named before a change (simple pattern, 2 s limit), hidden direction characters refused in names. Files: `FileItemOperations.swift`, `WorkspaceModel+FileOperations.swift`, `SidebarView.swift`, `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceFiles.swift`, tests in `FileOperationsTests.swift` | Aravind; Vignesh and Yazhini (it renames, moves and trashes user files) | IN REVIEW | branch `m0/file-operations` | SHIP-12-F1 drag and drop to move (V01, V02, needs a real pointer). F2 several rows at once (T03; the sidebar selects one row). F3 Cmd+Z in the sidebar uses `onKeyPress`; check on a Mac that it fires, the Edit menu item is the sure path. F4 greyed "Can't Undo" is found when the item is used, not when the menu opens. F5 the link scan uses a simple pattern, not the parser (L05). F6 A02 focus back on the row after Rename and sheets |
+

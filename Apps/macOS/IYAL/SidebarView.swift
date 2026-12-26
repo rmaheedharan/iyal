@@ -2,7 +2,9 @@
 // S01 (name and icon), S03..S05 (system source-list selection and focus), S06 (no disabled rows),
 // S08 (unreadable folder), S10 (names as the file system gives them), S25 with P13/P14/P15 (never a blank list).
 // Context menu (SHIP-09): S23 (Reveal in Finder, Copy Path, Copy Relative Path, Open with Default Application),
-// S12 (no rename/delete stubs).
+// S12 (no rename/delete stubs; they come with SHIP-12 below).
+// File operations (SHIP-12): UXC-FILEOPS-01 M02..M05 (New Folder, Rename, Move To..., Move to Trash in the row menu),
+// R01 (the inline field for Rename), T05 (items disabled when they cannot apply), K14 (Return renames).
 // New Markdown file (SHIP-11 part b): UXC-FILEOPS-01 M01 (context menus), T02 (folders open by the model), section 4
 // steps 3 to 6 (inline name field), N03, N04, NR01..NR07, A01, A04, A07. FR-WS-003, AC-WORK-007.
 import AppKit
@@ -36,6 +38,25 @@ struct SidebarView: View {
                 SidebarContextMenu(model: model, ids: ids)
             }
             .listStyle(.sidebar)
+            .focusedValue(\.sidebarFocused, true)  // File > Move to Trash (Cmd+Delete) works only here, not in the text
+            .onKeyPress(.return) {
+                // UXC-FILEOPS-01-M03: Return renames the selected row, as in Finder (amends UXC-SHELL-01 K14).
+                guard model.naming == nil, model.canChange(row: model.sidebarSelection) else { return .ignored }
+                model.renameRow(model.sidebarSelection)
+                return .handled
+            }
+            .onKeyPress(characters: CharacterSet(charactersIn: "zZ"), phases: .down) { press in
+                // UXC-FILEOPS-01-M06: Cmd+Z and Shift+Cmd+Z in the sidebar undo and redo the last file action.
+                guard press.modifiers.contains(.command), model.naming == nil else { return .ignored }
+                if press.modifiers.contains(.shift) {
+                    guard model.canRedoFileAction else { return .ignored }
+                    model.redoFileAction()
+                } else {
+                    guard model.canUndoFileAction else { return .ignored }
+                    model.undoFileAction()
+                }
+                return .handled
+            }
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 400)
             .overlay { emptyState }
             .onChange(of: model.naming) { _, naming in
@@ -99,6 +120,29 @@ struct SidebarView: View {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders") {
             NSWorkspace.shared.open(url)
         }
+    }
+}
+
+extension FocusedValues {
+    /// True while the sidebar list has keyboard focus. Cmd+Delete moves a row to the Trash only then.
+    @Entry var sidebarFocused: Bool?
+}
+
+/// UXC-FILEOPS-01-V03: Move To... opens the system folder panel, starting in the item's folder. A folder outside the
+/// workspace is refused by the model with the message of V03.
+@MainActor
+func presentMovePanel(for model: WorkspaceModel, row id: String?) {
+    guard let id, model.canChange(row: id), let node = SidebarMenuItem.node(withID: id, in: model.tree.nodes) else { return }
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.allowsMultipleSelection = false
+    panel.canCreateDirectories = true
+    panel.prompt = "Move"
+    panel.message = "Choose a folder in the workspace to move \u{201C}\(node.name)\u{201D} to"
+    panel.directoryURL = node.url.deletingLastPathComponent()
+    if panel.runModal() == .OK, let url = panel.url {
+        model.moveRow(id, to: url)
     }
 }
 
@@ -187,9 +231,12 @@ struct SidebarNameField: View {
                     .onSubmit { if !model.commitName(fieldHasFocus: true) { focused = true } }
                     .onExitCommand { model.cancelNaming() }
                     .accessibilityLabel("Name")  // A04
-                    .accessibilityHint("Press Return to save the name, Escape to keep the default name.")
+                    .accessibilityHint(model.naming?.kind == .newFile || model.naming?.kind == .newFolder
+                                       ? "Press Return to save the name, Escape to keep the default name."
+                                       : "Press Return to save the name, Escape to keep the old name.")
             } icon: {
-                Image(systemName: "doc.text")
+                Image(systemName: (model.naming?.kind == .newFolder || model.naming?.kind == .renameFolder)
+                      ? "folder" : "doc.text")
             }
             // A07: each message carries a symbol, so colour is never the only signal.
             if let error = model.nameError {
@@ -215,7 +262,9 @@ struct SidebarNameField: View {
     /// Step 3: only the part before ".md" is selected, so typing replaces the name and keeps the extension.
     private func selectNameStem() {
         let name = model.nameDraft
-        let stem = (name as NSString).deletingPathExtension as NSString
+        // A folder's whole name is selected; a file's name without its extension (R01).
+        let isFolder = model.naming?.kind == .newFolder || model.naming?.kind == .renameFolder
+        let stem = (isFolder ? name : (name as NSString).deletingPathExtension) as NSString
         DispatchQueue.main.async {
             guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor,
                   editor.string == name else { return }
@@ -225,9 +274,13 @@ struct SidebarNameField: View {
 }
 
 /// Items of the sidebar context menu: New Markdown File first (UXC-FILEOPS-01 section 3), then UXC-SHELL-01-S23.
-/// Rename and Move to Trash come with SHIP-12.
+/// Then Rename and Move To... (SHIP-12), and Move to Trash last (section 3).
 enum SidebarMenuItem: Equatable {
     case newMarkdownFile
+    case newFolder
+    case rename
+    case moveTo
+    case moveToTrash
     case openWithDefaultApplication
     case revealInFinder
     case copyPath
@@ -237,6 +290,10 @@ enum SidebarMenuItem: Equatable {
     var title: String {
         switch self {
         case .newMarkdownFile: return "New Markdown File"
+        case .newFolder: return "New Folder"
+        case .rename: return "Rename"
+        case .moveTo: return "Move To\u{2026}"
+        case .moveToTrash: return "Move to Trash"
         case .openWithDefaultApplication: return "Open with Default Application"
         case .revealInFinder: return "Reveal in Finder"
         case .copyPath: return "Copy Path"
@@ -247,17 +304,22 @@ enum SidebarMenuItem: Equatable {
 
     /// Menu for a clicked row; `nil` means the blank sidebar area. New comes first, then Open, as in Finder.
     static func items(for node: WorkspaceNode?, hasWorkspace: Bool) -> [SidebarMenuItem] {
-        guard let node else { return hasWorkspace ? [.newMarkdownFile, .revealWorkspaceInFinder] : [] }
+        guard let node else { return hasWorkspace ? [.newMarkdownFile, .newFolder, .revealWorkspaceInFinder] : [] }
         switch node.kind {
         case .accessNeeded: return []
-        case .folder: return [.newMarkdownFile, .revealInFinder, .copyPath, .copyRelativePath]
-        case .file: return [.newMarkdownFile, .openWithDefaultApplication, .revealInFinder, .copyPath, .copyRelativePath]
+        case .folder:
+            return [.newMarkdownFile, .newFolder, .rename, .moveTo, .revealInFinder, .copyPath, .copyRelativePath, .moveToTrash]
+        case .file:
+            return [.newMarkdownFile, .newFolder, .rename, .moveTo, .openWithDefaultApplication, .revealInFinder,
+                    .copyPath, .copyRelativePath, .moveToTrash]
         }
     }
 
-    /// A separator goes after New, and between Open and the Finder items.
+    /// A separator goes after the New items, after Move To..., between Open and the Finder items, and before Move to Trash.
     static func hasDivider(before index: Int, in items: [SidebarMenuItem]) -> Bool {
-        index > 0 && (items[index - 1] == .newMarkdownFile || items[index] == .revealInFinder)
+        guard index > 0 else { return false }
+        return items[index - 1] == .newFolder || items[index - 1] == .moveTo || items[index] == .revealInFinder
+            || items[index] == .moveToTrash
     }
 
     /// Row with `id` anywhere in the tree (read-only lookup; the model is not changed).
@@ -289,12 +351,16 @@ struct SidebarContextMenu: View {
             let items = SidebarMenuItem.items(for: node, hasWorkspace: model.root != nil)
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 if SidebarMenuItem.hasDivider(before: index, in: items) { Divider() }
-                if item == .newMarkdownFile {
+                if item == .newMarkdownFile || item == .newFolder {
                     // UXC-FILEOPS-01-N05: disabled, with a tooltip, when the clicked folder can't be changed.
                     let writable = canCreate(for: node)
                     Button(item.title) { perform(item, on: node) }
                         .disabled(!model.newFileStateAllows || !writable)
                         .help(writable ? "" : WorkspaceModel.folderCannotChangeHelp)
+                } else if item == .rename || item == .moveTo || item == .moveToTrash {
+                    // T05: stays in the menu and is greyed when it cannot apply.
+                    Button(item.title) { perform(item, on: node) }
+                        .disabled(!model.canChange(row: node?.id))
                 } else {
                     Button(item.title) { perform(item, on: node) }
                 }
@@ -312,6 +378,14 @@ struct SidebarContextMenu: View {
         switch item {
         case .newMarkdownFile:
             model.newMarkdownFile(forRow: node?.id)
+        case .newFolder:
+            model.newFolder(forRow: node?.id)
+        case .rename:
+            model.renameRow(node?.id)
+        case .moveTo:
+            presentMovePanel(for: model, row: node?.id)
+        case .moveToTrash:
+            model.requestTrash(row: node?.id)
         case .openWithDefaultApplication:
             if let node { NSWorkspace.shared.open(node.url) }
         case .revealInFinder:

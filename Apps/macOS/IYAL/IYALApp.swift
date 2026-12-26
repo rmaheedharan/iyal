@@ -76,6 +76,7 @@ struct TerminalCommands: Commands {
 /// File menu commands act on the focused window's model (one model per window, PR #6 item 6).
 struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspaceModel) private var model
+    @FocusedValue(\.sidebarFocused) private var sidebarFocused
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -86,6 +87,21 @@ struct WorkspaceCommands: Commands {
                 .disabled(model?.canCreateNewFile != true)
                 .help(model?.newFileStateAllows == true && model?.newFileTargetWritable == false
                       ? WorkspaceModel.folderCannotChangeHelp : "")
+            // UXC-FILEOPS-01-M02: New Folder, in the folder of the selected row (T01).
+            Button("New Folder") { model?.newFolder() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(model?.canCreateNewFile != true)
+            Divider()
+            // M03..M05: the items stay in the menu and are greyed when they cannot apply (T05). Return renames in the
+            // sidebar (no menu shortcut, so Return keeps working in text). Cmd+Delete moves to the Trash only while the
+            // sidebar has focus, so it never takes Cmd+Delete from the text.
+            Button("Rename") { model?.renameRow(model?.sidebarSelection) }
+                .disabled(model?.canChange(row: model?.sidebarSelection) != true)
+            Button("Move To\u{2026}") { if let model { presentMovePanel(for: model, row: model.sidebarSelection) } }
+                .disabled(model?.canChange(row: model?.sidebarSelection) != true)
+            Button("Move to Trash") { model?.requestTrash(row: model?.sidebarSelection) }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(sidebarFocused != true || model?.canChange(row: model?.sidebarSelection) != true)
             Divider()
             Button("Open Folder\u{2026}") { if let model { presentOpenFolderPanel(for: model) } }
                 .keyboardShortcut("o", modifiers: .command)
@@ -102,6 +118,11 @@ struct WorkspaceCommands: Commands {
             // Decision P-1: the text from before a reload from disk stays reachable by a visible command.
             Button("Undo Reload from Disk") { model?.undoReloadFromDisk() }
                 .disabled(model?.textBeforeReload == nil)
+            // UXC-FILEOPS-01-M06, U01: the last file action by name; greyed "Can't Undo ..." when it no longer applies.
+            Button(model?.fileHistory.undoTitle ?? "Undo File Action") { model?.undoFileAction() }
+                .disabled(model?.canUndoFileAction != true)
+            Button(model?.fileHistory.redoTitle ?? "Redo File Action") { model?.redoFileAction() }
+                .disabled(model?.canRedoFileAction != true)
         }
     }
 }
