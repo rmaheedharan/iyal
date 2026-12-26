@@ -210,6 +210,12 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(model?.isEdited != true)
         }
+        CommandGroup(after: .textEditing) {
+            // P1 search document text (AC-IO-001): searches every Markdown file of the workspace; reads only.
+            Button("Find in Workspace\u{2026}") { model?.findInWorkspaceShown = true }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
+        }
         CommandGroup(after: .undoRedo) {
             // Decision P-1: the text from before a reload from disk stays reachable by a visible command.
             Button("Undo Reload from Disk") { model?.undoReloadFromDisk() }

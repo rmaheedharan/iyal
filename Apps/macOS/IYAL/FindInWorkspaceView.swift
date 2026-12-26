@@ -1,0 +1,127 @@
+// Find in Workspace sheet (Edit > Find in Workspace..., Shift+Cmd+F): type text, see every place it occurs in the
+// workspace's Markdown files, choose one to open the file with the caret on the match. Read only (AC-IO-001).
+// Opening goes through `WorkspaceModel.select`, so unsaved-edit questions work as for a click in the sidebar.
+import SwiftUI
+
+struct FindInWorkspaceView: View {
+    @Bindable var model: WorkspaceModel
+    /// Moves the editor's caret to a UTF-16 offset of the open document.
+    let reveal: (Int) -> Void
+    @State private var query = ""
+    @State private var outcome = SearchOutcome()
+    @State private var searching = false
+    @State private var chosen: SearchHit.ID?
+    @State private var searchTask: Task<Void, Never>?
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TextField("Find in workspace", text: $query)
+                .textFieldStyle(.roundedBorder)
+                .focused($fieldFocused)
+                .padding(12)
+                .onSubmit { open(chosen.flatMap { id in outcome.hits.first { $0.id == id } } ?? outcome.hits.first) }
+                .onKeyPress(.downArrow) { move(1); return .handled }
+                .onKeyPress(.upArrow) { move(-1); return .handled }
+                .accessibilityLabel("Find in workspace")
+            Divider()
+            content
+            Divider()
+            Text(status)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .accessibilityLabel(status)
+        }
+        .frame(width: 600, height: 440)
+        .onAppear { fieldFocused = true }
+        .onChange(of: query) { _, _ in restartSearch() }
+        .onDisappear { searchTask?.cancel() }
+        .onExitCommand { model.findInWorkspaceShown = false }
+    }
+
+    @ViewBuilder private var content: some View {
+        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text("Type to search the Markdown files of this workspace").foregroundStyle(.secondary).frame(maxHeight: .infinity)
+        } else if outcome.hits.isEmpty {
+            Text(searching ? "Searching\u{2026}" : "No matches").foregroundStyle(.secondary).frame(maxHeight: .infinity)
+        } else {
+            List(outcome.hits, selection: $chosen) { hit in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Self.highlighted(hit)).lineLimit(1).truncationMode(.tail)
+                    Text("\(hit.file.relativePath):\(hit.line)").font(.caption).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { open(hit) }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(hit.snippet), \(hit.file.relativePath), line \(hit.line)")
+            }
+        }
+    }
+
+    private var status: String {
+        if searching { return "Searching\u{2026}" }
+        guard !outcome.hits.isEmpty else { return outcome.skippedFiles > 0 ? skipped : "" }
+        let n = outcome.hits.count, f = outcome.fileCount
+        var s = "\(n)\(outcome.truncated ? "+" : "") match\(n == 1 ? "" : "es") in \(f) file\(f == 1 ? "" : "s")"
+        if outcome.truncated { s += ". Type more to narrow the search." }
+        if outcome.skippedFiles > 0 { s += " " + skipped }
+        return s
+    }
+
+    private var skipped: String {
+        "\(outcome.skippedFiles) file\(outcome.skippedFiles == 1 ? "" : "s") could not be searched."
+    }
+
+    static func highlighted(_ hit: SearchHit) -> AttributedString {
+        var s = AttributedString(hit.snippet)
+        let ns = hit.snippet as NSString
+        if hit.snippetMatch.location >= 0, NSMaxRange(hit.snippetMatch) <= ns.length,
+           let r = Range(hit.snippetMatch, in: hit.snippet), let a = Range(r, in: s) {
+            s[a].font = .body.bold()
+            s[a].backgroundColor = Color.yellow.opacity(0.35)
+        }
+        return s
+    }
+
+    /// Searches after a short pause in typing; the newest query wins and the older search is cancelled.
+    private func restartSearch() {
+        searchTask?.cancel()
+        let needle = query
+        let files = model.files
+        guard !needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            outcome = SearchOutcome(); searching = false; chosen = nil
+            return
+        }
+        searching = true
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            if Task.isCancelled { return }
+            let result = await Task.detached(priority: .userInitiated) { WorkspaceSearch.search(files, query: needle) }.value
+            if Task.isCancelled { return }
+            outcome = result
+            chosen = result.hits.first?.id
+            searching = false
+        }
+    }
+
+    private func move(_ step: Int) {
+        let list = outcome.hits
+        guard !list.isEmpty else { return }
+        let i = list.firstIndex { $0.id == chosen } ?? (step > 0 ? -1 : list.count)
+        chosen = list[min(max(i + step, 0), list.count - 1)].id
+    }
+
+    private func open(_ hit: SearchHit?) {
+        guard let hit else { return }
+        model.findInWorkspaceShown = false
+        model.select(hit.file)
+        // The editor takes the new text on the next pass; if the file did not open (a question was asked), stay put.
+        guard model.selection == hit.file else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(100))
+            if model.selection == hit.file { reveal(hit.location) }
+        }
+    }
+}

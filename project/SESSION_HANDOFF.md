@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Find in Workspace (Aravind)
+
+Branch `m0/find-replace` into `release/2026-12-26`. Shift+Cmd+F opens a sheet that searches all Markdown files for text; choosing a hit opens the file at the match. Read only. Search logic tested on Linux (9 tests); the view needs the macOS CI. Needs Vignesh. AC-IO-001 already covers it. Small hooks in `WorkspaceView.swift` (one sheet) and `IYALApp.swift` (one menu item): merge the release branch if they clash with Quick Open.
+
 ## 2026-12-26 — Document outline (Aravind)
 
 Branch `m0/document-outline` into `release/2026-12-26`. Toolbar button Outline (Opt+Cmd+O) lists the headings; choosing one moves the caret. Text is only read. Scanner tested on Linux; views need the macOS CI. Needs Vignesh. FR-DOC-006 has no acceptance criterion yet (asked Kaviya). Small hooks in files PR 129 also edits (`WorkspaceView.swift`): merge the release branch if they clash.
