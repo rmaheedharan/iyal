@@ -554,6 +554,10 @@ enum FileNameProblem: Equatable, Sendable {
 enum FileNames {
     /// NR04: the disk limit for one name, in UTF-8 bytes, extension included.
     static let maxBytes = 255
+    /// M1-34: the Unicode direction-control characters (marks, embeddings, overrides, isolates). Joiners such as
+    /// U+200C and U+200D are NOT in this list: Tamil and other scripts need them in ordinary names.
+    static let directionControls: Set<UInt32> =
+        Set<UInt32>([0x061C, 0x200E, 0x200F]).union(0x202A...0x202E).union(0x2066...0x2069)
     /// NR05: a warning only; the name is still allowed.
     static let hiddenWarning = "Names that start with a dot are hidden in Finder."
 
@@ -566,6 +570,8 @@ enum FileNames {
         if name == "." || name == ".." { return .notAllowed }
         if name.contains("/") || name.contains(":") { return .slashOrColon }
         if name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) { return .notAllowed }
+        // M1-34, NAME-BIDI-001: hidden direction-control characters can make a name read differently from what it is.
+        if name.unicodeScalars.contains(where: { directionControls.contains($0.value) }) { return .notAllowed }
         if name.utf8.count > maxBytes { return .tooLong }
         return nil
     }
@@ -609,6 +615,8 @@ enum FileOperationError: LocalizedError, Equatable {
     case linkOutsideWorkspace(item: String)
     /// E07.
     case failed(item: String, reason: String)
+    /// D07: macOS can't move the item to the Trash (for example a volume with no Trash). IYAL never deletes instead.
+    case cannotTrash(item: String, reason: String)
 
     var title: String {
         switch self {
@@ -617,6 +625,7 @@ enum FileOperationError: LocalizedError, Equatable {
         case .noPermission(let item), .linkOutsideWorkspace(let item), .failed(let item, _):
             return "\"\(item)\" can't be changed."
         case .diskFull(let item): return "\"\(item)\" can't be created."
+        case .cannotTrash: return "This item can't be moved to the Trash."
         case .itemMissing(let item): return "\"\(item)\" is no longer there."
         case .folderMissing(let folder): return "The folder \"\(folder)\" is no longer there."
         }
@@ -631,7 +640,7 @@ enum FileOperationError: LocalizedError, Equatable {
         case .itemMissing: return "It was moved or deleted outside IYAL. The sidebar has been updated."
         case .folderMissing: return "Nothing was changed."
         case .linkOutsideWorkspace: return "This is a link to something outside the workspace. IYAL does not follow it."
-        case .failed(_, let reason): return reason
+        case .failed(_, let reason), .cannotTrash(_, let reason): return reason
         }
     }
 
@@ -652,7 +661,7 @@ enum FileOperationError: LocalizedError, Equatable {
 /// A workspace folder opened for a change (SYMLINK-001, UXC-FILEOPS-01-Y02). It may be the root itself or reached
 /// through links, but its real path must be inside the root. The check is made again on the open descriptor, so a
 /// folder swapped for a link after the first check is refused; every change is then made relative to that descriptor.
-private struct OpenWorkspaceFolder {
+struct OpenWorkspaceFolder {
     let fd: Int32
     /// The folder's name as the caller gave it, for messages.
     let name: String
@@ -706,7 +715,7 @@ private struct OpenWorkspaceFolder {
     /// Makes the new directory entry durable. Best effort: the change already happened.
     func flush() { if fcntl(fd, F_FULLFSYNC) != 0 { _ = fsync(fd) } }
 
-    private static func path(of fd: Int32) -> String? {
+    static func path(of fd: Int32) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &buffer) == 0 else { return nil }
         return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
