@@ -113,7 +113,7 @@ final class WorkspaceModel {
         didSet { if nameDraft != oldValue { nameCommitError = nil } }
     }
     /// A refusal from the last commit that stays under the field (R03 clash), until the text changes.
-    private(set) var nameCommitError: String?
+    var nameCommitError: String?
     /// True while a create or a rename runs off the main thread; New and a second commit wait for it.
     var isChangingFiles = false
     /// Save was asked while a create or rename ran: it runs when that ends, against the file's new name
