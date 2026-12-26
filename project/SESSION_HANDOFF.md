@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Quick Open (Aravind)
+
+Branch `m0/quick-open` into `release/2026-12-26`: File > Open Quickly... (Cmd+P) finds files by name. Matcher checked on Linux; the sheet is written without a Mac build, so the macOS CI result is the first compile. Next: CI, Vignesh review, owner hand check (Cmd+P, type, Return; Tamil name; unsaved edit question). Follow-ups SHIP-13-F1, F2 on the board.
+
 ## 2026-12-26 — Daily release PR (Aravind)
 
 Release PR `release/2026-12-26` into main: sidebar file operations (SHIP-12), autosave into the file (M1-24a/24b), typing guard (M1-33), save off the main thread (M1-22-F2). Not merged by us; the owner merges (merge commit, not squash). Decision AC-DOC010-001 reaches main with it. New follow-ups REL-1226-F1 to F5 are on the team board: no time limit when a save hangs at quit or logout; save at sleep (UX contract line); one quit round for a failed save; three Vignesh notes; Yazhini's S05 wording. Next: the owner's hand checks, then M1-24c (Iniya).

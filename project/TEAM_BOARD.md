@@ -442,3 +442,9 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | REL-1226-F4c | `autosaveCheckTask` is not cancelled when a new check starts | Karthik; Vignesh | READY | Vignesh note | Cancel the old task first |
 | REL-1226-F5 | Update check S05 of the M1-31 note: close, quit and switch commit the marked text first (Arul's ruling, UXC-AUTOSAVE-01 M1-36-F2). Timer, background, minimise and sleep saves still never force it | Yazhini | READY | `implementation/audit/M1-31-AUTOSAVE-SAFETY.md` S05 | Only Yazhini edits that note |
 | AC-DOC010-001 | Owner decision is in `spec/decisions.toml` and `project/DECISION_LOG.md` on `release/2026-12-26` and reaches main with the release PR | Arul | DONE (with the release PR) | PR #119 | Rule: a decision counts when it is on main |
+
+## Update — Quick Open (Kaviya pick, Aravind build, 2026-12-26)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| SHIP-13 | File > Open Quickly... (Cmd+P): type part of a file name, arrows choose, Return opens. Ranking: exact name, name prefix, name contains, path contains, letters in order; ignores case and accents; Tamil works; 50 rows at most. Opens through `select`, so the unsaved-edit question stays. P1 "Search filenames" (AC-IO-001, name part). Files: `QuickOpenMatcher.swift`, `QuickOpenView.swift`, small edits in `IYALApp.swift`, `WorkspaceView.swift`, `WorkspaceModel.swift`; tests `QuickOpenMatcherTests` | Aravind; Vignesh | IN REVIEW | branch `m0/quick-open` into `release/2026-12-26` | Matcher checked on Linux (4 cases). The sheet is written without a Mac build: the macOS CI on the head commit is the first compile. SHIP-13-F1 search inside document text (rest of AC-IO-001). F2 recent files first in an empty query. Needs UX contract check by Nila (no contract yet) |

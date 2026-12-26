@@ -1984,3 +1984,20 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "APP-SEARCH-001"
+name = "QuickOpenMatcherTests.swift"
+path = "Apps/macOS/IYALTests/QuickOpenMatcherTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-IO-001"]
+cases = ["QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder", "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains", "QuickOpenMatcherTests.testIgnoresCaseAndAccents", "QuickOpenMatcherTests.testLettersInOrderMatchesAndOthersDoNot", "QuickOpenMatcherTests.testTamilNameMatches", "QuickOpenMatcherTests.testResultsAreLimited"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
