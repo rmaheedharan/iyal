@@ -36,7 +36,7 @@ The "Saved" state is the **absence** of the mark. There is no "Saved" label, no 
 | UXC-AUTOSAVE-01-E01 | With autosave on, an edit changes the title to `<name> — Edited`. The close button shows **no dot** and the Window menu shows no dot. | UI (title); MAN (dot) |
 | UXC-AUTOSAVE-01-E02 | When the autosave finishes, `— Edited` is removed from the title at once. A save that takes under 1 second shows no flicker beyond the title text change. | UI, UNIT |
 | UXC-AUTOSAVE-01-E03 | While the user keeps typing, the mark stays on until a save finishes. A save that finishes while the user is typing clears the mark, and the next keystroke sets it again. | UI |
-| UXC-AUTOSAVE-01-E04 | Typing then undoing back to the on-disk text clears the mark and cancels the pending autosave (nothing is written). | UI, UNIT |
+| UXC-AUTOSAVE-01-E04 | Typing then undoing back to the on-disk text clears the mark and cancels the pending autosave (nothing is written). **Race:** if the undo reaches the on-disk text while a save is running, the save result is what is on disk; the mark is set again against that result (the text now differs from disk), and one more autosave follows. | UI, UNIT |
 | UXC-AUTOSAVE-01-E05 | The mark is text in the title. VoiceOver reads it as part of the window title. No sound and no VoiceOver announcement is made for each autosave. | MAN (VoiceOver) |
 | UXC-AUTOSAVE-01-E06 | A **blocked or failed** autosave leaves `— Edited` on and shows the matching banner (section 5). The mark staying on is the user's signal that the work is not on disk. | UI |
 
@@ -46,7 +46,7 @@ The "Saved" state is the **absence** of the mark. There is no "Saved" label, no 
 |---|---|---|
 | UXC-AUTOSAVE-01-T01 | Autosave runs 2 seconds after the last edit, and at the latest 10 seconds after the first unsaved edit. | UNIT (clock injected), UI |
 | UXC-AUTOSAVE-01-T02 | A flush runs before every losing action (switch file, close window, open folder, quit), when the app goes to the background (Cmd+Tab, another app active), and when the window is minimised or the Mac sleeps. | UI, UNIT |
-| UXC-AUTOSAVE-01-T03 | **Marked text.** While input-method text is uncommitted (Tamil, Japanese, Chinese, dead keys), the timer waits. It restarts when the text is committed. A flush before a losing action also waits for the commit. The text on disk never contains half-composed input. | UI (IME fixture), UNIT |
+| UXC-AUTOSAVE-01-T03 | **Marked text.** While input-method text is uncommitted (Tamil, Japanese, Chinese, dead keys), the timer waits. It restarts when the text is committed. On close or quit, if marked text is still open, the editor **commits it first** (as if the user pressed the commit key), then the flush runs; the user's typed text is kept, never dropped. The text on disk never contains half-composed input. | UI (IME fixture), UNIT |
 | UXC-AUTOSAVE-01-T04 | **Undo is not touched.** An autosave does not clear, merge or break the undo stack. After an autosave the user can still undo past it. Undo then makes the document edited again and a new autosave follows. | UI, UNIT |
 | UXC-AUTOSAVE-01-T05 | Cmd+S saves **now** (a flush) and is enabled only when the document is edited (UXC-EDIT-01-E04 stays). It gives the same result and the same errors as an autosave. | UI |
 | UXC-AUTOSAVE-01-T06 | Autosave never moves the cursor, the selection or the scroll position, and never steals focus. It does not rewrite the editor text. | UI |
@@ -71,14 +71,14 @@ Autosave must not interrupt typing. Blocked and failed states use the existing *
 
 | ID | State | Autosave | Banner and actions | Test |
 |---|---|---|---|---|
-| UXC-AUTOSAVE-01-B01 | **Read-only file** (READONLY-SAVE-001) | Never writes. No retry loop. | `The file is read-only. The file on disk was not changed.` Edits stay in the window. No permission change. | UI* |
+| UXC-AUTOSAVE-01-B01 | **Read-only file** (READONLY-SAVE-001), including a file that **turns read-only while open** | Never writes. No retry loop. If a Save-failed state (B05) was showing, retries stop and this banner replaces it (B07 order). | `The file is read-only. The file on disk was not changed.` Edits stay in the window. No permission change. | UI* |
 | UXC-AUTOSAVE-01-B02 | **File changed on disk while edited** (EXTCHG-DIRTY-001, AC-WORK-006) | Stops. Never overwrites the other version. | The existing banner: **Keep My Version** or **Reload**. Keep My Version resumes autosave and the next write replaces the disk version (the user chose it). Reload first asks `Discard your changes?` with Cancel as default. | UI* |
 | UXC-AUTOSAVE-01-B03 | **File deleted or moved while open** | Stops. Never re-creates the file by itself. | The existing deleted banner. Save is the user's choice (outside this contract). | UI* |
-| UXC-AUTOSAVE-01-B04 | **Link target outside the workspace** (SYMLINK-001) | Never writes through the link. | The same refusal text and path as manual Save. | UI* |
+| UXC-AUTOSAVE-01-B04 | **Link target outside the workspace** (SYMLINK-001) | Never writes through the link. | Title `"<name>" can't be changed.` and message `This is a link to something outside the workspace. IYAL does not follow it.` (the text of UXC-FILEOPS-01-E05). | UI* |
 | UXC-AUTOSAVE-01-B05 | **Save failed** (disk full, no permission, volume gone) | Tries again 10 seconds later, then every 30 seconds while the document stays edited. Edits stay in the window. | `The document "<name>" could not be saved. Your changes are still in the window.` plus the system reason in plain words. Button: **Try Again**. The banner clears at the first successful save. | UI*, UNIT |
 | UXC-AUTOSAVE-01-B06 | **Brand-new file the user has not named** | Does not apply: New Markdown File creates a named file first (FILEOPS contract), so there is no unnamed document to autosave. | n/a | review |
 
-- UXC-AUTOSAVE-01-B07: Only one banner at a time per window; the most serious wins (changed on disk, then deleted, then read-only, then save failed). A cleared state shows the next one. Test: UI.
+- UXC-AUTOSAVE-01-B07: Only one banner at a time per window; the most serious wins (changed on disk, then deleted, then read-only, then save failed). A file that turns read-only while a save-failed banner shows moves to the read-only banner and stops the retries. A cleared state shows the next one. Test: UI.
 - UXC-AUTOSAVE-01-B08: A failed or refused autosave never leaves the file half written (M1-31 and the fault-injection test for AC-NFR-004 own this). Test: UNIT.
 - UXC-AUTOSAVE-01-B09: The banner is readable by VoiceOver when it appears, using the same announcement as the existing banners. Test: MAN.
 
@@ -126,4 +126,4 @@ UXC-EDIT-01 section 0 ("interim model") gets a one-line pointer to this file. It
 
 ## 10. Test summary
 
-UNIT (clock injected): T01, T03, T04, T07, E04, B05, B08, O02. UI: all others with `UI`. `UI*` needs a fixture made with `chmod`, a file edited from the test process, or a removed volume, in a temp folder outside any repository. MAN: E05, B09, dot check. Iniya owns the test files; this contract owns the wording.
+UNIT (clock injected): T01, T03, T04, T07, E02, E04, T02, L03, B05, B08, O02. UI: all others with `UI`. `UI*` needs a fixture made with `chmod`, a file edited from the test process, or a removed volume, in a temp folder outside any repository. MAN: E05, B09, dot check. Iniya owns the test files; this contract owns the wording.
