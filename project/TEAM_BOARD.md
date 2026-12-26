@@ -448,3 +448,18 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | ID | Item | Owner | Status | Evidence | Notes |
 |---|---|---|---|---|---|
 | OUTLINE-1 | Outline button in the toolbar (Opt+Cmd+O): a popover lists the headings of the open Markdown file, indented by level; a click or Return puts the caret there and focuses the editor. `DocumentOutline.swift` (reads text only, skips front matter and fenced code and Mermaid), `OutlineView.swift`; small hooks in `EditorTextView` and `WorkspaceView` | Aravind; Vignesh | IN REVIEW | branch `m0/document-outline`; `DocumentOutlineTests` (APP-OUTLINE-001) | Scanner checked on Linux (7 tests); the macOS CI on the head commit is the first compile of the views. Not done on purpose: underlined (setext) headings, headings inside quotes or lists, a mark for the current heading, a sidebar outline (M2). No new acceptance criterion exists for FR-DOC-006; Kaviya should write one. Owner hand check: open a file with headings, press Opt+Cmd+O, pick one |
+
+## Update — FR-TERM-009 Open Terminal Here (Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| TERM-HERE-1 | Terminal > Open Terminal Here (AC-TERM-002): a new terminal starts in the folder of the open document. Only a folder inside the workspace (links resolved) is used; otherwise the item is greyed. `TerminalPanelModel.newSessionHere`, one menu item in `IYALApp.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/terminal-open-here`; `TerminalOpenHereTests` (APP-TERM-002) | Not done: a sidebar context-menu item for a folder (needs `SidebarView.swift`, a hot file), a shortcut, the choice of start folder in Settings (rest of FR-TERM-009). Owner hand check: open a file in a subfolder, Terminal > Open Terminal Here, type `pwd` |
+
+Follow-up rows from the outline (PR #130):
+
+| ID | Item | Owner | Status | Notes |
+|---|---|---|---|---|
+| OUTLINE-F1 | FR-DOC-006 has no acceptance criterion. Write one (list of headings, caret moves, skips front matter and code). Needs the owner's approval, because acceptance criteria change only with it | Kaviya | READY | Iniya must not write it |
+| OUTLINE-F2 | The outline list is rebuilt from the whole text on every redraw while open. Cache it by text version (or build it off the main actor) before big files | Aravind; Vignesh | READY | The scan is fast (huge-text test), but the redraw repeats it |
+| OUTLINE-F3 | Owner hand check: open a file with headings, press Opt+Cmd+O, pick one; the caret and scroll go there and typing continues | Owner | READY | First compile and run is on the Mac CI build |
+

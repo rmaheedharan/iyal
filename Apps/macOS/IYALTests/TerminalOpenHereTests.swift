@@ -1,0 +1,76 @@
+// covers: AC-TERM-002
+// FR-TERM-009: Open Terminal Here starts a terminal in the folder of the open document, never outside the workspace.
+import XCTest
+import TerminalEngine
+@testable import IYAL
+
+@MainActor
+final class TerminalOpenHereTests: XCTestCase {
+    private var root: URL!
+    private var outside: URL!
+
+    override func setUpWithError() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-here-\(UUID().uuidString)")
+        root = base.appendingPathComponent("ws")
+        outside = base.appendingPathComponent("elsewhere")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("notes/deep"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        root = root.resolvingSymlinksInPath()
+        outside = outside.resolvingSymlinksInPath()
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
+    }
+
+    func testFolderOfADocumentInASubfolder() {
+        let file = root.appendingPathComponent("notes/deep/a.md")
+        XCTAssertEqual(TerminalPanelModel.folder(containing: file, inside: root)?.path, root.appendingPathComponent("notes/deep").path)
+    }
+
+    func testDocumentAtTheRootGivesTheRoot() {
+        XCTAssertEqual(TerminalPanelModel.folder(containing: root.appendingPathComponent("a.md"), inside: root)?.path, root.path)
+    }
+
+    func testNothingOpenOrNoWorkspaceGivesNil() {
+        XCTAssertNil(TerminalPanelModel.folder(containing: nil, inside: root))
+        XCTAssertNil(TerminalPanelModel.folder(containing: root.appendingPathComponent("a.md"), inside: nil))
+    }
+
+    func testAFolderThatIsGoneGivesNil() {
+        XCTAssertNil(TerminalPanelModel.folder(containing: root.appendingPathComponent("gone/a.md"), inside: root))
+    }
+
+    func testAFileOutsideTheWorkspaceOrOnASiblingPrefixGivesNil() throws {
+        XCTAssertNil(TerminalPanelModel.folder(containing: outside.appendingPathComponent("a.md"), inside: root))
+        let sibling = root.deletingLastPathComponent().appendingPathComponent("ws-other")   // same prefix as "ws"
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        XCTAssertNil(TerminalPanelModel.folder(containing: sibling.appendingPathComponent("a.md"), inside: root))
+    }
+
+    func testALinkedFolderLeadingOutsideGivesNil() throws {
+        let link = root.appendingPathComponent("notes/out")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+        XCTAssertNil(TerminalPanelModel.folder(containing: link.appendingPathComponent("a.md"), inside: root))
+    }
+
+    func testOpenHereStartsTheSessionInTheDocumentFolder() {
+        let panel = TerminalPanelModel()
+        var started: [String] = []
+        panel.makeLaunch = { folder in
+            started.append(folder)
+            return ShellLaunch(executable: "/bin/sh", arguments: ["sh", "-c", "exit 0"],
+                               environment: ["PATH": "/usr/bin:/bin", "TERM": "xterm-256color"], workingDirectory: folder)
+        }
+        panel.workspaceRoot = root
+        XCTAssertFalse(panel.canOpenHere)                       // no document open yet
+        XCTAssertNil(panel.newSessionHere())
+        panel.activeDocument = root.appendingPathComponent("notes/a.md")
+        XCTAssertTrue(panel.canOpenHere)
+        XCTAssertNotNil(panel.newSessionHere())
+        XCTAssertEqual(started, [root.appendingPathComponent("notes").path])
+        panel.workspaceMissing = true
+        XCTAssertFalse(panel.canOpenHere)                       // same rule as New Terminal
+        panel.closeAll()
+    }
+}

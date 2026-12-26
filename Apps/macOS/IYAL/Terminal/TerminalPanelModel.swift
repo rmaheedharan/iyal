@@ -17,6 +17,8 @@ final class TerminalPanelModel {
     private(set) var focusRequest = 0
     /// The workspace root; new sessions start here (A01, A02). nil while no folder is open.
     var workspaceRoot: URL?
+    /// The file open in the window now (nil when none). "Open Terminal Here" starts in its folder (AC-TERM-002).
+    var activeDocument: URL?
     /// The folder is missing (S07): New Terminal is disabled until it is back.
     var workspaceMissing = false
     /// A session waiting for the "Close this terminal?" answer (C02).
@@ -56,6 +58,24 @@ final class TerminalPanelModel {
     var selected: TerminalSession? { sessions.first { $0.id == selectedID } ?? sessions.last }
 
     var canCreateSession: Bool { workspaceRoot != nil && !workspaceMissing }
+
+    /// The folder that holds the active document, only when it is the workspace folder or inside it (FR-TERM-009).
+    /// Links are resolved first, so a link that leads outside the workspace gives nil.
+    var documentFolder: URL? { Self.folder(containing: activeDocument, inside: workspaceRoot) }
+
+    /// Open Terminal Here (AC-TERM-002) is possible.
+    var canOpenHere: Bool { canCreateSession && documentFolder != nil }
+
+    static func folder(containing file: URL?, inside root: URL?) -> URL? {
+        guard let file, let root else { return nil }
+        let folder = file.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let base = root.resolvingSymlinksInPath().standardizedFileURL
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue
+        else { return nil }
+        let inside = folder.path == base.path || folder.path.hasPrefix(base.path.hasSuffix("/") ? base.path : base.path + "/")
+        return inside ? folder : nil
+    }
 
     // MARK: Menu titles (A01, A06)
 
@@ -108,7 +128,18 @@ final class TerminalPanelModel {
     @discardableResult
     func newSession() -> TerminalSession? {
         guard let root = workspaceRoot, canCreateSession else { return nil }
-        let session = TerminalSession(launch: makeLaunch(root.path))
+        return newSession(in: root)
+    }
+
+    /// Open Terminal Here (AC-TERM-002): a new session in the folder of the active document.
+    @discardableResult
+    func newSessionHere() -> TerminalSession? {
+        guard canCreateSession, let folder = documentFolder else { return nil }
+        return newSession(in: folder)
+    }
+
+    private func newSession(in folder: URL) -> TerminalSession {
+        let session = TerminalSession(launch: makeLaunch(folder.path))
         session.onExit = { [weak self, weak session] exit in
             guard let self, let session else { return }
             self.announcement = Announcement(text: exit.announcement(shell: session.shellName))

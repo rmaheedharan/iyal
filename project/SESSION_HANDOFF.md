@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Open Terminal Here (Aravind)
+
+Branch `m0/terminal-open-here` into `release/2026-12-26`. Terminal > Open Terminal Here starts a terminal in the open document's folder (AC-TERM-002); refused outside the workspace. Needs Vignesh; the macOS CI is the first compile. Board has the outline follow-up rows (OUTLINE-F1 to F3). The text-search PR 132 was closed as a duplicate of PR 131.
+
 ## 2026-12-26 — Document outline (Aravind)
 
 Branch `m0/document-outline` into `release/2026-12-26`. Toolbar button Outline (Opt+Cmd+O) lists the headings; choosing one moves the caret. Text is only read. Scanner tested on Linux; views need the macOS CI. Needs Vignesh. FR-DOC-006 has no acceptance criterion yet (asked Kaviya). Small hooks in files PR 129 also edits (`WorkspaceView.swift`): merge the release branch if they clash.
