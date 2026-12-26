@@ -1,8 +1,12 @@
 # Session Handoff
 
-**Last updated:** 2026-12-20 (release v0.4.0 ready: PR #88 head ac09fbe1 all checks green, waits for the owner to merge; `release/2026-12-21` has the TSan fix, PRs #87, #91 to #96 done; M1-35-ENT-001 stays PROPOSED until the owner confirms it)
+**Last updated:** 2026-12-26 (daily release PR release/2026-12-26 into main; the owner merges)
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
+
+## 2026-12-26 — Daily release PR (Aravind)
+
+Release PR `release/2026-12-26` into main: sidebar file operations (SHIP-12), autosave into the file (M1-24a/24b), typing guard (M1-33), save off the main thread (M1-22-F2). Not merged by us; the owner merges (merge commit, not squash). Decision AC-DOC010-001 reaches main with it. New follow-ups REL-1226-F1 to F5 are on the team board: no time limit when a save hangs at quit or logout; save at sleep (UX contract line); one quit round for a failed save; three Vignesh notes; Yazhini's S05 wording. Next: the owner's hand checks, then M1-24c (Iniya).
 
 ## 2026-12-26 — M1-24a and M1-24b autosave into the file (Karthik)
 
