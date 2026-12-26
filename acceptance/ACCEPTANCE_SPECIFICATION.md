@@ -58,7 +58,7 @@ Given a document contains supported and unsupported constructs, when the user ed
 Core editing, selection, formatting, navigation, undo/redo, and insertion workflows are operable using keyboard input.
 
 ### AC-DOC-010 — Autosave and recovery
-Edits are persisted according to the documented autosave policy. After an abnormal termination, the application offers recovery of unsaved work without corrupting the last valid file.
+Edits are saved into the file automatically, following the documented autosave policy (UXC-AUTOSAVE-01). After an abnormal termination (crash, force quit, power loss), the file on disk is valid and holds every edit up to the last completed autosave; at most 10 seconds of typing plus the time of one save can be lost. The file is never left corrupt, truncated or half written. Autosave never overwrites a file that changed on disk, never writes a read-only file or a link target outside the workspace, and never writes unfinished input-method text. There is no recovery screen and no recovery copy.
 
 ## C. Mermaid visual editing
 
