@@ -166,6 +166,8 @@ final class WorkspaceModel {
     private(set) var documentFocusRequest = 0
     /// Find in Workspace (P1, search document text): the search sheet is showing.
     var findInWorkspaceShown = false
+    /// Quick Open (P1, search filenames): the file finder sheet is showing.
+    var quickOpenShown = false
     /// SHIP-12: a sheet of a file operation (extension change, name clash, links, Trash) waits for an answer.
     var fileSheet: FileSheet?
     @ObservationIgnored var fileSheetHandler: ((Int) -> Void)?
