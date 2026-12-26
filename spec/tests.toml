@@ -1985,7 +1985,24 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
-# M1-24c (Iniya): UI checks for UXC-AUTOSAVE-01 and the kill-the-app checks S17/S19 of M1-31. Tests only; AC-DOC-010 is not changed.
+# FR-DOC-006 (Aravind): document outline, the list of headings in a popover that moves the caret.
+[[test]]
+test_id = "APP-OUTLINE-001"
+name = "DocumentOutlineTests.swift"
+path = "Apps/macOS/IYALTests/DocumentOutlineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentOutlineTests.testListsAtxHeadingsWithLevelsLinesAndOffsets", "DocumentOutlineTests.testAMarkWithoutASpaceIsNotAHeading", "DocumentOutlineTests.testIndentAndClosingMarks", "DocumentOutlineTests.testFencedCodeAndMermaidAreSkipped", "DocumentOutlineTests.testFrontMatterIsSkippedOnlyWhenItCloses", "DocumentOutlineTests.testLineBreaksAndOffsetsInUTF16", "DocumentOutlineTests.testEmptyAndHugeTextGiveNoCrash"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "APP-AUTOSAVE-003"
 name = "AutosaveUITests.swift"
@@ -2004,6 +2021,7 @@ evidence = "xcresult"
 timeout_s = 1800
 
 # M1-24c (Iniya): UI checks for UXC-AUTOSAVE-01 and the kill-the-app checks S17/S19 of M1-31. Tests only; AC-DOC-010 is not changed.
+
 [[test]]
 test_id = "APP-AUTOSAVE-004"
 name = "AutosaveKillUITests.swift"

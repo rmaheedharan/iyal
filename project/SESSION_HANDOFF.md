@@ -7,6 +7,9 @@
 ## 2026-12-26 — Quick Open (Aravind)
 
 Branch `m0/quick-open` into `release/2026-12-26`: File > Open Quickly... (Cmd+P) finds files by name. Matcher checked on Linux; the sheet is written without a Mac build, so the macOS CI result is the first compile. Next: CI, Vignesh review, owner hand check (Cmd+P, type, Return; Tamil name; unsaved edit question). Follow-ups SHIP-13-F1, F2 on the board.
+## 2026-12-26 — Document outline (Aravind)
+
+Branch `m0/document-outline` into `release/2026-12-26`. Toolbar button Outline (Opt+Cmd+O) lists the headings; choosing one moves the caret. Text is only read. Scanner tested on Linux; views need the macOS CI. Needs Vignesh. FR-DOC-006 has no acceptance criterion yet (asked Kaviya). Small hooks in files PR 129 also edits (`WorkspaceView.swift`): merge the release branch if they clash.
 
 ## 2026-12-26 — Daily release PR (Aravind)
 
