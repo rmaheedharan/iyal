@@ -396,3 +396,9 @@ M1-21-STYLE round 1 (Vignesh): B1 fixed (an opener looks for its closer only 300
 Owner hand check added: open a 300 KB Markdown file, type and hold a key in the middle, and tell us if typing stutters after you pause (M1-21-STYLE-F1).
 
 | M1-30 | Autosave UX contract `ux/contracts/UXC-AUTOSAVE-01-AUTOSAVE.md` (pause 2 s, longest wait 10 s, banner states, Settings off switch) | Nila; Kaviya checks IDs | IN REVIEW | branch m0/autosave-ux | Open with the owner: AC-DOC-010 wording (decision card, option A recommended). M1-31 (Yazhini) can start. |
+## Update — M1-33 guard and editor typing through the engine (Karthik with Aravind, 2026-12-26)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| M1-33 | Automatic text changes ON (TEXTSUBST-001) with a guard: off in front matter, fenced code (Mermaid too), inline code, link and image destinations, reference definitions, open HTML tags. The user's choice in Edit > Substitutions is kept in app preferences. `AutomaticTextGuard.swift` reads text only | Aravind; Vignesh | IN REVIEW | branch `m0/editor-engine`, PR #116 | Replaces the temporary OFF step of OWNER-1219. Not guarded yet: indented code blocks, HTML blocks longer than one line (follow-up M1-33-F1) |
+| M1-22 (editor part) | Every change of the window text is one typed edit in the engine at once (`typeIntoEngine`); Save no longer does the first adopt | Karthik; Vignesh | IN REVIEW | PR #116 | The Edited mark still compares window text with the saved text, so undo back to the saved text clears it (the text box keeps its own system undo, one engine step per change). M1-22-F2 (save off the main actor, drop the 2 MiB limit) is NOT done: quit and the Save sheet need the save to finish first, so it needs its own change (M1-22-F2) |

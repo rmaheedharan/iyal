@@ -4,6 +4,10 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — M1-33 guard and engine typing (Karthik with Aravind)
+
+Branch `m0/editor-engine`, PR #116 into `release/2026-12-26`. Written without a Swift compiler: the macOS CI result on the head commit is the first real check. Done: `AutomaticTextGuard` (checked on Linux with 21 cases), editor policy ON with the guard, user choice kept, every window text change typed into the engine. Not done: M1-22-F2 (save off the main actor) because quit and the Save sheet need the save to finish first. Next: CI result, review by Vignesh, then M1-22-F2 as its own task (Opus).
+
 ## 2026-12-21 — Styled Markdown source (Aravind)
 
 Branch `m0/styled-editor` from main eef1e56: the editor styles Markdown while typing (symbols stay visible; no hidden symbols, no tables or images in place). Also `archive: false` for the test download. Written without a Swift compiler (cloud Linux): the macOS CI result on the head commit is the first compile and test. Needs Vignesh. Next: fix what CI shows, then the owner's hand check (Tamil in a heading, Cmd-Z, dark mode).

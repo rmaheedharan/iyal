@@ -418,4 +418,33 @@ final class WorkspaceModelTests: XCTestCase {
         XCTAssertNil(model.errorMessage)
         XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent("a.md")), Data("A again\r\n".utf8))
     }
+
+    /// M1-22 / M1-22-F2: each change of the window text is one typed edit in the engine at once, not at Save. The
+    /// engine's bytes follow every keystroke, one undo step each, and a refused edit leaves them as they were.
+    func testEveryChangeIsATypedEditInTheEngineBeforeSave() async throws {
+        let (dir, model) = try await openEdited(["t.md": "ab\n"], select: "t.md", edit: "ab\n")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        XCTAssertFalse(model.engineIsDirty)
+        let start = try XCTUnwrap(model.document).undoDepth
+        model.text = "abc\n"
+        model.text = "abcd\n"
+        let doc = try XCTUnwrap(model.document)
+        XCTAssertEqual(doc.bytes, Array("abcd\n".utf8))
+        XCTAssertEqual(doc.undoDepth, start + 2, "one typed edit per change")
+        XCTAssertTrue(model.engineIsDirty)
+        XCTAssertNil(model.engineRefusal)
+
+        model.text = "abcd\u{0}\n"   // refused: the engine keeps the last good bytes, the window keeps the text
+        XCTAssertNotNil(model.engineRefusal)
+        XCTAssertEqual(try XCTUnwrap(model.document).bytes, Array("abcd\n".utf8))
+        XCTAssertEqual(model.text, "abcd\u{0}\n")
+        model.text = "abcde\n"
+        XCTAssertNil(model.engineRefusal)
+        XCTAssertEqual(try XCTUnwrap(model.document).bytes, Array("abcde\n".utf8))
+
+        // Opening and saving with no edit changes no byte (AC-DOC-007).
+        model.save()
+        XCTAssertFalse(model.engineIsDirty)
+        XCTAssertEqual(try Data(contentsOf: dir.appendingPathComponent("t.md")), Data("abcde\n".utf8))
+    }
 }
