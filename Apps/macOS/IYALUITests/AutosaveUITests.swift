@@ -109,7 +109,7 @@ final class AutosaveUITests: AutosaveUITestCase {
     @MainActor func testClosingTheWindowSavesWithoutASheet() throws {
         try open()
         typeAtEnd("!")
-        app.typeKey("w", modifierFlags: .command)
+        clickCloseButton()
         pause(0.3)
         XCTAssertTrue(app.sheets.count == 0, "A sheet appeared when closing")
         XCTAssertTrue(wait(8) { (try? self.disk()) == "Hello!" }, "Closing did not save the edit")
@@ -206,7 +206,7 @@ final class AutosaveUITests: AutosaveUITestCase {
         pause(13)  // more than the 10 s longest wait
         XCTAssertEqual(try disk(), "Hello", "Autosave wrote while it is off")
         XCTAssertTrue(isEdited("a.md"))
-        app.typeKey("w", modifierFlags: .command)
+        clickCloseButton()
         XCTAssertTrue(documentWindow.sheets.firstMatch.waitForExistence(timeout: 5), "No unsaved-changes sheet")
         app.typeKey(.escape, modifierFlags: [])  // Cancel: nothing changes
         XCTAssertTrue(wait(3) { self.documentWindow.sheets.count == 0 })

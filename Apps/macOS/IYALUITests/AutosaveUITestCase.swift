@@ -101,8 +101,15 @@ class AutosaveUITestCase: XCTestCase {
     @MainActor func clearRecents() {
         app.menuBars.menuBarItems["File"].click()
         app.menuBars.menuItems["Open Recent"].click()
-        let clear = app.menuItems["Clear Menu"]
+        let clear = app.menuItems.matching(identifier: "Clear Menu").firstMatch
         if clear.waitForExistence(timeout: 2) { clear.click() } else { app.typeKey(.escape, modifierFlags: []); app.typeKey(.escape, modifierFlags: []) }
+    }
+
+    /// The red close button of the document window (what a person clicks; it asks the window's delegate first).
+    @MainActor func clickCloseButton() {
+        let close = documentWindow.buttons[XCUIIdentifierCloseWindow]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "No close button")
+        close.click()
     }
 
     /// Writes what the app shows into the test report, to read a failure without a Mac.
