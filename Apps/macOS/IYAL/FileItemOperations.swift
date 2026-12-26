@@ -7,6 +7,29 @@
 // one change asked for: no marker, no hidden file, no temporary copy.
 import Foundation
 
+/// A path in one fixed form, for comparing places. It removes "." and ".." and a leading "/private", and never touches the
+/// disk. `URL.standardizedFileURL` is not used for this: it strips "/private" only for paths that exist, so a name that was
+/// just renamed or moved no longer matched the folder it is in.
+enum PathKey {
+    static func of(_ url: URL) -> String { of(url.path) }
+
+    static func of(_ path: String) -> String {
+        var parts: [Substring] = []
+        for part in path.split(separator: "/", omittingEmptySubsequences: true) {
+            if part == "." { continue }
+            if part == ".." { if !parts.isEmpty { parts.removeLast() }; continue }
+            parts.append(part)
+        }
+        if parts.first == "private" { parts.removeFirst() }
+        return "/" + parts.joined(separator: "/")
+    }
+
+    /// Whether `path` is `folder` or below it.
+    static func isInside(_ path: String, _ folder: String) -> Bool {
+        path == folder || path.hasPrefix(folder == "/" ? "/" : folder + "/")
+    }
+}
+
 /// What a move does when the target folder already has an item with the same name (UXC-FILEOPS-01-V04, FILEOPS-CLASH-001).
 enum ClashChoice: Sendable {
     /// Refuse with `nameTaken`.
@@ -223,7 +246,7 @@ enum WorkspaceLinks {
 
     static func documents(linkingTo items: [URL], inside root: URL, timeLimit: TimeInterval = 2) -> Result {
         let deadline = Date().addingTimeInterval(timeLimit)
-        let targets = items.map { FileNames.folded($0.standardizedFileURL.path) }
+        let targets = items.map { FileNames.folded(PathKey.of($0)) }
         let inItems = { (path: String) -> Bool in
             let folded = FileNames.folded(path)
             return targets.contains { folded == $0 || folded.hasPrefix($0 + "/") }
@@ -233,14 +256,14 @@ enum WorkspaceLinks {
         guard let walker = FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
             options: [.skipsHiddenFiles]) else { return Result(documents: [], complete: false) }
-        let rootPath = root.standardizedFileURL.path
+        let rootPath = PathKey.of(root)
         for case let url as URL in walker {
             if Date() > deadline { complete = false; break }
             let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
             if values?.isSymbolicLink == true { walker.skipDescendants(); continue }
             guard values?.isRegularFile == true,
                   WorkspaceFiles.markdownExtensions.contains(url.pathExtension.lowercased()) else { continue }
-            if inItems(url.standardizedFileURL.path) { continue }  // moves with the item: its own links stay valid
+            if inItems(PathKey.of(url)) { continue }  // moves with the item: its own links stay valid
             if (values?.fileSize ?? 0) > maxDocumentBytes { complete = false; continue }
             guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
                 complete = false
@@ -251,7 +274,7 @@ enum WorkspaceLinks {
                 guard let resolved = resolve(target, from: folder) else { return false }
                 return inItems(resolved)
             }) {
-                let path = url.standardizedFileURL.path
+                let path = PathKey.of(url)
                 found.append(path.hasPrefix(rootPath + "/") ? String(path.dropFirst(rootPath.count + 1)) : url.lastPathComponent)
             }
         }
@@ -287,7 +310,7 @@ enum WorkspaceLinks {
         if let cut = path.firstIndex(where: { $0 == "#" || $0 == "?" }) { path = String(path[..<cut]) }
         guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("://"), !path.lowercased().hasPrefix("mailto:"),
               let decoded = path.removingPercentEncoding else { return nil }
-        return URL(fileURLWithPath: decoded, relativeTo: folder).standardizedFileURL.path
+        return PathKey.of(URL(fileURLWithPath: decoded, relativeTo: folder).path)
     }
 
     /// The text of the confirmation sheets (L01, L02): "N documents link to this." and up to 5 names.

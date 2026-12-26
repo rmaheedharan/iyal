@@ -33,7 +33,8 @@ struct FileStamp: Equatable, Sendable {
     let modified: Date?
 
     static func of(_ url: URL) -> FileStamp? {
-        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else { return nil }
+        // A fresh URL: a URL object keeps the values it read before, which would hide a change on disk.
+        guard let values = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else { return nil }
         return FileStamp(size: values.fileSize ?? 0, modified: values.contentModificationDate)
     }
 }
@@ -185,7 +186,7 @@ extension WorkspaceModel {
     /// The path of `url` in the workspace ("" for the root itself), or its name when it is not below the root.
     func relativePath(of url: URL) -> String {
         guard let root else { return url.lastPathComponent }
-        let path = url.standardizedFileURL.path, base = root.standardizedFileURL.path
+        let path = PathKey.of(url), base = PathKey.of(root)
         if path == base { return "" }
         return path.hasPrefix(base + "/") ? String(path.dropFirst(base.count + 1)) : url.lastPathComponent
     }
@@ -202,9 +203,10 @@ extension WorkspaceModel {
         }
         expandedFolders = Set(expandedFolders.map { mapped($0) ?? $0 })
         if let current = selection {
-            let path = current.url.standardizedFileURL.path, from = old.standardizedFileURL.path
-            if path == from || path.hasPrefix(from + "/") {
-                let moved = URL(fileURLWithPath: new.standardizedFileURL.path + path.dropFirst(from.count))
+            let path = PathKey.of(current.url), from = PathKey.of(old)
+            if PathKey.isInside(path, from) {
+                // Built from `new` itself, so the URL keeps the form the rest of the model uses.
+                let moved = URL(fileURLWithPath: new.path + path.dropFirst(from.count))
                 selection = WorkspaceFile(relativePath: relativePath(of: moved), url: moved)
                 documentGeneration += 1
                 if externalChange == .deleted { externalChange = nil }
@@ -269,13 +271,13 @@ extension WorkspaceModel {
     /// to the item are named before the move (L01, L02).
     func moveRow(_ id: String?, to folder: URL) {
         guard let id, canChange(row: id), let node = SidebarMenuItem.node(withID: id, in: tree.nodes), let root else { return }
-        let target = folder.standardizedFileURL, base = root.standardizedFileURL.path
-        guard target.path == base || target.path.hasPrefix(base + "/") else {
+        let target = PathKey.of(folder), base = PathKey.of(root)
+        guard PathKey.isInside(target, base) else {
             errorTitle = "Can\u{2019}t Move Here"
             errorMessage = "IYAL can only move items inside the workspace. Use Finder to move them out."
             return
         }
-        if target.path == node.url.deletingLastPathComponent().standardizedFileURL.path { return }  // V05
+        if target == PathKey.of(node.url.deletingLastPathComponent()) { return }  // V05
         commitPendingEdit?()
         isChangingFiles = true
         fileTask = Task { [weak self] in
@@ -290,7 +292,7 @@ extension WorkspaceModel {
 
     private func continueMove(_ node: WorkspaceNode, to folder: URL, clash: Bool, links: WorkspaceLinks.Result,
                               keepBoth: Bool) {
-        let place = folder.standardizedFileURL.path == root?.standardizedFileURL.path
+        let place = root.map({ PathKey.of(folder) == PathKey.of($0) }) == true
             ? (root?.lastPathComponent ?? "") : folder.lastPathComponent
         if clash && !keepBoth {
             // V04, FILEOPS-CLASH-001: no Replace. Cancel is the default.
@@ -337,7 +339,7 @@ extension WorkspaceModel {
         case .failure(let error):
             showFileError(error)
         case .success(let moved):
-            guard moved.standardizedFileURL.path != node.url.standardizedFileURL.path else { return }
+            guard PathKey.of(moved) != PathKey.of(node.url) else { return }
             retarget(from: node.url, to: moved)
             fileHistory.record(FileEntry(kind: .moved, before: node.url, after: moved, isFolder: node.kind == .folder))
             var path = relativePath(of: folder)  // V06: the new parent is open and the moved row stays selected
@@ -371,9 +373,8 @@ extension WorkspaceModel {
 
     /// True when the open document is `node` or inside it.
     func openDocument(isIn node: WorkspaceNode) -> Bool {
-        guard let path = selection?.url.standardizedFileURL.path else { return false }
-        let own = node.url.standardizedFileURL.path
-        return path == own || path.hasPrefix(own + "/")
+        guard let path = selection.map({ PathKey.of($0.url) }) else { return false }
+        return PathKey.isInside(path, PathKey.of(node.url))
     }
 
     private func showTrashSheet(_ node: WorkspaceNode, links: WorkspaceLinks.Result, itemCount: Int, root: URL) {
@@ -458,9 +459,8 @@ extension WorkspaceModel {
         // N06: the open file of a new item that was typed in is not "unedited". Trashing a document with edits by
         // undo or redo would lose them, so it is not offered either.
         let trashes = (undo && entry.kind == .created) || (!undo && entry.kind == .trashed)
-        if trashes, let doc = selection?.url.standardizedFileURL.path {
-            let item = entry.before.standardizedFileURL.path
-            if (doc == item || doc.hasPrefix(item + "/")) && isEdited {
+        if trashes, let doc = selection.map({ PathKey.of($0.url) }) {
+            if PathKey.isInside(doc, PathKey.of(entry.before)) && isEdited {
                 if undo { fileHistory.undoBlocked = true } else { fileHistory.redoBlocked = true }
                 return
             }
@@ -498,9 +498,8 @@ extension WorkspaceModel {
     }
 
     private func documentIsInside(_ url: URL) -> Bool {
-        guard let path = selection?.url.standardizedFileURL.path else { return false }
-        let own = url.standardizedFileURL.path
-        return path == own || path.hasPrefix(own + "/")
+        guard let path = selection.map({ PathKey.of($0.url) }) else { return false }
+        return PathKey.isInside(path, PathKey.of(url))
     }
 
     /// One undo or redo step on disk. Any refusal that means "the place has changed" is `.blocked`: nothing is
