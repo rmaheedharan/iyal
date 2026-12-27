@@ -2861,6 +2861,7 @@ cases = [
   "LinkRewriteWriterTests.aCrashBetweenTheTwoRenamesOfACaseOnlyRenameLosesNothing()",
   "LinkRewriteWriterTests.aCommittedNoteThatCannotBeWrittenUndoesTheWholeRewriteAfterRetries()",
   "LinkRewriteWriterTests.aManifestWithASymbolicLinkFolderOrAnIndirectBackupIsRefused()",
+  "LinkRewriteWriterTests.aDocumentThatCannotBePutBackFromItsWaitingNameIsReportedWithItsPlace()",
 ]
 fixtures = []
 required = true

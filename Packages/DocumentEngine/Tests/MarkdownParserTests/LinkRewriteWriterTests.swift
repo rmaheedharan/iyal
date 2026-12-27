@@ -558,4 +558,22 @@ final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
         try Data(manifest(folders: "", backup: deep).utf8).write(to: URL(fileURLWithPath: t.backup + "/manifest.json"))
         #expect(throws: LinkRewriteWriteError.manifestInvalid(t.backup + "/sub/b")) { try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root) }
     }
+
+    @Test func aDocumentThatCannotBePutBackFromItsWaitingNameIsReportedWithItsPlace() throws {
+        let t = try Tree(); defer { t.clean() }
+        try t.write("readme.md", "# R\n"); try t.write("index.md", "[r](readme.md)\n")
+        let moves = [LinkMove(from: "readme.md", to: "README.md")]
+        let docs = bytes(["index.md": "[r](readme.md)\n"])
+        let result = try LinkRewrite.apply(try LinkRewrite.plan(moves: moves, documents: docs), to: docs)
+        // Crash right after the first rename (step 10 is the second rename).
+        let crashing = CaseInsensitiveFileSystem(); crashing.crashAt = 10
+        _ = try? LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: crashing)
+        let waiting = try #require(PosixRewriteFileSystem().listDirectory(t.root).first { $0.hasPrefix(".iyal-case-") })
+        // Meanwhile the person (or a program) made a new file with the old name.
+        try t.write("readme.md", "new file\n"); try t.write("README.md", "other\n")
+        let report = try #require(try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root, fileSystem: PosixRewriteFileSystem()))
+        #expect(report.conflicts.contains(t.root + "/" + waiting))
+        #expect(t.exists(waiting) && t.read("readme.md") == "new file\n")
+        #expect(!PosixRewriteFileSystem().listDirectory(t.backup).isEmpty)
+    }
 }

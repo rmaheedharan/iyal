@@ -133,10 +133,15 @@ extension LinkRewriteWriter {
                 let caseOnly = isCaseOnly(LinkMove(from: m.from, to: m.to))
                 let toExists = fs.info(to).kind != .missing, fromExists = fs.info(from).kind != .missing
                 let waiting = caseOnly ? caseTempPath(from, to) : nil
-                if let waiting, (manifest.caseTemps ?? []).contains(waiting), fs.info(waiting).kind != .missing, !fromExists || !toExists {
+                let waitingExists = waiting.map { fs.info($0).kind != .missing } ?? false
+                if let waiting, waitingExists, !((manifest.caseTemps ?? []).contains(waiting) && (!fromExists || !toExists)) {
+                    // A document waits under its temporary name and cannot be put back safely (a name is taken again, or
+                    // the name is not in the manifest). It is reported with its place, never skipped and never removed.
+                    report.conflicts.append(waiting)
+                } else if let waiting, waitingExists {
                     // The crash came between the two renames of a case-only rename: the item waits under its temporary
                     // name. It gets its first name back. (The name is not `.iyal-tmp-*`, so no cleanup touches it.)
-                    do { try fs.renameNoReplace(waiting, from); report.movedBack.append(m.to) } catch { report.conflicts.append(m.to) }
+                    do { try fs.renameNoReplace(waiting, from); report.movedBack.append(m.to) } catch { report.conflicts.append(waiting) }
                 } else if caseOnly && toExists && fs.sameItem(from, to) {
                     // One item: it has either name. If the name on disk is the new one, it is moved; look at the folder.
                     let newName = String(m.to.split(separator: "/").last ?? "")
