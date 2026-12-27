@@ -1,6 +1,6 @@
 // covers: AC-WORK-007
 // Check Links (FR-DOC-008): the run over a real folder finds broken links, counts unsaved text of the open file, writes nothing.
-// Check Links: the run over a real folder finds broken links, counts unsaved text of the open file, writes nothing.
+import XCTest
 @testable import IYAL
 
 final class WorkspaceLinkCheckTests: XCTestCase {

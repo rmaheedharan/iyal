@@ -1,5 +1,6 @@
 // Check Links sheet (Edit > Check Links..., Shift+Cmd+L): shows the links of the workspace that point nowhere.
 // Choosing one opens the file with the caret on that line. Read only; opening goes through `WorkspaceModel.select`.
+import MarkdownParser
 import SwiftUI
 
 struct CheckLinksView: View {
