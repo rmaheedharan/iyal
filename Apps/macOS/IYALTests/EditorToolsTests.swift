@@ -11,7 +11,7 @@ import XCTest
 final class EditorToolsTests: XCTestCase {
     private final class Box { var text: String; init(_ text: String) { self.text = text } }
 
-    private struct Harness {
+    @MainActor private struct Harness {
         let window: NSWindow
         let hosting: NSHostingView<EditorTextView>
         let box: Box
