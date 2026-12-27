@@ -14,45 +14,85 @@ struct LinkCheckOutcome: Equatable, Sendable {
     var complete = true
 }
 
+/// The result of a "Linked From" run.
+struct BacklinkOutcome: Equatable, Sendable {
+    var links: [Backlink] = []
+    var unreadable = 0
+    var complete = true
+
+    var documentCount: Int { Set(links.map(\.document)).count }
+    var status: String {
+        var s = links.isEmpty ? "No document links to this file."
+                              : "\(links.count) link\(links.count == 1 ? "" : "s") from \(documentCount) document\(documentCount == 1 ? "" : "s")."
+        if !complete { s += " IYAL could not check every document." }
+        if unreadable > 0 { s += " \(unreadable) could not be read." }
+        return s
+    }
+}
+
 enum WorkspaceLinkCheck {
     static let maxDocuments = 5_000
     static let timeLimit: TimeInterval = 10
 
-    /// Checks every Markdown file under `root`. `live` gives the text the window holds for the open file (unsaved
-    /// typing counts). Links that leave the workspace through a symbolic link are not followed (SYMLINK-001).
-    static func run(root: URL, live: (String) -> String? = { _ in nil }, timeLimit: TimeInterval = timeLimit) -> LinkCheckOutcome {
-        var out = LinkCheckOutcome()
+    /// What a walk over the workspace collected.
+    struct Gathered {
+        var summaries: [DocumentLinks] = []
+        var existing = Set<String>()
+        var opaque = Set<String>()
+        var skipped: [String] = []
+        var unreadable = 0
+        var complete = true
+    }
+
+    /// Walks `root`, listing every path and reading each Markdown file one at a time. `live` gives the text the window
+    /// holds for the open file (unsaved typing counts). A link to a folder is not followed (SYMLINK-001).
+    static func gather(root: URL, live: (String) -> String?, timeLimit: TimeInterval) -> Gathered {
+        var g = Gathered()
         let deadline = Date().addingTimeInterval(timeLimit)
         let rootPath = PathKey.of(root)
-        var existing = Set<String>()
-        var summaries: [DocumentLinks] = []
-        var opaque = Set<String>()
         guard let walker = FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
-            options: [.skipsHiddenFiles]) else { out.complete = false; return out }
+            options: [.skipsHiddenFiles]) else { g.complete = false; return g }
         for case let url as URL in walker {
-            if Task.isCancelled || Date() > deadline { out.complete = false; break }
+            if Task.isCancelled || Date() > deadline { g.complete = false; break }
             let path = PathKey.of(url)
             guard path.hasPrefix(rootPath + "/") else { continue }
             let relative = String(path.dropFirst(rootPath.count + 1))
             let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
-            // A link to a folder is not followed (SYMLINK-001), so what lies below it is unknown, not missing.
-            if values?.isSymbolicLink == true { existing.insert(relative); opaque.insert(relative); walker.skipDescendants(); continue }
-            existing.insert(relative)
+            // What lies below a link to a folder is unknown, not missing.
+            if values?.isSymbolicLink == true { g.existing.insert(relative); g.opaque.insert(relative); walker.skipDescendants(); continue }
+            g.existing.insert(relative)
             guard values?.isRegularFile == true,
                   WorkspaceFiles.markdownExtensions.contains(url.pathExtension.lowercased()) else { continue }
-            if summaries.count >= maxDocuments || (values?.fileSize ?? 0) > LinkScanner.maxBytes {
-                out.result.skippedDocuments.append(relative)
-                out.complete = false
+            if g.summaries.count >= maxDocuments || (values?.fileSize ?? 0) > LinkScanner.maxBytes {
+                g.skipped.append(relative)
+                g.complete = false
                 continue
             }
-            if let text = live(relative) { summaries.append(DocumentLinks(path: relative, bytes: Array(text.utf8))); continue }
-            if let data = try? Data(contentsOf: url) { summaries.append(DocumentLinks(path: relative, bytes: [UInt8](data))) } else { out.unreadable += 1 }
+            if let text = live(relative) { g.summaries.append(DocumentLinks(path: relative, bytes: Array(text.utf8))); continue }
+            if let data = try? Data(contentsOf: url) { g.summaries.append(DocumentLinks(path: relative, bytes: [UInt8](data))) } else { g.unreadable += 1 }
         }
-        let checked = LinkChecker.check(summaries: summaries, existing: existing, opaque: opaque)
+        return g
+    }
+
+    /// Checks every Markdown file under `root`.
+    static func run(root: URL, live: (String) -> String? = { _ in nil }, timeLimit: TimeInterval = timeLimit) -> LinkCheckOutcome {
+        let g = gather(root: root, live: live, timeLimit: timeLimit)
+        var out = LinkCheckOutcome()
+        let checked = LinkChecker.check(summaries: g.summaries, existing: g.existing, opaque: g.opaque)
         out.result.diagnostics = checked.diagnostics
         out.result.checkedLinks = checked.checkedLinks
+        out.result.skippedDocuments = g.skipped
+        out.unreadable = g.unreadable
+        out.complete = g.complete
         return out
+    }
+
+    /// The links that point at `target` (a workspace path of a file or folder): "Linked From".
+    static func backlinks(root: URL, to target: String, live: (String) -> String? = { _ in nil },
+                          timeLimit: TimeInterval = timeLimit) -> BacklinkOutcome {
+        let g = gather(root: root, live: live, timeLimit: timeLimit)
+        return BacklinkOutcome(links: LinkChecker.backlinks(to: target, in: g.summaries), unreadable: g.unreadable, complete: g.complete)
     }
 
     /// Short text for a problem, for the list and for VoiceOver.

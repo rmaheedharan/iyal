@@ -51,7 +51,35 @@ public struct DocumentLinks: Sendable, Equatable {
     }
 }
 
+/// One link from one document to a file or folder, as shown in "Linked From".
+public struct Backlink: Sendable, Equatable, Identifiable {
+    public let document: String
+    public let line: Int
+    public let destination: String
+    public let offset: Int
+    public var id: String { "\(document):\(offset)" }
+}
+
 public enum LinkChecker {
+    /// Every link in `summaries` that points at `target` (a file, or anything inside a folder), in document order.
+    /// Links from inside the target itself are left out (they move with it). `target` is a workspace path.
+    public static func backlinks(to target: String, in summaries: [DocumentLinks]) -> [Backlink] {
+        let wanted = fold(target)
+        var out: [Backlink] = []
+        for doc in summaries.sorted(by: { $0.path < $1.path }) where !doc.skipped {
+            let own = fold(doc.path)
+            if own == wanted || own.hasPrefix(wanted + "/") { continue }
+            for ref in doc.references {
+                guard case .path(let t, _) = LinkResolver.resolve(ref.destination, from: doc.path) else { continue }
+                let f = fold(t)
+                if f == wanted || f.hasPrefix(wanted + "/") {
+                    out.append(Backlink(document: doc.path, line: ref.line, destination: ref.destination, offset: ref.range.lowerBound))
+                }
+            }
+        }
+        return out
+    }
+
     /// `documents`: workspace path to bytes, for Markdown files. `existing`: every file and folder path of the
     /// workspace (folders may be listed without a trailing "/"). Result order: document path, then line.
     public static func check(documents: [String: [UInt8]], existing: Set<String>, opaque: Set<String> = []) -> LinkCheckResult {

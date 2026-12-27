@@ -66,4 +66,15 @@ final class WorkspaceLinkCheckTests: XCTestCase {
         let o = WorkspaceLinkCheck.run(root: dir)
         XCTAssertEqual(o.result.diagnostics.map(\.destination), ["missing.md"])
     }
+
+    func testLinkedFromListsLinksToAFileIncludingUnsavedText() throws {
+        try write("target.md", "# T\n")
+        try write("a.md", "[t](target.md)\n")
+        try write("sub/b.md", "x\n[t](../target.md#t)\n")
+        let o = WorkspaceLinkCheck.backlinks(root: dir, to: "target.md", live: { $0 == "a.md" ? "no link now\n" : nil })
+        XCTAssertEqual(o.links.map { "\($0.document):\($0.line)" }, ["sub/b.md:2"])
+        XCTAssertTrue(o.complete)
+        XCTAssertEqual(o.status, "1 link from 1 document.")
+        XCTAssertEqual(WorkspaceLinkCheck.backlinks(root: dir, to: "a.md").status, "No document links to this file.")
+    }
 }

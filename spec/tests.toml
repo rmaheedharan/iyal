@@ -2122,6 +2122,8 @@ cases = [
   "LinkCheckerTests.twoEqualLinksOnOneLineGetDifferentIds()",
   "LinkCheckerTests.summariesKeepOnlyLinksAndAnchorsAndGiveTheSameResult()",
   "LinkCheckerTests.aFiveMegabyteDocumentOfBracketsIsScannedInBoundedTime()",
+  "BacklinkTests.listsEveryLinkToAFileWithLineAndSkipsItsOwnLinks()",
+  "BacklinkTests.aFolderTargetCountsEverythingInsideAndCaseIsFolded()",
 ]
 fixtures = []
 required = true
@@ -2140,7 +2142,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007"]
-cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd", "WorkspaceLinkCheckTests.testHiddenFoldersAndLinkedFoldersAreNotJudged"]
+cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd", "WorkspaceLinkCheckTests.testHiddenFoldersAndLinkedFoldersAreNotJudged", "WorkspaceLinkCheckTests.testLinkedFromListsLinksToAFileIncludingUnsavedText"]
 # FR-WS-008 first part (Karthik): Git status, read only; the parser, real repositories, and "looking writes nothing".
 [[test]]
 test_id = "APP-GIT-001"

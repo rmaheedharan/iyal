@@ -170,6 +170,8 @@ final class WorkspaceModel {
     var checkLinksShown = false
     /// Git Changes (FR-WS-008, status): the sheet that lists the files Git sees as changed is showing.
     var gitChangesShown = false
+    /// Linked From (FR-DOC-008): the sheet that lists the documents linking to the open file is showing.
+    var linkedFromShown = false
     /// Quick Open (P1, search filenames): the file finder sheet is showing.
     var quickOpenShown = false
     /// SHIP-12: a sheet of a file operation (extension change, name clash, links, Trash) waits for an answer.

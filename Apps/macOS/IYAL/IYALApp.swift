@@ -226,6 +226,10 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
             // FR-WS-008 (status only): lists the files Git sees as changed; reads only.
+            // FR-DOC-008: the documents that link to the open file; reads only.
+            Button("Linked From\u{2026}") { model?.linkedFromShown = true }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(model?.selection == nil)
             Button("Git Changes\u{2026}") { model?.gitChangesShown = true }
                 .keyboardShortcut("g", modifiers: [.command, .shift, .option])
                 .disabled(model?.root == nil)

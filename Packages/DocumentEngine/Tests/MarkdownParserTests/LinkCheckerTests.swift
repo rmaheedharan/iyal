@@ -169,3 +169,20 @@ import Testing
         #expect(ContinuousClock.now - start < .seconds(20))
     }
 }
+
+@Suite struct BacklinkTests {
+    func sums(_ d: [String: String]) -> [DocumentLinks] { d.map { DocumentLinks(path: $0.key, bytes: Array($0.value.utf8)) } }
+
+    @Test func listsEveryLinkToAFileWithLineAndSkipsItsOwnLinks() {
+        let s = sums(["a.md": "x\n[one](docs/t.md) and [two](docs/t.md#h)\n", "docs/t.md": "[self](t.md)", "z.md": "![i](/docs/t.md) [no](docs/u.md)"])
+        let b = LinkChecker.backlinks(to: "docs/t.md", in: s)
+        #expect(b.map { "\($0.document):\($0.line):\($0.destination)" } == ["a.md:2:docs/t.md", "a.md:2:docs/t.md#h", "z.md:1:/docs/t.md"])
+        #expect(Set(b.map(\.id)).count == 3)
+    }
+
+    @Test func aFolderTargetCountsEverythingInsideAndCaseIsFolded() {
+        let s = sums(["a.md": "[p](Docs/img/p.png)", "b.md": "[o](other/p.png)"])
+        #expect(LinkChecker.backlinks(to: "docs", in: s).map(\.document) == ["a.md"])
+        #expect(LinkChecker.backlinks(to: "nothing.md", in: s).isEmpty)
+    }
+}
