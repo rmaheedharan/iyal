@@ -93,6 +93,14 @@ final class EditorTools {
         return textView.alignTable()
     }
 
+    /// Moves the heading lines in the selection one level up (`promote`) or down.
+    @discardableResult
+    func shiftHeadings(promote: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.shiftHeadings(promote: promote)
+    }
+
     /// Wraps the selected lines in HTML comments, or takes the comment marks away.
     @discardableResult
     func toggleComment() -> Bool {
@@ -300,6 +308,10 @@ struct EditorCommands: Commands {
             Button("Heading 2") { tools?.apply(.heading(2)) }.keyboardShortcut("2", modifiers: [.command, .option]).disabled(!enabled)
             Button("Heading 3") { tools?.apply(.heading(3)) }.keyboardShortcut("3", modifiers: [.command, .option]).disabled(!enabled)
             Button("Body Text") { tools?.apply(.bodyText) }.keyboardShortcut("0", modifiers: [.command, .option]).disabled(!enabled)
+            Button("Promote Heading") { tools?.shiftHeadings(promote: true) }
+                .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
+                .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)

@@ -294,6 +294,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Promote / Demote Heading: moves the heading lines in the selection one level (HeadingShifter), as one
+    /// typed change.
+    @discardableResult
+    func shiftHeadings(promote: Bool) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = HeadingShifter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange(), promote: promote) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(promote ? "Promote Heading" : "Demote Heading")
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult

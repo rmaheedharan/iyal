@@ -2222,6 +2222,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-DOC-002 (Aravind): Format > Promote Heading and Demote Heading; pure text edit.
+[[test]]
+test_id = "APP-HEADSHIFT-001"
+name = "HeadingShifterTests.swift"
+path = "Apps/macOS/IYALTests/HeadingShifterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["HeadingShifterTests.testDemoteAndPromoteOneHeading", "HeadingShifterTests.testLevelsStayBetweenOneAndSix", "HeadingShifterTests.testOnlyHeadingLinesMove", "HeadingShifterTests.testEmptyHeadingAndLineEndings", "HeadingShifterTests.testCodeAndFrontMatterAreLeftAlone"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Edit > Toggle Comment; pure text edit.
 [[test]]
 test_id = "APP-COMMENT-001"
