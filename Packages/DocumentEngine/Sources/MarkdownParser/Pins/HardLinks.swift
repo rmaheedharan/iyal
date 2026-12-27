@@ -15,6 +15,6 @@ public enum HardLinks {
     /// True when a save over this file would split a hard link.
     public static func saveWouldSplit(atPath path: String) -> Bool { (linkCount(atPath: path) ?? 1) > 1 }
 
-    /// The warning text shown after a save that split a hard link. Plain words, no path.
-    public static let warning = "This file has other names (hard links). The save made a new file, so the other names still hold the old text."
+    /// The warning shown when a file with other names is opened. Plain words, no path.
+    public static let warning = "This file is a hard link: it has other names. When you save, IYAL writes a new file, so the other names keep the old text. Saving still works."
 }

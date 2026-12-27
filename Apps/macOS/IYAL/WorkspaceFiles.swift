@@ -360,7 +360,8 @@ enum WorkspaceFileError: LocalizedError, Equatable {
 ///    ordinary files only) and the bytes are returned, so the engine can prove that the disk holds what it gave
 ///    before it counts the document as saved.
 ///
-/// Known limits (follow-ups): a hard link to the file is split by the swap; an app that writes without file
+/// Known limits (follow-ups): a hard link to the file is split by the swap (the user is warned when the file is
+/// opened, HARDLINK-001; saving is not refused); an app that writes without file
 /// coordination can still change the bytes (or remove the file) in the very short time between the final read and the swap; when the
 /// workspace is itself a volume root on an external disk, the system may put its replacement folder
 /// (`.TemporaryItems`) at that root (SPK-WS-01).
