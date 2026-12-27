@@ -2659,3 +2659,40 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 15
+
+[[test]]
+test_id = "ENGINE-AIPOLICY-001"
+name = "RoutingPolicyTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/RoutingPolicyTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-005", "AC-AI-006", "AC-AI-012"]
+cases = [
+  "RoutingPolicyTests.onlyOnDeviceSocketFilesAndLoopbackAddressesAreLocal()",
+  "RoutingPolicyTests.aProviderNameWithControlOrDirectionCharactersIsCleanedForDisplay()",
+  "RoutingPolicyTests.aTicketAuthorizesOneSendOfTheDisclosedThingOnce()",
+  "RoutingPolicyTests.aTicketCannotBeSpentOnALocalProvider()",
+  "RoutingPolicyTests.aNewTurnNeedsANewDecisionAndTicket()",
+  "RoutingPolicyTests.aReadyLocalModelRunsLocallyWhateverTheSettings()",
+  "RoutingPolicyTests.everyLocalFailureEndsInStopOrAskNeverInARemoteRun()",
+  "RoutingPolicyTests.theDefaultsStopAndExplainWithoutSendingAnything()",
+  "RoutingPolicyTests.aConfiguredFallbackOnlyOffersAndTheDisclosureSaysItIsAFallback()",
+  "RoutingPolicyTests.aFallbackToAProviderThatIsNotRemoteOrWithSendingTurnedOffStops()",
+  "RoutingPolicyTests.theDefaultAsksBeforeEverySendToARemoteProvider()",
+  "RoutingPolicyTests.neverMeansNothingIsSentAndTheUserIsTold()",
+  "RoutingPolicyTests.anAllowedProviderUpToAScopeRunsAndStillCarriesTheDisclosure()",
+  "RoutingPolicyTests.aWiderScopeOrAnotherProviderAsksAgain()",
+  "RoutingPolicyTests.theRecordHoldsNoContentOnlyWhoHowMuchAndTheAnswer()",
+  "RoutingPolicyTests.aPathMustBeAbsoluteCleanAndResolved()",
+  "RoutingPolicyTests.aToolWorksOnlyInsideItsGrantedFolderAndPerTool()",
+  "RoutingPolicyTests.aBroadGrantNeedsApprovalOfTheGrantItself()",
+  "RoutingPolicyTests.aDestructiveStepNeedsApprovalOfThatExactStep()",
+  "RoutingPolicyTests.theDestructiveFlagComesFromTheToolDefinitionNotTheRequest()",
+  "RoutingPolicyTests.differentSpellingsOfTheSameTamilFolderMatch()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10

@@ -12,6 +12,7 @@ let package = Package(
     products: [
         .library(name: "MarkdownParser", targets: ["MarkdownParser"]),
         .library(name: "AIEdits", targets: ["AIEdits"]),
+        .library(name: "AIPolicy", targets: ["AIPolicy"]),
     ],
     targets: [
         .target(
@@ -29,7 +30,9 @@ let package = Package(
         ),
         .target(name: "MarkdownParser", dependencies: ["CCmarkGFM"]),
         .target(name: "AIEdits", dependencies: ["MarkdownParser"]),
+        .target(name: "AIPolicy"),
         .testTarget(name: "MarkdownParserTests", dependencies: ["MarkdownParser"]),
         .testTarget(name: "AIEditsTests", dependencies: ["AIEdits", "MarkdownParser"]),
+        .testTarget(name: "AIPolicyTests", dependencies: ["AIPolicy"]),
     ]
 )
