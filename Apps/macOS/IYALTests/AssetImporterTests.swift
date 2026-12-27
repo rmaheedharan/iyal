@@ -140,6 +140,21 @@ final class AssetImporterTests: XCTestCase {
         XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: assets.path)), ["a.png", "b.png", "b-2.png"])
     }
 
+    /// After the link, the final name must be the file that was just written; another file there is never reported as ours.
+    func testAFinalNameThatIsNotTheCopiedFileIsNotReportedAsSaved() throws {
+        let assets = root.appendingPathComponent("assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let fake: @Sendable (Int32, String, String) -> Int32 = { _, _, final in
+            _ = FileManager.default.createFile(atPath: assets.appendingPathComponent(final).path, contents: Data("other".utf8))
+            return 0
+        }
+        let r = AssetImporter.importFiles([try make("c.png", "mine")], workspaceRoot: root, linker: fake)
+        XCTAssertTrue(r.copied.isEmpty)
+        XCTAssertEqual(r.failed.first?.reason, "The copy could not be checked after it was saved.")
+        XCTAssertEqual(try String(contentsOf: assets.appendingPathComponent("c.png"), encoding: .utf8), "other")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: assets.path), ["c.png"])   // no temporary file left
+    }
+
     /// The folder is opened once and used by handle: swapping it for a link after the checks sends nothing outside.
     func testAFolderSwappedForALinkAfterTheChecksCannotSendFilesOutside() throws {
         let assets = root.appendingPathComponent("assets")

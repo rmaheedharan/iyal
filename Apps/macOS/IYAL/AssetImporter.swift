@@ -1,7 +1,7 @@
 // NEXT-06 (FR-DOC-007, AC-DOC-004): copies the files of an `AssetImportPlan` into the workspace's assets folder.
 //
 // This is a file write path, so it is strict:
-// - the assets folder is made one level at a time with `mkdirat`-style checks: every level must be a real folder (a
+// - the assets folder is made one level at a time with `lstat` checks: every level must be a real folder (a
 //   link in the way is refused), and the result is checked to be inside the workspace before anything is written;
 // - each file is created exclusively (`O_CREAT | O_EXCL | O_NOFOLLOW`): an existing file or link is never overwritten or
 //   followed, and the name is planned again when another file took it at the last moment;
@@ -66,7 +66,7 @@ enum AssetImporter {
         let folder = prepared.url
         // From here on every file call goes through this one open folder handle, never through the path again: a folder
         // swapped for a link after the checks cannot send a write outside the workspace.
-        let dirfd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        let dirfd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard dirfd >= 0, let opened = realPath(of: dirfd), let root = realPath(workspaceRoot.path), isInside(opened, root: root) else {
             if dirfd >= 0 { close(dirfd) }
             result.failed = sources.indices.map { .init(sourceIndex: $0, reason: unsafe) }
@@ -187,7 +187,7 @@ enum AssetImporter {
     private static func copyOne(from source: URL, name: String, dirfd: Int32, batchBytes: inout Int64,
                                 linker: @Sendable (Int32, String, String) -> Int32) -> CopyOutcome {
         // O_NONBLOCK: a named pipe or a device does not make the open wait; the check below then refuses it.
-        let input = open(source.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        let input = open(source.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard input >= 0 else { return .failed(errno == ELOOP ? "The file is a link." : "The file could not be opened.") }
         defer { close(input) }
         var st = stat()
@@ -200,7 +200,7 @@ enum AssetImporter {
         var existing = stat()
         if fstatat(dirfd, name, &existing, AT_SYMLINK_NOFOLLOW) == 0 { return .nameTaken }
         let tempName = ".iyal-import-\(UUID().uuidString).tmp"
-        let output = openat(dirfd, tempName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
+        let output = openat(dirfd, tempName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
         guard output >= 0 else { return .failed(describe(errno, "The copy could not be started.")) }
         var failure: String?
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
@@ -243,7 +243,13 @@ enum AssetImporter {
             unlinkat(dirfd, tempName, 0)
             if case .done = outcome {} else { return outcome }
         } else {
+            // The final name must be the very file just written (same device and inode); if another file stands there
+            // now, nothing of ours is reported as saved and nothing of the other file is touched.
+            var a = stat(), b = stat()
+            let same = fstatat(dirfd, tempName, &a, AT_SYMLINK_NOFOLLOW) == 0 && fstatat(dirfd, name, &b, AT_SYMLINK_NOFOLLOW) == 0
+                && a.st_dev == b.st_dev && a.st_ino == b.st_ino
             unlinkat(dirfd, tempName, 0)
+            guard same else { return .failed("The copy could not be checked after it was saved.") }
         }
         batchBytes += size
         return .done
@@ -254,10 +260,10 @@ enum AssetImporter {
     /// partial file at the final name (the temporary file and the link step cannot protect against that on such disks).
     /// A failure that the program sees removes the partial file; the user's own files are never touched.
     private static func copyExclusively(from tempName: String, to name: String, dirfd: Int32) -> CopyOutcome {
-        let input = openat(dirfd, tempName, O_RDONLY | O_NOFOLLOW)
+        let input = openat(dirfd, tempName, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
         guard input >= 0 else { return .failed(describe(errno, "The copy could not be put in place.")) }
         defer { close(input) }
-        let output = openat(dirfd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
+        let output = openat(dirfd, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o644)
         if output < 0 { return errno == EEXIST ? .nameTaken : .failed(describe(errno, "The copy could not be put in place.")) }
         var failure: String?
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
@@ -293,7 +299,7 @@ enum AssetImporter {
     /// Removes temporary files an earlier crashed import left behind: exact name pattern, regular files (not links),
     /// older than a day.
     static func removeOldTemporaryFiles(in folder: URL, olderThan age: TimeInterval = 24 * 3600, now: Date = Date()) {
-        let dirfd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        let dirfd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard dirfd >= 0 else { return }
         defer { close(dirfd) }
         removeOldTemporaryFiles(dirfd: dirfd, olderThan: age, now: now)
