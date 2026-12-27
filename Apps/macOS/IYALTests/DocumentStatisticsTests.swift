@@ -13,6 +13,14 @@ final class DocumentStatisticsTests: XCTestCase {
         XCTAssertEqual(words("   \n\n"), 0)
     }
 
+    func testARuleIsNotFrontMatter() {
+        // No closing line: a rule at the top hides nothing.
+        XCTAssertEqual(words("---\nreal words here"), 3)
+        // A later rule does not hide the text between when it is not key/value text.
+        XCTAssertEqual(words("---\nJust a sentence\n---\nmore"), 4)
+        XCTAssertEqual(words("---\ntitle: a b\n---\nreal words"), 2)
+    }
+
     func testSkipsFrontMatterCodeAndComments() {
         XCTAssertEqual(words("---\ntitle: a b c\n---\nreal words"), 2)
         XCTAssertEqual(words("before\n```swift\nlet a = 1\n```\n~~~mermaid\nA-->B\n~~~\nafter"), 2)

@@ -20,19 +20,12 @@ struct DocumentStatistics: Equatable, Sendable {
         var words = 0
         var characters = 0
         var inFence: (marker: Character, length: Int)?
-        var first = true
-        var inFrontMatter = false
         var inComment = false
 
-        for rawLine in text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }) {
-            var line = String(rawLine)
-            defer { first = false }
-            if first, line.trimmingCharacters(in: .whitespaces) == "---" { inFrontMatter = true; continue }
-            if inFrontMatter {
-                let t = line.trimmingCharacters(in: .whitespaces)
-                if t == "---" || t == "..." { inFrontMatter = false }
-                continue
-            }
+        let allLines = MarkdownPreviewModel.splitLines(text)
+        let start = (MarkdownPreviewModel.frontMatterEnd(allLines) ?? -1) + 1
+        for rawLine in allLines.dropFirst(start) {
+            var line = rawLine
             if let open = inFence {
                 let rest = line.drop(while: { $0 == " " })
                 let run = rest.prefix(while: { $0 == open.marker })

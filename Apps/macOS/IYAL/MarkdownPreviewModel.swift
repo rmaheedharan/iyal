@@ -65,10 +65,8 @@ enum MarkdownPreviewModel {
         }
         var lines = splitLines(text)
         var blocks: [PreviewBlock] = []
-        // Front matter: the first line is `---` and a later line is `---` or `...`.
-        if let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---",
-           let close = lines.dropFirst().firstIndex(where: { isFrontMatterCloser($0) }),
-           looksLikeFrontMatter(lines[1..<close]) {
+        // Front matter: the first line is `---`, a later line is `---` or `...`, and what is between looks like key/value text.
+        if let close = frontMatterEnd(lines) {
             let body = lines[1..<close].joined(separator: "\n")
             blocks.append(.source(label: "Front matter, kept as is", text: body))
             lines.removeFirst(close + 1)
@@ -94,6 +92,15 @@ enum MarkdownPreviewModel {
         }
         result.append(current)
         return result
+    }
+
+    /// The index of the closing line of the front matter at the start of `lines`, or nil when there is none. One check
+    /// for the preview and for the word count, so both agree on what is front matter.
+    static func frontMatterEnd(_ lines: [String]) -> Int? {
+        guard let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---",
+              let close = lines.dropFirst().firstIndex(where: { isFrontMatterCloser($0) }),
+              looksLikeFrontMatter(lines[1..<close]) else { return nil }
+        return close
     }
 
     /// Front matter is key/value text: its first non blank line has a colon, starts a list or is a comment. This keeps a
