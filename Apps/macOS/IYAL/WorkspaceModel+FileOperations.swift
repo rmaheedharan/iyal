@@ -202,7 +202,7 @@ extension WorkspaceModel {
             return nil
         }
         expandedFolders = Set(expandedFolders.map { mapped($0) ?? $0 })
-        followPins(from: oldRel, to: newRel)
+        followPins(from: old, to: new)
         if let current = selection {
             let path = PathKey.of(current.url), from = PathKey.of(old)
             if PathKey.isInside(path, from) {

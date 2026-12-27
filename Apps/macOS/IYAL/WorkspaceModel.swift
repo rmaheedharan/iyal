@@ -58,6 +58,7 @@ final class WorkspaceModel {
     var selection: WorkspaceFile?
     /// The pinned documents of the open folder (AC-WORK-017); see `WorkspaceModel+Pins.swift`.
     var pinned = PinnedDocuments()
+    @ObservationIgnored var pinsSaveWarned = false
     /// Files whose hard-link warning was shown in this window (HARDLINK-001): once each.
     @ObservationIgnored var hardLinkWarned = Set<String>()
     /// The task listing the folder; tests await it.

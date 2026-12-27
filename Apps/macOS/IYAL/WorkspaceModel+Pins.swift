@@ -29,8 +29,7 @@ extension WorkspaceModel {
                 return
             }
         }
-        pinned = list
-        PinnedStore.shared?.save(list, for: root)
+        keepPins(list, for: root)
     }
 
     /// A pin whose file is gone: the user removes it from the Quick Open list.
@@ -38,17 +37,30 @@ extension WorkspaceModel {
         guard let root else { return }
         var list = pinned
         list.unpin(path)
-        pinned = list
-        PinnedStore.shared?.save(list, for: root)
+        keepPins(list, for: root)
     }
 
     /// The app renamed or moved a file or folder: its pins follow (`retarget` calls this).
-    func followPins(from oldPath: String, to newPath: String) {
-        guard let root, !oldPath.isEmpty else { return }
+    /// Acts only when both places are inside the open folder (a move out of it is not a rename of a pin).
+    func followPins(from old: URL, to new: URL) {
+        guard let root else { return }
+        let base = PathKey.of(root)
+        func inside(_ u: URL) -> Bool { PathKey.of(u).hasPrefix(base + "/") }
+        guard inside(old), inside(new) else { return }
+        let oldPath = relativePath(of: old), newPath = relativePath(of: new)
         var list = pinned
         guard list.renamed(from: oldPath, to: newPath) else { return }
+        keepPins(list, for: root)
+    }
+
+    /// Takes the new list and saves it. When the app cannot save it (a damaged or newer file, a full disk), the user is
+    /// told once in this window; the list still works until the window closes.
+    private func keepPins(_ list: PinnedDocuments, for root: URL) {
         pinned = list
-        PinnedStore.shared?.save(list, for: root)
+        guard PinnedStore.shared?.save(list, for: root) == false, !pinsSaveWarned, errorMessage == nil else { return }
+        pinsSaveWarned = true
+        errorTitle = "Pinned documents could not be saved"
+        errorMessage = "IYAL could not save your pinned documents. They keep working until you close this window."
     }
 
     /// Pins whose file is not in the listing. Empty while the folder is still being listed.
