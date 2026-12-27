@@ -2636,3 +2636,57 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# PREVIEW-11 (Aravind): bare web addresses become links in the preview and exports.
+[[test]]
+test_id = "APP-PREVIEW-008"
+name = "AutolinkLiteralsTests.swift"
+path = "Apps/macOS/IYALTests/AutolinkLiteralsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["AutolinkLiteralsTests.testBareAddressesBecomeAutolinks", "AutolinkLiteralsTests.testCodeLinksAndWordsStayAsTyped", "AutolinkLiteralsTests.testExportsKeepOnlySafeLinks", "AutolinkLiteralsTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-06 (Aravind): asset import plan (names, paths, Markdown), plan only.
+[[test]]
+test_id = "APP-ASSET-001"
+name = "AssetImportPlannerTests.swift"
+path = "Apps/macOS/IYALTests/AssetImportPlannerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImportPlannerTests.testPictureAndOtherFileGetPathsAndMarkdown", "AssetImportPlannerTests.testClashesIgnoreCaseAndUnicodeFormAndTheBatch", "AssetImportPlannerTests.testUnsafeNamesBecomeSafe", "AssetImportPlannerTests.testTamilNamesStayReadable", "AssetImportPlannerTests.testPathsStayInsideTheWorkspaceAndMarkdownIsSafe", "AssetImportPlannerTests.testFoldersLimitsAndLongNames"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-06 (Aravind): the copy step of the asset import (exclusive create, no links, inside the workspace).
+[[test]]
+test_id = "APP-ASSET-002"
+name = "AssetImporterTests.swift"
+path = "Apps/macOS/IYALTests/AssetImporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused", "AssetImporterTests.testAPipeIsRefusedAndNeverRead", "AssetImporterTests.testNoTemporaryFileStaysAndTheFolderNameIsReported", "AssetImporterTests.testReasonsAreShown"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
