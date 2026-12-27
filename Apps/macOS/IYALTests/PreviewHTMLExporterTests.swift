@@ -109,4 +109,15 @@ final class PreviewHTMLExporterTests: XCTestCase {
         XCTAssertTrue(html.contains("<code class=\"language-mermaid\">graph TD; A--&gt;B</code>"))
         XCTAssertFalse(html.contains("<script"))
     }
+
+    func testATableOfContentsBecomesANavListOfLinksToTheHeadings() {
+        let html = PreviewHTML.page(for: MarkdownPreviewModel.document(from: "# Guide\n\n[TOC]\n\n## Setup\n\n### A <b> tag\n"), title: "a.md")
+        XCTAssertTrue(html.contains("<nav class=\"toc\" aria-label=\"Table of contents\">"))
+        XCTAssertTrue(html.contains("<li class=\"toc-0\"><a href=\"#guide\">Guide</a></li>"))
+        XCTAssertTrue(html.contains("<li class=\"toc-1\"><a href=\"#setup\">Setup</a></li>"))
+        XCTAssertTrue(html.contains("<li class=\"toc-2\"><a href=\"#a-b-tag\">A &lt;b&gt; tag</a></li>"))
+        XCTAssertTrue(html.contains("id=\"setup\""))                 // the target exists
+        XCTAssertFalse(html.contains("<b>"))
+        XCTAssertFalse(html.contains("[TOC]"))
+    }
 }

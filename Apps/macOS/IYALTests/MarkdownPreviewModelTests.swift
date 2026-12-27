@@ -237,4 +237,51 @@ final class MarkdownPreviewModelTests: XCTestCase {
         let docs = root.appendingPathComponent("docs")
         XCTAssertEqual(PreviewImagePath.resolve("out/secret.png", documentFolder: docs, workspaceRoot: root), .outsideWorkspace)
     }
+
+    // PREVIEW-14: [TOC]
+
+    func testATableOfContentsMarkerListsTheHeadingsWithTheirAnchors() {
+        let text = "# Guide\n\n[TOC]\n\n## Setup\n\ntext\n\n### Install *now*\n\n## Setup\n\n## தமிழ் பகுதி\n"
+        let doc = MarkdownPreviewModel.document(from: text)
+        guard case .tableOfContents(let entries) = doc.blocks[1] else { return XCTFail("expected a table of contents, got \(doc.blocks[1])") }
+        XCTAssertEqual(entries, [
+            PreviewTOCEntry(depth: 0, title: "Guide", anchor: "guide"),
+            PreviewTOCEntry(depth: 1, title: "Setup", anchor: "setup"),
+            PreviewTOCEntry(depth: 2, title: "Install now", anchor: "install-now"),
+            PreviewTOCEntry(depth: 1, title: "Setup", anchor: "setup-1"),
+            PreviewTOCEntry(depth: 1, title: "தமிழ் பகுதி", anchor: PreviewAnchors.slug("தமிழ் பகுதி")),
+        ])
+        // Every line points at a real heading: the anchors are the ones of the blocks.
+        let anchors = PreviewAnchors.index(of: doc.blocks)
+        for entry in entries { XCTAssertNotNil(anchors[entry.anchor], entry.anchor) }
+        XCTAssertEqual(doc.blocks.count, 7)                      // the marker took the place of one paragraph
+    }
+
+    func testTheMarkerIsRecognisedOnlyAsAWholeTopLevelParagraph() {
+        for marker in ["[TOC]", "[toc]", "[[TOC]]", "  [Toc]  "] {
+            let doc = MarkdownPreviewModel.document(from: "# A\n\n\(marker)\n")
+            guard case .tableOfContents = doc.blocks[1] else { return XCTFail("\(marker) was not a table of contents") }
+        }
+        let notMarkers = ["see [TOC] below", "[TOC] and more", "[TOC](https://example.org)", "[ TOC ]"]
+        for text in notMarkers {
+            XCTAssertEqual(MarkdownPreviewModel.document(from: "# A\n\n\(text)\n").blocks[1], .paragraph(text: text))
+        }
+        // In code, a quote or a list the marker stays as typed.
+        let nested = MarkdownPreviewModel.document(from: "# A\n\n```\n[TOC]\n```\n\n> [TOC]\n\n- [TOC]\n")
+        XCTAssertFalse(nested.blocks.contains { if case .tableOfContents = $0 { return true } else { return false } })
+        // With no heading there is nothing to list: the paragraph stays.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "[TOC]\n\ntext\n").blocks.first, .paragraph(text: "[TOC]"))
+    }
+
+    func testTheListStartsAtTheShallowestLevelAndIsCut() {
+        let doc = MarkdownPreviewModel.document(from: "[TOC]\n\n## One\n\n#### Deep\n\n### Mid\n")
+        guard case .tableOfContents(let entries) = doc.blocks[0] else { return XCTFail("no table of contents") }
+        XCTAssertEqual(entries.map(\.depth), [0, 2, 1])
+        let many = "[TOC]\n\n" + (0..<400).map { "## Heading \($0)\n\n" }.joined()
+        guard case .tableOfContents(let cut) = MarkdownPreviewModel.document(from: many).blocks[0] else { return XCTFail("no table of contents") }
+        XCTAssertEqual(cut.count, MarkdownPreviewModel.maxTOCEntries)
+        // Headings without text are skipped.
+        guard case .tableOfContents(let e2) = MarkdownPreviewModel.document(from: "[TOC]\n\n#\n\n## Real\n").blocks[0] else { return XCTFail("no table of contents") }
+        XCTAssertEqual(e2.map(\.title), ["Real"])
+    }
 }
