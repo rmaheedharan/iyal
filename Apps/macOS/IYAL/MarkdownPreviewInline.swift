@@ -2,13 +2,25 @@
 // `MarkdownPreviewModel.swift` and is portable).
 import Foundation
 
+/// The place of the document that is shown, so relative links can be followed inside the open folder (FR-DOC-008).
+struct PreviewLinkContext: Equatable, Sendable {
+    let documentFolder: URL
+    let workspaceRoot: URL
+
+    init?(documentURL: URL?, workspaceRoot: URL?) {
+        guard let documentURL, let workspaceRoot else { return nil }
+        self.documentFolder = documentURL.deletingLastPathComponent()
+        self.workspaceRoot = workspaceRoot
+    }
+}
+
 enum PreviewInline {
     /// Only these link kinds stay clickable. Everything else is shown as plain text (nothing is opened by surprise).
     static let allowedSchemes: Set<String> = ["http", "https", "mailto"]
 
     /// Inline Markdown (bold, italic, code, links, strikethrough) as styled text. Never fails: the plain text is the
     /// fallback. Links to other schemes (`file:`, `javascript:`, custom schemes) lose their link.
-    static func attributed(_ markdown: String) -> AttributedString {
+    static func attributed(_ markdown: String, links: PreviewLinkContext? = nil) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(
             allowsExtendedAttributes: false,
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
@@ -17,7 +29,16 @@ enum PreviewInline {
             return AttributedString(markdown)
         }
         for run in result.runs {
-            if let link = run.link, !allowedSchemes.contains((link.scheme ?? "").lowercased()) {
+            guard let link = run.link else { continue }
+            if let links {
+                // Web links stay; a link to a file inside the open folder becomes a file link the pane opens itself.
+                switch PreviewLinkTarget.resolve(link.relativeString, documentFolder: links.documentFolder,
+                                                 workspaceRoot: links.workspaceRoot) {
+                case .web(let url): result[run.range].link = url
+                case .workspaceFile(let url): result[run.range].link = url
+                case .anchor, .blocked: result[run.range].link = nil
+                }
+            } else if !allowedSchemes.contains((link.scheme ?? "").lowercased()) {
                 result[run.range].link = nil
             }
         }

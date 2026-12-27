@@ -156,6 +156,26 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(resolve("notes.txt"), .unsupported("This image type is not shown yet"))
     }
 
+    func testLinkTargets() throws {
+        let root = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let docs = root.appendingPathComponent("docs")
+        let real = root.resolvingSymlinksInPath()
+        func target(_ s: String) -> PreviewLinkTarget { PreviewLinkTarget.resolve(s, documentFolder: docs, workspaceRoot: root) }
+        XCTAssertEqual(target("https://example.com/a?b=1"), .web(URL(string: "https://example.com/a?b=1")!))
+        XCTAssertEqual(target("mailto:me@example.com"), .web(URL(string: "mailto:me@example.com")!))
+        XCTAssertEqual(target("other.md"), .workspaceFile(real.appendingPathComponent("docs/other.md")))
+        XCTAssertEqual(target("../notes/a%20b.md#part"), .workspaceFile(real.appendingPathComponent("notes/a b.md")))
+        XCTAssertEqual(target("/top.md"), .workspaceFile(real.appendingPathComponent("top.md")))
+        XCTAssertEqual(target("#intro"), .anchor("intro"))
+        XCTAssertEqual(target("../../outside.md"), .blocked)
+        XCTAssertEqual(target("file:///etc/passwd"), .blocked)
+        XCTAssertEqual(target("javascript:alert(1)"), .blocked)
+        XCTAssertEqual(target("x-custom://thing"), .blocked)
+        XCTAssertEqual(target("//example.com/a"), .blocked)
+        XCTAssertEqual(target(""), .blocked)
+    }
+
     func testALinkThatPointsOutOfTheWorkspaceIsRefused() throws {
         let root = try tempFolder()
         let outside = try tempFolder()

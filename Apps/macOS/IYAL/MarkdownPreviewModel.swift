@@ -522,6 +522,19 @@ enum PreviewImagePath {
         guard !path.isEmpty, !path.contains("\0") else { return .outsideWorkspace }
 
         let ext = (path as NSString).pathExtension.lowercased()
+        guard let candidate = insideWorkspace(path, documentFolder: documentFolder, workspaceRoot: workspaceRoot) else {
+            return .outsideWorkspace
+        }
+        if ext == "svg" { return .unsupported("SVG preview comes later") }
+        guard drawable.contains(ext) else { return .unsupported("This image type is not shown yet") }
+        return .file(candidate)
+    }
+}
+
+extension PreviewImagePath {
+    /// The resolved file URL of a relative (or root relative `/x`) path when it stays inside the open folder, else nil.
+    /// The path is already free of `#`, `?` and percent codes.
+    static func insideWorkspace(_ path: String, documentFolder: URL, workspaceRoot: URL) -> URL? {
         let rootResolved = realPath(workspaceRoot)
         let base: URL = path.hasPrefix("/") ? workspaceRoot : documentFolder
         let relative = path.hasPrefix("/") ? String(path.dropFirst()) : path
@@ -530,14 +543,9 @@ enum PreviewImagePath {
         let lexical = URL(fileURLWithPath: base.path, isDirectory: true).appendingPathComponent(relative).standardizedFileURL
         let candidate = realPath(lexical)
         let rootPath = rootResolved.path.hasSuffix("/") ? rootResolved.path : rootResolved.path + "/"
-        guard candidate.path.hasPrefix(rootPath) else { return .outsideWorkspace }
-        if ext == "svg" { return .unsupported("SVG preview comes later") }
-        guard drawable.contains(ext) else { return .unsupported("This image type is not shown yet") }
-        return .file(candidate)
+        return candidate.path.hasPrefix(rootPath) ? candidate : nil
     }
-}
 
-extension PreviewImagePath {
     /// Resolves links in the longest part of the path that exists, then adds the rest unchanged. (`resolvingSymlinksInPath`
     /// alone leaves a path unchanged when its last part is missing, which would hide a link that points out.)
     static func realPath(_ url: URL) -> URL {
@@ -550,5 +558,43 @@ extension PreviewImagePath {
         var result = existing.resolvingSymlinksInPath()
         for part in rest { result = result.appendingPathComponent(part) }
         return result.standardizedFileURL
+    }
+}
+
+// MARK: - Links
+
+/// Where a link of the preview goes (FR-DOC-008, internal document links).
+enum PreviewLinkTarget: Equatable, Sendable {
+    /// `http`, `https` or `mailto`: opened by the system.
+    case web(URL)
+    /// A file inside the open folder.
+    case workspaceFile(URL)
+    /// `#section` in the same document: not followed yet.
+    case anchor(String)
+    /// Any other scheme, or a path that leaves the open folder: shown as plain text.
+    case blocked
+
+    static let webSchemes: Set<String> = ["http", "https", "mailto"]
+
+    static func resolve(_ href: String, documentFolder: URL, workspaceRoot: URL) -> PreviewLinkTarget {
+        var text = href.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("<"), text.hasSuffix(">"), text.count >= 2 { text = String(text.dropFirst().dropLast()) }
+        guard !text.isEmpty, !text.contains("\0") else { return .blocked }
+        if text.hasPrefix("#") { return .anchor(String(text.dropFirst())) }
+        if text.hasPrefix("//") { return .blocked }
+        // A scheme: letters, digits, + - . then a colon, before any slash.
+        if let colon = text.firstIndex(of: ":"), !text[..<colon].contains("/"),
+           let first = text.first, first.isLetter {
+            let scheme = text[..<colon].lowercased()
+            if webSchemes.contains(scheme), let url = URL(string: text) { return .web(url) }
+            return .blocked
+        }
+        var path = text
+        if let cut = path.firstIndex(where: { $0 == "#" || $0 == "?" }) { path = String(path[..<cut]) }
+        path = path.removingPercentEncoding ?? path
+        guard !path.isEmpty, !path.contains("\0"),
+              let url = PreviewImagePath.insideWorkspace(path, documentFolder: documentFolder, workspaceRoot: workspaceRoot)
+        else { return .blocked }
+        return .workspaceFile(url)
     }
 }

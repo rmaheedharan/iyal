@@ -17,6 +17,14 @@ extension EnvironmentValues {
     }
 }
 
+private struct PreviewLinksKey: EnvironmentKey { static let defaultValue: PreviewLinkContext? = nil }
+extension EnvironmentValues {
+    var previewLinks: PreviewLinkContext? {
+        get { self[PreviewLinksKey.self] }
+        set { self[PreviewLinksKey.self] = newValue }
+    }
+}
+
 /// Adds the Preview toolbar button (Opt+Cmd+P) and the trailing pane to the workspace window.
 struct MarkdownPreviewHost: ViewModifier {
     let model: WorkspaceModel
@@ -27,7 +35,8 @@ struct MarkdownPreviewHost: ViewModifier {
             .inspector(isPresented: $shown) {
                 MarkdownPreviewPane(text: model.selectionIsMarkdown ? model.text : nil,
                                     documentURL: model.selection?.url,
-                                    workspaceRoot: model.root)
+                                    workspaceRoot: model.root,
+                                    openFile: { [model] url in model.openLinkedFile(url) })
                     .inspectorColumnWidth(min: 280, ideal: 420, max: 900)
             }
             .toolbar {
@@ -46,6 +55,8 @@ struct MarkdownPreviewPane: View {
     let text: String?
     let documentURL: URL?
     let workspaceRoot: URL?
+    /// Called when a link to a file in the open folder is clicked.
+    var openFile: (URL) -> Void = { _ in }
     @State private var document = PreviewDocument(blocks: [], truncated: false)
 
     var body: some View {
@@ -84,6 +95,12 @@ struct MarkdownPreviewPane: View {
             if Task.isCancelled { return }
             document = built
         }
+        .environment(\.previewLinks, PreviewLinkContext(documentURL: documentURL, workspaceRoot: workspaceRoot))
+        .environment(\.openURL, OpenURLAction { url in
+            // A file link opens in IYAL (through the normal select, so the unsaved-edit question stays); web links go to the system.
+            if url.isFileURL { openFile(url); return .handled }
+            return .systemAction
+        })
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Preview")
         .accessibilityIdentifier("preview.pane")
@@ -106,11 +123,12 @@ private struct PreviewBlockView: View {
     let block: PreviewBlock
     let documentURL: URL?
     let workspaceRoot: URL?
+    @Environment(\.previewLinks) private var links
 
     var body: some View {
         switch block {
         case .heading(let level, let text):
-            Text(PreviewInline.attributed(text))
+            Text(PreviewInline.attributed(text, links: links))
                 .font(Self.headingFont(level))
                 .fontWeight(.semibold)
                 .padding(.top, level <= 2 ? 6 : 2)
@@ -119,7 +137,7 @@ private struct PreviewBlockView: View {
                 .textSelection(.enabled)
         case .paragraph(let text):
             // A single line break inside a paragraph is shown as a space (UXC-DOC-02 DOC-B12).
-            Text(PreviewInline.attributed(text.replacingOccurrences(of: "\n", with: " ")))
+            Text(PreviewInline.attributed(text.replacingOccurrences(of: "\n", with: " "), links: links))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         case .image(let alt, let source, let title):
@@ -134,7 +152,7 @@ private struct PreviewBlockView: View {
                         } else {
                             Text(item.marker).foregroundStyle(.secondary).monospacedDigit()
                         }
-                        Text(PreviewInline.attributed(item.text))
+                        Text(PreviewInline.attributed(item.text, links: links))
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -249,6 +267,7 @@ private struct PreviewTableView: View {
     let alignments: [PreviewAlignment]
     let rows: [[String]]
     @Environment(\.previewExporting) private var exporting
+    @Environment(\.previewLinks) private var links
 
     var body: some View {
         if exporting { grid } else { ScrollView(.horizontal) { grid }.accessibilityElement(children: .contain).accessibilityLabel(label) }
@@ -283,7 +302,7 @@ private struct PreviewTableView: View {
         case .center: alignment = .center
         case .trailing: alignment = .trailing
         }
-        return Text(PreviewInline.attributed(text))
+        return Text(PreviewInline.attributed(text, links: links))
             .textSelection(.enabled)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -403,5 +422,15 @@ private struct PreviewImageView: View {
         }.value
         if Task.isCancelled { return }
         (image, note) = Self.make(result)
+    }
+}
+
+extension WorkspaceModel {
+    /// FR-DOC-008: a click on a link to another Markdown file in the open folder opens it, through the normal `select`
+    /// (so the question about unsaved edits still comes first). A file that is not in the list is ignored.
+    func openLinkedFile(_ url: URL) {
+        let wanted = PreviewImagePath.realPath(url).path
+        guard let file = files.first(where: { PreviewImagePath.realPath($0.url).path == wanted }) else { return }
+        select(file)
     }
 }
