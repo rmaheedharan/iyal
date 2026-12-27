@@ -72,6 +72,22 @@ final class SmartTypingTests: XCTestCase {
         XCTAssertNil(paste("https://a.com", "⟦ ⟧"))
     }
 
+    func testNothingWrapsInsideCodeOrFrontMatter() {
+        XCTAssertNil(type("(", "```\n⟦x⟧\n```"))
+        XCTAssertNil(type("`", "```mermaid\n⟦A⟧\n```"))
+        XCTAssertNil(type("*", "---\ntitle: ⟦x⟧\n---"))
+        XCTAssertNil(paste("https://a.com", "```\n⟦x⟧\n```"))
+        XCTAssertEqual(type("*", "```\nc\n```\n⟦x⟧"), "```\nc\n```\n*⟦x⟧*")   // after the fence it wraps again
+    }
+
+    func testPasteLinkSkipsTextWithBracketsAndBareSchemes() {
+        XCTAssertNil(paste("https://a.com", "⟦a]b⟧"))
+        XCTAssertNil(paste("https://a.com", "⟦[a⟧"))
+        XCTAssertNil(paste("https://", "⟦x⟧"))
+        XCTAssertNil(paste("mailto:", "⟦x⟧"))
+        XCTAssertEqual(paste("https://a.com", "⟦தமிழ்⟧"), "[தமிழ்](https://a.com)‸")
+    }
+
     func testHeadingJumps() {
         let text = "intro\n# One\ntext\n## Two\n```\n# no\n```\n# Three"
         let one = 6, two = 17, three = (text as NSString).range(of: "# Three").location

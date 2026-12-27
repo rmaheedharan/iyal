@@ -27,7 +27,8 @@ enum SmartTyping {
 
     /// The edit for typing `typed` over a selection, or nil when typing should replace the selection as usual.
     static func surround(_ typed: String, in ns: NSString, selection: NSRange) -> FormatEdit? {
-        guard let pair = pairs[typed], valid(ns, selection), isOneLine(ns, selection) else { return nil }
+        guard let pair = pairs[typed], valid(ns, selection), isOneLine(ns, selection),
+              !AutomaticTextGuard.isGuarded(ns, caret: selection.location) else { return nil }   // not in code or front matter
         let text = ns.substring(with: selection)
         let replacement = pair.open + text + pair.close
         return FormatEdit(range: selection, replacement: replacement,
@@ -40,16 +41,18 @@ enum SmartTyping {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = trimmed.lowercased()
         guard lower.hasPrefix("https://") || lower.hasPrefix("http://") || lower.hasPrefix("mailto:"),
-              trimmed.count > 7, !trimmed.contains(where: { $0.isWhitespace || $0 == "(" || $0 == ")" || $0 == "<" || $0 == ">" })
+              !trimmed.hasSuffix("://"), !trimmed.hasSuffix(":"), trimmed.count > 7, !trimmed.contains(where: { $0.isWhitespace || $0 == "(" || $0 == ")" || $0 == "<" || $0 == ">" })
         else { return false }
         return true
     }
 
     /// The edit for pasting `pasted` over a selection: `[selected text](address)`, or nil for a normal paste.
     static func pasteLink(_ pasted: String, in ns: NSString, selection: NSRange) -> FormatEdit? {
-        guard isSingleAddress(pasted), valid(ns, selection), isOneLine(ns, selection) else { return nil }
+        guard isSingleAddress(pasted), valid(ns, selection), isOneLine(ns, selection),
+              !AutomaticTextGuard.isGuarded(ns, caret: selection.location) else { return nil }
         let text = ns.substring(with: selection)
-        guard !isSingleAddress(text), !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        // Brackets in the text would break the link: paste the address as it is.
+        guard !text.contains("["), !text.contains("]"), !isSingleAddress(text), !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         let address = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
         let replacement = "[\(text)](\(address))"
         return FormatEdit(range: selection, replacement: replacement,
