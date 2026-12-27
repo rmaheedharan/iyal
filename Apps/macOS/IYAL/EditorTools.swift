@@ -61,6 +61,40 @@ final class EditorTools {
         return textView.apply(format)
     }
 
+    /// Puts a Markdown block (code, Mermaid, table, rule) at the caret. Returns false when it did nothing.
+    @discardableResult
+    func insert(_ block: MarkdownInsert) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insert(block)
+    }
+
+    /// Moves, duplicates or deletes the lines of the selection. Returns false when it did nothing.
+    @discardableResult
+    func perform(_ command: LineCommand) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.perform(command)
+    }
+
+    /// Checks or clears the task boxes of the list items in the selection.
+    @discardableResult
+    func toggleTasks() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.toggleTasks()
+    }
+
+    /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
+    @discardableResult
+    func indent(outdent: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        if textView.indentList(outdent: outdent) { return true }
+        NSSound.beep()
+        return false
+    }
+
     /// Moves the caret to `line` (and `column`) and shows it. Returns false when the text has no such line.
     @discardableResult
     func goTo(line: Int, column: Int = 1) -> Bool {
@@ -242,6 +276,30 @@ struct EditorCommands: Commands {
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
             Button("Quote") { tools?.apply(.quote) }.disabled(!enabled)
+            Button("Toggle Task") { tools?.toggleTasks() }
+                .keyboardShortcut("x", modifiers: [.command, .option]).disabled(!enabled)
+            Divider()
+            Menu("Lines") {
+                Button("Move Line Up") { tools?.perform(.moveUp) }
+                    .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)
+                Button("Move Line Down") { tools?.perform(.moveDown) }
+                    .keyboardShortcut(.downArrow, modifiers: [.control, .command]).disabled(!enabled)
+                Button("Duplicate Line") { tools?.perform(.duplicate) }
+                    .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
+                Button("Delete Line") { tools?.perform(.delete) }
+                    .keyboardShortcut("k", modifiers: [.control, .shift]).disabled(!enabled)
+            }
+            Divider()
+            Button("Increase List Indent") { tools?.indent(outdent: false) }
+                .keyboardShortcut("]", modifiers: .command).disabled(!enabled)
+            Button("Decrease List Indent") { tools?.indent(outdent: true) }
+                .keyboardShortcut("[", modifiers: .command).disabled(!enabled)
+        }
+        CommandMenu("Insert") {
+            Button("Code Block") { tools?.insert(.codeBlock) }.disabled(!enabled)
+            Button("Mermaid Diagram") { tools?.insert(.mermaid) }.disabled(!enabled)
+            Button("Table") { tools?.insert(.table) }.disabled(!enabled)
+            Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }

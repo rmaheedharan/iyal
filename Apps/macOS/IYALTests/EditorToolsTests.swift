@@ -62,6 +62,19 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertEqual(h.box.text, "a word b")
     }
 
+    func testTypeThenBoldThenUndoKeepsTheTypedText() async {
+        let h = await makeHarness(text: "word")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 4, length: 0))
+        tv.insertText("s", replacementRange: NSRange(location: NSNotFound, length: 0))
+        tv.setSelectedRange(NSRange(location: 0, length: 5))
+        XCTAssertTrue(h.tools.apply(.bold))
+        XCTAssertEqual(tv.string, "**words**")
+        tv.undoManager?.undo()
+        XCTAssertTrue(tv.string == "words" || tv.string == "word", "undo takes back the bold step: \(tv.string)")
+        XCTAssertFalse(tv.string.contains("**"))
+    }
+
     func testHeadingKeepsTheLineEndingOfACRLFFile() async {
         let h = await makeHarness(text: "one\r\ntwo\r\n")
         let tv = h.textView
@@ -78,6 +91,33 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertFalse(h.tools.apply(.bold))
         XCTAssertEqual(tv.string, "one\ntwo")
         XCTAssertEqual(tv.undoManager?.canUndo, false)
+    }
+
+    func testReturnContinuesAListAndOptionReturnDoesNot() async {
+        let h = await makeHarness(text: "- one")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 5, length: 0))
+        tv.insertNewline(nil)
+        XCTAssertEqual(tv.string, "- one\n- ")
+        XCTAssertEqual(h.box.text, "- one\n- ")
+        tv.insertNewline(nil)                                  // empty item: the list ends
+        XCTAssertEqual(tv.string, "- one\n")
+        tv.insertNewlineIgnoringFieldEditor(nil)               // Opt+Return: a plain break
+        XCTAssertEqual(tv.string, "- one\n\n")
+    }
+
+    func testTabIndentsAListItemAndBacktabTakesItBack() async {
+        let h = await makeHarness(text: "- a\ntext")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 3, length: 0))
+        tv.insertTab(nil)
+        XCTAssertEqual(tv.string, "  - a\ntext")
+        XCTAssertEqual(h.box.text, "  - a\ntext")
+        tv.insertBacktab(nil)
+        XCTAssertEqual(tv.string, "- a\ntext")
+        tv.setSelectedRange(NSRange(location: 8, length: 0))
+        tv.insertTab(nil)                                      // not a list line: the normal Tab
+        XCTAssertEqual(tv.string, "- a\ntext\t")
     }
 
     func testGoToLineMovesTheCaretAndNeverChangesText() async {

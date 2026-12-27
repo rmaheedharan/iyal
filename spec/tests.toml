@@ -2110,6 +2110,102 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+# FR-DOC-002 (Aravind): Format menu edits (bold, italic, strikethrough, code, link, headings, lists, quote); pure text edits.
+[[test]]
+test_id = "APP-FORMAT-001"
+name = "MarkdownFormatterTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownFormatterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["MarkdownFormatterTests.testBoldWrapsTheSelectionAndKeepsItSelected", "MarkdownFormatterTests.testBoldTwiceGivesTheFirstTextBack", "MarkdownFormatterTests.testBlanksAtTheEndsOfTheSelectionStayOutside", "MarkdownFormatterTests.testItalicAndBoldTellApartByTheRunOfStars", "MarkdownFormatterTests.testStrikethroughUsesTwoTildes", "MarkdownFormatterTests.testCaretGetsAnEmptyPairAndTheSecondPressTakesItAway", "MarkdownFormatterTests.testSelectedBlanksAreKeptAndGetAnEmptyPairAfterThem", "MarkdownFormatterTests.testASelectionOverSeveralLinesIsNotWrapped", "MarkdownFormatterTests.testTamilTextAndEmojiAreWrappedWithoutSplittingCharacters", "MarkdownFormatterTests.testCodeWrapsAndUnwraps", "MarkdownFormatterTests.testCodeWithBackticksInsideUsesALongerFence", "MarkdownFormatterTests.testLinkPutsTheCaretWhereTheAddressGoes", "MarkdownFormatterTests.testASelectedWebAddressBecomesTheLinkTarget", "MarkdownFormatterTests.testHeadingAddsRemovesAndChangesTheLevel", "MarkdownFormatterTests.testHeadingKeepsTheLineEndingAndOtherLines", "MarkdownFormatterTests.testHashWithoutBlankIsNotAHeadingMark", "MarkdownFormatterTests.testHeadingOnAnEmptyLineStartsOne", "MarkdownFormatterTests.testHeadingOverSeveralLinesSkipsBlankLines", "MarkdownFormatterTests.testInvalidLevelDoesNothing", "MarkdownFormatterTests.testBulletedListToggles", "MarkdownFormatterTests.testNumberedListNumbersFromOneAndReplacesBullets", "MarkdownFormatterTests.testListKeepsTheIndent", "MarkdownFormatterTests.testQuoteAddsAndRemoves", "MarkdownFormatterTests.testSelectionThatEndsAfterALineBreakDoesNotTouchTheNextLine", "MarkdownFormatterTests.testCRLFSelectionKeepsEveryLineEnding", "MarkdownFormatterTests.testTheEditCoversOnlyWhatChanges", "MarkdownFormatterTests.testBadSelectionsDoNothing", "MarkdownFormatterTests.testEveryCommandOnEmptyTextDoesNotCrash", "MarkdownFormatterTests.testTwiceIsTheSameAsOnceForAllToggles"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): status bar counts, line and column, and the place of a line for Go to Line.
+[[test]]
+test_id = "APP-STATS-001"
+name = "DocumentStatisticsTests.swift"
+path = "Apps/macOS/IYALTests/DocumentStatisticsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentStatisticsTests.testCountsWordsCharactersAndLines", "DocumentStatisticsTests.testMarksAndRulesAreNotWords", "DocumentStatisticsTests.testTamilWordsAndCharacters", "DocumentStatisticsTests.testLineEndingsCountOnce", "DocumentStatisticsTests.testTooLongTextIsNotCounted", "DocumentStatisticsTests.testPosition", "DocumentStatisticsTests.testColumnCountsCharactersTheUserSees", "DocumentStatisticsTests.testOffsetOfALine", "DocumentStatisticsTests.testOffsetWithColumnIsClampedToTheLine", "DocumentStatisticsTests.testTheLastLineAfterATrailingBreakExists", "DocumentStatisticsTests.testParsingWhatTheUserTypes"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format commands, status bar and Go to Line in the real editor view.
+[[test]]
+test_id = "APP-EDITORTOOLS-001"
+name = "EditorToolsTests.swift"
+path = "Apps/macOS/IYALTests/EditorToolsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testTypeThenBoldThenUndoKeepsTheTypedText", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testReturnContinuesAListAndOptionReturnDoesNot", "EditorToolsTests.testTabIndentsAListItemAndBacktabTakesItBack", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Return continues lists and quotes, Tab indents list items; pure text edits.
+[[test]]
+test_id = "APP-LISTEDIT-001"
+name = "ListEditorTests.swift"
+path = "Apps/macOS/IYALTests/ListEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ListEditorTests.testReturnContinuesABullet", "ListEditorTests.testReturnInTheMiddleMovesTheRestToTheNewItem", "ListEditorTests.testReturnCountsUpNumbers", "ListEditorTests.testReturnMakesANewEmptyTaskBox", "ListEditorTests.testReturnOnAnEmptyItemEndsTheList", "ListEditorTests.testQuoteContinues", "ListEditorTests.testReturnUsesTheFilesLineEnding", "ListEditorTests.testPlainLinesAndOddPlacesGetThePlainBreak", "ListEditorTests.testItemEndingInACodeSpanOrLinkStillContinues", "ListEditorTests.testTamilTextInAnItem", "ListEditorTests.testTabIndentsByTheMarkerWidth", "ListEditorTests.testOutdentOfAQuotedItemKeepsTheBlankAfterTheQuoteMark", "ListEditorTests.testShiftTabOutdents", "ListEditorTests.testTabOverSeveralItemsMovesThemAll", "ListEditorTests.testTabOnAPlainLineIsLeftToTheEditor", "ListEditorTests.testTabKeepsCRLF", "ListEditorTests.testParseSeesTasksAndWidths", "ListEditorTests.testTaskToggleChecksAndClears", "ListEditorTests.testTaskToggleGivesAPlainItemABox", "ListEditorTests.testTaskToggleOverSeveralItemsAgrees", "ListEditorTests.testTaskToggleOnPlainTextDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert menu blocks (code, Mermaid, table, rule); pure text edits.
+[[test]]
+test_id = "APP-INSERT-001"
+name = "MarkdownInserterTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["MarkdownInserterTests.testCodeBlockInAnEmptyDocument", "MarkdownInserterTests.testBlockAfterATextLineGetsABlankLineBefore", "MarkdownInserterTests.testBlockOnABlankLineBetweenParagraphsKeepsOneBlankOnEachSide", "MarkdownInserterTests.testMermaidSelectsTheStarterDiagram", "MarkdownInserterTests.testTableSelectsTheFirstHeaderCell", "MarkdownInserterTests.testRuleIsSeparatedAndNeverReadsAsASetextHeading", "MarkdownInserterTests.testSelectedLinesGoInsideAFence", "MarkdownInserterTests.testFenceIsLongerThanBackticksInsideTheSelection", "MarkdownInserterTests.testLineEndingsFollowTheFile", "MarkdownInserterTests.testTamilTextBeforeTheBlock", "MarkdownInserterTests.testCRLFSelectedLinesKeepEveryCharacterInsideTheFence", "MarkdownInserterTests.testBadSelectionDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format > Lines (move, duplicate, delete); pure text edits.
+[[test]]
+test_id = "APP-LINEEDIT-001"
+name = "LineEditorTests.swift"
+path = "Apps/macOS/IYALTests/LineEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # PREVIEW-1 (Aravind): read-only preview pane, tables and images.
 [[test]]
 test_id = "APP-PREVIEW-001"
@@ -2120,16 +2216,6 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-003"]
 cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testGitHubAlertsBecomeCallouts", "MarkdownPreviewModelTests.testAListMayInterruptAParagraph", "MarkdownPreviewModelTests.testARuleNearTheTopIsNotFrontMatter", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused"]
-# FR-DOC-002 (Aravind): Format menu edits (bold, italic, strikethrough, code, link, headings, lists, quote); pure text edits.
-[[test]]
-test_id = "APP-FORMAT-001"
-name = "MarkdownFormatterTests.swift"
-path = "Apps/macOS/IYALTests/MarkdownFormatterTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-002", "AC-DOC-009"]
-cases = ["MarkdownFormatterTests.testBoldWrapsTheSelectionAndKeepsItSelected", "MarkdownFormatterTests.testBoldTwiceGivesTheFirstTextBack", "MarkdownFormatterTests.testBlanksAtTheEndsOfTheSelectionStayOutside", "MarkdownFormatterTests.testItalicAndBoldTellApartByTheRunOfStars", "MarkdownFormatterTests.testStrikethroughUsesTwoTildes", "MarkdownFormatterTests.testCaretGetsAnEmptyPairAndTheSecondPressTakesItAway", "MarkdownFormatterTests.testASelectionOverSeveralLinesIsNotWrapped", "MarkdownFormatterTests.testTamilTextAndEmojiAreWrappedWithoutSplittingCharacters", "MarkdownFormatterTests.testCodeWrapsAndUnwraps", "MarkdownFormatterTests.testCodeWithBackticksInsideUsesALongerFence", "MarkdownFormatterTests.testLinkPutsTheCaretWhereTheAddressGoes", "MarkdownFormatterTests.testASelectedWebAddressBecomesTheLinkTarget", "MarkdownFormatterTests.testHeadingAddsRemovesAndChangesTheLevel", "MarkdownFormatterTests.testHeadingKeepsTheLineEndingAndOtherLines", "MarkdownFormatterTests.testHashWithoutBlankIsNotAHeadingMark", "MarkdownFormatterTests.testHeadingOnAnEmptyLineStartsOne", "MarkdownFormatterTests.testHeadingOverSeveralLinesSkipsBlankLines", "MarkdownFormatterTests.testInvalidLevelDoesNothing", "MarkdownFormatterTests.testBulletedListToggles", "MarkdownFormatterTests.testNumberedListNumbersFromOneAndReplacesBullets", "MarkdownFormatterTests.testListKeepsTheIndent", "MarkdownFormatterTests.testQuoteAddsAndRemoves", "MarkdownFormatterTests.testSelectionThatEndsAfterALineBreakDoesNotTouchTheNextLine", "MarkdownFormatterTests.testCRLFSelectionKeepsEveryLineEnding", "MarkdownFormatterTests.testTheEditCoversOnlyWhatChanges", "MarkdownFormatterTests.testBadSelectionsDoNothing", "MarkdownFormatterTests.testEveryCommandOnEmptyTextDoesNotCrash", "MarkdownFormatterTests.testTwiceIsTheSameAsOnceForAllToggles"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2138,7 +2224,7 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
-# PREVIEW-1 (Aravind): read-only preview pane, tables and images.
+# PREVIEW-1 (Aravind): unsafe links in the preview.
 [[test]]
 test_id = "APP-PREVIEW-002"
 name = "MarkdownPreviewInlineTests.swift"
@@ -2173,36 +2259,3 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
-
-
-# FR-DOC-002 (Aravind): Format commands, status bar and Go to Line in the real editor view.
-[[test]]
-test_id = "APP-EDITORTOOLS-001"
-name = "EditorToolsTests.swift"
-path = "Apps/macOS/IYALTests/EditorToolsTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-002", "AC-DOC-009"]
-cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-
-# FR-DOC-002 (Aravind): status bar counts, line and column, and the place of a line for Go to Line.
-[[test]]
-test_id = "APP-STATS-001"
-name = "DocumentStatisticsTests.swift"
-path = "Apps/macOS/IYALTests/DocumentStatisticsTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-009"]
-cases = ["DocumentStatisticsTests.testCountsWordsCharactersAndLines", "DocumentStatisticsTests.testMarksAndRulesAreNotWords", "DocumentStatisticsTests.testTamilWordsAndCharacters", "DocumentStatisticsTests.testLineEndingsCountOnce", "DocumentStatisticsTests.testTooLongTextIsNotCounted", "DocumentStatisticsTests.testPosition", "DocumentStatisticsTests.testColumnCountsCharactersTheUserSees", "DocumentStatisticsTests.testOffsetOfALine", "DocumentStatisticsTests.testOffsetWithColumnIsClampedToTheLine", "DocumentStatisticsTests.testTheLastLineAfterATrailingBreakExists", "DocumentStatisticsTests.testParsingWhatTheUserTypes"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
