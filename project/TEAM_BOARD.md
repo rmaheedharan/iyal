@@ -590,3 +590,4 @@ Follow-ups from Vignesh's review of PREVIEW-5 (non-blocking):
 | PREVIEW-5-F2 | Test for a link inside the folder that points to another file inside it (added: `testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed`) | Aravind | DONE |
 
 | PREVIEW-7 | Footnotes in the preview (FR-DOC-005): `[^id]: text` definitions move to a numbered list at the end; `[^id]` shows as a raised number; a reference without a definition stays as typed. The file is not changed | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testFootnotesMoveToTheEndWithNumbers` (Linux) | The number is not a link to the note yet |
+| PREVIEW-6-F1 | Check on the Mac that scrolling far down in a long document works with `#section` links (lazy blocks) | Owner or Aravind | READY (no Mac for a week; CI cannot see it) |

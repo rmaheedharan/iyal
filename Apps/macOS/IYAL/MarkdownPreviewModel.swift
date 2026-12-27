@@ -659,7 +659,11 @@ enum PreviewLinkTarget: Equatable, Sendable {
         var text = href.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.hasPrefix("<"), text.hasSuffix(">"), text.count >= 2 { text = String(text.dropFirst().dropLast()) }
         guard !text.isEmpty, !text.contains("\0") else { return .blocked }
-        if text.hasPrefix("#") { return .anchor(String(text.dropFirst())) }
+        if text.hasPrefix("#") {
+            // Same rules as the heading anchors: percent codes decoded, lower case, spaces to `-`, marks dropped.
+            let raw = String(text.dropFirst())
+            return .anchor(PreviewAnchors.slug(raw.removingPercentEncoding ?? raw))
+        }
         if text.hasPrefix("//") { return .blocked }
         // A scheme: letters, digits, + - . then a colon, before any slash.
         if let colon = text.firstIndex(of: ":"), !text[..<colon].contains("/"),

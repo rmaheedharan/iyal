@@ -44,3 +44,16 @@ extension MarkdownPreviewInlineTests {
         XCTAssertEqual(PreviewAnchorURL.slug(of: links[0]), "my-section")
     }
 }
+
+extension MarkdownPreviewInlineTests {
+    func testSectionLinksMatchTheHeadingAnchors() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("anchors2-\(UUID().uuidString)")
+        let context = try XCTUnwrap(PreviewLinkContext(documentURL: root.appendingPathComponent("a.md"), workspaceRoot: root))
+        let doc = MarkdownPreviewModel.document(from: "# தமிழ் தலைப்பு\n\n## My Section\n\n[tamil](#தமிழ்-தலைப்பு) [upper](#My-Section) [coded](#My%20Section)\n")
+        let index = PreviewAnchors.index(of: doc.blocks)
+        guard case .paragraph(let text) = doc.blocks.last else { return XCTFail("no paragraph") }
+        let slugs = PreviewInline.attributed(text, links: context).runs.compactMap(\.link).compactMap(PreviewAnchorURL.slug(of:))
+        XCTAssertEqual(slugs.count, 3)
+        for slug in slugs { XCTAssertNotNil(index[slug], slug) }
+    }
+}
