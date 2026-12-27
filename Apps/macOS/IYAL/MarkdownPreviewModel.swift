@@ -21,6 +21,13 @@ struct PreviewListItem: Equatable, Sendable {
     let text: String
 }
 
+struct PreviewFootnote: Equatable, Sendable {
+    let number: Int
+    let id: String
+    /// Raw inline Markdown of the note.
+    let text: String
+}
+
 /// GitHub alert kinds (`> [!NOTE]`).
 enum PreviewCalloutKind: String, Equatable, Sendable, CaseIterable {
     case note = "NOTE", tip = "TIP", important = "IMPORTANT", warning = "WARNING", caution = "CAUTION"
@@ -39,6 +46,8 @@ indirect enum PreviewBlock: Equatable, Sendable {
     /// A Mermaid fence. Drawing it comes with the diagram work; for now the source is shown, kept as is.
     case diagram(source: String)
     case rule
+    /// The footnotes of the document, in the order they are defined, shown at the end (FR-DOC-005, footnotes).
+    case footnotes(items: [PreviewFootnote])
     case table(header: [String], alignments: [PreviewAlignment], rows: [[String]])
     /// HTML and other things the preview does not draw. `label` names what it is.
     case source(label: String, text: String)
@@ -73,7 +82,77 @@ enum MarkdownPreviewModel {
         }
         var truncated = false
         blocks += parse(lines, depth: 0, truncated: &truncated)
+        blocks = applyFootnotes(blocks)
         return PreviewDocument(blocks: blocks, truncated: truncated)
+    }
+
+    // MARK: Footnotes
+
+    /// A paragraph that starts `[^id]: text` is a footnote definition: it moves to a list at the end, and every `[^id]`
+    /// of the text becomes its number as a raised digit. A reference with no definition stays as typed.
+    static func applyFootnotes(_ blocks: [PreviewBlock]) -> [PreviewBlock] {
+        var notes: [PreviewFootnote] = []
+        var rest: [PreviewBlock] = []
+        for block in blocks {
+            if case .paragraph(let text) = block, let note = footnoteDefinition(text, number: notes.count + 1),
+               !notes.contains(where: { $0.id == note.id }) {
+                notes.append(note)
+            } else {
+                rest.append(block)
+            }
+        }
+        guard !notes.isEmpty else { return blocks }
+        let numbers = Dictionary(notes.map { ($0.id, $0.number) }, uniquingKeysWith: { first, _ in first })
+        var result = rest.map { replacingReferences(in: $0, numbers: numbers) }
+        let items = notes.map { PreviewFootnote(number: $0.number, id: $0.id, text: replacingReferences($0.text, numbers: numbers)) }
+        result.append(.footnotes(items: items))
+        return result
+    }
+
+    private static func footnoteDefinition(_ text: String, number: Int) -> PreviewFootnote? {
+        guard text.hasPrefix("[^"), let close = text.range(of: "]:") else { return nil }
+        let id = String(text[text.index(text.startIndex, offsetBy: 2)..<close.lowerBound])
+        guard !id.isEmpty, !id.contains(" "), !id.contains("]"), !id.contains("[") else { return nil }
+        let body = text[close.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return PreviewFootnote(number: number, id: id, text: body)
+    }
+
+    private static let raised: [Character: Character] = ["0": "\u{2070}", "1": "\u{00B9}", "2": "\u{00B2}", "3": "\u{00B3}",
+                                                          "4": "\u{2074}", "5": "\u{2075}", "6": "\u{2076}", "7": "\u{2077}",
+                                                          "8": "\u{2078}", "9": "\u{2079}"]
+
+    static func replacingReferences(_ text: String, numbers: [String: Int]) -> String {
+        guard text.contains("[^") else { return text }
+        var out = ""
+        var index = text.startIndex
+        while index < text.endIndex {
+            if text[index...].hasPrefix("[^"), let close = text[index...].firstIndex(of: "]") {
+                let id = String(text[text.index(index, offsetBy: 2)..<close])
+                if let number = numbers[id], !id.isEmpty {
+                    out += String(number).map { String(raised[$0] ?? $0) }.joined()
+                    index = text.index(after: close)
+                    continue
+                }
+            }
+            out.append(text[index])
+            index = text.index(after: index)
+        }
+        return out
+    }
+
+    private static func replacingReferences(in block: PreviewBlock, numbers: [String: Int]) -> PreviewBlock {
+        func r(_ t: String) -> String { replacingReferences(t, numbers: numbers) }
+        switch block {
+        case .heading(let level, let text): return .heading(level: level, text: r(text))
+        case .paragraph(let text): return .paragraph(text: r(text))
+        case .list(let items):
+            return .list(items: items.map { PreviewListItem(depth: $0.depth, marker: $0.marker, checked: $0.checked, text: r($0.text)) })
+        case .quote(let blocks): return .quote(blocks: blocks.map { replacingReferences(in: $0, numbers: numbers) })
+        case .callout(let kind, let blocks): return .callout(kind: kind, blocks: blocks.map { replacingReferences(in: $0, numbers: numbers) })
+        case .table(let header, let alignments, let rows):
+            return .table(header: header.map(r), alignments: alignments, rows: rows.map { $0.map(r) })
+        default: return block
+        }
     }
 
     // MARK: Lines

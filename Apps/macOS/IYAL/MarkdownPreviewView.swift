@@ -206,6 +206,21 @@ private struct PreviewBlockView: View {
             PreviewSourceBox(label: label, text: text, accessibility: "Markdown source")
         case .rule:
             Divider().padding(.vertical, 6)
+        case .footnotes(let items):
+            VStack(alignment: .leading, spacing: 4) {
+                Divider().padding(.vertical, 4)
+                ForEach(Array(items.enumerated()), id: \.offset) { _, note in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(note.number).").foregroundStyle(.secondary).monospacedDigit()
+                        Text(PreviewInline.attributed(note.text, links: links))
+                            .font(.footnote)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Footnotes")
         case .table(let header, let alignments, let rows):
             PreviewTableView(header: header, alignments: alignments, rows: rows)
         }

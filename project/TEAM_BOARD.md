@@ -589,3 +589,4 @@ Follow-ups from Vignesh's review of PREVIEW-5 (non-blocking):
 | PREVIEW-5-F1 | A link to a folder or to a file that is not in the Markdown list does nothing and gives no hint; show a short note (for example "This file is not a Markdown file in the list") | Aravind | READY |
 | PREVIEW-5-F2 | Test for a link inside the folder that points to another file inside it (added: `testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed`) | Aravind | DONE |
 
+| PREVIEW-7 | Footnotes in the preview (FR-DOC-005): `[^id]: text` definitions move to a numbered list at the end; `[^id]` shows as a raised number; a reference without a definition stays as typed. The file is not changed | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testFootnotesMoveToTheEndWithNumbers` (Linux) | The number is not a link to the note yet |

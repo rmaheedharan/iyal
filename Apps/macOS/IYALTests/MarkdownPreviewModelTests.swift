@@ -80,6 +80,24 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(blocks("---\n---\ntext").first, .source(label: "Front matter, kept as is", text: ""))
     }
 
+    func testFootnotesMoveToTheEndWithNumbers() {
+        let text = "Claim[^a] and more[^b] and again[^a] and none[^zz].\n\n[^b]: Second note\n\n[^a]: First note\n  continues\n\nLast paragraph"
+        XCTAssertEqual(blocks(text), [
+            .paragraph(text: "Claim\u{00B2} and more\u{00B9} and again\u{00B2} and none[^zz]."),
+            .paragraph(text: "Last paragraph"),
+            .footnotes(items: [
+                PreviewFootnote(number: 1, id: "b", text: "Second note"),
+                PreviewFootnote(number: 2, id: "a", text: "First note\ncontinues"),
+            ]),
+        ])
+        // No definitions: nothing changes.
+        XCTAssertEqual(blocks("Text[^x]."), [.paragraph(text: "Text[^x].")])
+        // Two digit numbers.
+        let many = (1...11).map { "[^n\($0)]: note \($0)" }.joined(separator: "\n\n") + "\n\nsee[^n11]"
+        guard case .paragraph(let see) = blocks(many).first(where: { if case .paragraph = $0 { return true }; return false })! else { return XCTFail() }
+        XCTAssertEqual(see, "see\u{00B9}\u{00B9}")
+    }
+
     func testQuoteNests() {
         XCTAssertEqual(blocks("> # T\n> text\n>\n> > deep"), [
             .quote(blocks: [.heading(level: 1, text: "T"), .paragraph(text: "text"),
