@@ -324,6 +324,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Callout: a GitHub alert (`> [!NOTE]` and so on) around the selection (CalloutInserter), as one typed
+    /// change.
+    @discardableResult
+    func insertCallout(kind: String) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = CalloutInserter.edit(kind: kind, in: textStorage?.mutableString ?? string as NSString,
+                                              selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Callout")
+        return true
+    }
+
     /// Insert > Convert Selection to Table: tab or comma separated lines become a pipe table (TableConverter), as one
     /// typed change.
     @discardableResult

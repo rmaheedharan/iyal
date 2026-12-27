@@ -2264,6 +2264,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
+[[test]]
+test_id = "APP-CALLOUT-001"
+name = "CalloutInserterTests.swift"
+path = "Apps/macOS/IYALTests/CalloutInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["CalloutInserterTests.testEmptyLineStartsAnAlert", "CalloutInserterTests.testSelectedLinesAreQuotedUnderAHeader", "CalloutInserterTests.testQuotedLinesKeepTheirMarksAndIndentStays", "CalloutInserterTests.testAnAlertOnlyChangesItsKind", "CalloutInserterTests.testCodeFrontMatterAndBadKinds", "CalloutInserterTests.testLineEndingsAndTamilText"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Edit > Toggle Comment; pure text edit.
 [[test]]
 test_id = "APP-COMMENT-001"
