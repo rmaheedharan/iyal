@@ -150,7 +150,7 @@ final class SourceTextView: NSTextView {
         guard type == .string, isEditable, let text = pboard.string(forType: .string) else {
             return super.readSelection(from: pboard, type: type)
         }
-        insertText(lineBreak.normalize(text), replacementRange: selectedRange())
+        plainInsert(lineBreak.normalize(text), at: selectedRange())
         return true
     }
 
@@ -160,10 +160,42 @@ final class SourceTextView: NSTextView {
             super.paste(sender)
             return
         }
-        insertText(lineBreak.normalize(text), replacementRange: NSRange(location: NSNotFound, length: 0))
+        // One web address over selected text makes a link (SmartTyping); the address is never fetched.
+        if let edit = SmartTyping.pasteLink(text, in: textStorage?.mutableString ?? string as NSString,
+                                            selection: selectedRange()) {
+            insertText(edit.replacement, replacementRange: edit.range)
+            setSelectedRange(edit.selection)
+            undoManager?.setActionName("Paste as Link")
+            return
+        }
+        plainInsert(lineBreak.normalize(text), at: NSRange(location: NSNotFound, length: 0))
     }
 
     override func pasteAsPlainText(_ sender: Any?) { paste(sender) }
+
+    /// True while the editor inserts text that must replace the selection as it is (paste, drop): no wrapping.
+    private var insertsPlain = false
+
+    private func plainInsert(_ text: String, at range: NSRange) {
+        insertsPlain = true
+        defer { insertsPlain = false }
+        insertText(text, replacementRange: range)
+    }
+
+    /// Typing `*`, `_`, a backtick, `~`, `[` or `(` over a selected piece of one line wraps it (SmartTyping).
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        if replacementRange.location == NSNotFound, !insertsPlain, isEditable, !hasMarkedText(),
+           selectedRange().length > 0,
+           let typed = (string as? String) ?? (string as? NSAttributedString)?.string, typed.utf16.count == 1,
+           let edit = SmartTyping.surround(typed, in: textStorage?.mutableString ?? self.string as NSString,
+                                           selection: selectedRange()) {
+            super.insertText(edit.replacement, replacementRange: edit.range)
+            setSelectedRange(edit.selection)
+            undoManager?.setActionName("Wrap Selection")
+            return
+        }
+        super.insertText(string, replacementRange: replacementRange)
+    }
 
     /// Format menu (FR-DOC-002): the command's edit goes in as one ordinary typed change, so the model, autosave and
     /// undo see it like typing. Not while an input method composes. Returns false (and beeps) when nothing was done.
@@ -244,6 +276,21 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName("Toggle Task")
+        return true
+    }
+
+    /// Format > Align Table: lines up the columns of the table at the caret (TableFormatter), as one typed change.
+    @discardableResult
+    func alignTable() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0,
+              let edit = TableFormatter.alignEdit(in: textStorage?.mutableString ?? string as NSString,
+                                                  caret: selectedRange().location) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Align Table")
         return true
     }
 

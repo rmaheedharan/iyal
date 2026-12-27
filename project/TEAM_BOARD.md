@@ -644,3 +644,7 @@ Follow-ups from Vignesh's review of PREVIEW-8 (non-blocking):
 | PREVIEW-8-F1 | Colours are rebuilt on every redraw for big code blocks; cache the styled text by (code, language) | Aravind | READY |
 | PREVIEW-8-F2 | Check contrast of the code colours in dark mode and with Increase Contrast on a Mac (no Mac for a week) | Owner or Aravind | READY |
 
+| WRITE-8 | Insert > Align Table (Ctrl+Opt+Cmd+A): lines up the columns of the pipe table at the caret; keeps alignment marks, escaped pipes, code spans and line endings; Tamil and wide characters counted as seen. `TableFormatter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; `TableFormatterTests` (10, Linux) | Waits for a free Mac slot |
+| WRITE-9 | Typing `*`, `_`, backtick, `~`, `[`, `(` over a one-line selection wraps it; pasting one web address over selected text makes `[text](address)` (never fetched); Edit > Next/Previous Heading (Opt+Cmd+Down/Up). `SmartTyping.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; `SmartTypingTests` (5, Linux) | |
+| WRITE-10 | Format > Lines > Sort Lines and Join Lines (Ctrl+J). In `LineEditor.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; 3 more `LineEditorTests` | Sort uses the system's language order |
+Vignesh e30d2e6 follow-ups done: no wrap or paste-link inside code, Mermaid or front matter; paste link skips text with brackets and bare schemes. Previous Heading from inside a heading line goes to the start of that heading (kept, tested).

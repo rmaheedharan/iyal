@@ -5,7 +5,7 @@
 import Foundation
 
 enum LineCommand: Equatable, Sendable {
-    case moveUp, moveDown, duplicate, delete
+    case moveUp, moveDown, duplicate, delete, sort, join
 
     var undoTitle: String {
         switch self {
@@ -13,6 +13,8 @@ enum LineCommand: Equatable, Sendable {
         case .moveDown: return "Move Line Down"
         case .duplicate: return "Duplicate Line"
         case .delete: return "Delete Line"
+        case .sort: return "Sort Lines"
+        case .join: return "Join Lines"
         }
     }
 }
@@ -60,6 +62,46 @@ enum LineEditor {
             }
             return FormatEdit(range: NSRange(location: from, length: length), replacement: "",
                               selection: NSRange(location: from, length: 0)).minimized(in: ns)
+
+        case .sort:
+            // Two or more whole lines, ordered as the user's language orders text (case and accents ignored at first
+            // sight). Each line keeps its position's ending, so the end of the file keeps its own state.
+            guard lines.count > 1 else { return nil }
+            let sorted = lines.map { String(decoding: $0.content, as: UTF16.self) }
+                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            let rebuilt = zip(sorted, lines).map { text in
+                String(decoding: Array(text.0.utf16) + text.1.ending, as: UTF16.self)
+            }.joined()
+            guard rebuilt != String(decoding: lines.flatMap { $0.content + $0.ending }, as: UTF16.self) else { return nil }
+            return FormatEdit(range: range, replacement: rebuilt, selection: NSRange(location: range.location, length: max(0, rebuilt.utf16.count - (lines.last?.ending.count ?? 0))))
+                .minimized(in: ns)
+
+        case .join:
+            // With one line the next line joins it. Blanks at the joints become one space.
+            var joinRange = range
+            var joined = lines
+            if joined.count == 1 {
+                let end = range.location + range.length
+                guard end < ns.length else { return nil }
+                let next = F.selectedLines(ns, NSRange(location: end, length: 0))
+                joined += next.lines
+                joinRange = NSRange(location: range.location, length: range.length + next.range.length)
+            }
+            var content = joined[0].content
+            for line in joined.dropFirst() {
+                while let last = content.last, F.isBlank(last) { content.removeLast() }
+                var rest = line.content[...]
+                while let first = rest.first, F.isBlank(first) { rest = rest.dropFirst() }
+                if !content.isEmpty && !rest.isEmpty { content.append(F.space) }
+                content += rest
+            }
+            let ending = joined.last?.ending ?? []
+            let replacement = String(decoding: content + ending, as: UTF16.self)
+            // The caret goes to the first joint (where the lines met).
+            var joint = joined[0].content
+            while let last = joint.last, F.isBlank(last) { joint.removeLast() }
+            return FormatEdit(range: joinRange, replacement: replacement,
+                              selection: NSRange(location: joinRange.location + joint.count, length: 0)).minimized(in: ns)
 
         case .moveUp:
             guard range.location > 0 else { return nil }
