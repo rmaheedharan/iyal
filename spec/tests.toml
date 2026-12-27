@@ -2003,6 +2003,24 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+# FR-EXP-005 (Aravind): GitHub compatibility notice.
+[[test]]
+test_id = "APP-COMPAT-001"
+name = "CompatibilityScannerTests.swift"
+path = "Apps/macOS/IYALTests/CompatibilityScannerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-007"]
+cases = ["CompatibilityScannerTests.testFindsEachConstructWithLineAndOffset", "CompatibilityScannerTests.testDefinitionListNeedsALineBefore", "CompatibilityScannerTests.testCodeFrontMatterAndInlineCodeAreSkipped", "CompatibilityScannerTests.testUnsafeHtmlAndPlainHtml", "CompatibilityScannerTests.testNormalMarkdownGivesNothing", "CompatibilityScannerTests.testCRLFTamilAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "APP-AUTOSAVE-003"
 name = "AutosaveUITests.swift"
