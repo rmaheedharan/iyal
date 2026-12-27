@@ -124,20 +124,36 @@ final class AssetImporterTests: XCTestCase {
     func testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites() throws {
         let assets = root.appendingPathComponent("assets")
         try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-        let noLinks: @Sendable (String, String) -> Int32 = { _, _ in errno = EPERM; return -1 }
+        let noLinks: @Sendable (Int32, String, String) -> Int32 = { _, _, _ in errno = EPERM; return -1 }
         let r = AssetImporter.importFiles([try make("a.png", "bytes")], workspaceRoot: root, linker: noLinks)
         XCTAssertEqual(r.copied.count, 1)
         XCTAssertEqual(try String(contentsOf: assets.appendingPathComponent("a.png"), encoding: .utf8), "bytes")
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: assets.path), ["a.png"])
         // The name appears just before the copy (the final name is taken): the existing file stays and the next name is used.
-        let racing: @Sendable (String, String) -> Int32 = { temp, final in
-            if final.hasSuffix("/b.png") { FileManager.default.createFile(atPath: final, contents: Data("other".utf8)) }
+        let racing: @Sendable (Int32, String, String) -> Int32 = { _, _, final in
+            if final == "b.png" { _ = FileManager.default.createFile(atPath: assets.appendingPathComponent(final).path, contents: Data("other".utf8)) }
             errno = EPERM; return -1
         }
         let b = AssetImporter.importFiles([try make("b.png", "mine")], workspaceRoot: root, linker: racing)
         XCTAssertEqual(try String(contentsOf: assets.appendingPathComponent("b.png"), encoding: .utf8), "other")
         XCTAssertEqual(b.copied.map { $0.destination.lastPathComponent }, ["b-2.png"])
         XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: assets.path)), ["a.png", "b.png", "b-2.png"])
+    }
+
+    /// The folder is opened once and used by handle: swapping it for a link after the checks sends nothing outside.
+    func testAFolderSwappedForALinkAfterTheChecksCannotSendFilesOutside() throws {
+        let assets = root.appendingPathComponent("assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let moved = root.appendingPathComponent("assets-moved")
+        let source = try make("pic.png", "bytes")
+        let target: URL = outside
+        let r = AssetImporter.importFiles([source], workspaceRoot: root, afterFolderOpened: {
+            try? FileManager.default.moveItem(at: assets, to: moved)
+            try? FileManager.default.createSymbolicLink(at: assets, withDestinationURL: target)
+        })
+        XCTAssertEqual(r.copied.count, 1)
+        XCTAssertEqual(try String(contentsOf: moved.appendingPathComponent("pic.png"), encoding: .utf8), "bytes")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), ["pic.png"])   // only the source itself
     }
 
     func testOldTemporaryFilesAreRemovedByExactNameOnly() throws {
