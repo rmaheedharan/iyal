@@ -489,6 +489,12 @@ Follow-up rows from the outline (PR #130):
 | FINDWS-1 | Edit > Find in Workspace... (Shift+Cmd+F): a sheet searches the text of every Markdown file in the workspace (case and accents ignored, plain text). Each hit shows the line, file and line number; Return or double-click opens the file with the caret on the match. Read only: no index file, nothing written. `WorkspaceSearch.swift`, `FindInWorkspaceView.swift`; small hooks in `WorkspaceModel`, `WorkspaceView`, `IYALApp` | Aravind; Vignesh | IN REVIEW | branch `m0/find-replace`; `WorkspaceSearchTests` (APP-SEARCH-002, 9 tests, run on Linux) | Covers AC-IO-001 (no new criterion). The macOS CI on the head commit is the first compile of the view. Not done on purpose: replace, regex, whole-word, other file types, index for big workspaces, highlight of all hits in the open file |
 
 
+## Update — GitHub compatibility notice (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| COMPAT-1 | Toolbar button "GitHub Compatibility" (Opt+Cmd+G; profile section 7 point 3, FR-EXP-005): a popover lists, with line numbers, what GitHub shows differently (wiki links, `%%` comments, `==mark==`, `:::` containers, definition lists, heading attributes, inline footnotes, script/iframe/style/form HTML). Choosing a row moves the caret. Text is never changed. Files: `CompatibilityScanner.swift`, `CompatibilityView.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/compat-notice`; `CompatibilityScannerTests` (6 tests, run on Linux with Swift 6.3.1) | Not done: a count badge on the button, a View menu item, other findings (for example a link to a missing file) |
+
 ## Update — Daily release PR 2026-12-26, second PR (Aravind, 2026-12-26)
 
 PR 126 (v0.7.0) merged at 11:03 UTC. The same branch `release/2026-12-26` then took four more features, so a second daily PR goes to main. Label `release:minor`, so the next version is `v0.8.0`. Only the owner merges it (merge commit, not squash).
@@ -539,3 +545,14 @@ Non-blocking follow-ups (none blocks the release):
 | GIT-1 | Edit > Git Changes... (Option+Shift+Cmd+G): a sheet shows the branch and the files Git sees as changed (M, A, D, R, ??, conflicts) for the open workspace, also when the workspace is a folder inside a bigger repository. Choosing a Markdown file opens it. Read only, FR-WS-008 first part. `git status --porcelain=v2 -z --no-optional-locks`, with the repository's own `core.fsmonitor` and hooks switched off and a clean environment, 10 s limit, 16 MB output limit. Files: `GitStatus.swift`, `GitChangesView.swift`, 3 small hooks | Karthik; Vignesh, Yazhini (runs an outside program) | IN REVIEW | branch `m0/git-changes`; `GitStatusTests` (APP-GIT-001, 9 tests run on Linux with real git 2.43) | No acceptance criterion exists for FR-WS-008 (M7): Kaviya to write one, owner to approve. Not done on purpose: stage, commit, diff view, badges in the sidebar (hot file), ignored files, submodules. Needs a UX contract by Nila. Mac CI is the first compile of the sheet |
 
 | LINKS-2 | Edit > Linked From... (Option+Cmd+L): lists the documents that link to the open file, with line and link text; Return opens the document at the link. Same engine (`LinkChecker.backlinks`), read only. Files: `LinkedFromView.swift`, `WorkspaceLinkCheck.swift` (shared walk), 3 hook lines | Karthik; Vignesh | ON integration branch `m0/karthik-integration` | `BacklinkTests` (2), `WorkspaceLinkCheckTests` | Not done: a count in the sidebar, folders as targets in the UI (the engine handles them) |
+## Update — Release 2026-12-27, editor writing tools (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| WRITE-1 | Format menu (AC-DOC-002, AC-DOC-009): Bold Cmd+B, Italic Cmd+I, Strikethrough Shift+Cmd+X, Code Opt+Cmd+E, Link Shift+Cmd+K, Heading 1 to 3 Opt+Cmd+1..3, Body Text Opt+Cmd+0, Bulleted list, Numbered list, Quote. Each is a toggle and one typed edit with its own undo step; line endings stay. `MarkdownFormatter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-writing-tools`; `MarkdownFormatterTests` (28, run on Linux) | Not done on purpose: bold or italic over several lines (beeps), word selection at a bare caret, fence check |
+| WRITE-2 | Status bar under the editor: line and column, words and characters, selected words; View > Hide Status Bar (app setting). Counts run off the main thread after 150 ms. `DocumentStatistics.swift`, `EditorTools.swift` | Aravind; Vignesh | IN REVIEW | `DocumentStatisticsTests` (11, Linux), `EditorToolsTests` (Mac) | Files over 5 million units show no counts |
+| WRITE-3 | Edit > Go to Line... (Cmd+L; also a click on the position in the status bar): `12` or `12:5` | Aravind; Vignesh | IN REVIEW | same tests | |
+| SHIP-13-F3 | Quick Open stays Cmd+P | Arul; owner | DONE | `spec/decisions.toml`, `project/DECISION_LOG.md` | |
+| OUTLINE-F1 | AC-DOC-011 for FR-DOC-006 (owner-approved); baseline entry for FR-DOC-006 removed | Kaviya; owner | DONE | `acceptance/ACCEPTANCE_SPECIFICATION.md` section N, `spec/acceptance.toml` | Outline tests now also cover AC-DOC-011 |
+
+Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.

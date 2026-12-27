@@ -1993,8 +1993,26 @@ path = "Apps/macOS/IYALTests/DocumentOutlineTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-DOC-009"]
+covers = ["AC-DOC-009", "AC-DOC-011"]
 cases = ["DocumentOutlineTests.testListsAtxHeadingsWithLevelsLinesAndOffsets", "DocumentOutlineTests.testAMarkWithoutASpaceIsNotAHeading", "DocumentOutlineTests.testIndentAndClosingMarks", "DocumentOutlineTests.testFencedCodeAndMermaidAreSkipped", "DocumentOutlineTests.testFrontMatterIsSkippedOnlyWhenItCloses", "DocumentOutlineTests.testLineBreaksAndOffsetsInUTF16", "DocumentOutlineTests.testEmptyAndHugeTextGiveNoCrash"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# FR-EXP-005 (Aravind): GitHub compatibility notice.
+[[test]]
+test_id = "APP-COMPAT-001"
+name = "CompatibilityScannerTests.swift"
+path = "Apps/macOS/IYALTests/CompatibilityScannerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-007"]
+cases = ["CompatibilityScannerTests.testFindsEachConstructWithLineAndOffset", "CompatibilityScannerTests.testDefinitionListNeedsALineBefore", "CompatibilityScannerTests.testCodeFrontMatterAndInlineCodeAreSkipped", "CompatibilityScannerTests.testUnsafeHtmlAndPlainHtml", "CompatibilityScannerTests.testNormalMarkdownGivesNothing", "CompatibilityScannerTests.testCRLFTamilAndLimits"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2092,6 +2110,54 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+# FR-DOC-002 (Aravind): Format menu edits (bold, italic, strikethrough, code, link, headings, lists, quote); pure text edits.
+[[test]]
+test_id = "APP-FORMAT-001"
+name = "MarkdownFormatterTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownFormatterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["MarkdownFormatterTests.testBoldWrapsTheSelectionAndKeepsItSelected", "MarkdownFormatterTests.testBoldTwiceGivesTheFirstTextBack", "MarkdownFormatterTests.testBlanksAtTheEndsOfTheSelectionStayOutside", "MarkdownFormatterTests.testItalicAndBoldTellApartByTheRunOfStars", "MarkdownFormatterTests.testStrikethroughUsesTwoTildes", "MarkdownFormatterTests.testCaretGetsAnEmptyPairAndTheSecondPressTakesItAway", "MarkdownFormatterTests.testASelectionOverSeveralLinesIsNotWrapped", "MarkdownFormatterTests.testTamilTextAndEmojiAreWrappedWithoutSplittingCharacters", "MarkdownFormatterTests.testCodeWrapsAndUnwraps", "MarkdownFormatterTests.testCodeWithBackticksInsideUsesALongerFence", "MarkdownFormatterTests.testLinkPutsTheCaretWhereTheAddressGoes", "MarkdownFormatterTests.testASelectedWebAddressBecomesTheLinkTarget", "MarkdownFormatterTests.testHeadingAddsRemovesAndChangesTheLevel", "MarkdownFormatterTests.testHeadingKeepsTheLineEndingAndOtherLines", "MarkdownFormatterTests.testHashWithoutBlankIsNotAHeadingMark", "MarkdownFormatterTests.testHeadingOnAnEmptyLineStartsOne", "MarkdownFormatterTests.testHeadingOverSeveralLinesSkipsBlankLines", "MarkdownFormatterTests.testInvalidLevelDoesNothing", "MarkdownFormatterTests.testBulletedListToggles", "MarkdownFormatterTests.testNumberedListNumbersFromOneAndReplacesBullets", "MarkdownFormatterTests.testListKeepsTheIndent", "MarkdownFormatterTests.testQuoteAddsAndRemoves", "MarkdownFormatterTests.testSelectionThatEndsAfterALineBreakDoesNotTouchTheNextLine", "MarkdownFormatterTests.testCRLFSelectionKeepsEveryLineEnding", "MarkdownFormatterTests.testTheEditCoversOnlyWhatChanges", "MarkdownFormatterTests.testBadSelectionsDoNothing", "MarkdownFormatterTests.testEveryCommandOnEmptyTextDoesNotCrash", "MarkdownFormatterTests.testTwiceIsTheSameAsOnceForAllToggles"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): status bar counts, line and column, and the place of a line for Go to Line.
+[[test]]
+test_id = "APP-STATS-001"
+name = "DocumentStatisticsTests.swift"
+path = "Apps/macOS/IYALTests/DocumentStatisticsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentStatisticsTests.testCountsWordsCharactersAndLines", "DocumentStatisticsTests.testMarksAndRulesAreNotWords", "DocumentStatisticsTests.testTamilWordsAndCharacters", "DocumentStatisticsTests.testLineEndingsCountOnce", "DocumentStatisticsTests.testTooLongTextIsNotCounted", "DocumentStatisticsTests.testPosition", "DocumentStatisticsTests.testColumnCountsCharactersTheUserSees", "DocumentStatisticsTests.testOffsetOfALine", "DocumentStatisticsTests.testOffsetWithColumnIsClampedToTheLine", "DocumentStatisticsTests.testTheLastLineAfterATrailingBreakExists", "DocumentStatisticsTests.testParsingWhatTheUserTypes"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format commands, status bar and Go to Line in the real editor view.
+[[test]]
+test_id = "APP-EDITORTOOLS-001"
+name = "EditorToolsTests.swift"
+path = "Apps/macOS/IYALTests/EditorToolsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-008, AC-WORK-007 (Karthik): link scanner, resolver, heading anchors and link checker in the DocumentEngine package.
 [[test]]
 test_id = "ENGINE-LINK-001"
@@ -2143,6 +2209,7 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007"]
 cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd", "WorkspaceLinkCheckTests.testHiddenFoldersAndLinkedFoldersAreNotJudged", "WorkspaceLinkCheckTests.testLinkedFromListsLinksToAFileIncludingUnsavedText"]
+
 # FR-WS-008 first part (Karthik): Git status, read only; the parser, real repositories, and "looking writes nothing".
 [[test]]
 test_id = "APP-GIT-001"

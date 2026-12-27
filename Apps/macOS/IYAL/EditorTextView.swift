@@ -155,6 +155,52 @@ final class SourceTextView: NSTextView {
     }
 
     override func pasteAsPlainText(_ sender: Any?) { paste(sender) }
+
+    /// Format menu (FR-DOC-002): the command's edit goes in as one ordinary typed change, so the model, autosave and
+    /// undo see it like typing. Not while an input method composes. Returns false (and beeps) when nothing was done.
+    @discardableResult
+    func apply(_ format: MarkdownFormat) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = MarkdownFormatter.edit(format, in: string, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        if edit.replacement.isEmpty && edit.range.length == 0 {
+            setSelectedRange(edit.selection)
+            return true
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(format.undoTitle)
+        return true
+    }
+
+    /// Go to Line: puts the caret at the offset, shows it and gives the editor the keyboard focus. Changes no text.
+    func moveCaret(to offset: Int) {
+        let length = (string as NSString).length
+        let range = NSRange(location: min(max(offset, 0), length), length: 0)
+        window?.makeFirstResponder(self)
+        setSelectedRange(range)
+        scrollRangeToVisible(range)
+    }
+}
+
+extension MarkdownFormat {
+    /// The name in Edit > Undo and Redo.
+    var undoTitle: String {
+        switch self {
+        case .bold: return "Bold"
+        case .italic: return "Italic"
+        case .strikethrough: return "Strikethrough"
+        case .code: return "Code"
+        case .link: return "Link"
+        case .heading(let level): return "Heading \(level)"
+        case .bodyText: return "Body Text"
+        case .bulletList: return "Bulleted List"
+        case .numberedList: return "Numbered List"
+        case .quote: return "Quote"
+        }
+    }
 }
 
 /// The editor in the window. `text` is the document text held by `WorkspaceModel`.
@@ -167,6 +213,8 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
+    var tools: EditorTools?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -218,6 +266,7 @@ struct EditorTextView: NSViewRepresentable {
             textView.scrollRangeToVisible(range)
         }
         context.coordinator.observeTextKitSwitch(of: textView)
+        tools?.attach(textView)
 
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
@@ -228,6 +277,10 @@ struct EditorTextView: NSViewRepresentable {
         context.coordinator.textView = textView
         context.coordinator.load(text, into: textView)
         return scroll
+    }
+
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        if let view = scroll.documentView as? SourceTextView { coordinator.parent.tools?.detach(view) }
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
@@ -353,6 +406,7 @@ struct EditorTextView: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let textView = notification.object as? SourceTextView else { return }
             refreshTextChangePolicy(of: textView)
+            parent.tools?.refresh()   // status bar: line, column, selection counts
         }
 
         func observeTextKitSwitch(of textView: NSTextView) {
@@ -387,6 +441,7 @@ struct EditorTextView: NSViewRepresentable {
             refreshTextChangePolicy(of: textView)
             lastSyncedText = text
             parent.structure.textChanged(text)
+            parent.tools?.refresh()
         }
 
         /// The edit hook. Marked text (an input method's provisional text, for example while a Tamil syllable is
@@ -399,6 +454,7 @@ struct EditorTextView: NSViewRepresentable {
             lastSyncedText = text
             parent.text = text
             parent.structure.textChanged(text)
+            parent.tools?.refresh()
             return true
         }
 
