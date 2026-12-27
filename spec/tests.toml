@@ -2742,3 +2742,31 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "junit"
 timeout_s = 900
+
+# FR-DOC-008, AC-WORK-007 (Karthik): writer for link rewrites and moves (temp files, checks, rollback, receipt, undo).
+[[test]]
+test_id = "ENGINE-LINKWRITE-001"
+name = "LinkRewriteWriterTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkRewriteWriterTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkRewriteWriterTests.editsAndMovesAreWrittenTogetherAndNoTemporaryFileStays()",
+  "LinkRewriteWriterTests.permissionsAreKept()",
+  "LinkRewriteWriterTests.aFailureAtAnyStepLeavesTheWorkspaceExactlyAsItWas()",
+  "LinkRewriteWriterTests.whenTheRollbackFailsToo_theErrorNamesTheBackupWhichHoldsTheOldBytes()",
+  "LinkRewriteWriterTests.nothingChangesWhenTheChecksFail()",
+  "LinkRewriteWriterTests.existingDestinationMissingSourceAndMissingFolderAreRefused()",
+  "LinkRewriteWriterTests.symbolicLinksAndHardLinkedFilesAreNotWritten()",
+  "LinkRewriteWriterTests.unsafePathsAreRefused()",
+  "LinkRewriteWriterTests.undoPutsEveryByteAndNameBackAndRefusesAfterALaterEdit()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
