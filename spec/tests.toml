@@ -1993,7 +1993,7 @@ path = "Apps/macOS/IYALTests/DocumentOutlineTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-DOC-009"]
+covers = ["AC-DOC-009", "AC-DOC-011"]
 cases = ["DocumentOutlineTests.testListsAtxHeadingsWithLevelsLinesAndOffsets", "DocumentOutlineTests.testAMarkWithoutASpaceIsNotAHeading", "DocumentOutlineTests.testIndentAndClosingMarks", "DocumentOutlineTests.testFencedCodeAndMermaidAreSkipped", "DocumentOutlineTests.testFrontMatterIsSkippedOnlyWhenItCloses", "DocumentOutlineTests.testLineBreaksAndOffsetsInUTF16", "DocumentOutlineTests.testEmptyAndHugeTextGiveNoCrash"]
 fixtures = []
 required = true
@@ -2091,3 +2091,51 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-DOC-002 (Aravind): Format menu edits (bold, italic, strikethrough, code, link, headings, lists, quote); pure text edits.
+[[test]]
+test_id = "APP-FORMAT-001"
+name = "MarkdownFormatterTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownFormatterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["MarkdownFormatterTests.testBoldWrapsTheSelectionAndKeepsItSelected", "MarkdownFormatterTests.testBoldTwiceGivesTheFirstTextBack", "MarkdownFormatterTests.testBlanksAtTheEndsOfTheSelectionStayOutside", "MarkdownFormatterTests.testItalicAndBoldTellApartByTheRunOfStars", "MarkdownFormatterTests.testStrikethroughUsesTwoTildes", "MarkdownFormatterTests.testCaretGetsAnEmptyPairAndTheSecondPressTakesItAway", "MarkdownFormatterTests.testASelectionOverSeveralLinesIsNotWrapped", "MarkdownFormatterTests.testTamilTextAndEmojiAreWrappedWithoutSplittingCharacters", "MarkdownFormatterTests.testCodeWrapsAndUnwraps", "MarkdownFormatterTests.testCodeWithBackticksInsideUsesALongerFence", "MarkdownFormatterTests.testLinkPutsTheCaretWhereTheAddressGoes", "MarkdownFormatterTests.testASelectedWebAddressBecomesTheLinkTarget", "MarkdownFormatterTests.testHeadingAddsRemovesAndChangesTheLevel", "MarkdownFormatterTests.testHeadingKeepsTheLineEndingAndOtherLines", "MarkdownFormatterTests.testHashWithoutBlankIsNotAHeadingMark", "MarkdownFormatterTests.testHeadingOnAnEmptyLineStartsOne", "MarkdownFormatterTests.testHeadingOverSeveralLinesSkipsBlankLines", "MarkdownFormatterTests.testInvalidLevelDoesNothing", "MarkdownFormatterTests.testBulletedListToggles", "MarkdownFormatterTests.testNumberedListNumbersFromOneAndReplacesBullets", "MarkdownFormatterTests.testListKeepsTheIndent", "MarkdownFormatterTests.testQuoteAddsAndRemoves", "MarkdownFormatterTests.testSelectionThatEndsAfterALineBreakDoesNotTouchTheNextLine", "MarkdownFormatterTests.testCRLFSelectionKeepsEveryLineEnding", "MarkdownFormatterTests.testTheEditCoversOnlyWhatChanges", "MarkdownFormatterTests.testBadSelectionsDoNothing", "MarkdownFormatterTests.testEveryCommandOnEmptyTextDoesNotCrash", "MarkdownFormatterTests.testTwiceIsTheSameAsOnceForAllToggles"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): status bar counts, line and column, and the place of a line for Go to Line.
+[[test]]
+test_id = "APP-STATS-001"
+name = "DocumentStatisticsTests.swift"
+path = "Apps/macOS/IYALTests/DocumentStatisticsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentStatisticsTests.testCountsWordsCharactersAndLines", "DocumentStatisticsTests.testMarksAndRulesAreNotWords", "DocumentStatisticsTests.testTamilWordsAndCharacters", "DocumentStatisticsTests.testLineEndingsCountOnce", "DocumentStatisticsTests.testTooLongTextIsNotCounted", "DocumentStatisticsTests.testPosition", "DocumentStatisticsTests.testColumnCountsCharactersTheUserSees", "DocumentStatisticsTests.testOffsetOfALine", "DocumentStatisticsTests.testOffsetWithColumnIsClampedToTheLine", "DocumentStatisticsTests.testTheLastLineAfterATrailingBreakExists", "DocumentStatisticsTests.testParsingWhatTheUserTypes"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format commands, status bar and Go to Line in the real editor view.
+[[test]]
+test_id = "APP-EDITORTOOLS-001"
+name = "EditorToolsTests.swift"
+path = "Apps/macOS/IYALTests/EditorToolsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

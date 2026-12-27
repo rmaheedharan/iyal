@@ -268,6 +268,7 @@ struct IYALApp: App {
         }
         .commands {
             WorkspaceCommands()
+            EditorCommands()
             TerminalCommands()
         }
         // UXC-AUTOSAVE-01-O01: IYAL > Settings (Cmd+,).

@@ -2016,3 +2016,19 @@ fixtures = []
 decision_deps = []
 gate_profiles = ["pr"]
 status = "planned"
+
+[[criterion]]
+id = "AC-DOC-011"
+kind = "product"
+title = "Document outline and section navigation"
+requirement_ids = ["FR-DOC-006"]  # OUTLINE-F1 (owner-approved 2026-12-27)
+priority = "P1"  # same as FR-DOC-006
+domain = "DOC"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-doc-011--document-outline-and-section-navigation", line = 329, line_end = 330 }
+text_sha256 = "c2751e262d1f46bffac4eb20566680ec6296755afee8e4b6afd3ffbf52a224bd"
+automation = { class = "I", status = "planned" }
+environments = ["macos-hosted"]
+fixtures = []
+decision_deps = []
+gate_profiles = ["pr"]
+status = "planned"
