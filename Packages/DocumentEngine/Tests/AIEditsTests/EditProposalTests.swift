@@ -214,6 +214,8 @@ import MarkdownParser
         #expect(refusal(Array("{\"summary\":\"x\",\"changes\":[[[[[[[[[[1]]]]]]]]]]}".utf8)) == .tooDeep)
         #expect(refusal(Array("{\"summary\":\"[[[[[[[[[[[[\",\"changes\":[]}".utf8)) == .noChanges, "brackets in a string do not count")
         #expect(Date().timeIntervalSince(start) < 2)
+        // closing brackets first cannot hide the depth that follows
+        #expect(refusal(Array(("]]]]]]]]]]" + String(repeating: "[", count: 20)).utf8)) == .tooDeep)
     }
 
     @Test func manyChangesInABigDocumentAreRefusedBeforeAnySearch() {
@@ -230,7 +232,7 @@ import MarkdownParser
     }
 
     @Test func controlAndBidirectionalCharactersAreRefusedInTheNewTextAndTheSummary() {
-        for bad in ["a\u{202E}b", "a\u{2066}b", "a\u{200B}b", "a\u{0007}b", "a\rb", "a\u{FEFF}b", "a\u{2028}b"] {
+        for bad in ["a\u{202E}b", "a\u{2066}b", "a\u{2060}b", "a\u{2064}b", "a\u{180E}b", "a\u{E0041}b", "a\u{E007F}b", "a\u{200B}b", "a\u{0007}b", "a\rb", "a\u{FEFF}b", "a\u{2028}b"] {
             #expect(refusal(output(change("replace", "Third.", bad))) == .controlCharacter(change: 0), "\(bad.unicodeScalars.map(\.value))")
         }
         #expect(refusal(output(change("replace", "Third.", "ok"), summary: "Fix \u{202E}evil")) == .controlCharacter(change: nil))
