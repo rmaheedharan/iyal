@@ -2279,3 +2279,31 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-WS-006, AC-WORK-017 (Karthik): the pinned documents list (pure logic) in the DocumentEngine package.
+[[test]]
+test_id = "ENGINE-PIN-001"
+name = "PinnedDocumentsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/PinnedDocumentsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-017"]
+cases = [
+  "PinnedDocumentsTests.pinsKeepTheOrderAndRepeatsChangeNothing()",
+  "PinnedDocumentsTests.theUserChoosesTheOrder()",
+  "PinnedDocumentsTests.atMostFiftyPins()",
+  "PinnedDocumentsTests.badPathsAreRefused()",
+  "PinnedDocumentsTests.aPinFollowsARenameOrAMoveOfTheFileOrItsFolder()",
+  "PinnedDocumentsTests.aRenameOntoAnotherPinKeepsTheOneThatWasThere()",
+  "PinnedDocumentsTests.missingFilesStayListedUntilRemoved()",
+  "PinnedDocumentsTests.tamilNamesInAnotherUnicodeFormAreTheSamePin()",
+  "PinnedDocumentsTests.theStoredFormRoundTripsWithTheSameBytes()",
+  "PinnedDocumentsTests.aDamagedOrNewerFileGivesAnEmptyListAndIsNotRewritable()",
+  "PinnedDocumentsTests.badEntriesRepeatsAndTooManyAreDroppedOnRead()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
