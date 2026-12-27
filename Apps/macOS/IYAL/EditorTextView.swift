@@ -184,6 +184,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert menu (FR-DOC-002): a Markdown block at the caret, as one ordinary typed change.
+    @discardableResult
+    func insert(_ block: MarkdownInsert) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = MarkdownInserter.edit(block, in: textStorage?.mutableString ?? string as NSString,
+                                               selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        scrollRangeToVisible(edit.selection)
+        undoManager?.setActionName(block.undoTitle)
+        return true
+    }
+
     /// Tab and Shift+Tab on list items indent and outdent them (ListEditor). Anywhere else the normal Tab runs.
     override func insertTab(_ sender: Any?) { if !indentList(outdent: false) { super.insertTab(sender) } }
     override func insertBacktab(_ sender: Any?) { if !indentList(outdent: true) { super.insertBacktab(sender) } }

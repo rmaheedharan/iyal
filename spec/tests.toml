@@ -2155,3 +2155,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert menu blocks (code, Mermaid, table, rule); pure text edits.
+[[test]]
+test_id = "APP-INSERT-001"
+name = "MarkdownInserterTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["MarkdownInserterTests.testCodeBlockInAnEmptyDocument", "MarkdownInserterTests.testBlockAfterATextLineGetsABlankLineBefore", "MarkdownInserterTests.testBlockOnABlankLineBetweenParagraphsKeepsOneBlankOnEachSide", "MarkdownInserterTests.testMermaidSelectsTheStarterDiagram", "MarkdownInserterTests.testTableSelectsTheFirstHeaderCell", "MarkdownInserterTests.testRuleIsSeparatedAndNeverReadsAsASetextHeading", "MarkdownInserterTests.testSelectedLinesGoInsideAFence", "MarkdownInserterTests.testFenceIsLongerThanBackticksInsideTheSelection", "MarkdownInserterTests.testLineEndingsFollowTheFile", "MarkdownInserterTests.testTamilTextBeforeTheBlock", "MarkdownInserterTests.testBadSelectionDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

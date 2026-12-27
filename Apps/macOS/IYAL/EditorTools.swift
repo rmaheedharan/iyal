@@ -61,6 +61,14 @@ final class EditorTools {
         return textView.apply(format)
     }
 
+    /// Puts a Markdown block (code, Mermaid, table, rule) at the caret. Returns false when it did nothing.
+    @discardableResult
+    func insert(_ block: MarkdownInsert) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insert(block)
+    }
+
     /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
     @discardableResult
     func indent(outdent: Bool) -> Bool {
@@ -257,6 +265,12 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("]", modifiers: .command).disabled(!enabled)
             Button("Decrease List Indent") { tools?.indent(outdent: true) }
                 .keyboardShortcut("[", modifiers: .command).disabled(!enabled)
+        }
+        CommandMenu("Insert") {
+            Button("Code Block") { tools?.insert(.codeBlock) }.disabled(!enabled)
+            Button("Mermaid Diagram") { tools?.insert(.mermaid) }.disabled(!enabled)
+            Button("Table") { tools?.insert(.table) }.disabled(!enabled)
+            Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
