@@ -186,3 +186,28 @@ import Testing
         #expect(LinkChecker.backlinks(to: "nothing.md", in: s).isEmpty)
     }
 }
+
+@Suite struct LinkBuilderTests {
+    @Test func relativePathsGoUpAndDown() {
+        #expect(LinkBuilder.relativePath(from: "a.md", to: "b.md") == "b.md")
+        #expect(LinkBuilder.relativePath(from: "a.md", to: "sub/b.md") == "sub/b.md")
+        #expect(LinkBuilder.relativePath(from: "sub/a.md", to: "b.md") == "../b.md")
+        #expect(LinkBuilder.relativePath(from: "x/y/a.md", to: "x/z/b.md") == "../z/b.md")
+        #expect(LinkBuilder.relativePath(from: "x/a.md", to: "x/img/p.png") == "img/p.png")
+    }
+
+    @Test func linksAreEncodedOnlyWhereMarkdownNeedsIt() {
+        #expect(LinkBuilder.markdownLink(label: "Notes", document: "a.md", target: "my notes (v2).md") == "[Notes](my%20notes%20%28v2%29.md)")
+        #expect(LinkBuilder.markdownLink(label: "", document: "a.md", target: "கட்டுரை/முகப்பு.md") == "[முகப்பு](கட்டுரை/முகப்பு.md)")
+        #expect(LinkBuilder.markdownLink(label: "[x]\ny", document: "d/a.md", target: "b.md", fragment: "Big idea") == "[xy](../b.md#Big%20idea)")
+    }
+
+    @Test func aBuiltLinkIsReadBackToTheSameFile() {
+        for target in ["a b.md", "sub/c(1).md", "ü/é#.md", "100%.md", "q?.md"] {
+            let md = LinkBuilder.markdownLink(label: "t", document: "deep/er/doc.md", target: target)
+            let refs = LinkScanner.scan(Array(md.utf8))
+            #expect(refs.count == 1)
+            #expect(LinkResolver.resolve(refs[0].destination, from: "deep/er/doc.md") == .path(target, fragment: nil))
+        }
+    }
+}

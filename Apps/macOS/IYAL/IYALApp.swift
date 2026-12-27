@@ -227,6 +227,10 @@ struct WorkspaceCommands: Commands {
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
             // FR-WS-008 (status only): lists the files Git sees as changed; reads only.
             // FR-DOC-008: the documents that link to the open file; reads only.
+            // FR-DOC-008: a Markdown link to another file of the workspace, typed at the caret.
+            Button("Insert Link to File\u{2026}") { model?.insertLinkShown = true }
+                .keyboardShortcut("k", modifiers: [.command, .option])
+                .disabled(model?.selectionIsMarkdown != true)
             Button("Linked From\u{2026}") { model?.linkedFromShown = true }
                 .keyboardShortcut("l", modifiers: [.command, .option])
                 .disabled(model?.selection == nil)

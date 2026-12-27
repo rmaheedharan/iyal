@@ -291,6 +291,7 @@ struct WorkspaceView: View {
             CheckLinksView(model: model) { [outline] in outline.reveal?($0) }
         }
         .sheet(isPresented: $model.gitChangesShown) { GitChangesView(model: model) }
+        .sheet(isPresented: $model.insertLinkShown) { InsertLinkView(model: model, tools: tools) }
         .sheet(isPresented: $model.linkedFromShown) {
             LinkedFromView(model: model) { [outline] in outline.reveal?($0) }
         }
