@@ -13,7 +13,7 @@
 // ```
 //
 // The blank lines inside the block are needed: without them Markdown inside `<details>` is shown as plain text.
-// Nothing happens inside fenced code, Mermaid or front matter.
+// Nothing happens inside fenced code, Mermaid or front matter, or on a line that is part of a quote or a table.
 import Foundation
 
 enum DetailsInserter {
@@ -31,6 +31,11 @@ enum DetailsInserter {
             if blocks.contains(lineStart) { return nil }
             lineStart += line.content.count + line.ending.count
         }
+        // Inside a quote or a table the block would break it (the lines after it would be outside the quote or table).
+        for line in selected.lines {
+            let first = F.splitIndent(line.content).body.first
+            if first == 0x3E || first == 0x7C { return nil }
+        }
         let allBlank = selected.lines.allSatisfy { F.isEmptyOrBlank($0.content) }
         let lastEnding = selected.lines.last?.ending ?? []
         let text = ns.substring(with: selected.range)
@@ -40,7 +45,7 @@ enum DetailsInserter {
         let head = open + placeholder + "</summary>" + lineBreak + lineBreak
         var replacement = head
         if allBlank {
-            replacement += lineBreak + "</details>"
+            replacement += "</details>"
         } else {
             replacement += core + lineBreak + lineBreak + "</details>"
         }

@@ -23,8 +23,8 @@ final class DetailsInserterTests: XCTestCase {
     }
 
     func testAnEmptyLineGetsAnEmptyBlock() {
-        XCTAssertEqual(run("‸"), "<details>\n<summary>⟦Summary⟧</summary>\n\n\n</details>")
-        XCTAssertEqual(run("a\n‸\nb"), "a\n<details>\n<summary>⟦Summary⟧</summary>\n\n\n</details>\nb")
+        XCTAssertEqual(run("‸"), "<details>\n<summary>⟦Summary⟧</summary>\n\n</details>")
+        XCTAssertEqual(run("a\n‸\nb"), "a\n<details>\n<summary>⟦Summary⟧</summary>\n\n</details>\nb")
     }
 
     func testSelectedLinesGoInsideTheBlock() {
@@ -44,5 +44,11 @@ final class DetailsInserterTests: XCTestCase {
     func testLineEndingsAndTamilText() {
         XCTAssertEqual(run("வணக்கம்‸\r\nb", lineBreak: "\r\n"),
                        "<details>\r\n<summary>⟦Summary⟧</summary>\r\n\r\nவணக்கம்\r\n\r\n</details>\r\nb")
+    }
+
+    func testQuotesAndTablesAreLeftAlone() {
+        XCTAssertNil(run("> quoted‸"))
+        XCTAssertNil(run("⟦a\n> b⟧"))
+        XCTAssertNil(run("| a | b |\n|---|---|\n| 1 | 2‸ |"))
     }
 }
