@@ -2329,3 +2329,23 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 30
+
+# HARDLINK-001, M1-24-F1, AC-WORK-013 (Karthik): link count helper for the hard link warning (engine part).
+[[test]]
+test_id = "ENGINE-HARDLINK-001"
+name = "HardLinksTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/HardLinksTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-013"]
+cases = [
+  "HardLinksTests.aPlainFileHasOneNameAndALinkedFileHasMore()",
+  "HardLinksTests.missingFoldersAndSymlinksAreNotCounted()",
+  "HardLinksTests.lookingChangesNothing()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
