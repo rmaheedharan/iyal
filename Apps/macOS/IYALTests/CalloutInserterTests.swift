@@ -49,6 +49,14 @@ final class CalloutInserterTests: XCTestCase {
         XCTAssertNil(run("NOTE", "⟦> [!NOTE]\n> text⟧"))
     }
 
+    func testInsideTheBodyOfAnAlertTheHeaderChanges() {
+        XCTAssertEqual(run("WARNING", "> [!NOTE]\n> one\n> t‸wo\n\nafter"), "> [!WARNING]\n> one\n> t‸wo\n\nafter")
+        XCTAssertEqual(run("TIP", "> [!NOTE]\n> ⟦one\n> two⟧"), "> [!TIP]\n> ⟦one\n> two⟧")
+        XCTAssertNil(run("NOTE", "> [!NOTE]\n> t‸wo"))
+        // A plain quote is not an alert: it becomes one.
+        XCTAssertEqual(run("NOTE", "> o‸ne"), "⟦> [!NOTE]\n> one⟧")
+    }
+
     func testCodeFrontMatterAndBadKinds() {
         XCTAssertNil(run("NOTE", "```\n‸code\n```"))
         XCTAssertNil(run("NOTE", "---\ntitle: x‸\n---"))

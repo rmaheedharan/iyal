@@ -36,6 +36,30 @@ enum CalloutInserter {
             lines[0].content = indent + Array(header.utf16)
             return result(lines, selected.range, ns)
         }
+        // The caret (or selection) inside the body of an alert: walk up to its header and change the kind there.
+        if lines.allSatisfy({ F.splitIndent($0.content).body.first == 0x3E }) {
+            var top = selected.range
+            while top.location > 0 {
+                var at = top.location - 1
+                if ns.character(at: at) == F.lf, at > 0, ns.character(at: at - 1) == F.cr { at -= 1 }
+                let up = F.selectedLines(ns, NSRange(location: at, length: 0))
+                guard up.lines.count == 1, F.splitIndent(up.lines[0].content).body.first == 0x3E else { break }
+                top = up.range
+                if let current = alertKind(up.lines[0].content) {
+                    // Only the header line changes; the alert block ends at the first line that is not quoted.
+                    guard current != kind else { return nil }
+                    let indent = F.splitIndent(up.lines[0].content).indent
+                    let replacement = String(decoding: indent + Array(header.utf16), as: UTF16.self)
+                    let headerRange = NSRange(location: up.range.location, length: up.lines[0].content.count)
+                    // The selection is below the header, so it moves by the change in the header's length.
+                    let delta = replacement.utf16.count - headerRange.length
+                    return FormatEdit(range: headerRange, replacement: replacement,
+                                      selection: NSRange(location: selection.location + delta, length: selection.length))
+                        .minimized(in: ns)
+                }
+            }
+            // A quote that is not an alert: fall through and make it one.
+        }
         // A caret on an empty line: start an alert there.
         if lines.count == 1, F.isEmptyOrBlank(lines[0].content) {
             let ending = lines[0].ending
