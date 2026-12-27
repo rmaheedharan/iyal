@@ -75,9 +75,6 @@ struct MarkdownPreviewPane: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let text { PreviewStatisticsBar(text: text) }
-        }
         // Rebuilt shortly after the text stops changing, off the main thread. A newer text cancels the older build.
         .task(id: text) {
             guard let source = text else { return }
@@ -399,43 +396,5 @@ private struct PreviewImageView: View {
         }.value
         if Task.isCancelled { return }
         (image, note) = Self.make(result)
-    }
-}
-
-/// PREVIEW-4: "1,204 words · 6 min read" under the preview. Counted off the main thread after the text settles.
-private struct PreviewStatisticsBar: View {
-    let text: String
-    @State private var stats = DocumentStatistics(words: 0, characters: 0)
-
-    var body: some View {
-        HStack {
-            Text(summary)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            Spacer()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 5)
-        .background(.bar)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(summary)
-        .accessibilityIdentifier("preview.stats")
-        .task(id: text) {
-            try? await Task.sleep(for: .milliseconds(300))
-            if Task.isCancelled { return }
-            let source = text
-            let counted = await Task.detached(priority: .utility) { DocumentStatistics.of(source) }.value
-            if Task.isCancelled { return }
-            stats = counted
-        }
-    }
-
-    private var summary: String {
-        let words = stats.words.formatted()
-        let characters = stats.characters.formatted()
-        let wordText = stats.words == 1 ? "1 word" : "\(words) words"
-        if stats.words == 0 { return "No words" }
-        return "\(wordText) \u{00B7} \(characters) characters \u{00B7} \(stats.readingMinutes) min read"
     }
 }

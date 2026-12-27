@@ -323,3 +323,8 @@ Given a workspace that contains a terminal profile or startup script, when the u
 
 ### AC-PORT-001 — No app metadata in user Markdown
 Given a Markdown document created or edited in IYAL, when it is saved, then the file has no app-specific front matter, comment, marker or hidden field that the user did not add. The only differences from the input are the user's own edits. If a feature needs to store metadata in the file, it must be an explicit user action that is shown to the user.
+
+## N. Document outline (OUTLINE-F1; owner-approved 2026-12-27)
+
+### AC-DOC-011 — Document outline and section navigation
+Given a Markdown document with headings, when the user opens the outline, then it lists every heading in document order with its level, and choosing one moves the caret to that heading, shows it and returns the keyboard focus to the editor. Headings inside front matter and fenced code (Mermaid included) are not listed. Opening the outline and choosing a heading change no byte of the document.
