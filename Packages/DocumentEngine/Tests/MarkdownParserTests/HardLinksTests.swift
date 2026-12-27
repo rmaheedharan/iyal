@@ -44,5 +44,6 @@ import Testing
         #expect(try Data(contentsOf: a) == Data("keep".utf8))
         #expect(try FileManager.default.attributesOfItem(atPath: a.path)[.modificationDate] as? Date == before)
         #expect(!HardLinks.warning.contains(d.path))
+        #expect(HardLinks.warning.contains("Saving still works"))   // warn, never refuse (HARDLINK-001)
     }
 }
