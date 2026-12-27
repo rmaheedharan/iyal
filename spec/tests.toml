@@ -2643,7 +2643,17 @@ cases = [
   "LinkRewriteTests.aDocumentThatChangedAfterThePlanStopsTheWholeApply()",
   "LinkRewriteTests.undoRestoresTheExactOldBytesOnlyWhenNothingElseChanged()",
   "LinkRewriteTests.aDocumentOverTheLimitIsReportedNotChanged()",
-  "LinkRewriteTests.manyLinksAndManyDocumentsPlanInBoundedTime()",
+  "LinkRewriteTests.tooManyEditsAreRefusedWithAClearError()",
+  "LinkRewriteTests.aFiveMegabyteDocumentWithManyLinksIsPlannedAndAppliedInAFewSeconds()",
+  "LinkRewriteTests.tooManyMovesAreRefused()",
+  "LinkRewriteTests.manyMovesAreIndexedAndPlannedFast()",
+  "LinkRewriteTests.backslashEscapedNamesAreReadAndTheEscapeIsGone()",
+  "LinkRewriteTests.aBackslashBeforeAHashIsListedAndNotChanged()",
+  "LinkRewriteTests.linksOnIndentedLinesAreListedAndNotChanged()",
+  "LinkRewriteTests.htmlLinksAreCountedAsNotChecked()",
+  "LinkRewriteTests.aTrailingSlashOfAFolderLinkStaysAndAPipeIsEncoded()",
+  "LinkRewriteTests.destinationBytesAreKeptExactlyEvenWhenNotValidUtf8()",
+  "LinkRewriteTests.documentsWithoutEditsAreNotFingerprintedAndExternalLinksStayUntouched()",
 ]
 fixtures = []
 required = true

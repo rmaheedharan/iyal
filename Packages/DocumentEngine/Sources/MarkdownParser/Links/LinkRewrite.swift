@@ -1,15 +1,26 @@
-// FR-DOC-008, AC-WORK-007 (UXC-FILEOPS-01 Q3, owner decision of 2026-12-27: ask first, preview, then update links):
-// plans and applies the changes to link destinations when files or folders are renamed or moved. Pure: it works on
-// bytes and workspace paths, never on the file system.
+// FR-DOC-008, AC-WORK-007 (UXC-FILEOPS-01 Q3, owner decision FILEOPS-LINKS-002 of 2026-12-27: ask first, preview, then
+// update links): plans and applies the changes to link destinations when files or folders are renamed or moved. Pure:
+// it works on bytes and workspace paths, never on the file system.
 //
 // Flow: `plan` finds every link that must change and returns a preview (document, line, old text, new text). Nothing
 // changes yet. After the person agrees, `apply` makes the new bytes of all changed documents at once, or none when any
-// document no longer matches the plan. `undo` puts the old bytes back, again all or none. Only the destination bytes
-// of a link are replaced; every other byte stays. Text in fenced code (Mermaid included), front matter and code spans
-// is not a link (see `LinkScanner`), so it is never changed.
+// changed document is not the one that was planned. `undo` puts the old bytes back, again all or none. Only the
+// destination bytes of a link are replaced; every other byte stays, also bytes that are not valid UTF-8.
+//
+// What is NOT changed, and is said so in the plan:
+//   - text in fenced code (Mermaid included), front matter and code spans: not links (see `LinkScanner`);
+//   - a link on an indented line (4 spaces or a tab): it may be indented code or a list continuation, so it is listed
+//     in `notChanged` and the person decides by hand;
+//   - a destination with a backslash before `?` or `#`: odd escape, listed in `notChanged`;
+//   - links that leave the workspace, web addresses, mail addresses and `#anchor` links;
+//   - HTML `href` and `src` attributes: they are only counted (`unseenLinks`), so the sheet can say "N links were not checked".
 //
 // Documents are keyed by their path BEFORE the move. A moved document's own relative links are also planned, since
-// they must point to the same files from the new place.
+// they must point to the same files from the new place. Documents without an edit are not fingerprinted: a change in
+// them after the plan does not matter, because nothing in them is written.
+//
+// Cost: moves are indexed and names are folded once; the work is linear in the size of the documents. At most 1,000
+// moves and 100,000 edits per plan; more is refused with a clear error.
 
 /// One rename or move: workspace paths without a leading "/". A folder move also moves everything inside it.
 public struct LinkMove: Sendable, Equatable {
@@ -25,6 +36,10 @@ public enum LinkRewriteError: Error, Sendable, Equatable {
     case overlappingMoves(String)
     /// Two moves end at the same place, or one ends inside another's destination.
     case collidingDestinations(String)
+    /// More moves than `LinkRewrite.maxMoves`.
+    case tooManyMoves(Int)
+    /// More link changes than `LinkRewrite.maxEdits`. Nothing is planned; the person is told to move fewer files.
+    case tooManyEdits(Int)
     /// A document changed since the plan was made (or is not in the set).
     case documentChanged(String)
 }
@@ -35,10 +50,23 @@ public struct PlannedLinkEdit: Sendable, Equatable {
     public let document: String
     public let line: Int
     public let kind: LinkReference.Kind
+    /// For the preview. The bytes below are the truth.
     public let oldDestination: String
     public let newDestination: String
+    /// The destination exactly as it is in the document, and what replaces it.
+    public let oldBytes: [UInt8]
+    public let newBytes: [UInt8]
     /// Byte range of the old destination in the document before the change.
     public let range: Range<Int>
+}
+
+/// A link that was found but is not changed, with the reason, so that the person can look at it.
+public struct UnchangedLink: Sendable, Equatable {
+    public enum Reason: String, Sendable, Equatable { case indentedLine, oddEscape }
+    public let document: String
+    public let line: Int
+    public let destination: String
+    public let reason: Reason
 }
 
 struct Fingerprint: Sendable, Equatable {
@@ -53,14 +81,24 @@ struct Fingerprint: Sendable, Equatable {
 }
 
 public struct LinkRewritePlan: Sendable, Equatable {
-    public var edits: [PlannedLinkEdit] = []
+    /// Edits per document (path before the move), each list in document order.
+    public var editsByDocument: [String: [PlannedLinkEdit]] = [:]
+    /// All edits, by document name and then position.
+    public var edits: [PlannedLinkEdit] { changedDocuments.flatMap { editsByDocument[$0] ?? [] } }
     /// Documents too big to scan; their links are not judged and not changed. The person must be told.
     public var skippedDocuments: [String] = []
-    /// Length and checksum of each changed document as planned. A document that differs at apply time was edited
-    /// after the plan (a new link in it would be missed), so the apply stops.
-    var fingerprints: [String: Fingerprint] = [:]
+    /// Links that were found and left alone (the first `LinkRewrite.maxListed`), and how many there are in all.
+    public var notChanged: [UnchangedLink] = []
+    public var notChangedCount = 0
+    /// Per document: HTML `href` and `src` attributes, which are not read. "N links were not checked."
+    public var unseenLinks: [String: Int] = [:]
+    public var unseenLinkCount: Int { unseenLinks.values.reduce(0, +) }
     /// Documents that will change, in order.
-    public var changedDocuments: [String] { Array(Set(edits.map(\.document))).sorted() }
+    public var changedDocuments: [String] { editsByDocument.filter { !$0.value.isEmpty }.keys.sorted() }
+    public var editCount: Int { editsByDocument.values.reduce(0) { $0 + $1.count } }
+    /// Length and checksum of each changed document as planned. A changed document that differs at apply time was
+    /// edited after the plan (a new link in it would be missed), so the apply stops.
+    var fingerprints: [String: Fingerprint] = [:]
     public init() {}
 }
 
@@ -71,46 +109,69 @@ public struct LinkRewriteResult: Sendable, Equatable {
 }
 
 public enum LinkRewrite {
+    public static let maxMoves = 1000
+    public static let maxEdits = 100_000
+    public static let maxListed = 1000
+
     /// Moves are checked, then every link of every document is read. The documents dictionary holds all candidate
     /// documents (paths before the move). Hidden folders are not given by the caller, so they are not touched.
     public static func plan(moves: [LinkMove], documents: [String: [UInt8]]) throws -> LinkRewritePlan {
-        try validate(moves)
+        let index = try MoveIndex(moves)
         var plan = LinkRewritePlan()
+        var total = 0
         for path in documents.keys.sorted() {
             guard let bytes = documents[path] else { continue }
             if bytes.count > LinkScanner.maxBytes { plan.skippedDocuments.append(path); continue }
-            let newDocument = mapped(path, moves) ?? path
+            let newDocument = index.mapped(path) ?? path
+            var edits: [PlannedLinkEdit] = []
+            var lineStarts: [Int]?
             for ref in LinkScanner.scan(bytes) {
-                guard case .path(let target, _) = LinkResolver.resolve(ref.destination, from: path) else { continue }
-                let newTarget = mapped(target, moves) ?? target
+                let raw = Array(bytes[ref.range])
+                let cleaned = unescape(String(decoding: raw, as: UTF8.self))
+                guard case .path(let target, _) = LinkResolver.resolve(cleaned, from: path) else { continue }
+                let newTarget = index.mapped(target) ?? target
                 // Read from the new place, the same text still reaches the same file: nothing to change.
-                if case .path(let again, _) = LinkResolver.resolve(ref.destination, from: newDocument), again == newTarget { continue }
-                let text = rebuilt(ref.destination, newDocument: newDocument, newTarget: newTarget)
-                if text == ref.destination { continue }
-                plan.edits.append(PlannedLinkEdit(document: path, line: ref.line, kind: ref.kind, oldDestination: ref.destination,
-                                                  newDestination: text, range: ref.range))
+                if case .path(let again, _) = LinkResolver.resolve(cleaned, from: newDocument), again == newTarget { continue }
+                if startsIndented(bytes, at: ref.range.lowerBound, lineStarts: &lineStarts) { note(&plan, path, ref, .indentedLine); continue }
+                if hasOddEscape(raw) { note(&plan, path, ref, .oddEscape); continue }
+                let newBytes = rebuilt(raw, newDocument: newDocument, newTarget: newTarget)
+                if newBytes == raw { continue }
+                total += 1
+                if total > maxEdits { throw LinkRewriteError.tooManyEdits(maxEdits) }
+                edits.append(PlannedLinkEdit(document: path, line: ref.line, kind: ref.kind,
+                                             oldDestination: String(decoding: raw, as: UTF8.self),
+                                             newDestination: String(decoding: newBytes, as: UTF8.self),
+                                             oldBytes: raw, newBytes: newBytes, range: ref.range))
+            }
+            let unseen = countHTMLAttributes(bytes)
+            if unseen > 0 { plan.unseenLinks[path] = unseen }
+            if !edits.isEmpty {
+                plan.editsByDocument[path] = edits
+                plan.fingerprints[path] = Fingerprint(bytes)
             }
         }
-        for path in plan.changedDocuments { if let b = documents[path] { plan.fingerprints[path] = Fingerprint(b) } }
         return plan
     }
 
-    /// New bytes for every changed document. Nothing is returned unless every edit still matches its document.
+    /// New bytes for every changed document, built in one pass over each. Nothing is returned unless every changed
+    /// document is exactly the one that was planned.
     public static func apply(_ plan: LinkRewritePlan, to documents: [String: [UInt8]]) throws -> LinkRewriteResult {
         var before: [String: [UInt8]] = [:]
         var after: [String: [UInt8]] = [:]
         for path in plan.changedDocuments {
-            guard let bytes = documents[path], plan.fingerprints[path] == Fingerprint(bytes) else { throw LinkRewriteError.documentChanged(path) }
-            // Edits in descending order, so earlier ranges stay valid.
-            let edits = plan.edits.filter { $0.document == path }.sorted { $0.range.lowerBound > $1.range.lowerBound }
-            var out = bytes
-            var previousStart = Int.max
+            guard let bytes = documents[path], plan.fingerprints[path] == Fingerprint(bytes),
+                  let edits = plan.editsByDocument[path] else { throw LinkRewriteError.documentChanged(path) }
+            var out: [UInt8] = []
+            out.reserveCapacity(bytes.count + 64)
+            var position = 0
             for e in edits {
-                guard e.range.upperBound <= previousStart, e.range.upperBound <= out.count,
-                      Array(out[e.range]) == Array(e.oldDestination.utf8) else { throw LinkRewriteError.documentChanged(path) }
-                out.replaceSubrange(e.range, with: Array(e.newDestination.utf8))
-                previousStart = e.range.lowerBound
+                guard e.range.lowerBound >= position, e.range.upperBound <= bytes.count,
+                      bytes[e.range].elementsEqual(e.oldBytes) else { throw LinkRewriteError.documentChanged(path) }
+                out.append(contentsOf: bytes[position..<e.range.lowerBound])
+                out.append(contentsOf: e.newBytes)
+                position = e.range.upperBound
             }
+            out.append(contentsOf: bytes[position...])
             before[path] = bytes
             after[path] = out
         }
@@ -124,56 +185,155 @@ public enum LinkRewrite {
         return result.before
     }
 
+    // MARK: reading links
+
+    private static func note(_ plan: inout LinkRewritePlan, _ document: String, _ ref: LinkReference, _ reason: UnchangedLink.Reason) {
+        plan.notChangedCount += 1
+        if plan.notChanged.count < maxListed {
+            plan.notChanged.append(UnchangedLink(document: document, line: ref.line, destination: ref.destination, reason: reason))
+        }
+    }
+
+    /// A backslash escapes a punctuation character: `my\_file.md` is `my_file.md`.
+    static func unescape(_ s: String) -> String {
+        guard s.contains("\\") else { return s }
+        var out = ""
+        var it = s.makeIterator()
+        while let c = it.next() {
+            if c == "\\", let n = it.next() {
+                if n.isASCII, n.isPunctuation || n.isSymbol { out.append(n) } else { out.append(c); out.append(n) }
+            } else { out.append(c) }
+        }
+        return out
+    }
+
+    /// A backslash before `?` or `#` changes where the path ends, so the suffix cannot be cut safely.
+    static func hasOddEscape(_ raw: [UInt8]) -> Bool {
+        var i = 0
+        while i + 1 < raw.count {
+            if raw[i] == 0x5C {
+                if raw[i + 1] == 0x3F || raw[i + 1] == 0x23 { return true }
+                i += 2
+            } else { i += 1 }
+        }
+        return false
+    }
+
+    /// The link is on a line that begins with 4 or more columns of spaces or tabs (indented code, or a list
+    /// continuation). It is left alone and listed. Line starts are found once per document and searched by halving,
+    /// so a document of one very long line costs no more than any other.
+    static func startsIndented(_ bytes: [UInt8], at offset: Int, lineStarts: inout [Int]?) -> Bool {
+        if lineStarts == nil {
+            var starts = [0]
+            for (i, b) in bytes.enumerated() where b == 0x0A { starts.append(i + 1) }
+            lineStarts = starts
+        }
+        let starts = lineStarts!
+        var lo = 0, hi = starts.count - 1
+        while lo < hi {
+            let mid = (lo + hi + 1) / 2
+            if starts[mid] <= offset { lo = mid } else { hi = mid - 1 }
+        }
+        var columns = 0
+        var p = starts[lo]
+        while p < offset, columns < 4, bytes[p] == 0x20 || bytes[p] == 0x09 {
+            columns += bytes[p] == 0x09 ? 4 : 1
+            p += 1
+        }
+        return columns >= 4
+    }
+
+    /// Counts `href=` and `src=` outside code, front matter and code spans (HTML links are not read by the scanner).
+    static func countHTMLAttributes(_ bytes: [UInt8]) -> Int {
+        let text = LinkScanner.mask(bytes)
+        func lower(_ i: Int) -> UInt8 { text[i] | 0x20 }
+        var count = 0
+        var i = 0
+        while i + 4 < text.count {
+            let c = lower(i)
+            let href = c == 0x68 && i + 5 < text.count && lower(i + 1) == 0x72 && lower(i + 2) == 0x65 && lower(i + 3) == 0x66 && text[i + 4] == 0x3D
+            let src = c == 0x73 && lower(i + 1) == 0x72 && lower(i + 2) == 0x63 && text[i + 3] == 0x3D
+            if href || src, i == 0 || text[i - 1] == 0x20 || text[i - 1] == 0x0A || text[i - 1] == 0x09 { count += 1 }
+            i += 1
+        }
+        return count
+    }
+
     // MARK: moves
 
-    static func validate(_ moves: [LinkMove]) throws {
-        func parts(_ p: String) -> [Substring]? {
-            guard !p.isEmpty, !p.contains("\0"), !p.hasPrefix("/") else { return nil }
-            let s = p.split(separator: "/", omittingEmptySubsequences: false)
-            return s.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) ? nil : s
-        }
-        for m in moves {
-            guard parts(m.from) != nil else { throw LinkRewriteError.invalidPath(m.from) }
-            guard parts(m.to) != nil else { throw LinkRewriteError.invalidPath(m.to) }
-        }
-        func inside(_ a: String, _ b: String) -> Bool { let x = LinkChecker.fold(a), y = LinkChecker.fold(b); return x == y || x.hasPrefix(y + "/") }
-        for (i, a) in moves.enumerated() {
-            for b in moves[(i + 1)...] {
-                if inside(a.from, b.from) || inside(b.from, a.from) { throw LinkRewriteError.overlappingMoves(a.from) }
-                if inside(a.to, b.to) || inside(b.to, a.to) { throw LinkRewriteError.collidingDestinations(a.to) }
+    /// The checked moves, folded once, with a table for the exact match and the walk up through folders.
+    struct MoveIndex {
+        private var byFrom: [String: String] = [:]   // folded source -> new path
+
+        init(_ moves: [LinkMove]) throws {
+            guard moves.count <= LinkRewrite.maxMoves else { throw LinkRewriteError.tooManyMoves(LinkRewrite.maxMoves) }
+            func valid(_ p: String) -> Bool {
+                guard !p.isEmpty, !p.contains("\0"), !p.hasPrefix("/") else { return false }
+                return !p.split(separator: "/", omittingEmptySubsequences: false).contains(where: { $0.isEmpty || $0 == "." || $0 == ".." })
             }
+            for m in moves {
+                guard valid(m.from) else { throw LinkRewriteError.invalidPath(m.from) }
+                guard valid(m.to) else { throw LinkRewriteError.invalidPath(m.to) }
+            }
+            // Equal or nested paths, found with sets of folded folder prefixes in linear time.
+            func check(_ paths: [String], _ error: (String) -> LinkRewriteError) throws {
+                let folded = paths.map { LinkChecker.fold($0) }
+                var whole = Set<String>(), folders = Set<String>()
+                for (n, f) in folded.enumerated() {
+                    if whole.contains(f) || folders.contains(f) { throw error(paths[n]) }
+                    var prefix = ""
+                    let parts = f.split(separator: "/")
+                    for part in parts.dropLast() {
+                        prefix = prefix.isEmpty ? String(part) : prefix + "/" + part
+                        if whole.contains(prefix) { throw error(paths[n]) }
+                    }
+                    whole.insert(f)
+                    prefix = ""
+                    for part in parts.dropLast() { prefix = prefix.isEmpty ? String(part) : prefix + "/" + part; folders.insert(prefix) }
+                }
+            }
+            try check(moves.map(\.from)) { .overlappingMoves($0) }
+            try check(moves.map(\.to)) { .collidingDestinations($0) }
+            for m in moves { byFrom[LinkChecker.fold(m.from)] = m.to }
+        }
+
+        /// The new path of `path` when a move covers it (the file itself or a folder above it).
+        func mapped(_ path: String) -> String? {
+            if byFrom.isEmpty { return nil }
+            let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+            var prefix = ""
+            for (i, part) in parts.enumerated() {
+                let f = LinkChecker.fold(String(part))
+                prefix = prefix.isEmpty ? f : prefix + "/" + f
+                if let to = byFrom[prefix] {
+                    // Cut by parts, not by characters: folding can change the length of a name.
+                    return ([to] + parts[(i + 1)...].map(String.init)).joined(separator: "/")
+                }
+            }
+            return nil
         }
     }
 
-    /// The new path of `path` when a move covers it (the file itself or a folder above it).
-    static func mapped(_ path: String, _ moves: [LinkMove]) -> String? {
-        let f = LinkChecker.fold(path)
-        for m in moves {
-            let from = LinkChecker.fold(m.from)
-            if f == from { return m.to }
-            if f.hasPrefix(from + "/") {
-                // Cut by parts, not by characters: folding can change the length of a name.
-                let depth = m.from.split(separator: "/").count
-                let rest = path.split(separator: "/", omittingEmptySubsequences: true).dropFirst(depth)
-                return ([m.to] + rest.map(String.init)).joined(separator: "/")
-            }
-        }
-        return nil
-    }
-
-    /// The destination text for `newTarget` as read from `newDocument`. The part from the first `?` or `#` stays as
-    /// written. A destination that began with "/" stays rooted. The path is encoded only where Markdown needs it.
-    static func rebuilt(_ old: String, newDocument: String, newTarget: String) -> String {
-        let trimmed = old.trimmingASCIISpaces()
-        let cut = trimmed.firstIndex(where: { $0 == "?" || $0 == "#" }) ?? trimmed.endIndex
-        let suffix = String(trimmed[cut...])
+    /// The destination bytes for `newTarget` as read from `newDocument`. The part from the first `?` or `#` stays as
+    /// written, byte for byte. A destination that began with "/" stays rooted, and one that ended with "/" keeps it.
+    /// The path is encoded only where Markdown needs it, and `|` too (a table cell would end there).
+    static func rebuilt(_ raw: [UInt8], newDocument: String, newTarget: String) -> [UInt8] {
+        var start = 0, end = raw.count
+        while start < end, raw[start] == 0x20 { start += 1 }
+        while end > start, raw[end - 1] == 0x20 { end -= 1 }
+        let body = raw[start..<end]
+        let cut = body.firstIndex(where: { $0 == 0x3F || $0 == 0x23 }) ?? body.endIndex
+        let pathPart = body[body.startIndex..<cut]
+        let suffix = Array(body[cut...])
         var path: String
-        if trimmed.hasPrefix("/") {
+        if pathPart.first == 0x2F {
             path = "/" + LinkBuilder.encode(newTarget)
         } else {
             path = LinkBuilder.encode(LinkBuilder.relativePath(from: newDocument, to: newTarget))
             if let first = path.split(separator: "/", omittingEmptySubsequences: false).first, first.contains(":") { path = "./" + path }
         }
-        return path + suffix
+        if pathPart.last == 0x2F, !path.hasSuffix("/") { path += "/" }
+        path = path.split(separator: "|", omittingEmptySubsequences: false).joined(separator: "%7C")
+        return Array(raw[0..<start]) + Array(path.utf8) + suffix + Array(raw[end...])
     }
 }
