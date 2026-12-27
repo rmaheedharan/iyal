@@ -745,10 +745,13 @@ enum PreviewAnchors {
         for (i, block) in blocks.enumerated() {
             guard case .heading(_, let text) = block else { continue }
             let base = slug(stripInlineMarks(text))
-            let count = seen[base, default: 0]
+            var count = seen[base, default: 0]
+            var key = count == 0 ? base : "\(base)-\(count)"
+            // A generated name that another heading already has (a heading called "x-1" after two "x") is numbered on, so
+            // every heading has its own anchor (GitHub gives "x-1-1" there).
+            while result[key] != nil { count += 1; key = "\(base)-\(count)" }
             seen[base] = count + 1
-            let key = count == 0 ? base : "\(base)-\(count)"
-            if result[key] == nil { result[key] = i }
+            result[key] = i
         }
         return result
     }
