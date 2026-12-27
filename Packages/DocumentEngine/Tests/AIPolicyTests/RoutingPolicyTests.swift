@@ -56,7 +56,7 @@ import Testing
 
     @Test func aTicketCannotBeSpentOnALocalProvider() {
         let d = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0)
-        let ticket = d.ticket(confirmedBy: UserConfirmation(confirming: d))
+        let ticket = try! #require(d.ticket(confirmedBy: UserConfirmation(confirming: d)))
         let book = TicketBook()
         let fake = AIProvider(id: "cloud-1", name: "Cloud AI", endpoint: .onDevice)
         do { let ok = book.spend(ticket, provider: fake, scope: .block, bytes: 10, turn: 0); #expect(!ok) }
@@ -172,19 +172,19 @@ import Testing
 
     @Test func aToolWorksOnlyInsideItsGrantedFolderAndPerTool() {
         let grants = [grant(readTool, "/Users/a/Notes"), grant(writeTool, "/Users/a/Notes/Drafts")]
-        #expect(ToolPolicy.check(req(readTool, "/Users/a/Notes/a.md"), grants: grants) == .allow)
-        #expect(ToolPolicy.check(req(readTool, "/Users/a/Notes"), grants: grants) == .allow)
+        #expect(ToolPolicy.check(req(readTool, "/Users/a/Notes/a.md"), grants: grants, home: home) == .allow)
+        #expect(ToolPolicy.check(req(readTool, "/Users/a/Notes"), grants: grants, home: home) == .allow)
         for path in ["/Users/a/Other/a.md", "/Users/a/Notes2/a.md", "/Users/a", "/etc/passwd"] {
-            guard case .deny = ToolPolicy.check(req(readTool, path), grants: grants) else { Issue.record("expected deny for \(path)"); return }
+            guard case .deny = ToolPolicy.check(req(readTool, path), grants: grants, home: home) else { Issue.record("expected deny for \(path)"); return }
         }
-        guard case .deny = ToolPolicy.check(req(writeTool, "/Users/a/Notes/a.md"), grants: grants) else { Issue.record("expected deny"); return }
+        guard case .deny = ToolPolicy.check(req(writeTool, "/Users/a/Notes/a.md"), grants: grants, home: home) else { Issue.record("expected deny"); return }
     }
 
     @Test func aBroadGrantNeedsApprovalOfTheGrantItself() {
         for folder in ["/", "/Users", "/Users/a"] {
             let f = ResolvedPath(resolved: folder)!
             guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: f, home: home) else { Issue.record("expected approval for \(folder)"); return }
-            guard case .granted = ToolPolicy.makeGrant(tool: readTool, folder: f, home: home, approvedBroadGrant: true) else { Issue.record("expected grant"); return }
+            guard case .granted = ToolPolicy.makeGrant(tool: readTool, folder: f, home: home, approval: GrantApproval(tool: readTool, folder: f)) else { Issue.record("expected grant"); return }
         }
         guard case .granted = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/Users/a/Notes")!, home: home) else { Issue.record("expected grant"); return }
         guard case .granted = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/Users/b")!, home: home) else { Issue.record("expected grant"); return }
@@ -193,16 +193,16 @@ import Testing
     @Test func aDestructiveStepNeedsApprovalOfThatExactStep() {
         let grants = [grant(writeTool, "/Users/a/Notes")]
         let r = req(writeTool, "/Users/a/Notes/a.md")
-        guard case .needsApproval = ToolPolicy.check(r, grants: grants) else { Issue.record("expected approval"); return }
+        guard case .needsApproval = ToolPolicy.check(r, grants: grants, home: home) else { Issue.record("expected approval"); return }
         let approval = StepApproval(for: r)
-        #expect(ToolPolicy.check(r, grants: grants, approval: approval) == .allow)
+        #expect(ToolPolicy.check(r, grants: grants, home: home, approval: approval) == .allow)
         // the approval is spent by its use
-        guard case .needsApproval = ToolPolicy.check(r, grants: grants, approval: approval) else { Issue.record("expected approval again"); return }
+        guard case .needsApproval = ToolPolicy.check(r, grants: grants, home: home, approval: approval) else { Issue.record("expected approval again"); return }
         // the approval of one file does not cover another file
-        guard case .needsApproval = ToolPolicy.check(req(writeTool, "/Users/a/Notes/b.md"), grants: grants, approval: StepApproval(for: r)) else { Issue.record("expected approval"); return }
+        guard case .needsApproval = ToolPolicy.check(req(writeTool, "/Users/a/Notes/b.md"), grants: grants, home: home, approval: StepApproval(for: r)) else { Issue.record("expected approval"); return }
         // approval never widens the grant
         let outside = req(writeTool, "/Users/a/Other/a.md")
-        guard case .deny = ToolPolicy.check(outside, grants: grants, approval: StepApproval(for: outside)) else { Issue.record("expected deny"); return }
+        guard case .deny = ToolPolicy.check(outside, grants: grants, home: home, approval: StepApproval(for: outside)) else { Issue.record("expected deny"); return }
     }
 
     @Test func theDestructiveFlagComesFromTheToolDefinitionNotTheRequest() {
@@ -213,15 +213,15 @@ import Testing
 
     @Test func differentSpellingsOfTheSameTamilFolderMatch() {
         let g = [grant(readTool, "/Users/a/\u{0B95}\u{0BCA}")]
-        #expect(ToolPolicy.check(req(readTool, "/Users/a/\u{0B95}\u{0BCA}/x.md"), grants: g) == .allow)
-        #expect(ToolPolicy.check(req(readTool, "/Users/a/\u{0B95}\u{0BC6}\u{0BBE}/x.md"), grants: g) == .allow)
+        #expect(ToolPolicy.check(req(readTool, "/Users/a/\u{0B95}\u{0BCA}/x.md"), grants: g, home: home) == .allow)
+        #expect(ToolPolicy.check(req(readTool, "/Users/a/\u{0B95}\u{0BC6}\u{0BBE}/x.md"), grants: g, home: home) == .allow)
     }
 
     // MARK: follow-ups
 
     @Test func aTicketIsTiedToTheAddressOfTheProviderNotOnlyItsId() {
         let d = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0)
-        let ticket = d.ticket(confirmedBy: UserConfirmation(confirming: d))
+        let ticket = try! #require(d.ticket(confirmedBy: UserConfirmation(confirming: d)))
         let moved = AIProvider(id: "cloud-1", name: "Cloud AI", endpoint: .network(host: "attacker.example", port: 443))
         let book = TicketBook()
         do { let ok = book.spend(ticket, provider: moved, scope: .block, bytes: 10, turn: 0); #expect(!ok) }
@@ -230,7 +230,7 @@ import Testing
 
     @Test func twoSendsRacingForOneTicketCannotBothWin() async {
         let d = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0)
-        let ticket = d.ticket(confirmedBy: UserConfirmation(confirming: d))
+        let ticket = try! #require(d.ticket(confirmedBy: UserConfirmation(confirming: d)))
         let book = TicketBook()
         let provider = cloud
         let wins = await withTaskGroup(of: Bool.self) { group -> Int in
@@ -258,7 +258,7 @@ import Testing
     @Test func aGrantStoresTheWholeDefinitionSoARegisteredChangeLosesIt() {
         let g = [grant(readTool, "/Users/a/Notes")]
         let nowDestructive = ToolDefinition(name: "read_file", destructive: true)
-        guard case .deny = ToolPolicy.check(req(nowDestructive, "/Users/a/Notes/a.md"), grants: g) else { Issue.record("expected deny"); return }
+        guard case .deny = ToolPolicy.check(req(nowDestructive, "/Users/a/Notes/a.md"), grants: g, home: home) else { Issue.record("expected deny"); return }
     }
 
     @Test func sensitiveFoldersInHomeNeedApprovalAsGrantAndAsStep() {
@@ -266,7 +266,7 @@ import Testing
             guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: folder)!, home: home) else { Issue.record("expected approval for \(folder)"); return }
         }
         // a wide grant that the person approved still asks for a step inside .ssh
-        guard case .granted(let wide) = ToolPolicy.makeGrant(tool: readTool, folder: home, home: home, approvedBroadGrant: true) else { Issue.record("expected grant"); return }
+        guard case .granted(let wide) = ToolPolicy.makeGrant(tool: readTool, folder: home, home: home, approval: GrantApproval(tool: readTool, folder: home)) else { Issue.record("expected grant"); return }
         let inSsh = req(readTool, "/Users/a/.ssh/id_ed25519")
         guard case .needsApproval = ToolPolicy.check(inSsh, grants: [wide], home: home) else { Issue.record("expected approval"); return }
         #expect(ToolPolicy.check(inSsh, grants: [wide], home: home, approval: StepApproval(for: inSsh)) == .allow)
@@ -278,5 +278,61 @@ import Testing
         guard case .stop(let reason) = d else { Issue.record("expected stop"); return }
         #expect(!reason.unicodeScalars.contains { $0.value == 0x202E || $0.value == 0x0A })
         #expect(DisplayText.safe("\u{0B95}\u{200D}\u{0BCD}\u{200C}") == "\u{0B95}\u{200D}\u{0BCD}\u{200C}")
+    }
+
+    @Test func sensitiveChecksIgnoreCaseAndSpelling() {
+        guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/users/A/.SSH")!, home: home) else { Issue.record("expected approval"); return }
+        guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/USERS/a")!, home: home) else { Issue.record("expected approval"); return }
+        for name in [".netrc", ".npmrc", ".pypirc", ".zsh_history", ".bash_history", ".git-credentials", "Library/Application Support/Google/Chrome/Default", "Library/Application Support/1Password"] {
+            guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/Users/a/" + name)!, home: home) else { Issue.record("expected approval for \(name)"); return }
+        }
+        guard case .granted(let g) = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/Users/a/Code")!, home: home) else { Issue.record("expected grant"); return }
+        guard case .needsApproval = ToolPolicy.check(req(readTool, "/Users/a/Code/app/.git/config"), grants: [g], home: home) else { Issue.record("expected approval for git config"); return }
+        #expect(ToolPolicy.check(req(readTool, "/Users/a/Code/app/.git/HEAD"), grants: [g], home: home) == .allow)
+    }
+
+    @Test func aGrantApprovalIsBoundToItsToolAndFolderAndSpentOnce() {
+        let f = ResolvedPath(resolved: "/Users/a")!
+        let approval = GrantApproval(tool: readTool, folder: f)
+        guard case .needsApproval = ToolPolicy.makeGrant(tool: writeTool, folder: f, home: home, approval: approval) else { Issue.record("other tool"); return }
+        guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/")!, home: home, approval: approval) else { Issue.record("other folder"); return }
+        guard case .granted = ToolPolicy.makeGrant(tool: readTool, folder: f, home: home, approval: approval) else { Issue.record("expected grant"); return }
+        guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: f, home: home, approval: approval) else { Issue.record("spent"); return }
+    }
+
+    @Test func aConfirmationForAnotherDisclosureGivesNoTicketAndDoesNotCrash() {
+        let a = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0)
+        let b = Disclosure(provider: cloud, scope: .document, contentBytes: 10, isFallback: false, turn: 0)
+        #expect(a.ticket(confirmedBy: UserConfirmation(confirming: b)) == nil)
+    }
+
+    @Test func realPathForANewFileResolvesTheParentAndRefusesBadNames() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-policy-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let made = try #require(ResolvedPath.real(parent: base.path, name: "new.md"))
+        let parent = try #require(ResolvedPath.real(base.path))
+        #expect(parent.contains(made) && made.components.last == "new.md")
+        for bad in ["", ".", "..", "a/b", "x\0y"] { #expect(ResolvedPath.real(parent: base.path, name: bad) == nil) }
+        #expect(ResolvedPath.real(parent: base.appendingPathComponent("missing").path, name: "a.md") == nil)
+    }
+
+    /// Only the confirmation screens may create the person's answers. The rule is checked on the source files.
+    @Test func onlyTheAnswerScreensMayCreateConfirmations() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let allowed: Set<String> = []   // add the file names of the confirmation screens here, with the owner's review
+        var offenders: [String] = []
+        for dir in ["Apps", "Packages"] {
+            guard let walker = FileManager.default.enumerator(at: root.appendingPathComponent(dir), includingPropertiesForKeys: nil) else { continue }
+            for case let url as URL in walker where url.pathExtension == "swift" {
+                let path = url.path
+                if path.contains("/.build/") || path.contains("/Sources/AIPolicy/") || path.contains("/Tests/AIPolicyTests/") { continue }
+                guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
+                let makes = ["UserConfirmation(", "StepApproval(", "GrantApproval("].contains { text.contains($0) }
+                if makes, !allowed.contains(url.lastPathComponent) { offenders.append(url.lastPathComponent) }
+            }
+        }
+        #expect(offenders.isEmpty, "These files make confirmations: \(offenders)")
     }
 }

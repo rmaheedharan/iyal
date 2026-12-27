@@ -153,8 +153,9 @@ public struct Disclosure: Sendable, Equatable {
     }
     /// The permission to send what this disclosure says. Call it only after the person said yes, or when the privacy
     /// setting allows this send without a question.
-    public func ticket(confirmedBy confirmation: UserConfirmation) -> SendTicket {
-        precondition(confirmation.disclosure == self, "The confirmation is for another disclosure.")
+    /// nil when the confirmation is for another disclosure.
+    public func ticket(confirmedBy confirmation: UserConfirmation) -> SendTicket? {
+        guard confirmation.disclosure == self else { return nil }
         return makeTicket()
     }
 
