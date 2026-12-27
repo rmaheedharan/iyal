@@ -63,6 +63,9 @@ final class PreviewHTMLExporterTests: XCTestCase {
         XCTAssertFalse(html.contains("onload"))
         let huge = String(repeating: "a", count: MarkdownPreviewModel.maxUnits + 1)
         XCTAssertTrue(page(huge).contains("longer than the export limit"))
-        XCTAssertEqual(PreviewHTML.inline(String(repeating: "*a ", count: 5000)).isEmpty, false)
+        // A very long run of marks is written as plain escaped text (work budget), so it stays fast.
+        let long = String(repeating: "*a [", count: 5000)
+        XCTAssertEqual(PreviewHTML.inline(long), long)
+        XCTAssertEqual(PreviewHTML.inline(String(repeating: "<", count: 4000)), String(repeating: "&lt;", count: 4000))
     }
 }

@@ -145,10 +145,14 @@ enum PreviewHTML {
     }
 
     static let maxInlineDepth = 8
+    static let maxInlineUnits = 3_000
 
     /// Inline Markdown to HTML: code spans, links, `**bold**`, `*italic*`, `~~strike~~`, backslash escapes, `<https://...>`.
     static func inline(_ text: String) -> String {
-        render(Array(text), depth: 0)
+        // Work budget: the scans for closing marks can grow with the square of the length, so a very long run of
+        // inline text is written as plain escaped text. Nothing is dropped.
+        if text.utf16.count > maxInlineUnits { return escape(text) }
+        return render(Array(text), depth: 0)
     }
 
     private static func render(_ c: [Character], depth: Int) -> String {
