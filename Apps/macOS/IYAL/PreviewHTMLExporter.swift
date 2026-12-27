@@ -158,7 +158,7 @@ enum PreviewHTML {
     static func inline(_ text: String) -> String {
         // Work budget: the scans for closing marks can grow with the square of the length. Every step is counted; when
         // the budget of one text is used up, the rest is written as plain escaped text. Nothing is dropped.
-        return render(Array(EmojiShortcodes.replacing(in: text)), depth: 0, budget: Budget())  // PREVIEW-10
+        return render(Array(AutolinkLiterals.linking(EmojiShortcodes.replacing(in: text))), depth: 0, budget: Budget())  // PREVIEW-10, 11
     }
 
     private static func render(_ c: [Character], depth: Int, budget: Budget) -> String {
