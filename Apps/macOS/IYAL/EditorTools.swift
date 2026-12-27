@@ -117,6 +117,14 @@ final class EditorTools {
         return textView.insertCallout(kind: kind)
     }
 
+    /// Puts a footnote reference at the caret and its definition at the end of the text.
+    @discardableResult
+    func insertFootnote() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertFootnote()
+    }
+
     /// Turns the selected tab or comma separated lines into a Markdown table.
     @discardableResult
     func convertSelectionToTable() -> Bool {
@@ -382,6 +390,7 @@ struct EditorCommands: Commands {
             Button("Align Table") { tools?.alignTable() }
                 .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
+            Button("Footnote") { tools?.insertFootnote() }.disabled(!enabled)
             Menu("Callout") {
                 ForEach(CalloutInserter.kinds, id: \.self) { kind in
                     Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
