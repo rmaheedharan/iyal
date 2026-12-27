@@ -2602,3 +2602,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# PREVIEW-11 (Aravind): bare web addresses become links in the preview and exports.
+[[test]]
+test_id = "APP-PREVIEW-008"
+name = "AutolinkLiteralsTests.swift"
+path = "Apps/macOS/IYALTests/AutolinkLiteralsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["AutolinkLiteralsTests.testBareAddressesBecomeAutolinks", "AutolinkLiteralsTests.testCodeLinksAndWordsStayAsTyped", "AutolinkLiteralsTests.testExportsKeepOnlySafeLinks", "AutolinkLiteralsTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
