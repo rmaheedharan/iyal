@@ -89,4 +89,17 @@ final class PreviewHTMLExporterTests: XCTestCase {
         XCTAssertFalse(html.lowercased().contains("url("))
         XCTAssertFalse(html.contains("@import"))
     }
+
+    func testEveryHeadingGetsItsOwnAnchor() {
+        let html = page("# x\n\n# x\n\n# x-1\n\n# x\n")
+        let ids = html.components(separatedBy: " id=\"").dropFirst().map { String($0.prefix { $0 != "\"" }) }
+        XCTAssertEqual(ids, ["x", "x-1", "x-1-1", "x-2"])
+        XCTAssertEqual(Set(ids).count, ids.count)
+    }
+
+    func testThePageLanguageFollowsTheScript() {
+        XCTAssertTrue(page("# இயல்\n\nஇது ஒரு தமிழ் ஆவணம். A few English words.\n").contains("<html lang=\"ta\">"))
+        XCTAssertTrue(page("# Title\n\nMostly English with one இயல் word.\n").contains("<html lang=\"en\">"))
+        XCTAssertTrue(page("").contains("<html lang=\"en\">"))
+    }
 }

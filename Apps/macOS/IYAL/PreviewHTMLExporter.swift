@@ -12,7 +12,7 @@ enum PreviewHTML {
 
     /// The whole page for a document. `title` is the file name.
     static func page(for document: PreviewDocument, title: String) -> String {
-        var out = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+        var out = "<!DOCTYPE html>\n<html lang=\"\(language(of: document.blocks))\">\n<head>\n<meta charset=\"utf-8\">\n"
         out += "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n"
         out += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         out += "<title>\(escape(title))</title>\n<style>\n\(stylesheet)\n</style>\n</head>\n<body>\n<main>\n"
@@ -22,6 +22,26 @@ enum PreviewHTML {
         }
         out += "</main>\n</body>\n</html>\n"
         return out
+    }
+
+    /// The language of the page, for screen readers and hyphenation: `ta` when Tamil letters outnumber Latin letters in the
+    /// first 20,000 characters of headings and paragraphs, otherwise `en`. A guess from the script only.
+    static func language(of blocks: [PreviewBlock]) -> String {
+        var tamil = 0, latin = 0, seen = 0
+        for block in blocks {
+            let text: String
+            switch block {
+            case .heading(_, let t), .paragraph(let t): text = t
+            default: continue
+            }
+            for scalar in text.unicodeScalars {
+                if (0x0B80...0x0BFF).contains(scalar.value) { tamil += 1 }
+                else if scalar.isASCII, scalar.properties.isAlphabetic { latin += 1 }
+            }
+            seen += text.utf16.count
+            if seen > 20_000 { break }
+        }
+        return tamil > latin ? "ta" : "en"
     }
 
     /// The HTML of a list of blocks. Top level headings get the same anchors as the preview and GitHub.
