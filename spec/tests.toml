@@ -2577,6 +2577,11 @@ kind = "unit"
 environment = "linux-portable"
 covers = ["AC-AI-005", "AC-AI-006", "AC-AI-012"]
 cases = [
+  "RoutingPolicyTests.onlyOnDeviceSocketFilesAndLoopbackAddressesAreLocal()",
+  "RoutingPolicyTests.aProviderNameWithControlOrDirectionCharactersIsCleanedForDisplay()",
+  "RoutingPolicyTests.aTicketAuthorizesOneSendOfTheDisclosedThingOnce()",
+  "RoutingPolicyTests.aTicketCannotBeSpentOnALocalProvider()",
+  "RoutingPolicyTests.aNewTurnNeedsANewDecisionAndTicket()",
   "RoutingPolicyTests.aReadyLocalModelRunsLocallyWhateverTheSettings()",
   "RoutingPolicyTests.everyLocalFailureEndsInStopOrAskNeverInARemoteRun()",
   "RoutingPolicyTests.theDefaultsStopAndExplainWithoutSendingAnything()",
@@ -2587,9 +2592,11 @@ cases = [
   "RoutingPolicyTests.anAllowedProviderUpToAScopeRunsAndStillCarriesTheDisclosure()",
   "RoutingPolicyTests.aWiderScopeOrAnotherProviderAsksAgain()",
   "RoutingPolicyTests.theRecordHoldsNoContentOnlyWhoHowMuchAndTheAnswer()",
-  "RoutingPolicyTests.aToolWorksOnlyInsideItsGrantedFolder()",
-  "RoutingPolicyTests.aGrantIsPerToolAndPathsWithDotPartsOrRelativePathsAreRefused()",
-  "RoutingPolicyTests.aDestructiveStepNeedsApprovalOfThatStepEvenInsideAGrantedFolder()",
+  "RoutingPolicyTests.aPathMustBeAbsoluteCleanAndResolved()",
+  "RoutingPolicyTests.aToolWorksOnlyInsideItsGrantedFolderAndPerTool()",
+  "RoutingPolicyTests.aBroadGrantNeedsApprovalOfTheGrantItself()",
+  "RoutingPolicyTests.aDestructiveStepNeedsApprovalOfThatExactStep()",
+  "RoutingPolicyTests.theDestructiveFlagComesFromTheToolDefinitionNotTheRequest()",
   "RoutingPolicyTests.differentSpellingsOfTheSameTamilFolderMatch()"
 ]
 fixtures = []

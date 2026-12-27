@@ -10,15 +10,77 @@
 //     and that scope, or after the person confirms. The default setting asks every time.
 //   - Every remote answer carries a `Disclosure` that names the provider and the scope and says how much is sent.
 //     The disclosure never holds document text.
+//   - Permission to send is a `SendTicket` that is tied to one provider, one scope, a size and one turn of the
+//     conversation. A later turn (a tool result adds text), a wider scope, more bytes or another provider needs a new
+//     decision and a new ticket. A ticket is spent once.
+//   - Whether a provider is local follows from where it is reached (on the device, a socket file, a loopback
+//     address), never from a label.
 import Foundation
 
 public enum ProviderKind: String, Sendable, Equatable { case local, remote }
 
+/// Where a provider is reached. This, and nothing else, decides whether it is local.
+public enum ProviderEndpoint: Sendable, Equatable, Hashable {
+    /// In this process or a framework of the system: no network.
+    case onDevice
+    /// A socket file on this machine.
+    case unixSocket(path: String)
+    /// A network address. It counts as local only for a literal loopback address (127.x.x.x or ::1). A name such as
+    /// "localhost" can be made to point elsewhere, so it counts as remote.
+    case network(host: String, port: Int)
+
+    var isLocal: Bool {
+        switch self {
+        case .onDevice: return true
+        case .unixSocket(let path): return path.hasPrefix("/")
+        case .network(let host, _): return ProviderEndpoint.isLoopback(host)
+        }
+    }
+
+    static func isLoopback(_ host: String) -> Bool {
+        var h = host.lowercased()
+        if h.hasPrefix("["), h.hasSuffix("]") { h = String(h.dropFirst().dropLast()) }
+        if h == "::1" || h == "0:0:0:0:0:0:0:1" { return true }
+        if h.hasPrefix("::ffff:") { h = String(h.dropFirst(7)) }
+        let parts = h.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        let numbers = parts.compactMap { part -> Int? in
+            guard !part.isEmpty, part.count <= 3, part.allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return nil }
+            return Int(part)
+        }
+        guard numbers.count == 4, numbers.allSatisfy({ $0 <= 255 }) else { return false }
+        return numbers[0] == 127
+    }
+}
+
 public struct AIProvider: Sendable, Equatable, Hashable {
     public let id: String
+    /// The name shown to the person, with control and direction characters replaced (`DisplayText.safe`).
     public let name: String
-    public let kind: ProviderKind
-    public init(id: String, name: String, kind: ProviderKind) { self.id = id; self.name = name; self.kind = kind }
+    public let endpoint: ProviderEndpoint
+    public var kind: ProviderKind { endpoint.isLocal ? .local : .remote }
+    public init(id: String, name: String, endpoint: ProviderEndpoint) {
+        self.id = id; self.name = DisplayText.safe(name); self.endpoint = endpoint
+    }
+}
+
+/// Text that is shown to the person and comes from a configuration or a model.
+public enum DisplayText {
+    /// Control, direction and invisible separator characters become U+FFFD; at most 80 characters.
+    public static func safe(_ s: String) -> String {
+        var out = ""
+        var count = 0
+        for u in s.unicodeScalars {
+            if count >= 80 { break }
+            switch u.value {
+            case 0x00...0x1F, 0x7F...0x9F, 0x200B...0x200F, 0x2028...0x202E, 0x2060...0x2069, 0x061C, 0x180E, 0xFEFF, 0xE0000...0xE007F:
+                out.unicodeScalars.append("\u{FFFD}")
+            default: out.unicodeScalars.append(u)
+            }
+            count += 1
+        }
+        return out
+    }
 }
 
 /// What part of the work is sent as context (AC-AI-003). Ordered from least to most.
@@ -65,8 +127,11 @@ public struct AIRequest: Sendable, Equatable {
     /// How many bytes of context would be sent. Only the count, never the content.
     public let contentBytes: Int
     public let localAvailability: LocalAvailability
-    public init(provider: AIProvider, scope: ContextScope, contentBytes: Int, localAvailability: LocalAvailability = .ready) {
-        self.provider = provider; self.scope = scope; self.contentBytes = contentBytes; self.localAvailability = localAvailability
+    /// Counts up with every turn of one conversation (each model answer or tool result that goes back to the model).
+    /// A ticket is good for one turn only.
+    public let turn: Int
+    public init(provider: AIProvider, scope: ContextScope, contentBytes: Int, localAvailability: LocalAvailability = .ready, turn: Int = 0) {
+        self.provider = provider; self.scope = scope; self.contentBytes = contentBytes; self.localAvailability = localAvailability; self.turn = turn
     }
 }
 
@@ -77,9 +142,37 @@ public struct Disclosure: Sendable, Equatable {
     public let contentBytes: Int
     /// True when this send is the fallback after the selected local model could not run.
     public let isFallback: Bool
+    public let turn: Int
     public var message: String {
-        let size = contentBytes < 1024 ? "\(contentBytes) bytes" : "\(contentBytes / 1024) KB"
+        // Rounded up, so the person never sees less than is sent.
+        let size = contentBytes < 1024 ? "\(contentBytes) bytes" : "\((contentBytes + 1023) / 1024) KB"
         return (isFallback ? "The local model is not available. " : "") + "Send \(scope.label) (\(size)) to \(provider.name), a remote provider?"
+    }
+    /// The permission to send what this disclosure says. Call it only after the person said yes, or when the privacy
+    /// setting allows this send without a question.
+    public func ticket() -> SendTicket {
+        SendTicket(id: UUID(), providerID: provider.id, scope: scope, maxBytes: contentBytes, turn: turn)
+    }
+}
+
+/// Permission for one send: this provider, this scope, up to this many bytes, in this turn.
+public struct SendTicket: Sendable, Equatable {
+    public let id: UUID
+    public let providerID: String
+    public let scope: ContextScope
+    public let maxBytes: Int
+    public let turn: Int
+}
+
+/// Spends tickets. The code that sends asks it right before it sends; a ticket that does not match, or was spent, says no.
+public struct TicketBook: Sendable, Equatable {
+    private var spent: Set<UUID> = []
+    public init() {}
+    public mutating func spend(_ ticket: SendTicket, provider: AIProvider, scope: ContextScope, bytes: Int, turn: Int) -> Bool {
+        guard !spent.contains(ticket.id), ticket.providerID == provider.id, provider.kind == .remote, ticket.scope == scope,
+              bytes <= ticket.maxBytes, ticket.turn == turn else { return false }
+        spent.insert(ticket.id)
+        return true
     }
 }
 
@@ -87,7 +180,7 @@ public enum RoutingDecision: Sendable, Equatable {
     /// Run on the selected local model. Nothing is sent anywhere.
     case runLocal
     /// The setting allows this send without a question. The disclosure is still shown (the remote indicator).
-    case runRemote(Disclosure)
+    case runRemote(Disclosure, SendTicket)
     /// Ask the person first. Nothing is sent until they confirm.
     case askBeforeSending(Disclosure)
     /// Do nothing and say why.
@@ -112,17 +205,17 @@ public enum RoutingPolicy {
                 guard remote.kind == .remote, privacy != .never else {
                     return .stop(reason: why + " Nothing was sent to a remote provider.")
                 }
-                return .askBeforeSending(Disclosure(provider: remote, scope: request.scope, contentBytes: request.contentBytes, isFallback: true))
+                return .askBeforeSending(Disclosure(provider: remote, scope: request.scope, contentBytes: request.contentBytes, isFallback: true, turn: request.turn))
             }
         case .remote:
-            let disclosure = Disclosure(provider: request.provider, scope: request.scope, contentBytes: request.contentBytes, isFallback: false)
+            let disclosure = Disclosure(provider: request.provider, scope: request.scope, contentBytes: request.contentBytes, isFallback: false, turn: request.turn)
             switch privacy {
             case .never:
                 return .stop(reason: "Sending to remote providers is turned off in your privacy setting.")
             case .askEachTime:
                 return .askBeforeSending(disclosure)
             case .allow(let providers, let upTo):
-                return providers.contains(request.provider.id) && request.scope <= upTo ? .runRemote(disclosure) : .askBeforeSending(disclosure)
+                return providers.contains(request.provider.id) && request.scope <= upTo ? .runRemote(disclosure, disclosure.ticket()) : .askBeforeSending(disclosure)
             }
         }
     }
