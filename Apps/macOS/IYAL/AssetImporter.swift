@@ -6,7 +6,10 @@
 // - each file is created exclusively (`O_CREAT | O_EXCL | O_NOFOLLOW`): an existing file or link is never overwritten or
 //   followed, and the name is planned again when another file took it at the last moment;
 // - the source is opened without following a link, must be a regular file and must not be bigger than `maxFileBytes`;
-// - a failed copy removes only the partial file this call created.
+// - the bytes go to a temporary name first and are linked to the final name without replacing anything, so a crash never
+//   leaves a half written file at the final name; a failed copy removes the temporary file this call created;
+// - a pipe or device chosen by mistake is never read (the source is opened without waiting and must be a regular file);
+// - the total size of one import and the free space of the disk are checked before each copy.
 // Nothing outside the assets folder is written. The user's source files are only read. Foundation and the C library only,
 // so the tests run on Linux.
 import Foundation
@@ -29,10 +32,15 @@ struct AssetImportResult: Equatable, Sendable {
     var copied: [Copied] = []
     var failed: [Failure] = []
     var refused: [Int] = []
+    /// The name of the assets folder as it really is on disk (for example `Assets` when the setting says `assets`).
+    var folderName: String = ""
 }
 
 enum AssetImporter {
     static let maxFileBytes: Int64 = 500 * 1024 * 1024
+    static let maxBatchBytes: Int64 = 1024 * 1024 * 1024
+    /// Free space that must stay on the disk after a copy.
+    static let spareBytes: Int64 = 100 * 1024 * 1024
     static let maxRounds = 3
 
     /// Plans and copies. `sources` are the files the user chose; `documentFolder` and `assetsFolder` are relative to
@@ -45,10 +53,15 @@ enum AssetImporter {
             result.refused = Array(sources.indices)
             return result
         }
-        guard let folder = prepareAssetsFolder(root: workspaceRoot, assetsFolder: assetsFolder) else {
+        guard let prepared = prepareAssetsFolder(root: workspaceRoot, assetsFolder: assetsFolder) else {
             result.failed = sources.indices.map { .init(sourceIndex: $0, reason: "The assets folder is not safe to write in.") }
             return result
         }
+        let folder = prepared.url
+        // The link in the Markdown uses the folder name as it is on disk (a case-insensitive disk may call it `Assets`).
+        let assetsFolder = prepared.relative
+        result.folderName = assetsFolder
+        var batchBytes: Int64 = 0
         // Names that were given up because another file took them in the meantime are planned again (a few rounds).
         var pending = Array(sources.indices)
         for _ in 0..<maxRounds where !pending.isEmpty {
@@ -60,7 +73,7 @@ enum AssetImporter {
             for item in plan.items {
                 let index = pending[item.sourceIndex]
                 let destination = folder.appendingPathComponent(item.fileName)
-                switch copyOne(from: sources[index], to: destination) {
+                switch copyOne(from: sources[index], to: destination, folder: folder, batchBytes: &batchBytes) {
                 case .done:
                     result.copied.append(.init(sourceIndex: index, destination: destination, markdown: item.markdown))
                 case .nameTaken:
@@ -85,7 +98,7 @@ enum AssetImporter {
 
     /// The assets folder, made level by level. Returns nil when a level is a link or a file, or the result is not
     /// inside the workspace.
-    static func prepareAssetsFolder(root: URL, assetsFolder: String) -> URL? {
+    static func prepareAssetsFolder(root: URL, assetsFolder: String) -> (url: URL, relative: String)? {
         guard let realRoot = realPath(root.path) else { return nil }
         var current = realRoot
         for part in assetsFolder.split(separator: "/", omittingEmptySubsequences: true) where part != "." {
@@ -100,7 +113,9 @@ enum AssetImporter {
             current = next
         }
         guard let real = realPath(current), real == realRoot || real.hasPrefix(realRoot == "/" ? "/" : realRoot + "/") else { return nil }
-        return URL(fileURLWithPath: real, isDirectory: true)
+        // The folder path as it is on disk, relative to the workspace.
+        let relative = real == realRoot ? "" : String(real.dropFirst(realRoot == "/" ? 1 : realRoot.count + 1))
+        return (URL(fileURLWithPath: real, isDirectory: true), relative)
     }
 
     private static func realPath(_ path: String) -> String? {
@@ -117,37 +132,76 @@ enum AssetImporter {
         case failed(String)
     }
 
-    private static func copyOne(from source: URL, to destination: URL) -> CopyOutcome {
-        let input = open(source.path, O_RDONLY | O_NOFOLLOW)
+    private static func copyOne(from source: URL, to destination: URL, folder: URL, batchBytes: inout Int64) -> CopyOutcome {
+        // O_NONBLOCK: a named pipe or a device does not make the open wait; the check below then refuses it.
+        let input = open(source.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard input >= 0 else { return .failed(errno == ELOOP ? "The file is a link." : "The file could not be opened.") }
         defer { close(input) }
         var st = stat()
         guard fstat(input, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG else { return .failed("This is not a normal file.") }
-        guard Int64(st.st_size) <= maxFileBytes else { return .failed("The file is too big to import.") }
-        let output = open(destination.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
-        if output < 0 { return errno == EEXIST ? .nameTaken : .failed("The copy could not be started.") }
-        var ok = true
+        let size = Int64(st.st_size)
+        guard size <= maxFileBytes else { return .failed("The file is too big to import (limit 500 MB).") }
+        guard batchBytes + size <= maxBatchBytes else { return .failed("The files together are too big (limit 1 GB).") }
+        guard hasRoom(for: size, in: folder) else { return .failed("There is not enough free space on the disk.") }
+        // Cheap early answer when the name is already taken (the link below is the real, race free check).
+        var existing = stat()
+        if lstat(destination.path, &existing) == 0 { return .nameTaken }
+        let temp = folder.appendingPathComponent(".iyal-import-\(UUID().uuidString).tmp")
+        let output = open(temp.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
+        guard output >= 0 else { return .failed(describe(errno, "The copy could not be started.")) }
+        var failure: String?
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
         var copied: Int64 = 0
         readLoop: while true {
             let n = buffer.withUnsafeMutableBytes { read(input, $0.baseAddress, $0.count) }
-            if n < 0 { if errno == EINTR { continue }; ok = false; break }
+            if n < 0 {
+                if errno == EINTR || errno == EAGAIN { continue }
+                failure = describe(errno, "The file could not be read."); break
+            }
             if n == 0 { break }
             copied += Int64(n)
-            if copied > maxFileBytes { ok = false; break }
+            if copied > maxFileBytes { failure = "The file is too big to import (limit 500 MB)."; break }
             var offset = 0
             while offset < n {
                 let w = buffer.withUnsafeBytes { write(output, $0.baseAddress! + offset, n - offset) }
-                if w < 0 { if errno == EINTR { continue }; ok = false; break readLoop }
+                if w < 0 {
+                    if errno == EINTR { continue }
+                    failure = describe(errno, "The copy could not be written."); break readLoop
+                }
                 offset += w
             }
         }
-        if ok, fsync(output) != 0 { ok = false }
-        if close(output) != 0 { ok = false }
-        if !ok {
-            unlink(destination.path)  // only the file this call just created
-            return .failed("The copy failed.")
+        if failure == nil, fsync(output) != 0 { failure = describe(errno, "The copy could not be saved.") }
+        if close(output) != 0, failure == nil { failure = describe(errno, "The copy could not be saved.") }
+        if let failure {
+            unlink(temp.path)  // only the temporary file this call just created
+            return .failed(failure)
         }
+        // A hard link never replaces: it fails when the final name exists, so another file is never overwritten.
+        let linked = link(temp.path, destination.path)
+        let linkError = errno
+        unlink(temp.path)
+        if linked != 0 {
+            return linkError == EEXIST ? .nameTaken : .failed(describe(linkError, "The copy could not be put in place."))
+        }
+        batchBytes += size
         return .done
+    }
+
+    private static func hasRoom(for size: Int64, in folder: URL) -> Bool {
+        var info = statvfs()
+        guard statvfs(folder.path, &info) == 0 else { return true }  // unknown: let the copy itself report a full disk
+        let free = Int64(info.f_bavail) * Int64(info.f_frsize)
+        return free >= size + spareBytes
+    }
+
+    /// A short reason a person can act on.
+    private static func describe(_ code: Int32, _ fallback: String) -> String {
+        switch code {
+        case ENOSPC, EDQUOT: return "The disk is full."
+        case EACCES, EPERM, EROFS: return "IYAL has no permission to write in the assets folder."
+        case ENAMETOOLONG: return "The file name is too long."
+        default: return fallback
+        }
     }
 }

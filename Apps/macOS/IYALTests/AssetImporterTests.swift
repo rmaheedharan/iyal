@@ -94,4 +94,30 @@ final class AssetImporterTests: XCTestCase {
         XCTAssertEqual(nested.copied.count, 1)
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("media/pics/n.png").path))
     }
+
+    func testAPipeIsRefusedAndNeverRead() throws {
+        let fifo = outside.appendingPathComponent("pipe.png")
+        XCTAssertEqual(mkfifo(fifo.path, 0o644), 0)
+        let r = AssetImporter.importFiles([fifo], workspaceRoot: root)
+        XCTAssertTrue(r.copied.isEmpty)
+        XCTAssertEqual(r.failed.first?.reason, "This is not a normal file.")
+    }
+
+    func testNoTemporaryFileStaysAndTheFolderNameIsReported() throws {
+        let r = AssetImporter.importFiles([try make("a.png"), try make("b.png")], workspaceRoot: root, assetsFolder: "media/pics")
+        XCTAssertEqual(r.folderName, "media/pics")
+        XCTAssertEqual(r.copied.count, 2)
+        XCTAssertEqual(r.copied[0].markdown, "![a](media/pics/a.png)")
+        let names = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("media/pics").path).sorted()
+        XCTAssertEqual(names, ["a.png", "b.png"])
+        XCTAssertEqual(r.copied[0].destination.lastPathComponent, "a.png")
+        var st = stat()
+        XCTAssertEqual(stat(r.copied[0].destination.path, &st), 0)
+        XCTAssertEqual(st.st_mode & 0o777 & ~0o644, 0)
+    }
+
+    func testReasonsAreShown() throws {
+        let r = AssetImporter.importFiles([outside.appendingPathComponent("missing.png")], workspaceRoot: root)
+        XCTAssertEqual(r.failed.first?.reason, "The file could not be opened.")
+    }
 }
