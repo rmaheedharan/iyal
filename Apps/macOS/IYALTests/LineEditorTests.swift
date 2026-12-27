@@ -59,6 +59,11 @@ final class LineEditorTests: XCTestCase {
         XCTAssertEqual(run(.duplicate, "⟦a\nb⟧\nc"), "a\nb\n⟦a\nb⟧\nc")
     }
 
+    func testCRLFFileLastLineWithoutEndingDuplicatesExactly() {
+        XCTAssertEqual(run(.duplicate, "aa\r\nb‸b", lineBreak: "\r\n"), "aa\r\nbb\r\nb‸b")
+        XCTAssertEqual(run(.duplicate, "‸x", lineBreak: "\r\n"), "x\r\n‸x")
+    }
+
     func testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween() {
         XCTAssertEqual(run(.duplicate, "aa\nb‸b"), "aa\nbb\nb‸b")
         XCTAssertEqual(run(.duplicate, "‸"), "\n‸")

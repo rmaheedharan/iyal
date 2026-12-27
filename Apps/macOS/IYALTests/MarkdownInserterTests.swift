@@ -72,6 +72,12 @@ final class MarkdownInserterTests: XCTestCase {
         XCTAssertEqual(run(.rule, "தமிழ்‸"), "தமிழ்\n\n---‸\n")
     }
 
+    func testCRLFSelectedLinesKeepEveryCharacterInsideTheFence() {
+        XCTAssertEqual(run(.codeBlock, "a\r\n⟦bc\r\nde⟧\r\nf", lineBreak: "\r\n"), "a\r\n```\r\n⟦bc\r\nde⟧\r\n```\r\nf")
+        XCTAssertEqual(run(.mermaid, "⟦A --> B\r\n⟧", lineBreak: "\r\n"), "```mermaid\r\n⟦A --> B⟧\r\n```\r\n")
+        XCTAssertEqual(run(.codeBlock, "⟦xy⟧", lineBreak: "\r\n"), "```\r\n⟦xy⟧\r\n```")
+    }
+
     func testBadSelectionDoesNothing() {
         XCTAssertNil(MarkdownInserter.edit(.table, in: "ab" as NSString, selection: NSRange(location: 5, length: 0), lineBreak: "\n"))
     }

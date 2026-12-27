@@ -105,14 +105,16 @@ enum MarkdownInserter {
     /// backticks in them (at least three).
     private static func wrap(_ insert: MarkdownInsert, _ ns: NSString, _ selection: NSRange, _ lb: String) -> FormatEdit? {
         let selected = F.selectedLines(ns, selection)
-        let body = String(decoding: selected.lines.flatMap { $0.content + $0.ending }, as: UTF16.self)
+        let units = selected.lines.flatMap { $0.content + $0.ending }
+        let body = String(decoding: units, as: UTF16.self)
         var longest = 0, run = 0
         for u in body.utf16 { if u == 0x60 { run += 1; longest = max(longest, run) } else { run = 0 } }
         let fence = String(repeating: "`", count: max(3, longest + 1))
         let info = insert == .mermaid ? "mermaid" : ""
-        let hasEnding = !(selected.lines.last?.ending.isEmpty ?? true)
-        let inside = hasEnding ? String(body.dropLast(selected.lines.last!.ending.count)) : body
-        let closing = hasEnding ? String(decoding: selected.lines.last!.ending, as: UTF16.self) : ""
+        // Cut by UTF-16 units, not Characters: a CRLF is one Character but two units (Vignesh PR 141, 1).
+        let endingUnits = selected.lines.last?.ending ?? []
+        let inside = String(decoding: units.dropLast(endingUnits.count), as: UTF16.self)
+        let closing = String(decoding: endingUnits, as: UTF16.self)
         let replacement = fence + info + lb + inside + lb + fence + closing
         let start = selected.range.location + (fence + info + lb).utf16.count
         return FormatEdit(range: selected.range, replacement: replacement,

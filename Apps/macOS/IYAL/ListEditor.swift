@@ -20,6 +20,8 @@ enum ListEditor {
     struct Prefix: Equatable {
         /// Indent and quote marks in front of the list marker, as written. Ends where the marker starts.
         var leadEnd: Int
+        /// Where the blanks in front of the marker start (after the quote marks, if any).
+        var indentStart = 0
         var marker: Marker?
         /// True when a task box (`[ ]`, `[x]`) follows the marker.
         var task: Bool
@@ -36,17 +38,20 @@ enum ListEditor {
     static func parse(_ line: [UInt16]) -> Prefix? {
         var p = 0
         var hasQuote = false
+        var quoteEnd = 0
         while p < line.count {
             while p < line.count, F.isBlank(line[p]) { p += 1 }
             if p < line.count, line[p] == 0x3E {
                 hasQuote = true
                 p += 1
                 if p < line.count, line[p] == F.space { p += 1 }
+                quoteEnd = p
             } else {
                 break
             }
         }
         // `p` is now past the quote marks. The indent in front of a marker belongs to the lead.
+        let indentStart = quoteEnd
         var leadEnd = p
         while leadEnd < line.count, F.isBlank(line[leadEnd]) { leadEnd += 1 }
         var q = leadEnd
@@ -72,7 +77,7 @@ enum ListEditor {
             }
         }
         guard marker != nil else {
-            return hasQuote ? Prefix(leadEnd: p, marker: nil, task: false, textStart: p, markerWidth: 0, hasQuote: true) : nil
+            return hasQuote ? Prefix(leadEnd: p, indentStart: quoteEnd, marker: nil, task: false, textStart: p, markerWidth: 0, hasQuote: true) : nil
         }
         while q < line.count, F.isBlank(line[q]) { q += 1 }
         var task = false
@@ -82,7 +87,7 @@ enum ListEditor {
             q += 3
             while q < line.count, F.isBlank(line[q]) { q += 1 }
         }
-        return Prefix(leadEnd: leadEnd, marker: marker, task: task, textStart: q, markerWidth: width, hasQuote: hasQuote)
+        return Prefix(leadEnd: leadEnd, indentStart: indentStart, marker: marker, task: task, textStart: q, markerWidth: width, hasQuote: hasQuote)
     }
 
     private static func text(_ units: ArraySlice<UInt16>) -> String { String(decoding: units, as: UTF16.self) }
@@ -144,7 +149,7 @@ enum ListEditor {
             if outdent {
                 // The blanks just before the marker (after any quote marks), up to one marker width.
                 var from = prefix.leadEnd
-                while from > 0, F.isBlank(content[from - 1]) { from -= 1 }
+                while from > prefix.indentStart, F.isBlank(content[from - 1]) { from -= 1 }
                 let blanks = prefix.leadEnd - from
                 let remove = min(blanks, prefix.markerWidth)
                 guard remove > 0 else { continue }

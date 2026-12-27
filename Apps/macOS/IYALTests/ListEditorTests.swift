@@ -111,6 +111,11 @@ final class ListEditorTests: XCTestCase {
         XCTAssertEqual(tab("> - a‸"), ">   - a‸")
     }
 
+    func testOutdentOfAQuotedItemKeepsTheBlankAfterTheQuoteMark() {
+        XCTAssertNil(tab("> - a‸", outdent: true))
+        XCTAssertEqual(tab(">   - a‸", outdent: true), "> - a‸")
+    }
+
     func testShiftTabOutdents() {
         XCTAssertEqual(tab("  - a‸", outdent: true), "- a‸")
         XCTAssertEqual(tab("     - a‸", outdent: true), "   - a‸")   // one marker width (2) is removed

@@ -33,14 +33,14 @@ enum LineEditor {
         case .duplicate:
             var block = lines
             if let last = block.last, last.ending.isEmpty {
+                // The last line of the file has no ending: the original gets one, the copy keeps none. Cut by UTF-16
+                // units, not Characters (a CRLF is one Character; Vignesh PR 141, 2).
                 block[block.count - 1] = F.Line(content: last.content, ending: Array(lb.utf16))
-                let copy = text(block)
-                let body = copy                      // the original, now ending with a break
-                let dup = String(copy.dropLast(lb.utf16.count))   // the copy keeps "no ending" at the end of the file
-                let replacement = body + dup
-                let shift = body.utf16.count
-                return FormatEdit(range: range, replacement: replacement,
-                                  selection: NSRange(location: selection.location + shift, length: selection.length))
+                let units = block.flatMap { $0.content + $0.ending }
+                let body = String(decoding: units, as: UTF16.self)
+                let dup = String(decoding: units.dropLast(lb.utf16.count), as: UTF16.self)
+                return FormatEdit(range: range, replacement: body + dup,
+                                  selection: NSRange(location: selection.location + body.utf16.count, length: selection.length))
                     .minimized(in: ns)
             }
             let once = text(block)
