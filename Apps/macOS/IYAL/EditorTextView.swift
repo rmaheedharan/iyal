@@ -125,13 +125,22 @@ final class SourceTextView: NSTextView {
         if hadMarkedText { onCommit?() }
     }
 
-    private func insertLineBreak() {
+    private func insertLineBreak(smart: Bool = false) {
         if hasMarkedText() { unmarkText() }   // commit the composition first; the key is not lost
+        // FR-DOC-002: Return in a list or quote continues it; on an empty item it ends the list (ListEditor).
+        if smart, isEditable, selectedRange().length == 0,
+           let edit = ListEditor.returnEdit(in: textStorage?.mutableString ?? string as NSString,
+                                            caret: selectedRange().location, lineBreak: lineBreak.returnText) {
+            insertText(edit.replacement, replacementRange: edit.range)
+            setSelectedRange(edit.selection)
+            return
+        }
         insertText(lineBreak.returnText, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
     // Return, Ctrl-Return (U+2028 by default) and the other break commands all give the file's own ending (N1).
-    override func insertNewline(_ sender: Any?) { insertLineBreak() }
+    // Only plain Return is smart: Opt+Return and the others always give a plain line break.
+    override func insertNewline(_ sender: Any?) { insertLineBreak(smart: true) }
     override func insertLineBreak(_ sender: Any?) { insertLineBreak() }
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { insertLineBreak() }
     override func insertParagraphSeparator(_ sender: Any?) { insertLineBreak() }
@@ -172,6 +181,22 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName(format.undoTitle)
+        return true
+    }
+
+    /// Tab and Shift+Tab on list items indent and outdent them (ListEditor). Anywhere else the normal Tab runs.
+    override func insertTab(_ sender: Any?) { if !indentList(outdent: false) { super.insertTab(sender) } }
+    override func insertBacktab(_ sender: Any?) { if !indentList(outdent: true) { super.insertBacktab(sender) } }
+
+    /// Returns true when it changed the text. Not while an input method composes.
+    @discardableResult
+    func indentList(outdent: Bool) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = ListEditor.indentEdit(in: textStorage?.mutableString ?? string as NSString,
+                                               selection: selectedRange(), outdent: outdent) else { return false }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(outdent ? "Decrease Indent" : "Increase Indent")
         return true
     }
 

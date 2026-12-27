@@ -51,10 +51,10 @@ enum MarkdownFormatter {
 
     // MARK: Inline formats
 
-    private static let lf: UInt16 = 0x0A, cr: UInt16 = 0x0D, space: UInt16 = 0x20, tab: UInt16 = 0x09
+    static let lf: UInt16 = 0x0A, cr: UInt16 = 0x0D, space: UInt16 = 0x20, tab: UInt16 = 0x09
 
-    private static func isBlank(_ u: UInt16) -> Bool { u == space || u == tab }
-    private static func isBreak(_ u: UInt16) -> Bool { u == lf || u == cr }
+    static func isBlank(_ u: UInt16) -> Bool { u == space || u == tab }
+    static func isBreak(_ u: UInt16) -> Bool { u == lf || u == cr }
 
     /// Bold, italic, strike and code. `marker` is the mark character, `width` how many of them make the pair.
     /// The mark runs next to the selection decide: with at least `width` marks on both sides the format is on and is
@@ -164,9 +164,11 @@ enum MarkdownFormatter {
     private enum LineKind: Equatable { case heading(Int), bullet, numbered, quote }
 
     /// One line of the document: its text without the break, and the break itself ("" for the last line).
-    private struct Line { var content: [UInt16]; let ending: [UInt16] }
+    struct Line { var content: [UInt16]; let ending: [UInt16] }
 
-    private static func lines(_ ns: NSString, _ selection: NSRange, _ kind: LineKind) -> FormatEdit? {
+    /// The whole lines a selection touches (a selection that ends right after a line break does not include the next
+    /// line), as the range they cover and the lines in it.
+    static func selectedLines(_ ns: NSString, _ selection: NSRange) -> (range: NSRange, lines: [Line]) {
         // The lines the selection touches. A selection that ends right after a line break does not include the next line.
         var first = selection.location
         while first > 0, !isBreak(ns.character(at: first - 1)) { first -= 1 }
@@ -197,6 +199,14 @@ enum MarkdownFormatter {
             }
         }
         if begin < units.count || parsed.isEmpty { parsed.append(Line(content: Array(units[begin...]), ending: [])) }
+        return (whole, parsed)
+    }
+
+    private static func lines(_ ns: NSString, _ selection: NSRange, _ kind: LineKind) -> FormatEdit? {
+        let selected = selectedLines(ns, selection)
+        let first = selected.range.location
+        let whole = selected.range
+        var parsed = selected.lines
 
         var touched = parsed.indices.filter { !isEmptyOrBlank(parsed[$0].content) }
         // A caret on one empty line: a heading, a list item or a quote starts there.
@@ -256,7 +266,7 @@ enum MarkdownFormatter {
         return FormatEdit(range: whole, replacement: replacement, selection: newSelection).minimized(in: ns)
     }
 
-    private static func isEmptyOrBlank(_ line: [UInt16]) -> Bool { line.allSatisfy(isBlank) }
+    static func isEmptyOrBlank(_ line: [UInt16]) -> Bool { line.allSatisfy(isBlank) }
 
     /// The heading level of a line (1 to 6), or 0 when it is not an ATX heading (a mark, then a blank or the end).
     private static func headingLevel(_ line: [UInt16]) -> Int {
@@ -278,7 +288,7 @@ enum MarkdownFormatter {
         return Array(line[p...])
     }
 
-    private static func splitIndent(_ line: [UInt16]) -> (indent: [UInt16], body: [UInt16]) {
+    static func splitIndent(_ line: [UInt16]) -> (indent: [UInt16], body: [UInt16]) {
         var p = 0
         while p < line.count, isBlank(line[p]) { p += 1 }
         return (Array(line[..<p]), Array(line[p...]))

@@ -526,3 +526,5 @@ Non-blocking follow-ups (none blocks the release):
 | OUTLINE-F1 | AC-DOC-011 for FR-DOC-006 (owner-approved); baseline entry for FR-DOC-006 removed | Kaviya; owner | DONE | `acceptance/ACCEPTANCE_SPECIFICATION.md` section N, `spec/acceptance.toml` | Outline tests now also cover AC-DOC-011 |
 
 Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.
+
+| WRITE-4 | Smart lists (AC-DOC-009): Return continues a bullet, number, task box or quote; Return on an empty item ends the list; Tab and Shift+Tab (also Cmd+] and Cmd+[) indent and outdent list items. Opt+Return is a plain break. `ListEditor.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/smart-lists` (stacked on PR 137); `ListEditorTests` (16, Linux) | Later numbers are not renumbered; no change in front matter or fenced code |

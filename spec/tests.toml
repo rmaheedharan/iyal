@@ -2133,7 +2133,23 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-002", "AC-DOC-009"]
-cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testReturnContinuesAListAndOptionReturnDoesNot", "EditorToolsTests.testTabIndentsAListItemAndBacktabTakesItBack", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Return continues lists and quotes, Tab indents list items; pure text edits.
+[[test]]
+test_id = "APP-LISTEDIT-001"
+name = "ListEditorTests.swift"
+path = "Apps/macOS/IYALTests/ListEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ListEditorTests.testReturnContinuesABullet", "ListEditorTests.testReturnInTheMiddleMovesTheRestToTheNewItem", "ListEditorTests.testReturnCountsUpNumbers", "ListEditorTests.testReturnMakesANewEmptyTaskBox", "ListEditorTests.testReturnOnAnEmptyItemEndsTheList", "ListEditorTests.testQuoteContinues", "ListEditorTests.testReturnUsesTheFilesLineEnding", "ListEditorTests.testPlainLinesAndOddPlacesGetThePlainBreak", "ListEditorTests.testItemEndingInACodeSpanOrLinkStillContinues", "ListEditorTests.testTamilTextInAnItem", "ListEditorTests.testTabIndentsByTheMarkerWidth", "ListEditorTests.testShiftTabOutdents", "ListEditorTests.testTabOverSeveralItemsMovesThemAll", "ListEditorTests.testTabOnAPlainLineIsLeftToTheEditor", "ListEditorTests.testTabKeepsCRLF", "ListEditorTests.testParseSeesTasksAndWidths"]
 fixtures = []
 required = true
 profiles = ["pr"]

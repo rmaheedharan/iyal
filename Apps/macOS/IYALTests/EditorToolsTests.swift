@@ -80,6 +80,33 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertEqual(tv.undoManager?.canUndo, false)
     }
 
+    func testReturnContinuesAListAndOptionReturnDoesNot() async {
+        let h = await makeHarness(text: "- one")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 5, length: 0))
+        tv.insertNewline(nil)
+        XCTAssertEqual(tv.string, "- one\n- ")
+        XCTAssertEqual(h.box.text, "- one\n- ")
+        tv.insertNewline(nil)                                  // empty item: the list ends
+        XCTAssertEqual(tv.string, "- one\n")
+        tv.insertNewlineIgnoringFieldEditor(nil)               // Opt+Return: a plain break
+        XCTAssertEqual(tv.string, "- one\n\n")
+    }
+
+    func testTabIndentsAListItemAndBacktabTakesItBack() async {
+        let h = await makeHarness(text: "- a\ntext")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 3, length: 0))
+        tv.insertTab(nil)
+        XCTAssertEqual(tv.string, "  - a\ntext")
+        XCTAssertEqual(h.box.text, "  - a\ntext")
+        tv.insertBacktab(nil)
+        XCTAssertEqual(tv.string, "- a\ntext")
+        tv.setSelectedRange(NSRange(location: 8, length: 0))
+        tv.insertTab(nil)                                      // not a list line: the normal Tab
+        XCTAssertEqual(tv.string, "- a\ntext\t")
+    }
+
     func testGoToLineMovesTheCaretAndNeverChangesText() async {
         let h = await makeHarness(text: "a\nbb\nccc")
         XCTAssertTrue(h.tools.goTo(line: 3, column: 2))

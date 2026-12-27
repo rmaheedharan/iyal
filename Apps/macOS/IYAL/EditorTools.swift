@@ -61,6 +61,16 @@ final class EditorTools {
         return textView.apply(format)
     }
 
+    /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
+    @discardableResult
+    func indent(outdent: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        if textView.indentList(outdent: outdent) { return true }
+        NSSound.beep()
+        return false
+    }
+
     /// Moves the caret to `line` (and `column`) and shows it. Returns false when the text has no such line.
     @discardableResult
     func goTo(line: Int, column: Int = 1) -> Bool {
@@ -242,6 +252,11 @@ struct EditorCommands: Commands {
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
             Button("Quote") { tools?.apply(.quote) }.disabled(!enabled)
+            Divider()
+            Button("Increase List Indent") { tools?.indent(outdent: false) }
+                .keyboardShortcut("]", modifiers: .command).disabled(!enabled)
+            Button("Decrease List Indent") { tools?.indent(outdent: true) }
+                .keyboardShortcut("[", modifiers: .command).disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
