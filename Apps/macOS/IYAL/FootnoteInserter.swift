@@ -22,7 +22,12 @@ enum FootnoteInserter {
         }
         // A footnote reference inside a footnote definition line or a heading's mark would be odd; keep it simple:
         // only the code and front matter guard applies.
-        let position = selection.location + selection.length
+        var position = selection.location + selection.length
+        // A triple-click selection ends with the line break: the reference goes before it, not at the next line.
+        if selection.length > 0 {
+            if position > selection.location, ns.character(at: position - 1) == F.lf { position -= 1 }
+            if position > selection.location, ns.character(at: position - 1) == F.cr { position -= 1 }
+        }
         let number = nextNumber(in: ns)
         let reference = "[^\(number)]"
 
@@ -32,6 +37,10 @@ enum FootnoteInserter {
         var addition = ""
         if result.length == 0 || ![F.lf, F.cr].contains(result.character(at: result.length - 1)) { addition += lineBreak }
         if !lastNonBlankLineIsDefinition(result) && !endsWithBlank(result) { addition += lineBreak }
+        // The text ends inside an open fence or math block: the definition would land inside it, so nothing happens.
+        let probe = (result as String + "\nx") as NSString
+        guard let probeGuard = AutomaticTextGuard.blockGuardedLineStarts(probe, in: NSRange(location: 0, length: probe.length)),
+              !probeGuard.contains(result.length + 1) else { return nil }
         let definition = "[^\(number)]: "
         addition += definition
         let replacement = reference + tail + addition

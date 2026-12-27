@@ -54,4 +54,14 @@ final class FootnoteInserterTests: XCTestCase {
     func testEmptyText() {
         XCTAssertEqual(run("‸"), "[^1]\n\n[^1]: ‸")
     }
+
+    func testATripleClickSelectionKeepsTheReferenceOnItsLine() {
+        XCTAssertEqual(run("⟦first line\n⟧second"), "first line[^1]\nsecond\n\n[^1]: ‸")
+        XCTAssertEqual(run("⟦first line\r\n⟧second", lineBreak: "\r\n"), "first line[^1]\r\nsecond\r\n\r\n[^1]: ‸")
+    }
+
+    func testATextThatEndsInsideAFenceIsLeftAlone() {
+        XCTAssertNil(run("note‸\n```\ncode"))
+        XCTAssertEqual(run("note‸\n```\ncode\n```"), "note[^1]\n```\ncode\n```\n\n[^1]: ‸")
+    }
 }
