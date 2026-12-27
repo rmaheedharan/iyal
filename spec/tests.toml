@@ -2012,7 +2012,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-007"]
-cases = ["CompatibilityScannerTests.testFindsEachConstructWithLineAndOffset", "CompatibilityScannerTests.testDefinitionListNeedsALineBefore", "CompatibilityScannerTests.testCodeFrontMatterAndInlineCodeAreSkipped", "CompatibilityScannerTests.testUnsafeHtmlAndPlainHtml", "CompatibilityScannerTests.testNormalMarkdownGivesNothing", "CompatibilityScannerTests.testCRLFTamilAndLimits"]
+cases = ["CompatibilityScannerTests.testFindsEachConstructWithLineAndOffset", "CompatibilityScannerTests.testDefinitionListNeedsALineBefore", "CompatibilityScannerTests.testCodeFrontMatterAndInlineCodeAreSkipped", "CompatibilityScannerTests.testUnsafeHtmlAndPlainHtml", "CompatibilityScannerTests.testNormalMarkdownGivesNothing", "CompatibilityScannerTests.testCRLFTamilAndLimits", "CompatibilityScannerTests.testCROnlyLinesAndAfterACodeBlock"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2119,7 +2119,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-002", "AC-DOC-009"]
-cases = ["MarkdownFormatterTests.testBoldWrapsTheSelectionAndKeepsItSelected", "MarkdownFormatterTests.testBoldTwiceGivesTheFirstTextBack", "MarkdownFormatterTests.testBlanksAtTheEndsOfTheSelectionStayOutside", "MarkdownFormatterTests.testItalicAndBoldTellApartByTheRunOfStars", "MarkdownFormatterTests.testStrikethroughUsesTwoTildes", "MarkdownFormatterTests.testCaretGetsAnEmptyPairAndTheSecondPressTakesItAway", "MarkdownFormatterTests.testSelectedBlanksAreKeptAndGetAnEmptyPairAfterThem", "MarkdownFormatterTests.testASelectionOverSeveralLinesIsNotWrapped", "MarkdownFormatterTests.testTamilTextAndEmojiAreWrappedWithoutSplittingCharacters", "MarkdownFormatterTests.testCodeWrapsAndUnwraps", "MarkdownFormatterTests.testCodeWithBackticksInsideUsesALongerFence", "MarkdownFormatterTests.testLinkPutsTheCaretWhereTheAddressGoes", "MarkdownFormatterTests.testASelectedWebAddressBecomesTheLinkTarget", "MarkdownFormatterTests.testHeadingAddsRemovesAndChangesTheLevel", "MarkdownFormatterTests.testHeadingKeepsTheLineEndingAndOtherLines", "MarkdownFormatterTests.testHashWithoutBlankIsNotAHeadingMark", "MarkdownFormatterTests.testHeadingOnAnEmptyLineStartsOne", "MarkdownFormatterTests.testHeadingOverSeveralLinesSkipsBlankLines", "MarkdownFormatterTests.testInvalidLevelDoesNothing", "MarkdownFormatterTests.testBulletedListToggles", "MarkdownFormatterTests.testNumberedListNumbersFromOneAndReplacesBullets", "MarkdownFormatterTests.testListKeepsTheIndent", "MarkdownFormatterTests.testQuoteAddsAndRemoves", "MarkdownFormatterTests.testSelectionThatEndsAfterALineBreakDoesNotTouchTheNextLine", "MarkdownFormatterTests.testCRLFSelectionKeepsEveryLineEnding", "MarkdownFormatterTests.testTheEditCoversOnlyWhatChanges", "MarkdownFormatterTests.testBadSelectionsDoNothing", "MarkdownFormatterTests.testEveryCommandOnEmptyTextDoesNotCrash", "MarkdownFormatterTests.testTwiceIsTheSameAsOnceForAllToggles"]
+cases = ["MarkdownFormatterTests.testBoldWrapsTheSelectionAndKeepsItSelected", "MarkdownFormatterTests.testBoldTwiceGivesTheFirstTextBack", "MarkdownFormatterTests.testBlanksAtTheEndsOfTheSelectionStayOutside", "MarkdownFormatterTests.testItalicAndBoldTellApartByTheRunOfStars", "MarkdownFormatterTests.testStrikethroughUsesTwoTildes", "MarkdownFormatterTests.testCaretGetsAnEmptyPairAndTheSecondPressTakesItAway", "MarkdownFormatterTests.testSelectedBlanksAreKeptAndGetAnEmptyPairAfterThem", "MarkdownFormatterTests.testASelectionOverSeveralLinesIsNotWrapped", "MarkdownFormatterTests.testTamilTextAndEmojiAreWrappedWithoutSplittingCharacters", "MarkdownFormatterTests.testCodeWrapsAndUnwraps", "MarkdownFormatterTests.testCodeWithBackticksInsideUsesALongerFence", "MarkdownFormatterTests.testLinkPutsTheCaretWhereTheAddressGoes", "MarkdownFormatterTests.testASelectedWebAddressBecomesTheLinkTarget", "MarkdownFormatterTests.testHeadingAddsRemovesAndChangesTheLevel", "MarkdownFormatterTests.testHeadingLeavesAnIndentedCodeLineAlone", "MarkdownFormatterTests.testItalicAroundStarsFollowsCommonMark", "MarkdownFormatterTests.testHeadingKeepsTheLineEndingAndOtherLines", "MarkdownFormatterTests.testHashWithoutBlankIsNotAHeadingMark", "MarkdownFormatterTests.testHeadingOnAnEmptyLineStartsOne", "MarkdownFormatterTests.testHeadingOverSeveralLinesSkipsBlankLines", "MarkdownFormatterTests.testInvalidLevelDoesNothing", "MarkdownFormatterTests.testBulletedListToggles", "MarkdownFormatterTests.testNumberedListNumbersFromOneAndReplacesBullets", "MarkdownFormatterTests.testListKeepsTheIndent", "MarkdownFormatterTests.testQuoteAddsAndRemoves", "MarkdownFormatterTests.testSelectionThatEndsAfterALineBreakDoesNotTouchTheNextLine", "MarkdownFormatterTests.testCRLFSelectionKeepsEveryLineEnding", "MarkdownFormatterTests.testTheEditCoversOnlyWhatChanges", "MarkdownFormatterTests.testBadSelectionsDoNothing", "MarkdownFormatterTests.testEveryCommandOnEmptyTextDoesNotCrash", "MarkdownFormatterTests.testTwiceIsTheSameAsOnceForAllToggles"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2151,7 +2151,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-002", "AC-DOC-009"]
-cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testTypeThenBoldThenUndoKeepsTheTypedText", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testReturnContinuesAListAndOptionReturnDoesNot", "EditorToolsTests.testTabIndentsAListItemAndBacktabTakesItBack", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testTypeThenBoldThenUndoKeepsTheTypedText", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testReturnContinuesAListAndOptionReturnDoesNot", "EditorToolsTests.testTabIndentsAListItemAndBacktabTakesItBack", "EditorToolsTests.testTypingAMarkOverASelectionWrapsAndPasteStaysPlain", "EditorToolsTests.testHeadingJumpMovesTheCaret", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2167,7 +2167,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["ListEditorTests.testReturnContinuesABullet", "ListEditorTests.testReturnInTheMiddleMovesTheRestToTheNewItem", "ListEditorTests.testReturnCountsUpNumbers", "ListEditorTests.testReturnMakesANewEmptyTaskBox", "ListEditorTests.testReturnOnAnEmptyItemEndsTheList", "ListEditorTests.testQuoteContinues", "ListEditorTests.testReturnUsesTheFilesLineEnding", "ListEditorTests.testPlainLinesAndOddPlacesGetThePlainBreak", "ListEditorTests.testItemEndingInACodeSpanOrLinkStillContinues", "ListEditorTests.testTamilTextInAnItem", "ListEditorTests.testTabIndentsByTheMarkerWidth", "ListEditorTests.testOutdentOfAQuotedItemKeepsTheBlankAfterTheQuoteMark", "ListEditorTests.testShiftTabOutdents", "ListEditorTests.testTabOverSeveralItemsMovesThemAll", "ListEditorTests.testTabOnAPlainLineIsLeftToTheEditor", "ListEditorTests.testTabKeepsCRLF", "ListEditorTests.testParseSeesTasksAndWidths", "ListEditorTests.testTaskToggleChecksAndClears", "ListEditorTests.testTaskToggleGivesAPlainItemABox", "ListEditorTests.testTaskToggleOverSeveralItemsAgrees", "ListEditorTests.testTaskToggleOnPlainTextDoesNothing"]
+cases = ["ListEditorTests.testReturnContinuesABullet", "ListEditorTests.testReturnInTheMiddleMovesTheRestToTheNewItem", "ListEditorTests.testReturnCountsUpNumbers", "ListEditorTests.testReturnMakesANewEmptyTaskBox", "ListEditorTests.testReturnOnAnEmptyItemEndsTheList", "ListEditorTests.testQuoteContinues", "ListEditorTests.testReturnUsesTheFilesLineEnding", "ListEditorTests.testPlainLinesAndOddPlacesGetThePlainBreak", "ListEditorTests.testItemEndingInACodeSpanOrLinkStillContinues", "ListEditorTests.testTamilTextInAnItem", "ListEditorTests.testTabIndentsByTheMarkerWidth", "ListEditorTests.testOutdentOfAQuotedItemKeepsTheBlankAfterTheQuoteMark", "ListEditorTests.testShiftTabOutdents", "ListEditorTests.testTabOverSeveralItemsMovesThemAll", "ListEditorTests.testTabOnAPlainLineIsLeftToTheEditor", "ListEditorTests.testTabKeepsCRLF", "ListEditorTests.testParseSeesTasksAndWidths", "ListEditorTests.testARuleIsNotAListItem", "ListEditorTests.testTaskToggleChecksAndClears", "ListEditorTests.testTaskToggleGivesAPlainItemABox", "ListEditorTests.testTaskToggleOverSeveralItemsAgrees", "ListEditorTests.testTaskToggleOnPlainTextDoesNothing"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2199,7 +2199,71 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing"]
+cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Align Table; pure text edit.
+[[test]]
+test_id = "APP-TABLEALIGN-001"
+name = "TableFormatterTests.swift"
+path = "Apps/macOS/IYALTests/TableFormatterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableFormatterTests.testAlignsColumnsToTheWidestCell", "TableFormatterTests.testAlreadyAlignedTableChangesNothing", "TableFormatterTests.testAlignmentMarksAreKeptAndUsed", "TableFormatterTests.testRowsWithTooFewCellsGetEmptyCellsAndNothingIsDropped", "TableFormatterTests.testTablesWithoutOuterPipes", "TableFormatterTests.testEscapedPipesAndCodeSpansStayInTheirCell", "TableFormatterTests.testTamilAndWideCharactersCountAsTheyAreSeen", "TableFormatterTests.testCRLFEndingsStay", "TableFormatterTests.testNotATable", "TableFormatterTests.testOnlyTheTableAtTheCaretIsTouched"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format > Promote Heading and Demote Heading; pure text edit.
+[[test]]
+test_id = "APP-HEADSHIFT-001"
+name = "HeadingShifterTests.swift"
+path = "Apps/macOS/IYALTests/HeadingShifterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["HeadingShifterTests.testDemoteAndPromoteOneHeading", "HeadingShifterTests.testLevelsStayBetweenOneAndSix", "HeadingShifterTests.testOnlyHeadingLinesMove", "HeadingShifterTests.testEmptyHeadingAndLineEndings", "HeadingShifterTests.testCodeAndFrontMatterAreLeftAlone", "HeadingShifterTests.testAHugeDocumentIsOnePass", "HeadingShifterTests.testBlockGuardedLineStartsMatchTheGuard"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Edit > Toggle Comment; pure text edit.
+[[test]]
+test_id = "APP-COMMENT-001"
+name = "CommentTogglerTests.swift"
+path = "Apps/macOS/IYALTests/CommentTogglerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): typing over a selection wraps it, paste an address makes a link, heading jumps.
+[[test]]
+test_id = "APP-SMARTTYPE-001"
+name = "SmartTypingTests.swift"
+path = "Apps/macOS/IYALTests/SmartTypingTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["SmartTypingTests.testTypingAMarkOverASelectionWrapsIt", "SmartTypingTests.testOtherKeysAndOddSelectionsTypeAsUsual", "SmartTypingTests.testPastingAnAddressOverTextMakesALink", "SmartTypingTests.testPasteIsNormalWhenItIsNotAnAddressOrNotOverText", "SmartTypingTests.testNothingWrapsInsideCodeOrFrontMatter", "SmartTypingTests.testPasteLinkSkipsTextWithBracketsAndBareSchemes", "SmartTypingTests.testHeadingJumps"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2394,6 +2458,17 @@ cases = [
   "DocxExportTests.anAutolinkAtTheStartOfALineIsALinkNotHtml()",
   "DocxExportTests.marksAreWrittenInSchemaOrder()"
 ]
+
+# PREVIEW-1 (Aravind): read-only preview pane, tables, images, links, footnotes.
+[[test]]
+test_id = "APP-PREVIEW-001"
+name = "MarkdownPreviewModelTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testGitHubAlertsBecomeCallouts", "MarkdownPreviewModelTests.testAListMayInterruptAParagraph", "MarkdownPreviewModelTests.testARuleNearTheTopIsNotFrontMatter", "MarkdownPreviewModelTests.testFootnotesMoveToTheEndNumberedByFirstUse", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testLinkTargets", "MarkdownPreviewModelTests.testHeadingAnchorsFollowGitHub", "MarkdownPreviewModelTests.testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2410,6 +2485,20 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-017"]
 cases = ["PinnedStoreTests.testSaveAndReload", "PinnedStoreTests.testADamagedFileIsNeverWrittenOver", "PinnedStoreTests.testNothingIsWrittenInsideTheWorkspace"]
+
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-1 (Aravind): links in the preview.
+[[test]]
+test_id = "APP-PREVIEW-002"
+name = "MarkdownPreviewInlineTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewInlineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewInlineTests.testLinksOnlyKeepSafeSchemes", "MarkdownPreviewInlineTests.testRelativeLinksToFilesInTheFolderBecomeFileLinks", "MarkdownPreviewInlineTests.testSectionLinksCarryTheirSlug", "MarkdownPreviewInlineTests.testSectionLinksMatchTheHeadingAnchors"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2417,3 +2506,41 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+
+# PREVIEW-2 (Aravind): Export as PDF.
+[[test]]
+test_id = "APP-PREVIEW-003"
+name = "PreviewPDFExporterTests.swift"
+path = "Apps/macOS/IYALTests/PreviewPDFExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["PreviewPDFExporterTests.testPageCount", "PreviewPDFExporterTests.testShortDocumentGivesOnePageWithItsText", "PreviewPDFExporterTests.testLongDocumentGivesSeveralPages", "PreviewPDFExporterTests.testTooLargeDocumentGivesNoPDF"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-8 (Aravind): colours for fenced code in the preview.
+[[test]]
+test_id = "APP-PREVIEW-005"
+name = "CodeHighlighterTests.swift"
+path = "Apps/macOS/IYALTests/CodeHighlighterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002"]
+cases = ["CodeHighlighterTests.testSwiftKeywordsStringsCommentsNumbers", "CodeHighlighterTests.testPythonAndShellUseHashComments", "CodeHighlighterTests.testJsonAndEscapes", "CodeHighlighterTests.testNumbersInsideWordsAndStringsEndAtLineBreak", "CodeHighlighterTests.testUnknownLanguageAndLimitsAreSafe"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+

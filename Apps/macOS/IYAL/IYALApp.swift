@@ -223,6 +223,10 @@ struct WorkspaceCommands: Commands {
             Button("Save") { model?.save() }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(model?.isEdited != true)
+            // PREVIEW-2 (FR-EXP-003): draws the formatted preview into a PDF the user names. Reads only; the document is not changed.
+            Button("Export as PDF\u{2026}") { model?.exportPreviewAsPDF() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
         }
         CommandGroup(after: .textEditing) {
             // P1 search document text (AC-IO-001): searches every Markdown file of the workspace; reads only.

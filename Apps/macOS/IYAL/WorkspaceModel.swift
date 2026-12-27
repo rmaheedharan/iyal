@@ -979,7 +979,7 @@ extension WorkspaceModel {
 
     // MARK: Notice and announcement
 
-    private func showNotice(_ notice: String) {
+    func showNotice(_ notice: String) {  // PREVIEW-5-F1: the preview uses it for links it cannot open
         statusNotice = notice
         noticeTask?.cancel()
         noticeTask = Task { [weak self] in

@@ -222,6 +222,9 @@ enum MarkdownFormatter {
             let already = !touched.isEmpty && touched.allSatisfy { headingLevel(parsed[$0].content) == level }
             for index in touched {
                 var content = stripHeading(parsed[index].content)
+                // A line indented 4 columns or more is a code block in Markdown. A heading mark would change what it
+                // is and drop the indent, so such a line is left as it is.
+                if level > 0, indentColumns(content) >= 4 { continue }
                 if level > 0 && !already {
                     content = Array("\(String(repeating: "#", count: level)) ".utf16) + splitIndent(content).body
                 }
@@ -288,6 +291,15 @@ enum MarkdownFormatter {
         while p < line.count, line[p] == 0x23 { p += 1 }
         while p < line.count, isBlank(line[p]) { p += 1 }
         return Array(line[p...])
+    }
+
+    /// The width of the indent of a line in columns (a tab counts as 4).
+    private static func indentColumns(_ line: [UInt16]) -> Int {
+        var columns = 0
+        for u in line {
+            if u == space { columns += 1 } else if u == tab { columns += 4 } else { break }
+        }
+        return columns
     }
 
     static func splitIndent(_ line: [UInt16]) -> (indent: [UInt16], body: [UInt16]) {

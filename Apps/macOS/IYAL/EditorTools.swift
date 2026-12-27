@@ -85,6 +85,30 @@ final class EditorTools {
         return textView.toggleTasks()
     }
 
+    /// Lines up the columns of the table at the caret.
+    @discardableResult
+    func alignTable() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.alignTable()
+    }
+
+    /// Moves the heading lines in the selection one level up (`promote`) or down.
+    @discardableResult
+    func shiftHeadings(promote: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.shiftHeadings(promote: promote)
+    }
+
+    /// Wraps the selected lines in HTML comments, or takes the comment marks away.
+    @discardableResult
+    func toggleComment() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.toggleComment()
+    }
+
     /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
     @discardableResult
     func indent(outdent: Bool) -> Bool {
@@ -93,6 +117,18 @@ final class EditorTools {
         if textView.indentList(outdent: outdent) { return true }
         NSSound.beep()
         return false
+    }
+
+    /// Moves the caret to the next or previous heading. Returns false when there is none that way.
+    @discardableResult
+    func goToHeading(next: Bool) -> Bool {
+        guard let textView,
+              let offset = SmartTyping.heading(next: next, from: textView.selectedRange().location, in: textView.string) else {
+            NSSound.beep()
+            return false
+        }
+        textView.moveCaret(to: offset)
+        return true
     }
 
     /// Moves the caret to `line` (and `column`) and shows it. Returns false when the text has no such line.
@@ -272,6 +308,10 @@ struct EditorCommands: Commands {
             Button("Heading 2") { tools?.apply(.heading(2)) }.keyboardShortcut("2", modifiers: [.command, .option]).disabled(!enabled)
             Button("Heading 3") { tools?.apply(.heading(3)) }.keyboardShortcut("3", modifiers: [.command, .option]).disabled(!enabled)
             Button("Body Text") { tools?.apply(.bodyText) }.keyboardShortcut("0", modifiers: [.command, .option]).disabled(!enabled)
+            Button("Promote Heading") { tools?.shiftHeadings(promote: true) }
+                .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
+                .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
@@ -286,6 +326,9 @@ struct EditorCommands: Commands {
                     .keyboardShortcut(.downArrow, modifiers: [.control, .command]).disabled(!enabled)
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
+                Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Join Lines") { tools?.perform(.join) }
+                    .keyboardShortcut("j", modifiers: .control).disabled(!enabled)
                 Button("Delete Line") { tools?.perform(.delete) }
                     .keyboardShortcut("k", modifiers: [.control, .shift]).disabled(!enabled)
             }
@@ -299,9 +342,17 @@ struct EditorCommands: Commands {
             Button("Code Block") { tools?.insert(.codeBlock) }.disabled(!enabled)
             Button("Mermaid Diagram") { tools?.insert(.mermaid) }.disabled(!enabled)
             Button("Table") { tools?.insert(.table) }.disabled(!enabled)
+            Button("Align Table") { tools?.alignTable() }
+                .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {
+            Button("Next Heading") { tools?.goToHeading(next: true) }
+                .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Previous Heading") { tools?.goToHeading(next: false) }
+                .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Toggle Comment") { tools?.toggleComment() }
+                .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(!enabled)

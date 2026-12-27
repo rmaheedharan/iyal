@@ -521,6 +521,33 @@ Non-blocking follow-ups (none blocks the release):
 | TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
 | OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |
 
+## Update — Markdown Preview pane (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| PREVIEW-1 | Preview pane (toolbar button, Opt+Cmd+P): the open Markdown file as formatted blocks, with tables (AC-DOC-003) and local images (AC-DOC-004, first part). Read only. Remote images are never fetched; paths outside the open folder or through links that point out are refused; SVG waits for its sanitiser decision. Mermaid, HTML and front matter show as source. Files: `MarkdownPreviewModel.swift`, `MarkdownPreviewInline.swift`, `MarkdownPreviewView.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/markdown-preview`; `MarkdownPreviewModelTests` (12 tests, run on Linux with Swift 6.3.1), `MarkdownPreviewInlineTests` (Mac only) | The SwiftUI views and the inline reader first compile on the Mac CI. Not done: View menu item, drawing Mermaid, SVG, click on a preview block to move the editor caret |
+| PREVIEW-2 | File > Export as PDF... (Shift+Cmd+E; FR-EXP-003 first part): the formatted preview, with tables and local images, into a PDF the user names in the save panel. Real text in the PDF. Files: `PreviewPDFExporter.swift`, small edits in `MarkdownPreviewView.swift` and `IYALApp.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export` (stacked on PREVIEW-1, PR #139); `PreviewPDFExporterTests` (Mac CI) | A page break can cut a line of text in half (follow-up PREVIEW-2-F1: break between blocks). Dark mode always exports in light colours. No headers, page numbers or print dialog yet |
+
+Follow-ups from Vignesh's review of PR #139 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-1-F1 | A bullet list right after a paragraph line (no blank line) should end the paragraph (CommonMark) | Aravind | READY |
+| PREVIEW-1-F2 | Front matter: a `---` rule far above another `---` is read as front matter; add a limit or a key/value check | Aravind | READY |
+| PREVIEW-1-F3 | Absolute paths like `/Users/me/a.png` are read as folder-relative; make the note say so | Aravind | READY |
+| PREVIEW-1-F4 | Use `LazyVStack` for long documents; add a pixel limit for decoded images (ImageIO) | Aravind | READY |
+| PREVIEW-1-F5 | Image check and read are two steps (small race if a link is swapped); open once and check the handle | Karthik; Yazhini | READY |
+
+Follow-ups from Vignesh's review of PR #140 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| COMPAT-1-F1 | Cache the regexes (static) and compute the issues once when the popover opens, off the main thread; large files can lag today | Aravind | PART DONE: regexes compiled once (branch `m0/visual-2`); the popover still scans on the main thread |
+| COMPAT-1-F2 | A line that ends with only CR (no LF) is read as one line | Aravind | DONE (branch `m0/visual-2`) |
+| COMPAT-1-F3 | `previousBlank` is not updated after a closing fence or front matter, so `: text` after a code block can be flagged as a definition list | Aravind | DONE (branch `m0/visual-2`) |
+
+| PREVIEW-3 | GitHub alerts (`> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION) show as callouts in the preview and the PDF (FR-DOC-005 callouts). Also closes PREVIEW-1-F1 (a list can start right after a paragraph line) and PREVIEW-1-F2 (a `---` pair is front matter only when its first line is key/value text) | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export` (integration branch for the day); 3 new model tests (15 on Linux) | Callout colours are named system colours; Mac look not checked |
+| PREVIEW-1-F4 (done) | The preview builds blocks lazily (`LazyVStack`) and decodes images at 3,000 pixels at most (ImageIO), so a long document or a huge picture stays light. Small pictures keep their size (not enlarged) | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; Mac CI only (no Linux test) | Small pictures are not enlarged, large ones scale down to the pane width |
 ## Update — Link integrity (Karthik, 2026-12-27)
 
 | ID | Item | Owner | Status | Evidence | Notes |
@@ -556,6 +583,15 @@ Non-blocking follow-ups (none blocks the release):
 | OUTLINE-F1 | AC-DOC-011 for FR-DOC-006 (owner-approved); baseline entry for FR-DOC-006 removed | Kaviya; owner | DONE | `acceptance/ACCEPTANCE_SPECIFICATION.md` section N, `spec/acceptance.toml` | Outline tests now also cover AC-DOC-011 |
 
 Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.
+| PREVIEW-4 (dropped) | A word count under the preview was dropped: the editor writing tools already show words, characters and lines in the status bar (`DocumentStatistics.swift`, FR-DOC-002) | Aravind | DROPPED | — | The shared front matter check `MarkdownPreviewModel.frontMatterEnd` stays for the preview |
+
+Follow-ups from Vignesh's early review of the preview branch (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-1-F6 | Pictures within 3,000 pixels now go through `NSImage(data:)` and keep their own size and scale; only larger ones are scaled down. Check a small and a 2x picture on the Mac | Aravind | IN REVIEW (code done, Mac check open) |
+| PREVIEW-1-F7 | Animated GIFs show the first frame only | Aravind | READY |
+
 
 | LINKS-3 | Edit > Insert Link to File... (Option+Cmd+K): pick a file by name (same ranking as Quick Open); a Markdown link with a relative, portable path is typed at the caret (selected text becomes the link text; Undo takes it back). Engine `LinkBuilder` (relative path, encoding only where Markdown needs it; test reads each built link back to the same file). Files: `InsertLinkView.swift`, 3 hook lines | Karthik; Vignesh | ON integration branch | `LinkBuilderTests` (3, Linux) | Brackets in the label are dropped (line breaks become a space). Not done: link to a heading, images and other assets in the picker (the picker lists Markdown files only), Tamil file-name ranking by transliteration |
 
@@ -596,3 +632,46 @@ Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` tr
 | PIN-F1 | Mac UI check: Open Quickly with pins and a missing pin; Pin Document menu text; rename of a pinned file keeps the pin | Iniya | READY | needs the Mac run |
 | PIN-F2 | Pins in the sidebar (a section at the top) | Aravind with Nila contract | LATER | Quick Open is the first UI (owner proposal) |
 
+
+| PREVIEW-5 | Links in the preview (FR-DOC-008, internal document links): a relative link to a Markdown file in the open folder opens that file (through the normal select, so unsaved edits still get the question); web links open in the browser; `#section`, other schemes and paths outside the folder stay plain text | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testLinkTargets` (Linux), `testRelativeLinksToFilesInTheFolderBecomeFileLinks` (Mac CI) | `#section` jumps and links to non-Markdown files are not followed yet |
+| PREVIEW-6 | `[text](#section)` links in the preview scroll to the heading (GitHub style anchors, repeated titles get `-1`, `-2`; Tamil titles work). Part of FR-DOC-008 | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testHeadingAnchorsFollowGitHub` (Linux), `testSectionLinksCarryTheirSlug` (Mac CI) | Only top level headings; headings inside quotes are not targets |
+
+Follow-ups from Vignesh's review of PREVIEW-5 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-5-F1 | A link to a folder or to a file that is not in the Markdown list does nothing and gives no hint; show a short note (for example "This file is not a Markdown file in the list") | Aravind | DONE (branch `m0/visual-2`: a short notice in the title bar) |
+| PREVIEW-5-F2 | Test for a link inside the folder that points to another file inside it (added: `testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed`) | Aravind | DONE |
+
+| PREVIEW-7 | Footnotes in the preview (FR-DOC-005): `[^id]: text` definitions move to a numbered list at the end; `[^id]` shows as a raised number; a reference without a definition stays as typed. The file is not changed | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testFootnotesMoveToTheEndWithNumbers` (Linux) | The number is not a link to the note yet |
+| PREVIEW-6-F1 | Check on the Mac that scrolling far down in a long document works with `#section` links (lazy blocks) | Owner or Aravind | READY (no Mac for a week; CI cannot see it) |
+
+Follow-ups from Vignesh's review of PREVIEW-7 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-7-F1 | Number notes in the order they are first used (as GitHub does), not the order they are defined | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F2 | `[^a]` inside inline code is replaced too; skip code spans | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F3 | A footnote body with a line break shows the break; join lines with a space in the footnote view | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F4 | Definitions inside quotes or lists, and notes with several paragraphs, are not moved | Aravind | READY |
+
+| PREVIEW-8 | Colours for fenced code in the preview and the PDF: comments, strings, numbers and keywords for Swift, C family, JS/TS, Java/Kotlin/Go/Rust, Python, shell, YAML/TOML and JSON; other languages stay plain. Text is never changed. `CodeHighlighter.swift` (+ view hook) | Aravind; Vignesh | IN REVIEW | branch `m0/visual-2`; `CodeHighlighterTests` (5 tests, Linux) | A scanner, not a parser: raw strings, heredocs and nested comments are approximate. Colours are system colours; contrast not checked on a Mac |
+
+Follow-ups from Vignesh's review of PREVIEW-8 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-8-F1 | Colours are rebuilt on every redraw for big code blocks; cache the styled text by (code, language) | Aravind | READY |
+| PREVIEW-8-F2 | Check contrast of the code colours in dark mode and with Increase Contrast on a Mac (no Mac for a week) | Owner or Aravind | READY |
+
+| WRITE-8 | Insert > Align Table (Ctrl+Opt+Cmd+A): lines up the columns of the pipe table at the caret; keeps alignment marks, escaped pipes, code spans and line endings; Tamil and wide characters counted as seen. `TableFormatter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; `TableFormatterTests` (10, Linux) | Waits for a free Mac slot |
+| WRITE-9 | Typing `*`, `_`, backtick, `~`, `[`, `(` over a one-line selection wraps it; pasting one web address over selected text makes `[text](address)` (never fetched); Edit > Next/Previous Heading (Opt+Cmd+Down/Up). `SmartTyping.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; `SmartTypingTests` (5, Linux) | |
+| WRITE-10 | Format > Lines > Sort Lines and Join Lines (Ctrl+J). In `LineEditor.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; 3 more `LineEditorTests` | Sort uses the system's language order |
+Vignesh e30d2e6 follow-ups done: no wrap or paste-link inside code, Mermaid or front matter; paste link skips text with brackets and bare schemes. Previous Heading from inside a heading line goes to the start of that heading (kept, tested).
+
+WRITE-F1 to F4 (branch `m0/editor-polish`): F4 done (`* * *` is a rule, not a bullet). F2 done (a heading mark leaves a line indented 4+ columns alone, because it is a code line). F1 closed as not a bug: `2*3*4` is italic in CommonMark, so Italic takes it off; stars with blanks around them are plain text (test added). F3 (cache the status-bar setting) is next.
+Also on `m0/editor-polish`: Join Lines drops the list marker, task box or quote mark of the joined line (`- a` + `- b` gives `- a b`); Sort Lines keeps a stable order for lines the language order calls equal. WRITE-F3 stays open (status-bar setting cache and string copy): it needs profiling on a Mac, so it waits for a Mac slot.
+| WRITE-11 | Edit > Toggle Comment (Cmd+/): wraps each selected non-blank line in `<!-- -->` or takes the marks away; not in code, Mermaid or front matter; lines with `--` or `-->` are refused. `CommentToggler.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-polish`; 7 `CommentTogglerTests` | Join fix from Vignesh (80103ba) also here |
+| WRITE-12 | Format > Promote Heading (Ctrl+Cmd+Left) and Demote Heading (Ctrl+Cmd+Right): every heading line in the selection moves one level (1 to 6); other lines, code and front matter are not touched. `HeadingShifter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-polish`; 5 `HeadingShifterTests` | |
+WRITE-12 fix (Vignesh 325a468, blocking): HeadingShifter finds code and front matter in one pass (`AutomaticTextGuard.blockGuardedLineStarts`), not one guard scan per line; a 30,000-heading test covers it. Follow-ups from Vignesh on WRITE-11 and WRITE-12 (non-blocking): WRITE-F5 Toggle Comment checks the fence guard on the first line only (a fence that opens inside the selection is not seen); WRITE-F6 trailing blanks (a hard break of two spaces) are dropped when a line is commented; WRITE-F7 `-->` inside a multi-line comment is not seen.
+WRITE-F5 and WRITE-F6 done (Toggle Comment: any line of the selection in code or front matter blocks it; trailing blanks stay after the comment). WRITE-F7 (`-->` inside a multi-line comment) stays open.

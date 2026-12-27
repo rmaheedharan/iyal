@@ -1,0 +1,240 @@
+// covers: AC-DOC-003, AC-DOC-004
+// PREVIEW-1: the preview pane reads text only. Tables and images show; unknown things stay as source; nothing outside
+// the open folder is read; no remote image is fetched; unsafe links lose their link.
+import XCTest
+@testable import IYAL
+
+final class MarkdownPreviewModelTests: XCTestCase {
+    private func blocks(_ text: String) -> [PreviewBlock] { MarkdownPreviewModel.document(from: text).blocks }
+
+    func testHeadingsParagraphsAndSetext() {
+        XCTAssertEqual(blocks("# One\nbody line\nmore\n\n## Two ##\n\nTitle\n=====\nSub\n---"), [
+            .heading(level: 1, text: "One"),
+            .paragraph(text: "body line\nmore"),
+            .heading(level: 2, text: "Two"),
+            .heading(level: 1, text: "Title"),
+            .heading(level: 2, text: "Sub"),
+        ])
+        XCTAssertEqual(blocks("#hashtag"), [.paragraph(text: "#hashtag")])
+    }
+
+    func testFrontMatterIsKeptAsSource() {
+        XCTAssertEqual(blocks("---\ntitle: x\n---\n# A"), [
+            .source(label: "Front matter, kept as is", text: "title: x"),
+            .heading(level: 1, text: "A"),
+        ])
+        // No closer: it is a rule, not front matter.
+        XCTAssertEqual(blocks("---\ntext"), [.rule, .paragraph(text: "text")])
+    }
+
+    func testCodeAndMermaid() {
+        XCTAssertEqual(blocks("```swift\nlet a = 1\n# not heading\n```\n~~~\nplain\n~~~"), [
+            .code(language: "swift", text: "let a = 1\n# not heading"),
+            .code(language: nil, text: "plain"),
+        ])
+        XCTAssertEqual(blocks("```mermaid\nflowchart TD\n A-->B\n```"), [.diagram(source: "flowchart TD\n A-->B")])
+        // An unclosed fence runs to the end and nothing is dropped.
+        XCTAssertEqual(blocks("```\nopen"), [.code(language: nil, text: "open")])
+    }
+
+    func testListsNumbersTasksAndNesting() {
+        let result = blocks("- a\n- [x] done\n- [ ] todo\n  - inner\n- last")
+        guard case .list(let items) = result.first else { return XCTFail("no list") }
+        XCTAssertEqual(items.map(\.text), ["a", "done", "todo", "inner", "last"])
+        XCTAssertEqual(items.map(\.depth), [0, 0, 0, 1, 0])
+        XCTAssertEqual(items.map(\.checked), [nil, true, false, nil, nil])
+        guard case .list(let numbered) = blocks("3. c\n1. d\n1) e").first else { return XCTFail("no list") }
+        XCTAssertEqual(numbered.map(\.marker), ["3.", "4.", "5."])
+        // A continuation line joins the item.
+        guard case .list(let joined) = blocks("- one\n  two").first else { return XCTFail("no list") }
+        XCTAssertEqual(joined.map(\.text), ["one two"])
+        XCTAssertEqual(blocks("* * *"), [.rule])
+    }
+
+    func testGitHubAlertsBecomeCallouts() {
+        XCTAssertEqual(blocks("> [!WARNING]\n> Careful\n> now\n\n> [!note]\n> low case"), [
+            .callout(kind: .warning, blocks: [.paragraph(text: "Careful\nnow")]),
+            .callout(kind: .note, blocks: [.paragraph(text: "low case")]),
+        ])
+        // Not alerts: unknown word, text after the tag, or a tag that is not on the first line.
+        XCTAssertEqual(blocks("> [!OTHER]\n> x"), [.quote(blocks: [.paragraph(text: "[!OTHER]\nx")])])
+        XCTAssertEqual(blocks("> text\n> [!NOTE]"), [.quote(blocks: [.paragraph(text: "text\n[!NOTE]")])])
+    }
+
+    func testAListMayInterruptAParagraph() {
+        guard case .paragraph(let lead) = blocks("Intro\n- a\n- b")[0], case .list(let items) = blocks("Intro\n- a\n- b")[1] else {
+            return XCTFail("expected paragraph then list")
+        }
+        XCTAssertEqual(lead, "Intro")
+        XCTAssertEqual(items.map(\.text), ["a", "b"])
+        // Only an ordered list that starts at 1 may interrupt; "2." stays text.
+        XCTAssertEqual(blocks("Year\n2. not a list"), [.paragraph(text: "Year\n2. not a list")])
+        XCTAssertEqual(blocks("Intro\n1. first").count, 2)
+    }
+
+    func testARuleNearTheTopIsNotFrontMatter() {
+        XCTAssertEqual(blocks("---\nJust a sentence here\n---\nmore"), [
+            .rule, .heading(level: 2, text: "Just a sentence here"), .paragraph(text: "more"),  // setext heading, as CommonMark reads it
+        ])
+        XCTAssertEqual(blocks("---\nJust a sentence here\n---\nmore").first, .rule)
+        XCTAssertEqual(blocks("---\n---\ntext").first, .source(label: "Front matter, kept as is", text: ""))
+    }
+
+    func testFootnotesMoveToTheEndNumberedByFirstUse() {
+        let text = "Claim[^a] and more[^b] and again[^a] and none[^zz] and `[^b]` in code.\n\n[^b]: Second note\n\n[^a]: First note\n  continues\n\nLast paragraph"
+        XCTAssertEqual(blocks(text), [
+            .paragraph(text: "Claim\u{00B9} and more\u{00B2} and again\u{00B9} and none[^zz] and `[^b]` in code."),
+            .paragraph(text: "Last paragraph"),
+            .footnotes(items: [
+                PreviewFootnote(number: 1, id: "a", text: "First note continues"),
+                PreviewFootnote(number: 2, id: "b", text: "Second note"),
+            ]),
+        ])
+        // No definitions: nothing changes.
+        XCTAssertEqual(blocks("Text[^x]."), [.paragraph(text: "Text[^x].")])
+        // A note that is never used still shows, after the used ones. Two digit numbers work.
+        let many = (1...11).map { "[^n\($0)]: note \($0)" }.joined(separator: "\n\n") + "\n\nsee[^n11] and[^n2]"
+        guard case .paragraph(let see) = blocks(many).first(where: { if case .paragraph = $0 { return true }; return false })! else { return XCTFail() }
+        XCTAssertEqual(see, "see\u{00B9} and\u{00B2}")
+        guard case .footnotes(let items) = blocks(many).last! else { return XCTFail() }
+        XCTAssertEqual(items.count, 11)
+        XCTAssertEqual(items.prefix(2).map(\.id), ["n11", "n2"])
+    }
+
+    func testQuoteNests() {
+        XCTAssertEqual(blocks("> # T\n> text\n>\n> > deep"), [
+            .quote(blocks: [.heading(level: 1, text: "T"), .paragraph(text: "text"),
+                            .quote(blocks: [.paragraph(text: "deep")])]),
+        ])
+    }
+
+    func testTableWithAlignmentsAndRaggedRows() {
+        let text = "| Name | Qty | Note |\n|:--|--:|:-:|\n| a | 1 |\n| b \\| c | 2 | x | extra |\n\nafter"
+        XCTAssertEqual(blocks(text), [
+            .table(header: ["Name", "Qty", "Note"], alignments: [.leading, .trailing, .center],
+                   rows: [["a", "1", ""], ["b | c", "2", "x"]]),
+            .paragraph(text: "after"),
+        ])
+        // No pipes at the edges, and a delimiter with a different column count is not a table.
+        XCTAssertEqual(blocks("a | b\n--|--\n1 | 2"), [.table(header: ["a", "b"], alignments: [.leading, .leading], rows: [["1", "2"]])])
+        XCTAssertEqual(blocks("a | b\n--|--|--\n1 | 2"), [.paragraph(text: "a | b\n--|--|--\n1 | 2")])
+    }
+
+    func testTamilAndEmojiPassThrough() {
+        XCTAssertEqual(blocks("# தமிழ் 😀\n\nவணக்கம்"), [.heading(level: 1, text: "தமிழ் 😀"), .paragraph(text: "வணக்கம்")])
+    }
+
+    func testHtmlIsSourceNotDrawn() {
+        XCTAssertEqual(blocks("<div onclick=\"x()\">\nhi\n</div>\n\ntext"), [
+            .source(label: "HTML", text: "<div onclick=\"x()\">\nhi\n</div>"), .paragraph(text: "text"),
+        ])
+    }
+
+    func testCRLFAndLimits() {
+        XCTAssertEqual(blocks("# A\r\n\r\ntext\r\n"), [.heading(level: 1, text: "A"), .paragraph(text: "text")])
+        let big = String(repeating: "x", count: MarkdownPreviewModel.maxUnits + 1)
+        let doc = MarkdownPreviewModel.document(from: big)
+        XCTAssertTrue(doc.truncated)
+        XCTAssertTrue(doc.blocks.isEmpty)
+        let many = String(repeating: "# h\n", count: MarkdownPreviewModel.maxBlocks + 10)
+        let capped = MarkdownPreviewModel.document(from: many)
+        XCTAssertTrue(capped.truncated)
+        XCTAssertEqual(capped.blocks.count, MarkdownPreviewModel.maxBlocks)
+    }
+
+    func testStandaloneImage() {
+        XCTAssertEqual(blocks("![A cat](img/cat.png)"), [.image(alt: "A cat", source: "img/cat.png", title: nil)])
+        XCTAssertEqual(blocks("![A](<my pic.png> \"Title\")"), [.image(alt: "A", source: "my pic.png", title: "Title")])
+        // Text around the image keeps it a normal paragraph.
+        XCTAssertEqual(blocks("see ![A](a.png) here"), [.paragraph(text: "see ![A](a.png) here")])
+    }
+
+    // MARK: Image paths
+
+    private func tempFolder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("preview-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("docs"), withIntermediateDirectories: true)
+        return url
+    }
+
+    func testImagePathStaysInsideTheWorkspace() throws {
+        let root = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let docs = root.appendingPathComponent("docs")
+        func resolve(_ s: String) -> PreviewImageSource { PreviewImagePath.resolve(s, documentFolder: docs, workspaceRoot: root) }
+        let real = root.resolvingSymlinksInPath()
+        XCTAssertEqual(resolve("a.png"), .file(real.appendingPathComponent("docs/a.png")))
+        XCTAssertEqual(resolve("../pics/b.JPG?x=1#y"), .file(real.appendingPathComponent("pics/b.JPG")))
+        XCTAssertEqual(resolve("/pics/c.png"), .file(real.appendingPathComponent("pics/c.png")))   // root relative
+        XCTAssertEqual(resolve("my%20pic.png"), .file(real.appendingPathComponent("docs/my pic.png")))
+        XCTAssertEqual(resolve("../../outside.png"), .outsideWorkspace)
+        XCTAssertEqual(resolve("%2E%2E/%2E%2E/outside.png"), .outsideWorkspace)
+        XCTAssertEqual(resolve("https://example.com/a.png"), .remote("https://example.com/a.png"))
+        XCTAssertEqual(resolve("//example.com/a.png"), .remote("//example.com/a.png"))
+        XCTAssertEqual(resolve("file:///etc/passwd"), .remote("file:///etc/passwd"))
+        XCTAssertEqual(resolve("data:image/png;base64,AAAA"), .remote("data:image/png;base64,AAAA"))
+        XCTAssertEqual(resolve("logo.svg"), .unsupported("SVG preview comes later"))
+        XCTAssertEqual(resolve("notes.txt"), .unsupported("This image type is not shown yet"))
+    }
+
+    func testLinkTargets() throws {
+        let root = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let docs = root.appendingPathComponent("docs")
+        let real = root.resolvingSymlinksInPath()
+        func target(_ s: String) -> PreviewLinkTarget { PreviewLinkTarget.resolve(s, documentFolder: docs, workspaceRoot: root) }
+        XCTAssertEqual(target("https://example.com/a?b=1"), .web(URL(string: "https://example.com/a?b=1")!))
+        XCTAssertEqual(target("mailto:me@example.com"), .web(URL(string: "mailto:me@example.com")!))
+        XCTAssertEqual(target("other.md"), .workspaceFile(real.appendingPathComponent("docs/other.md")))
+        XCTAssertEqual(target("../notes/a%20b.md#part"), .workspaceFile(real.appendingPathComponent("notes/a b.md")))
+        XCTAssertEqual(target("/top.md"), .workspaceFile(real.appendingPathComponent("top.md")))
+        XCTAssertEqual(target("#intro"), .anchor("intro"))
+        XCTAssertEqual(target("#My-Section"), .anchor("my-section"))
+        XCTAssertEqual(target("#My%20Section"), .anchor("my-section"))
+        XCTAssertEqual(target("#%E0%AE%A4%E0%AE%AE%E0%AE%BF%E0%AE%B4%E0%AF%8D-%E0%AE%A4%E0%AE%B2%E0%AF%88%E0%AE%AA%E0%AF%8D%E0%AE%AA%E0%AF%81"), .anchor("தமிழ்-தலைப்பு"))
+        XCTAssertEqual(target("#தமிழ்-தலைப்பு"), .anchor("தமிழ்-தலைப்பு"))
+        XCTAssertEqual(target("../../outside.md"), .blocked)
+        XCTAssertEqual(target("file:///etc/passwd"), .blocked)
+        XCTAssertEqual(target("javascript:alert(1)"), .blocked)
+        XCTAssertEqual(target("x-custom://thing"), .blocked)
+        XCTAssertEqual(target("//example.com/a"), .blocked)
+        XCTAssertEqual(target(""), .blocked)
+    }
+
+    func testHeadingAnchorsFollowGitHub() {
+        XCTAssertEqual(PreviewAnchors.slug("My Title, with Punctuation!"), "my-title-with-punctuation")
+        XCTAssertEqual(PreviewAnchors.slug("Snake_case and-dash 2024"), "snake_case-and-dash-2024")
+        XCTAssertEqual(PreviewAnchors.slug("தமிழ் தலைப்பு"), "தமிழ்-தலைப்பு")
+        let blocks = MarkdownPreviewModel.document(from: "# Intro\n\ntext\n\n## **Setup** and `run`\n\n## Intro\n\n## [Link text](a.md)\n\n## Intro").blocks
+        let index = PreviewAnchors.index(of: blocks)
+        XCTAssertEqual(index["intro"], 0)
+        XCTAssertEqual(index["setup-and-run"], 2)
+        XCTAssertEqual(index["intro-1"], 3)
+        XCTAssertEqual(index["link-text"], 4)
+        XCTAssertEqual(index["intro-2"], 5)
+        XCTAssertNil(index["missing"])
+    }
+
+    func testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed() throws {
+        let root = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let docs = root.appendingPathComponent("docs")
+        try "x".write(to: root.appendingPathComponent("real.md"), atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: docs.appendingPathComponent("alias.md"),
+                                                   withDestinationURL: root.appendingPathComponent("real.md"))
+        // The target is the real file, so the pane opens the same file the sidebar lists.
+        XCTAssertEqual(PreviewLinkTarget.resolve("alias.md", documentFolder: docs, workspaceRoot: root),
+                       .workspaceFile(root.resolvingSymlinksInPath().appendingPathComponent("real.md")))
+        XCTAssertEqual(PreviewImagePath.resolve("alias.md", documentFolder: docs, workspaceRoot: root),
+                       .unsupported("This image type is not shown yet"))
+    }
+
+    func testALinkThatPointsOutOfTheWorkspaceIsRefused() throws {
+        let root = try tempFolder()
+        let outside = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: outside) }
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("docs/out"), withDestinationURL: outside)
+        let docs = root.appendingPathComponent("docs")
+        XCTAssertEqual(PreviewImagePath.resolve("out/secret.png", documentFolder: docs, workspaceRoot: root), .outsideWorkspace)
+    }
+}

@@ -120,6 +120,30 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertEqual(tv.string, "- a\ntext\t")
     }
 
+    func testTypingAMarkOverASelectionWrapsAndPasteStaysPlain() async {
+        let h = await makeHarness(text: "a word b")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 2, length: 4))
+        tv.insertText("*", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(tv.string, "a *word* b")
+        XCTAssertEqual(h.box.text, "a *word* b")
+        XCTAssertEqual(tv.selectedRange(), NSRange(location: 3, length: 4))
+        tv.setSelectedRange(NSRange(location: 0, length: 1))
+        tv.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))   // other keys replace as usual
+        XCTAssertEqual(tv.string, "x *word* b")
+    }
+
+    func testHeadingJumpMovesTheCaret() async {
+        let h = await makeHarness(text: "intro\n# One\ntext\n## Two")
+        XCTAssertTrue(h.tools.goToHeading(next: true))
+        XCTAssertEqual(h.textView.selectedRange().location, 6)
+        XCTAssertTrue(h.tools.goToHeading(next: true))
+        XCTAssertEqual(h.textView.selectedRange().location, 17)
+        XCTAssertFalse(h.tools.goToHeading(next: true))
+        XCTAssertTrue(h.tools.goToHeading(next: false))
+        XCTAssertEqual(h.textView.selectedRange().location, 6)
+    }
+
     func testGoToLineMovesTheCaretAndNeverChangesText() async {
         let h = await makeHarness(text: "a\nbb\nccc")
         XCTAssertTrue(h.tools.goTo(line: 3, column: 2))

@@ -118,6 +118,20 @@ final class MarkdownFormatterTests: XCTestCase {
         XCTAssertEqual(run(.bodyText, "plain‸"), "plain‸")
     }
 
+    func testHeadingLeavesAnIndentedCodeLineAlone() {
+        XCTAssertEqual(run(.heading(2), "    code‸"), "    code‸")
+        XCTAssertEqual(run(.heading(2), "\tcode‸"), "\tcode‸")
+        XCTAssertEqual(run(.heading(2), "   Title‸"), "## Title‸")   // 3 spaces is still a normal line
+        XCTAssertEqual(run(.heading(1), "⟦    code\nTitle⟧"), "⟦    code\n# Title⟧")
+    }
+
+    /// WRITE-F1: `2*3*4` is italic in CommonMark (a `*` may open and close inside a word), so Italic takes it off. Stars
+    /// with blanks around them are plain text and the selection is wrapped.
+    func testItalicAroundStarsFollowsCommonMark() {
+        XCTAssertEqual(run(.italic, "2*⟦3⟧*4"), "2⟦3⟧4")
+        XCTAssertEqual(run(.italic, "a * ⟦b⟧ * c"), "a * *⟦b⟧* * c")
+    }
+
     func testHeadingKeepsTheLineEndingAndOtherLines() {
         XCTAssertEqual(run(.heading(1), "one\r\nt‸wo\r\nthree"), "one\r\n# two‸\r\nthree")
         XCTAssertEqual(run(.heading(1), "one\ntw‸o\nthree"), "one\n# two‸\nthree")
