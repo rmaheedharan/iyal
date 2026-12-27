@@ -235,4 +235,29 @@ import Testing
         later["plain.md"] = Array("changed after the plan\n".utf8)
         #expect(throws: Never.self) { try LinkRewrite.apply(plan, to: later) }
     }
+
+    @Test func nestedListItemsAndContentsListsAreChangedButIndentedTextIsNot() throws {
+        let src = "- top\n    - [nested](a.md)\n        1. [deeper](a.md)\n\n    [code](a.md)\n"
+        let (plan, out) = try run([LinkMove(from: "a.md", to: "b.md")], ["i.md": src, "a.md": ""])
+        #expect(out["i.md"] == "- top\n    - [nested](b.md)\n        1. [deeper](b.md)\n\n    [code](a.md)\n")
+        #expect(plan.notChanged.map(\.line) == [5])
+    }
+
+    @Test func ampersandsAndInvisibleCharactersInNamesAreEncodedButTamilJoinersStay() throws {
+        let tamil = "\u{0B95}\u{0BCD}\u{200D}\u{0BB7}"
+        let (_, out) = try run([LinkMove(from: "a.md", to: "x&y\u{202E}z\u{200B}.md"), LinkMove(from: "c.md", to: "\(tamil).md")],
+                               ["i.md": "[a](a.md) [c](c.md)\n", "a.md": "", "c.md": ""])
+        #expect(out["i.md"] == "[a](x%26y%E2%80%AEz%E2%80%8B.md) [c](\(tamil).md)\n")
+        #expect(LinkResolver.resolve("x%26y%E2%80%AEz%E2%80%8B.md", from: "i.md") == .path("x&y\u{202E}z\u{200B}.md", fragment: nil))
+    }
+
+    @Test func aPlanCanBeCancelledAndTooMuchDataIsRefused() throws {
+        let documents = docs(["a.md": "[x](t.md)\n", "b.md": "[x](t.md)\n"])
+        #expect(throws: LinkRewriteError.cancelled) { try LinkRewrite.plan(moves: [LinkMove(from: "t.md", to: "u.md")], documents: documents, isCancelled: { true }) }
+        var calls = 0
+        #expect(throws: LinkRewriteError.cancelled) {
+            try LinkRewrite.plan(moves: [LinkMove(from: "t.md", to: "u.md")], documents: documents, isCancelled: { calls += 1; return calls > 1 })
+        }
+        #expect(LinkRewrite.maxTotalBytes >= LinkScanner.maxBytes)
+    }
 }

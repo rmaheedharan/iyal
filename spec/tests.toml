@@ -2654,6 +2654,9 @@ cases = [
   "LinkRewriteTests.aTrailingSlashOfAFolderLinkStaysAndAPipeIsEncoded()",
   "LinkRewriteTests.destinationBytesAreKeptExactlyEvenWhenNotValidUtf8()",
   "LinkRewriteTests.documentsWithoutEditsAreNotFingerprintedAndExternalLinksStayUntouched()",
+  "LinkRewriteTests.nestedListItemsAndContentsListsAreChangedButIndentedTextIsNot()",
+  "LinkRewriteTests.ampersandsAndInvisibleCharactersInNamesAreEncodedButTamilJoinersStay()",
+  "LinkRewriteTests.aPlanCanBeCancelledAndTooMuchDataIsRefused()",
 ]
 fixtures = []
 required = true

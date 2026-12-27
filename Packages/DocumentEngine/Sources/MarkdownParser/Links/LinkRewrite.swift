@@ -9,8 +9,8 @@
 //
 // What is NOT changed, and is said so in the plan:
 //   - text in fenced code (Mermaid included), front matter and code spans: not links (see `LinkScanner`);
-//   - a link on an indented line (4 spaces or a tab): it may be indented code or a list continuation, so it is listed
-//     in `notChanged` and the person decides by hand;
+//   - a link on an indented line (4 spaces or a tab) that is not a list item: it may be indented code or a list continuation, so
+//     it is listed in `notChanged` and the person decides by hand;
 //   - a destination with a backslash before `?` or `#`: odd escape, listed in `notChanged`;
 //   - links that leave the workspace, web addresses, mail addresses and `#anchor` links;
 //   - HTML `href` and `src` attributes: they are only counted (`unseenLinks`), so the sheet can say "N links were not checked".
@@ -42,6 +42,10 @@ public enum LinkRewriteError: Error, Sendable, Equatable {
     case tooManyEdits(Int)
     /// A document changed since the plan was made (or is not in the set).
     case documentChanged(String)
+    /// More document bytes than `LinkRewrite.maxTotalBytes` to read in one plan.
+    case tooMuchData
+    /// The caller asked to stop.
+    case cancelled
 }
 
 /// One planned change of one link destination.
@@ -112,15 +116,21 @@ public enum LinkRewrite {
     public static let maxMoves = 1000
     public static let maxEdits = 100_000
     public static let maxListed = 1000
+    /// All documents together. A bigger workspace is planned in parts or refused.
+    public static let maxTotalBytes = 512 * 1024 * 1024
 
     /// Moves are checked, then every link of every document is read. The documents dictionary holds all candidate
     /// documents (paths before the move). Hidden folders are not given by the caller, so they are not touched.
-    public static func plan(moves: [LinkMove], documents: [String: [UInt8]]) throws -> LinkRewritePlan {
+    public static func plan(moves: [LinkMove], documents: [String: [UInt8]], isCancelled: () -> Bool = { false }) throws -> LinkRewritePlan {
         let index = try MoveIndex(moves)
         var plan = LinkRewritePlan()
         var total = 0
+        var bytesRead = 0
         for path in documents.keys.sorted() {
+            if isCancelled() { throw LinkRewriteError.cancelled }
             guard let bytes = documents[path] else { continue }
+            bytesRead += bytes.count
+            if bytesRead > maxTotalBytes { throw LinkRewriteError.tooMuchData }
             if bytes.count > LinkScanner.maxBytes { plan.skippedDocuments.append(path); continue }
             let newDocument = index.mapped(path) ?? path
             var edits: [PlannedLinkEdit] = []
@@ -137,6 +147,7 @@ public enum LinkRewrite {
                 let newBytes = rebuilt(raw, newDocument: newDocument, newTarget: newTarget)
                 if newBytes == raw { continue }
                 total += 1
+                if total % 1024 == 0, isCancelled() { throw LinkRewriteError.cancelled }
                 if total > maxEdits { throw LinkRewriteError.tooManyEdits(maxEdits) }
                 edits.append(PlannedLinkEdit(document: path, line: ref.line, kind: ref.kind,
                                              oldDestination: String(decoding: raw, as: UTF8.self),
@@ -236,11 +247,23 @@ public enum LinkRewrite {
         }
         var columns = 0
         var p = starts[lo]
-        while p < offset, columns < 4, bytes[p] == 0x20 || bytes[p] == 0x09 {
+        while p < offset, bytes[p] == 0x20 || bytes[p] == 0x09 {
             columns += bytes[p] == 0x09 ? 4 : 1
             p += 1
         }
-        return columns >= 4
+        guard columns >= 4 else { return false }
+        // A nested list item or a table of contents is a real link line, not code.
+        return !startsListItem(bytes, from: p)
+    }
+
+    /// `- `, `* `, `+ ` or `12. ` / `12) ` (also `-` alone at the end of the line).
+    static func startsListItem(_ bytes: [UInt8], from p: Int) -> Bool {
+        guard p < bytes.count else { return false }
+        func spaceAfter(_ i: Int) -> Bool { i >= bytes.count || bytes[i] == 0x20 || bytes[i] == 0x09 || bytes[i] == 0x0A || bytes[i] == 0x0D }
+        if bytes[p] == 0x2D || bytes[p] == 0x2A || bytes[p] == 0x2B { return spaceAfter(p + 1) }
+        var q = p
+        while q < bytes.count, bytes[q] >= 0x30, bytes[q] <= 0x39, q - p < 9 { q += 1 }
+        return q > p && q < bytes.count && (bytes[q] == 0x2E || bytes[q] == 0x29) && spaceAfter(q + 1)
     }
 
     /// Counts `href=` and `src=` outside code, front matter and code spans (HTML links are not read by the scanner).
