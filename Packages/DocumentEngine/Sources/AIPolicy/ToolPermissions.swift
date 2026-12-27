@@ -29,7 +29,11 @@ public struct ResolvedPath: Sendable, Equatable, Hashable {
     public static func real(parent: String, name: String) -> ResolvedPath? {
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0"),
               let base = real(parent) else { return nil }
-        return ResolvedPath(resolved: "/" + (base.components + [name]).joined(separator: "/"))
+        let full = "/" + (base.components + [name]).joined(separator: "/")
+        // A name that already is a symbolic link is refused: writing to it would leave the folder.
+        var info = stat()
+        if lstat(full, &info) == 0, (info.st_mode & S_IFMT) == S_IFLNK { return nil }
+        return ResolvedPath(resolved: full)
     }
 
     /// Parts with case folded and Unicode normalized. Used for the broad and sensitive checks only, so that a
@@ -132,9 +136,9 @@ public enum ToolPolicy {
     ]
 
     static func isSensitive(_ path: ResolvedPath, home: ResolvedPath) -> Bool {
-        // `.git/config` of any repository can hold addresses with passwords or tokens.
+        // `.git/config` can hold addresses with tokens; `.git/hooks` run programs.
         let f = path.folded
-        if let i = f.firstIndex(of: ".git"), i + 1 < f.count, f[i + 1] == "config" { return true }
+        if let i = f.firstIndex(of: ".git"), i + 1 < f.count, f[i + 1] == "config" || f[i + 1] == "hooks" { return true }
         return sensitiveHomeFolders.contains { part in
             guard let folder = ResolvedPath(resolved: "/" + (home.components + part).joined(separator: "/")) else { return false }
             return folder.containsFolded(path)

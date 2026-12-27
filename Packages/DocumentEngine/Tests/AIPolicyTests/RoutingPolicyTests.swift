@@ -288,6 +288,7 @@ import Testing
         }
         guard case .granted(let g) = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: "/Users/a/Code")!, home: home) else { Issue.record("expected grant"); return }
         guard case .needsApproval = ToolPolicy.check(req(readTool, "/Users/a/Code/app/.git/config"), grants: [g], home: home) else { Issue.record("expected approval for git config"); return }
+        guard case .needsApproval = ToolPolicy.check(req(readTool, "/Users/a/Code/app/.git/hooks/pre-commit"), grants: [g], home: home) else { Issue.record("expected approval for hooks"); return }
         #expect(ToolPolicy.check(req(readTool, "/Users/a/Code/app/.git/HEAD"), grants: [g], home: home) == .allow)
     }
 
@@ -315,6 +316,8 @@ import Testing
         #expect(parent.contains(made) && made.components.last == "new.md")
         for bad in ["", ".", "..", "a/b", "x\0y"] { #expect(ResolvedPath.real(parent: base.path, name: bad) == nil) }
         #expect(ResolvedPath.real(parent: base.appendingPathComponent("missing").path, name: "a.md") == nil)
+        try FileManager.default.createSymbolicLink(at: base.appendingPathComponent("link.md"), withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
+        #expect(ResolvedPath.real(parent: base.path, name: "link.md") == nil)
     }
 
     /// Only the confirmation screens may create the person's answers. The rule is checked on the source files.
