@@ -48,9 +48,15 @@ enum CompatibilityScanner {
         // Split into lines on LF; a CR before the LF is dropped from the line.
         var lines: [(start: Int, text: String)] = []
         var start = 0
-        for (i, u) in units.enumerated() where u == 10 {
-            lines.append((start, string(units, start, i)))
-            start = i + 1
+        var i = 0
+        while i < units.count {
+            let u = units[i]
+            // LF ends a line; so does a CR that is not followed by LF (an old Mac file). CR LF is one break.
+            if u == 10 || (u == 13 && !(i + 1 < units.count && units[i + 1] == 10)) {
+                lines.append((start, string(units, start, i)))
+                start = i + 1
+            }
+            i += 1
         }
         lines.append((start, string(units, start, units.count)))
 
@@ -68,7 +74,7 @@ enum CompatibilityScanner {
             let (location, raw) = lines[index]
             defer { index += 1 }
             if let open = fence {
-                if closes(raw, open) { fence = nil }
+                if closes(raw, open) { fence = nil; previousBlank = true }  // after a code block a `: text` starts a paragraph
                 continue
             }
             if let opened = opens(raw) { fence = opened; previousBlank = false; continue }
@@ -131,8 +137,20 @@ enum CompatibilityScanner {
         return out
     }
 
+    /// Compiled once (the patterns are fixed), so a big file does not compile them for every line.
+    private static let regexes: [String: NSRegularExpression] = {
+        var table: [String: NSRegularExpression] = [:]
+        for pattern in patterns { table[pattern] = try? NSRegularExpression(pattern: pattern) }
+        return table
+    }()
+
+    private static let patterns = [
+        #"\[\[[^\]\n]+\]\]"#, #"%%[^%\n]+%%"#, #"==[^=\s][^=\n]*[^=\s]==|==[^=\s]=="#, #"\^\[[^\]\n]+\]"#,
+        #"\s\{[#.][^}\n]*\}\s*$"#, #"(?i)<\s*(script|iframe|style|form|object|embed)\b"#,
+    ]
+
     private static func firstMatch(_ pattern: String, in line: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        guard let regex = regexes[pattern] else { return nil }
         let range = NSRange(line.startIndex..., in: line)
         guard let match = regex.firstMatch(in: line, range: range), let r = Range(match.range, in: line) else { return nil }
         return String(line[r])

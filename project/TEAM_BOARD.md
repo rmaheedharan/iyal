@@ -542,9 +542,9 @@ Follow-ups from Vignesh's review of PR #140 (non-blocking):
 
 | ID | Item | Owner | Status |
 |---|---|---|---|
-| COMPAT-1-F1 | Cache the regexes (static) and compute the issues once when the popover opens, off the main thread; large files can lag today | Aravind | READY |
-| COMPAT-1-F2 | A line that ends with only CR (no LF) is read as one line | Aravind | READY |
-| COMPAT-1-F3 | `previousBlank` is not updated after a closing fence or front matter, so `: text` after a code block can be flagged as a definition list | Aravind | READY |
+| COMPAT-1-F1 | Cache the regexes (static) and compute the issues once when the popover opens, off the main thread; large files can lag today | Aravind | PART DONE: regexes compiled once (branch `m0/visual-2`); the popover still scans on the main thread |
+| COMPAT-1-F2 | A line that ends with only CR (no LF) is read as one line | Aravind | DONE (branch `m0/visual-2`) |
+| COMPAT-1-F3 | `previousBlank` is not updated after a closing fence or front matter, so `: text` after a code block can be flagged as a definition list | Aravind | DONE (branch `m0/visual-2`) |
 
 | PREVIEW-3 | GitHub alerts (`> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION) show as callouts in the preview and the PDF (FR-DOC-005 callouts). Also closes PREVIEW-1-F1 (a list can start right after a paragraph line) and PREVIEW-1-F2 (a `---` pair is front matter only when its first line is key/value text) | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export` (integration branch for the day); 3 new model tests (15 on Linux) | Callout colours are named system colours; Mac look not checked |
 | PREVIEW-1-F4 (done) | The preview builds blocks lazily (`LazyVStack`) and decodes images at 3,000 pixels at most (ImageIO), so a long document or a huge picture stays light. Small pictures keep their size (not enlarged) | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; Mac CI only (no Linux test) | Small pictures are not enlarged, large ones scale down to the pane width |
