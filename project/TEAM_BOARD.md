@@ -563,7 +563,7 @@ Follow-ups from the reviews of the integration branch (none blocks):
 
 | ID | Item | Owner | Status |
 |---|---|---|---|
-| GIT-F1 | On timeout git is stopped with SIGTERM only: use kill after a short wait and wait for exit; count the output cap over both pipes together; stop splitting all 16 MB into strings before the 5,000 cap (Yazhini N4) | Karthik; Yazhini | READY |
+| GIT-F1 | On timeout git is stopped with SIGTERM only: use kill after a short wait and wait for exit; count the output cap over both pipes together; stop splitting all 16 MB into strings before the 5,000 cap (Yazhini N4) | Karthik; Yazhini | DONE on `m0/karthik-integration-2` (SIGKILL after 1 s, one cap over both pipes, parse stops at the cut; 2 new tests, 16 pass on Linux with real git); needs Yazhini review |
 | GIT-F2 | `GIT_CEILING_DIRECTORIES`: a workspace without its own repository can show a parent repository such as one in the home folder (shows only own-folder entries; Yazhini N5) | Karthik | READY |
 | LINKS-F8 | `LinkChecker.lookup` is slow for a link to a non-Markdown file with a `#fragment` in a big workspace (dictionary scan); two-line setext titles; move the FR-WS-008 comment; replace the 100 ms wait before the caret moves in the sheets with an editor event (Vignesh, non-blocking) | Karthik | READY |
 | LINKS-F9 | FR-DOC-008 and FR-WS-008 have no acceptance criterion and no UX contract (Check Links, Linked From, Insert Link, Git Changes): Kaviya to write criteria for the owner's approval, Nila the contracts | Kaviya; Nila | READY |
