@@ -273,11 +273,13 @@ private struct PreviewImageView: View {
                     .accessibilityLabel(alt.isEmpty ? (note ?? "Image") : "\(alt). \(note ?? "")")
             }
         }
-        .task(id: source) { await load() }
+        // The document and folder are part of the id: the same relative name in another document is another file.
+        .task(id: [source, documentURL?.path ?? "", workspaceRoot?.path ?? ""]) { await load() }
     }
 
     private func load() async {
         image = nil
+        note = nil
         guard let documentURL, let workspaceRoot else { note = "Image not shown."; return }
         let folder = documentURL.deletingLastPathComponent()
         switch PreviewImagePath.resolve(source, documentFolder: folder, workspaceRoot: workspaceRoot) {
