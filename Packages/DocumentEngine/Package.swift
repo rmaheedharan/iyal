@@ -11,6 +11,7 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [
         .library(name: "MarkdownParser", targets: ["MarkdownParser"]),
+        .library(name: "AIEdits", targets: ["AIEdits"]),
     ],
     targets: [
         .target(
@@ -27,6 +28,8 @@ let package = Package(
             ]
         ),
         .target(name: "MarkdownParser", dependencies: ["CCmarkGFM"]),
+        .target(name: "AIEdits", dependencies: ["MarkdownParser"]),
         .testTarget(name: "MarkdownParserTests", dependencies: ["MarkdownParser"]),
+        .testTarget(name: "AIEditsTests", dependencies: ["AIEdits", "MarkdownParser"]),
     ]
 )
