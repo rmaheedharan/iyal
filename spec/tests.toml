@@ -2206,7 +2206,81 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-# PREVIEW-1 (Aravind): read-only preview pane, tables and images.
+# FR-DOC-008, AC-WORK-007 (Karthik): link scanner, resolver, heading anchors and link checker in the DocumentEngine package.
+[[test]]
+test_id = "ENGINE-LINK-001"
+name = "LinkCheckerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkCheckerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkCheckerTests.findsInlineLinksImagesAndDefinitionsWithByteRanges()",
+  "LinkCheckerTests.codeFrontMatterAndCodeSpansAreNotLinks()",
+  "LinkCheckerTests.aLongerFenceStaysOpenUntilItsOwnClose()",
+  "LinkCheckerTests.tamilAndPercentEncodedNamesKeepTheirBytes()",
+  "LinkCheckerTests.nestedImageInsideALinkAndBalancedParentheses()",
+  "LinkCheckerTests.linkTextMayWrapOverLinesButNotAcrossParagraphs()",
+  "LinkCheckerTests.footnoteAndPlainBracketsAreIgnored()",
+  "LinkCheckerTests.crlfAndBomDocumentsAreScanned()",
+  "LinkCheckerTests.resolvesRelativeRootAnchorAndExternalDestinations()",
+  "LinkCheckerTests.headingAnchorsFollowGitHub()",
+  "LinkCheckerTests.checkerReportsMissingTargetsAnchorsCaseAndEscapes()",
+  "LinkCheckerTests.linkLinesToSourceFilesAreNotHeadings()",
+  "LinkCheckerTests.documentsLinkingToAFileOrFolderAreFoundAndOwnLinksIgnored()",
+  "LinkCheckerTests.scanNeverChangesTheSourceAndHandlesHugeAndHostileInput()",
+  "LinkCheckerTests.headingsInQuotesListsAndUnderlinedTitlesAreAnchors()",
+  "LinkCheckerTests.tamilNamesInAnotherUnicodeFormStillMatchAsOnApfs()",
+  "LinkCheckerTests.hiddenAndUnlistedFoldersAreNotJudged()",
+  "LinkCheckerTests.twoEqualLinksOnOneLineGetDifferentIds()",
+  "LinkCheckerTests.summariesKeepOnlyLinksAndAnchorsAndGiveTheSameResult()",
+  "LinkCheckerTests.aFiveMegabyteDocumentOfBracketsIsScannedInBoundedTime()",
+  "BacklinkTests.listsEveryLinkToAFileWithLineAndSkipsItsOwnLinks()",
+  "BacklinkTests.aFolderTargetCountsEverythingInsideAndCaseIsFolded()",
+  "LinkBuilderTests.relativePathsGoUpAndDown()",
+  "LinkBuilderTests.linksAreEncodedOnlyWhereMarkdownNeedsIt()",
+  "LinkBuilderTests.labelsAndOddNamesCannotBreakTheLink()",
+  "LinkBuilderTests.aBuiltLinkIsReadBackToTheSameFile()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+# FR-DOC-008 (Karthik): Check Links run over a real folder.
+[[test]]
+test_id = "APP-LINKS-001"
+name = "WorkspaceLinkCheckTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceLinkCheckTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd", "WorkspaceLinkCheckTests.testHiddenFoldersAndLinkedFoldersAreNotJudged", "WorkspaceLinkCheckTests.testLinkedFromListsLinksToAFileIncludingUnsavedText"]
+
+# FR-WS-008 first part (Karthik): Git status, read only; the parser, real repositories, and "looking writes nothing".
+[[test]]
+test_id = "APP-GIT-001"
+name = "GitStatusTests.swift"
+path = "Apps/macOS/IYALTests/GitStatusTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["GitStatusTests.testParsesEveryRecordKind", "GitStatusTests.testDetachedHeadAndUnknownRecordsAreHandledWithoutGuessing", "GitStatusTests.testPrefixKeepsOnlyTheWorkspaceFolder", "GitStatusTests.testTooManyEntriesAreCutAndSaid", "GitStatusTests.testRealRepositoryShowsModifiedStagedAndUntracked", "GitStatusTests.testWorkspaceInsideARepositoryShowsOnlyItsOwnFiles", "GitStatusTests.testAFolderWithoutARepositoryIsSaidSoAndGitMissingIsHandled", "GitStatusTests.testLookingWritesNothing", "GitStatusTests.testARepositorySettingCannotRunAProgram", "GitStatusTests.testAFilterOfTheRepositoryCannotRunAProgram", "GitStatusTests.testFilterOverridesNameEveryFilterOnceAndKeepEqualsSignsInNames", "GitStatusTests.testAFilterNameWithAnEqualsSignCannotRunAProgram", "GitStatusTests.testAnUnreadableConfigRefusesInsteadOfRunningWithoutOverrides", "GitStatusTests.testASubmoduleDirectoryDoesNotMakeStatusFail"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-1 (Aravind): read-only preview pane, tables, images, links, footnotes.
 [[test]]
 test_id = "APP-PREVIEW-001"
 name = "MarkdownPreviewModelTests.swift"
@@ -2224,7 +2298,7 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
-# PREVIEW-1 (Aravind): unsafe links in the preview.
+# PREVIEW-1 (Aravind): links in the preview.
 [[test]]
 test_id = "APP-PREVIEW-002"
 name = "MarkdownPreviewInlineTests.swift"

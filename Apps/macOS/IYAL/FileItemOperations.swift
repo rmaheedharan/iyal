@@ -6,6 +6,7 @@
 // and never replaces an item (the system call is `RENAME_EXCL`). Nothing is written in the workspace except the
 // one change asked for: no marker, no hidden file, no temporary copy.
 import Foundation
+import MarkdownParser
 
 /// A path in one fixed form, for comparing places. It removes "." and ".." and a leading "/private", and never touches the
 /// disk. `URL.standardizedFileURL` is not used for this: it strips "/private" only for paths that exist, so a name that was
@@ -228,10 +229,9 @@ extension WorkspaceFileOperations {
 /// Only reads. It does not follow links out of the workspace. It has a time limit: when time runs out the result
 /// says it is not complete, and the sheet says so (L03, L04).
 ///
-/// L05 note: the parser is not used here. The scan uses a documented simple pattern: inline links and images
-/// `[text](target)` and `![alt](target)`, and reference definitions `[id]: target`, outside fenced code blocks.
-/// A link inside an inline code span can be counted by mistake. Targets with a scheme, a leading "/" or only "#" are
-/// not relative paths and are ignored.
+/// L05: the scan uses `LinkScanner` and `LinkResolver` of the DocumentEngine package (inline links, images and link
+/// definitions; nothing inside front matter, fenced code or code spans; percent-encoding; a leading "/" is the workspace
+/// root). Web addresses and "#" only targets are not paths and are ignored.
 enum WorkspaceLinks {
     struct Result: Equatable, Sendable {
         /// Workspace-relative paths of the documents that link to the items, sorted.
@@ -242,10 +242,6 @@ enum WorkspaceLinks {
 
     /// Largest document the scan reads. A bigger one is skipped and the result is marked incomplete.
     static let maxDocumentBytes = 5 * 1024 * 1024
-
-    private static let inline = try! NSRegularExpression(pattern: #"\]\(\s*<?([^)>\s]+)"#)
-    private static let reference = try! NSRegularExpression(pattern: #"^ {0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s|$)"#,
-                                                            options: .anchorsMatchLines)
 
     static func documents(linkingTo items: [URL], inside root: URL, timeLimit: TimeInterval = 2) -> Result {
         let deadline = Date().addingTimeInterval(timeLimit)
@@ -268,52 +264,19 @@ enum WorkspaceLinks {
                   WorkspaceFiles.markdownExtensions.contains(url.pathExtension.lowercased()) else { continue }
             if inItems(PathKey.of(url)) { continue }  // moves with the item: its own links stay valid
             if (values?.fileSize ?? 0) > maxDocumentBytes { complete = false; continue }
-            guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else {
+            guard let data = try? Data(contentsOf: url) else {
                 complete = false
                 continue
             }
-            let folder = url.deletingLastPathComponent()
-            if targetsOf(text).contains(where: { target in
-                guard let resolved = resolve(target, from: folder) else { return false }
-                return inItems(resolved)
-            }) {
-                let path = PathKey.of(url)
-                found.append(path.hasPrefix(rootPath + "/") ? String(path.dropFirst(rootPath.count + 1)) : url.lastPathComponent)
+            let path = PathKey.of(url)
+            let relative = path.hasPrefix(rootPath + "/") ? String(path.dropFirst(rootPath.count + 1)) : url.lastPathComponent
+            let hit = LinkScanner.scan([UInt8](data)).contains { ref in
+                guard case .path(let target, _) = LinkResolver.resolve(ref.destination, from: relative) else { return false }
+                return inItems(PathKey.of(rootPath + "/" + target))
             }
+            if hit { found.append(relative) }
         }
         return Result(documents: found.sorted(), complete: complete)
-    }
-
-    /// The link targets in `text`, outside fenced code blocks.
-    static func targetsOf(_ text: String) -> [String] {
-        var kept: [Substring] = []
-        var fence: Character?
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let trimmed = line.drop(while: { $0 == " " })
-            if let mark = trimmed.first, mark == "`" || mark == "~", trimmed.prefix(3).allSatisfy({ $0 == mark }) {
-                if fence == nil { fence = mark } else if fence == mark { fence = nil }
-                continue
-            }
-            if fence == nil { kept.append(line) }
-        }
-        let body = kept.joined(separator: "\n")
-        let whole = NSRange(body.startIndex..., in: body)
-        var targets: [String] = []
-        for regex in [inline, reference] {
-            for match in regex.matches(in: body, range: whole) {
-                if let range = Range(match.range(at: 1), in: body) { targets.append(String(body[range])) }
-            }
-        }
-        return targets
-    }
-
-    /// The absolute path a relative link target points at, or nil for anything that is not a relative path.
-    static func resolve(_ target: String, from folder: URL) -> String? {
-        var path = target
-        if let cut = path.firstIndex(where: { $0 == "#" || $0 == "?" }) { path = String(path[..<cut]) }
-        guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("://"), !path.lowercased().hasPrefix("mailto:"),
-              let decoded = path.removingPercentEncoding else { return nil }
-        return PathKey.of(URL(fileURLWithPath: decoded, relativeTo: folder).path)
     }
 
     /// The text of the confirmation sheets (L01, L02): "N documents link to this." and up to 5 names.
