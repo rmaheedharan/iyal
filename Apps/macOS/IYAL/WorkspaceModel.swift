@@ -1217,7 +1217,7 @@ extension WorkspaceModel {
         }
         select(WorkspaceFile(relativePath: id, url: url))  // S20: the empty document opens (step 4)
         guard selection?.url == url else { return }  // could not open it; the error says why
-        fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: false))  // N06
+        fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: false, identity: ItemIdentity.of(url)))  // N06
         naming = NewFileNaming(id: id, url: url)
         nameDraft = url.lastPathComponent
         nameCommitError = nil
@@ -1310,7 +1310,8 @@ extension WorkspaceModel {
             case .renameFile, .renameFolder:
                 fileHistory.record(FileEntry(kind: .renamed, before: named.url, after: newURL,
                                              isFolder: named.kind == .renameFolder,
-                                             stamp: named.kind == .renameFile ? FileStamp.of(newURL) : nil))
+                                             stamp: named.kind == .renameFile ? FileStamp.of(newURL) : nil,
+                                             identity: ItemIdentity.of(newURL)))
             }
             endNaming()
             refresh()

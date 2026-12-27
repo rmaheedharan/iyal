@@ -340,6 +340,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Footnote: `[^n]` at the caret and a definition line at the end (FootnoteInserter), as one typed change.
+    @discardableResult
+    func insertFootnote() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = FootnoteInserter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                               selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        scrollRangeToVisible(edit.selection)
+        undoManager?.setActionName("Insert Footnote")
+        return true
+    }
+
     /// Insert > Convert Selection to Table: tab or comma separated lines become a pipe table (TableConverter), as one
     /// typed change.
     @discardableResult

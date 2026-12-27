@@ -1995,7 +1995,11 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007", "AC-WORK-008"]
-cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain"]
+cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain",
+  "FileOperationsTests.testUndoRenameIsRefusedForAnotherItemWithTheSameNameSizeAndTime",
+  "FileOperationsTests.testUndoMoveIsRefusedForAnotherItemWithTheSameNameSizeAndTime",
+  "FileOperationsTests.testUndoTrashIsRefusedForAnotherItemAndRedoWorksForTheSameOne",
+]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2308,7 +2312,23 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt"]
+cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt", "CommentTogglerTests.testInsideAMultiLineCommentNothingHappens"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Footnote.
+[[test]]
+test_id = "APP-FOOTNOTE-001"
+name = "FootnoteInserterTests.swift"
+path = "Apps/macOS/IYALTests/FootnoteInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["FootnoteInserterTests.testFirstFootnote", "FootnoteInserterTests.testReferenceGoesAfterTheSelection", "FootnoteInserterTests.testNumberFollowsTheLargestOne", "FootnoteInserterTests.testDefinitionsAreKeptTogether", "FootnoteInserterTests.testCodeAndFrontMatterAreLeftAlone", "FootnoteInserterTests.testLineEndingsAndTamilText", "FootnoteInserterTests.testEmptyText", "FootnoteInserterTests.testATripleClickSelectionKeepsTheReferenceOnItsLine", "FootnoteInserterTests.testATextThatEndsInsideAFenceIsLeftAlone"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2634,7 +2654,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-003"]
-cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks", "PreviewHTMLExporterTests.testHeadingLinksAndPrintStylesAreSafe", "PreviewHTMLExporterTests.testEveryHeadingGetsItsOwnAnchor", "PreviewHTMLExporterTests.testThePageLanguageFollowsTheScript"]
+cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks", "PreviewHTMLExporterTests.testHeadingLinksAndPrintStylesAreSafe", "PreviewHTMLExporterTests.testEveryHeadingGetsItsOwnAnchor", "PreviewHTMLExporterTests.testThePageLanguageFollowsTheScript", "PreviewHTMLExporterTests.testAMermaidFenceIsKeptAsTextWithANote"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2712,6 +2732,23 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-ITEMID-001"
+name = "ItemIdentityTests.swift"
+path = "Apps/macOS/IYALTests/ItemIdentityTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["ItemIdentityTests.testTheSameItemKeepsItsIdentityWhenRenamedOrMoved", "ItemIdentityTests.testAnotherItemWithTheOldNameIsNotTheRecordedOne", "ItemIdentityTests.testAFolderAndAFileHaveTheirOwnIdentities", "ItemIdentityTests.testALinkIsIdentifiedAsItselfNotAsItsTarget", "ItemIdentityTests.testNothingRecordedIsAnAnswerOfNo"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
 evidence = "xcresult"
 timeout_s = 1800
 
@@ -2840,7 +2877,6 @@ expected_runtime_s = 60
 evidence = "junit"
 timeout_s = 900
 
-# FR-DOC-008, AC-WORK-007 (Karthik): writer for link rewrites and moves (temp files, checks, rollback, receipt, undo).
 [[test]]
 test_id = "ENGINE-LINKWRITE-001"
 name = "LinkRewriteWriterTests.swift"
