@@ -622,6 +622,7 @@ Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` tr
 | DOCX-1 | DOCX export at structure level F1 (TD018-DOCX-001), engine only: `ZipWriter`, `MarkdownStructure` + `MarkdownInlines` (small reader; Arul chose it over a cmark shim change; can be replaced later), `DocxExport` (headings, lists, tasks, quotes, code, tables, web links, local PNG/JPEG/GIF, Tamil text), `ExportReport` | Karthik; Vignesh | IN REVIEW | branch `m0/karthik-integration-2`. 24 + 5 Linux tests; the file opens in pandoc and LibreOffice (checked by hand once). No menu item yet. |
 | DOCX-F1 | File > Export > Word Document...: save panel, image loader that stays inside the workspace, report sheet, UX contract from Nila | Aravind; Nila | READY | needs the engine PR first |
 | DOCX-F2 | Open the sample file in Word on a Mac (Tamil font, lists, table) | owner or Iniya | READY | not possible on Linux |
+| DOCX-F4 | DOCX: reference-style links and images (`[text][id]`, `[id]`, picture form) with `[id]: address "title"` lines, taken out of the text; first definition wins; not in code fences or after a paragraph line; bounded. Branch `m0/karthik-docx-refs`; 6 new Linux tests (177 pass) | Karthik | IN REVIEW | needs Vignesh (parser files) |
 | DOCX-F3 | Replace the small reader by one that walks the cmark tree when the shim reports levels, links and cells | Karthik | LATER | parser files need both reviewers |
 
 ## Update — pinned documents, first UI (Karthik, 2026-12-27)
