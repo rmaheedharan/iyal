@@ -32,6 +32,15 @@ public enum LinkBuilder {
         return "[\(text)](\(dest))"
     }
 
+    /// Direction marks and zero-width characters can make a name read as another name. They are written as `%XX`.
+    /// U+200C and U+200D stay: Tamil and other scripts need them inside words.
+    static func isInvisible(_ ch: Unicode.Scalar) -> Bool {
+        switch ch.value {
+        case 0x200B, 0x200E, 0x200F, 0x202A...0x202E, 0x2060...0x2064, 0x2066...0x2069, 0x061C, 0x180E, 0xFEFF, 0x2028, 0x2029: return true
+        default: return false
+        }
+    }
+
     static func encode(_ s: String) -> String {
         var out = ""
         for ch in s.unicodeScalars {
@@ -42,9 +51,12 @@ public enum LinkBuilder {
             case "<": out += "%3C"
             case ">": out += "%3E"
             case "%": out += "%25"
+            case "&": out += "%26"
             case "\\": out += "%5C"
             case "#": out += "%23"
             case "?": out += "%3F"
+            case _ where isInvisible(ch):
+                for byte in String(ch).utf8 { out += "%" + String(byte, radix: 16, uppercase: true).leftPadded(2) }
             default:
                 if ch.value < 0x20 || ch.value == 0x7F { out += "%" + String(ch.value, radix: 16, uppercase: true).leftPadded(2) } else { out.unicodeScalars.append(ch) }
             }

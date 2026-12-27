@@ -2696,3 +2696,49 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 10
+
+[[test]]
+test_id = "ENGINE-LINKREWRITE-001"
+name = "LinkRewriteTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkRewriteTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkRewriteTests.aRenamedFileIsUpdatedInLinksImagesAndDefinitionsWithFragmentAndQuery()",
+  "LinkRewriteTests.aPlanChangesNothingAndTheApplyTouchesOnlyDestinationBytes()",
+  "LinkRewriteTests.codeMermaidFrontMatterAndSpansAreNeverChanged()",
+  "LinkRewriteTests.aFolderMoveUpdatesEveryLinkIntoItAndLinksFromInsideItStayWhole()",
+  "LinkRewriteTests.aFolderMovedToAnotherDepthFixesTheLinksThatLeaveIt()",
+  "LinkRewriteTests.aMovedDocumentKeepsItsOwnRelativeLinksPointingAtTheSameFiles()",
+  "LinkRewriteTests.twoFilesSwappedDoNotConfuseTheirLinks()",
+  "LinkRewriteTests.namesWithSpacesAndColonsAreWrittenSafely()",
+  "LinkRewriteTests.caseOnlyRenameAndUnicodeFormsAreFound()",
+  "LinkRewriteTests.linksThatNeedNoChangeProduceNoEditAndOutsideAndExternalLinksAreLeftAlone()",
+  "LinkRewriteTests.badMovesAreRefused()",
+  "LinkRewriteTests.aDocumentThatChangedAfterThePlanStopsTheWholeApply()",
+  "LinkRewriteTests.undoRestoresTheExactOldBytesOnlyWhenNothingElseChanged()",
+  "LinkRewriteTests.aDocumentOverTheLimitIsReportedNotChanged()",
+  "LinkRewriteTests.tooManyEditsAreRefusedWithAClearError()",
+  "LinkRewriteTests.aFiveMegabyteDocumentWithManyLinksIsPlannedAndAppliedInAFewSeconds()",
+  "LinkRewriteTests.tooManyMovesAreRefused()",
+  "LinkRewriteTests.manyMovesAreIndexedAndPlannedFast()",
+  "LinkRewriteTests.backslashEscapedNamesAreReadAndTheEscapeIsGone()",
+  "LinkRewriteTests.aBackslashBeforeAHashIsListedAndNotChanged()",
+  "LinkRewriteTests.linksOnIndentedLinesAreListedAndNotChanged()",
+  "LinkRewriteTests.htmlLinksAreCountedAsNotChecked()",
+  "LinkRewriteTests.aTrailingSlashOfAFolderLinkStaysAndAPipeIsEncoded()",
+  "LinkRewriteTests.destinationBytesAreKeptExactlyEvenWhenNotValidUtf8()",
+  "LinkRewriteTests.documentsWithoutEditsAreNotFingerprintedAndExternalLinksStayUntouched()",
+  "LinkRewriteTests.nestedListItemsAndContentsListsAreChangedButIndentedTextIsNot()",
+  "LinkRewriteTests.ampersandsAndInvisibleCharactersInNamesAreEncodedButTamilJoinersStay()",
+  "LinkRewriteTests.aPlanCanBeCancelledAndTooMuchDataIsRefused()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
