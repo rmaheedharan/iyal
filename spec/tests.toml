@@ -2307,3 +2307,25 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 30
+
+# FR-EXP-004, AC-IO-005 (Karthik): the zip writer for DOCX export (TD018-DOCX-001, no new dependency).
+[[test]]
+test_id = "ENGINE-ZIP-001"
+name = "ZipWriterTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/ZipWriterTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-005"]
+cases = [
+  "ZipWriterTests.crc32MatchesTheKnownValue()",
+  "ZipWriterTests.entriesComeBackWithTheirBytesAndChecksums()",
+  "ZipWriterTests.theSameInputGivesTheSameBytes()",
+  "ZipWriterTests.badAndRepeatedNamesAreRefused()",
+  "ZipWriterTests.aStandardUnzipToolReadsTheFile()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
