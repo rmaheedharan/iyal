@@ -2566,3 +2566,38 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+# NEXT-01 (Karthik): AI edit proposals, engine only (FR-AI-003, FR-AI-004; AC-AI-007 to AC-AI-011).
+[[test]]
+test_id = "ENGINE-AIEDIT-001"
+name = "EditProposalTests.swift"
+path = "Packages/DocumentEngine/Tests/AIEditsTests/EditProposalTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-007", "AC-AI-008", "AC-AI-009", "AC-AI-010", "AC-AI-011"]
+cases = [
+  "EditProposalTests.aProposalIsAListOfHunksWithLineOldTextAndNewText()",
+  "EditProposalTests.hunksAreInDocumentOrderWhateverTheOrderOfTheModel()",
+  "EditProposalTests.insertAfterAndBeforeUseTheNamedText()",
+  "EditProposalTests.rejectingEverythingChangesNothingNotEvenTheVersion()",
+  "EditProposalTests.acceptingSomeHunksAppliesOnlyThoseAndOneUndoRestoresTheExactBytes()",
+  "EditProposalTests.undoKeepsABomAndCrlfLineEndingsExactly()",
+  "EditProposalTests.aProposalForAnOlderVersionIsRefusedAndNothingChanges()",
+  "EditProposalTests.aHunkWhoseTextChangedMeanwhileIsRefusedAsAWhole()",
+  "EditProposalTests.anUnknownHunkNumberIsRefused()",
+  "EditProposalTests.outputThatIsNotTheShapeIsRefused()",
+  "EditProposalTests.aBadChangeRefusesTheWholeProposal()",
+  "EditProposalTests.textThatIsMissingOrThereTwiceIsRefused()",
+  "EditProposalTests.changesThatTouchTheSameBytesAreRefused()",
+  "EditProposalTests.tooManyChangesOrTooMuchTextAreRefused()",
+  "EditProposalTests.aHostileDocumentAndFindTextStayFast()",
+  "EditProposalTests.aTextPutRightBeforeABlockIsRefusedButOtherReplacementsWork()",
+  "EditProposalTests.theEditorCanRefuseAChangeThatBreaksTheStructureAroundIt()",
+  "EditProposalTests.tamilTextAndEmojiAreFoundAndReplacedByBytes()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 15
