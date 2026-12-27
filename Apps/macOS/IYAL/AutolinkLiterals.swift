@@ -7,7 +7,7 @@
 import Foundation
 
 enum AutolinkLiterals {
-    static let maxUnits = 200_000
+    static let maxUnits = 20_000  // longer text is left unlinked (hostile input cannot make the scans slow)
     static let maxAddressLength = 2_000
 
     /// Inline Markdown with each bare web address wrapped as `<address>` (or `[www...](https://www...)`).
@@ -56,11 +56,8 @@ enum AutolinkLiterals {
             if startsAddress(c, at: i), let end = addressEnd(c, from: i) {
                 let address = String(c[i..<end])
                 let lower = address.lowercased()
-                if lower.hasPrefix("www.") {
-                    out += "[\(address)](https://\(address))"
-                } else {
-                    out += "<\(address)>"
-                }
+                // Always the `<...>` form: no brackets or marks of the address can open a link of their own.
+                out += lower.hasPrefix("www.") ? "<https://\(address)>" : "<\(address)>"
                 i = end; continue
             }
             out.append(ch); i += 1
@@ -118,15 +115,23 @@ enum AutolinkLiterals {
         let limit = min(c.count, i + maxAddressLength)
         while j < limit, !c[j].isWhitespace, c[j] != "<", c[j] != ">" { j += 1 }
         if j == limit, j < c.count, !c[j].isWhitespace { return nil }
-        // Trailing punctuation belongs to the sentence. A `)` stays only when the address has its own `(`.
+        // Trailing punctuation belongs to the sentence. A `)` or `]` stays only when the address has its own opener.
+        // The brackets are counted once and kept up to date as characters are cut off.
+        var opens = 0, closes = 0, squareOpens = 0, squareCloses = 0
+        for ch in c[i..<j] {
+            switch ch {
+            case "(": opens += 1
+            case ")": closes += 1
+            case "[": squareOpens += 1
+            case "]": squareCloses += 1
+            default: break
+            }
+        }
         while j > i {
             let last = c[j - 1]
             if ".,:;!?'\"*_~".contains(last) { j -= 1; continue }
-            if last == ")" {
-                let opens = c[i..<j].filter { $0 == "(" }.count
-                let closes = c[i..<j].filter { $0 == ")" }.count
-                if closes > opens { j -= 1; continue }
-            }
+            if last == ")", closes > opens { closes -= 1; j -= 1; continue }
+            if last == "]", squareCloses > squareOpens { squareCloses -= 1; j -= 1; continue }
             break
         }
         // Needs a host: at least one character after the scheme (or after `www.`).
