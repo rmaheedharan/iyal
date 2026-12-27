@@ -54,24 +54,32 @@ public struct PinnedDocuments: Equatable, Sendable {
     }
 
     /// The app renamed or moved `old` to `new`: a pin of that file, or of a file inside that folder, follows it.
-    /// Returns true when something changed. A new name that is not valid, or a clash with another pin, drops the pin
-    /// that moved (the other pin stays as it is).
+    /// Returns true when something changed. A new name that is not valid, or a clash with a pin that stays where it is,
+    /// drops the pin that moved (the pin that was already there keeps its place).
     @discardableResult
     public mutating func renamed(from old: String, to new: String) -> Bool {
         let o = Self.key(old)
+        func target(_ p: String) -> String? {
+            let k = Self.key(p)
+            if k == o { return new }
+            if k.hasPrefix(o + "/") { return new + String(p.dropFirst(old.count)) }
+            return nil
+        }
+        // Pins that do not move keep their place; a moved pin that lands on one of them is dropped.
+        let staying = Set(paths.filter { target($0) == nil }.map(Self.key))
         var changed = false
         var result: [String] = []
-        for p in paths {
-            let k = Self.key(p)
-            var moved: String?
-            if k == o { moved = new } else if k.hasPrefix(o + "/") { moved = new + String(p.dropFirst(old.count)) }
-            guard let target = moved else { result.append(p); continue }
-            changed = true
-            if Self.isValid(target), !result.contains(where: { Self.key($0) == Self.key(target) }) { result.append(target) }
-        }
-        // A pin that already stood at the new name keeps its first place.
         var seen = Set<String>()
-        paths = result.filter { seen.insert(Self.key($0)).inserted }
+        for p in paths {
+            var name = p
+            if let t = target(p) {
+                changed = true
+                guard Self.isValid(t), !staying.contains(Self.key(t)) else { continue }
+                name = t
+            }
+            if seen.insert(Self.key(name)).inserted { result.append(name) }
+        }
+        paths = result
         return changed
     }
 
@@ -104,6 +112,60 @@ public struct PinnedDocuments: Equatable, Sendable {
     }
 
     /// False for a stored form that this version must not rewrite: too big, damaged, or of another version.
+    public static func isReadable(_ data: Data) -> Bool {
+        guard data.count <= maxFileBytes, let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return false }
+        return stored.version == formatVersion
+    }
+}
+
+/// The pinned lists of all workspaces, as one stored file in the application's own storage (AC-WORK-017: nothing
+/// is ever written in a workspace). Keyed by the folder path the app opened. Pure logic: the app reads and writes
+/// the bytes.
+public struct PinnedLibrary: Equatable, Sendable {
+    public static let maxWorkspaces = 200
+    public static let maxFileBytes = 2 * 1024 * 1024
+    public static let formatVersion = 1
+
+    public private(set) var lists: [String: PinnedDocuments] = [:]
+    /// Folders in the order they were last changed, newest last (the oldest are dropped past the limit).
+    private var order: [String] = []
+
+    public init() {}
+
+    public func list(for folder: String) -> PinnedDocuments { lists[folder] ?? PinnedDocuments() }
+
+    /// Stores the list of one folder. An empty list removes the folder's entry.
+    public mutating func set(_ list: PinnedDocuments, for folder: String) {
+        order.removeAll { $0 == folder }
+        if list.paths.isEmpty { lists[folder] = nil; return }
+        lists[folder] = list
+        order.append(folder)
+        while order.count > Self.maxWorkspaces { lists[order.removeFirst()] = nil }
+    }
+
+    private struct Stored: Codable { var version: Int; var workspaces: [Entry] }
+    private struct Entry: Codable { var folder: String; var pins: [String] }
+
+    public func encoded() -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let entries = order.compactMap { f in lists[f].map { Entry(folder: f, pins: $0.paths) } }
+        return (try? encoder.encode(Stored(version: Self.formatVersion, workspaces: entries))) ?? Data()
+    }
+
+    /// A file that is too big, damaged or of another version gives an empty library and `isReadable` is false:
+    /// the app then keeps the file as it is and does not write over it.
+    public static func decoded(from data: Data) -> PinnedLibrary {
+        var lib = PinnedLibrary()
+        guard isReadable(data), let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return lib }
+        for e in stored.workspaces.prefix(maxWorkspaces) where !e.folder.isEmpty && e.folder.utf8.count <= 4096 {
+            var list = PinnedDocuments()
+            for p in e.pins { try? list.pin(p) }
+            lib.set(list, for: e.folder)
+        }
+        return lib
+    }
+
     public static func isReadable(_ data: Data) -> Bool {
         guard data.count <= maxFileBytes, let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return false }
         return stored.version == formatVersion

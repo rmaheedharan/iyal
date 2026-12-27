@@ -73,7 +73,16 @@ enum MarkdownInlines {
                     i = l.next
                 } else { text.append(ch); i += 1 }
             case "<":
-                if let close = c[i..<end].firstIndex(of: ">"), close - i < 2000, close > i + 1 {
+                // look for ">" only a short way ahead, and charge the budget for it
+                var close: Int?
+                var k = i + 1
+                while k < end, k - i <= 2000 {
+                    budget.left -= 1
+                    if budget.left <= 0 { break }
+                    if c[k] == ">" { close = k; break }
+                    k += 1
+                }
+                if let close, close > i + 1 {
                     let inner = String(c[(i + 1)..<close])
                     if isAutolink(inner) {
                         flush(); out.append(.link([.text(inner)], destination: inner)); i = close + 1; continue
@@ -224,7 +233,7 @@ enum MarkdownInlines {
         return LinkParts(labelStart: at + 1, labelEnd: cl, destination: dest, next: j + 1)
     }
 
-    private static func isAutolink(_ s: String) -> Bool {
+    static func isAutolink(_ s: String) -> Bool {
         guard !s.contains(where: { $0 == " " || $0 == "<" }), let colon = s.firstIndex(of: ":") else {
             return s.contains("@") && !s.contains(" ") && !s.contains("<") && s.split(separator: "@").count == 2
         }

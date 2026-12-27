@@ -305,6 +305,8 @@ public enum MarkdownStructure {
         static func startsHTML(_ body: String) -> Bool {
             let rest = body.dropFirst()
             guard let c = rest.first else { return false }
+            // `<https://x.y>` at the start of a line is an autolink in a paragraph, not an HTML block
+            if let close = body.firstIndex(of: ">"), MarkdownInlines.isAutolink(String(body[body.index(after: body.startIndex)..<close])) { return false }
             return c.isLetter || c == "/" || c == "!" || c == "?"
         }
 

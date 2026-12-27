@@ -2236,6 +2236,8 @@ cases = [
   "LinkCheckerTests.twoEqualLinksOnOneLineGetDifferentIds()",
   "LinkCheckerTests.summariesKeepOnlyLinksAndAnchorsAndGiveTheSameResult()",
   "LinkCheckerTests.aFiveMegabyteDocumentOfBracketsIsScannedInBoundedTime()",
+  "LinkCheckerTests.aFragmentFindsADocumentStoredInAnotherUnicodeForm()",
+  "LinkCheckerTests.aSkippedTargetDocumentIsNotJudgedForItsAnchors()",
   "BacklinkTests.listsEveryLinkToAFileWithLineAndSkipsItsOwnLinks()",
   "BacklinkTests.aFolderTargetCountsEverythingInsideAndCaseIsFolded()",
   "LinkBuilderTests.relativePathsGoUpAndDown()",
@@ -2296,11 +2298,14 @@ cases = [
   "PinnedDocumentsTests.badPathsAreRefused()",
   "PinnedDocumentsTests.aPinFollowsARenameOrAMoveOfTheFileOrItsFolder()",
   "PinnedDocumentsTests.aRenameOntoAnotherPinKeepsTheOneThatWasThere()",
+  "PinnedDocumentsTests.aMovedPinThatLandsOnAnotherPinIsDroppedAndTheOtherKeepsItsPlace()",
   "PinnedDocumentsTests.missingFilesStayListedUntilRemoved()",
   "PinnedDocumentsTests.tamilNamesInAnotherUnicodeFormAreTheSamePin()",
   "PinnedDocumentsTests.theStoredFormRoundTripsWithTheSameBytes()",
   "PinnedDocumentsTests.aDamagedOrNewerFileGivesAnEmptyListAndIsNotRewritable()",
   "PinnedDocumentsTests.badEntriesRepeatsAndTooManyAreDroppedOnRead()",
+  "PinnedDocumentsTests.theLibraryKeepsOneListPerFolderAndRoundTrips()",
+  "PinnedDocumentsTests.theLibraryDropsTheOldestFoldersPastTheLimitAndRefusesDamagedFiles()"
 ]
 fixtures = []
 required = true
@@ -2385,6 +2390,9 @@ cases = [
   "DocxExportTests.imagesAreRecognisedByTheirBytesNotTheirNames()",
   "DocxExportTests.anImageThatIsReallyAScriptIsNotEmbedded()",
   "DocxExportTests.anEmptyDocumentIsAValidFile()",
+  "DocxExportTests.aLongRunOfAnglesDoesNotHang()",
+  "DocxExportTests.anAutolinkAtTheStartOfALineIsALinkNotHtml()",
+  "DocxExportTests.marksAreWrittenInSchemaOrder()"
 ]
 fixtures = []
 required = true

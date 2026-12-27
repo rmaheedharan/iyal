@@ -163,7 +163,7 @@ public enum DocxExport {
                 var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
                 if lines.count > 20_000 { lines = Array(lines[0..<20_000]); report.cutOff = true }
                 for l in lines {
-                    add(#"<w:p><w:pPr><w:pStyle w:val="CodeBlock"/>"# + indent(quote) + "</w:pPr>" + run(text: l, props: "") + "</w:p>")
+                    add(#"<w:p><w:pPr><w:pStyle w:val="CodeBlock"/>"# + indent(quote) + "</w:pPr>" + run(text: l, props: RunProps()) + "</w:p>")
                 }
                 add(#"<w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>"#)
             case .quote(let inner):
@@ -221,7 +221,7 @@ public enum DocxExport {
                     default: jc = ""
                     }
                     add(#"<w:tc><w:tcPr><w:tcW w:w="\#(width)" w:type="dxa"/></w:tcPr>"#)
-                    paragraph(cell, style: nil, extra: jc + #"<w:spacing w:after="0"/>"#, bold: isHeader)
+                    paragraph(cell, style: nil, extra: #"<w:spacing w:after="0"/>"# + jc, bold: isHeader)
                     add("</w:tc>")
                 }
                 add("</w:tr>")
@@ -238,45 +238,45 @@ public enum DocxExport {
             var s = "<w:p>"
             let ppr = (style.map { #"<w:pStyle w:val="\#($0)"/>"# } ?? "") + extra
             if !ppr.isEmpty { s += "<w:pPr>" + ppr + "</w:pPr>" }
-            s += runs(inl, props: bold ? "<w:b/>" : "")
+            s += runs(inl, props: RunProps(bold: bold))
             s += "</w:p>"
             add(s)
         }
 
-        private func run(text: String, props: String) -> String {
+        private func run(text: String, props: RunProps) -> String {
             var s = ""
             var buf = ""
             func flush() {
                 if !buf.isEmpty {
-                    s += "<w:r>" + (props.isEmpty ? "" : "<w:rPr>\(props)</w:rPr>") + #"<w:t xml:space="preserve">"# + Writer.escape(buf) + "</w:t></w:r>"
+                    s += "<w:r>" + props.rPr + #"<w:t xml:space="preserve">"# + Writer.escape(buf) + "</w:t></w:r>"
                     buf = ""
                 }
             }
             for ch in text {
                 if ch == "\t" {
                     flush()
-                    s += "<w:r>" + (props.isEmpty ? "" : "<w:rPr>\(props)</w:rPr>") + "<w:tab/></w:r>"
+                    s += "<w:r>" + props.rPr + "<w:tab/></w:r>"
                 } else { buf.append(ch) }
             }
             flush()
             return s
         }
 
-        private mutating func runs(_ inl: [Inline], props: String) -> String {
+        private mutating func runs(_ inl: [Inline], props: RunProps) -> String {
             var s = ""
             for i in inl {
                 switch i {
                 case .text(let t): s += run(text: t, props: props)
-                case .code(let t): s += run(text: t, props: props + #"<w:rStyle w:val="InlineCode"/>"#)
-                case .emphasis(let x): s += runs(x, props: props + "<w:i/>")
-                case .strong(let x): s += runs(x, props: props + "<w:b/>")
-                case .strike(let x): s += runs(x, props: props + "<w:strike/>")
+                case .code(let t): s += run(text: t, props: props.with { $0.code = true })
+                case .emphasis(let x): s += runs(x, props: props.with { $0.italic = true })
+                case .strong(let x): s += runs(x, props: props.with { $0.bold = true })
+                case .strike(let x): s += runs(x, props: props.with { $0.strike = true })
                 case .lineBreak: s += "<w:r><w:br/></w:r>"
                 case .link(let label, let dest):
                     if let url = Writer.safeURL(dest) {
                         let id = "rIdL\(relationships.count + 1)"
                         relationships.append((id, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", url, true))
-                        s += #"<w:hyperlink r:id="\#(id)">"# + runs(label, props: props + #"<w:rStyle w:val="Hyperlink"/>"#) + "</w:hyperlink>"
+                        s += #"<w:hyperlink r:id="\#(id)">"# + runs(label, props: props.with { $0.link = true }) + "</w:hyperlink>"
                     } else {
                         report.relativeLinks += Writer.isWebLike(dest) ? 0 : 1
                         s += runs(label, props: props)
@@ -300,7 +300,7 @@ public enum DocxExport {
 
         static func isWebLike(_ d: String) -> Bool { d.contains("://") || d.lowercased().hasPrefix("mailto:") }
 
-        private mutating func image(alt: String, dest: String, props: String) -> String {
+        private mutating func image(alt: String, dest: String, props: RunProps) -> String {
             func fallback() -> String { run(text: alt.isEmpty ? "[image]" : alt, props: props) }
             if Writer.isWebLike(dest) || dest.lowercased().hasPrefix("data:") { report.remoteImages += 1; return fallback() }
             guard media.count < DocxExport.maxImages, let data = imageLoader(dest),
@@ -319,8 +319,25 @@ public enum DocxExport {
             let w = Int(max(cx, 9525)), h = Int(max(cy, 9525))
             let docPr = nextDocPr; nextDocPr += 1
             let descr = Writer.escape(alt)
-            return "<w:r>" + (props.isEmpty ? "" : "<w:rPr>\(props)</w:rPr>") + #"<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="\#(w)" cy="\#(h)"/><wp:docPr id="\#(docPr)" name="Picture \#(docPr)" descr="\#(descr)"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="\#(docPr)" name="\#(name)" descr="\#(descr)"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="\#(id)"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="\#(w)" cy="\#(h)"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#
+            return "<w:r>" + props.rPr + #"<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="\#(w)" cy="\#(h)"/><wp:docPr id="\#(docPr)" name="Picture \#(docPr)" descr="\#(descr)"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="\#(docPr)" name="\#(name)" descr="\#(descr)"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="\#(id)"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="\#(w)" cy="\#(h)"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#
         }
+    }
+}
+
+/// The marks of a run, written in the order the schema wants (rStyle first, then b, i, strike, then color and underline).
+struct RunProps {
+    var bold = false, italic = false, strike = false, code = false, link = false
+
+    func with(_ change: (inout RunProps) -> Void) -> RunProps { var c = self; change(&c); return c }
+
+    var rPr: String {
+        var s = ""
+        if code { s += #"<w:rStyle w:val="InlineCode"/>"# } else if link { s += #"<w:rStyle w:val="Hyperlink"/>"# }
+        if bold { s += "<w:b/>" }
+        if italic { s += "<w:i/>" }
+        if strike { s += "<w:strike/>" }
+        if code && link { s += #"<w:color w:val="0563C1"/><w:u w:val="single"/>"# }
+        return s.isEmpty ? "" : "<w:rPr>" + s + "</w:rPr>"
     }
 }
 

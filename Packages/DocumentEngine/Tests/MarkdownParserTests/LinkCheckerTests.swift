@@ -145,6 +145,14 @@ import Testing
         #expect(r.diagnostics.map(\.destination) == ["\(nfc)#nope"])
     }
 
+    @Test func aSkippedTargetDocumentIsNotJudgedForItsAnchors() {
+        let big = DocumentLinks(path: "big.md", bytes: [UInt8](repeating: 0x61, count: LinkScanner.maxBytes + 1))
+        #expect(big.skipped)
+        let a = DocumentLinks(path: "a.md", bytes: Array("[x](big.md#anything)".utf8))
+        let r = LinkChecker.check(summaries: [a, big], existing: ["a.md", "big.md"])
+        #expect(r.diagnostics.isEmpty)
+    }
+
     @Test func hiddenAndUnlistedFoldersAreNotJudged() {
         let docs: [String: [UInt8]] = ["a.md": Array("[h](.github/x.md) [o](linked/deep/f.md) [m](missing.md)".utf8)]
         let r = LinkChecker.check(documents: docs, existing: ["a.md", "linked"], opaque: ["linked"])

@@ -291,4 +291,27 @@ import FoundationXML
         #expect(wellFormed(parts["word/document.xml"] ?? []))
         #expect(r.report.lines.isEmpty)
     }
+
+    @Test func aLongRunOfAnglesDoesNotHang() {
+        let start = Date()
+        for c in [String(repeating: "<a ", count: 200_000), String(repeating: "<", count: 200_000), "<" + String(repeating: "x", count: 190_000)] {
+            _ = try? DocxExport.export(markdown: Array(c.utf8))
+        }
+        #expect(Date().timeIntervalSince(start) < 20)
+    }
+
+    @Test func anAutolinkAtTheStartOfALineIsALinkNotHtml() {
+        #expect(report("<https://x.y> is here\n").html == 0)
+        #expect(blocks("<https://x.y> is here") == [.paragraph([.link([.text("https://x.y")], destination: "https://x.y"), .text(" is here")])])
+        #expect(report("<div>x</div>\n").html == 1)
+    }
+
+    @Test func marksAreWrittenInSchemaOrder() throws {
+        let r = try DocxExport.export(markdown: Array("*a **b** c* [**x** `y`](https://e.com)\n\n| h |\n|:-:|\n| c |\n".utf8))
+        let doc = String(decoding: try #require(unzip(r.bytes))["word/document.xml"] ?? [], as: UTF8.self)
+        #expect(!doc.contains("<w:i/><w:b/>"))
+        #expect(!doc.contains("<w:b/><w:rStyle"))
+        #expect(!doc.contains("<w:i/><w:rStyle"))
+        #expect(doc.contains("<w:spacing w:after=\"0\"/><w:jc w:val=\"center\"/>"))
+    }
 }

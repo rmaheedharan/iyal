@@ -120,7 +120,7 @@ public enum LinkChecker {
                     let key = nfc(target)
                     if exact.contains(key) || folders.contains(key) {
                         result.checkedLinks += 1
-                        if let f = fragment, !f.isEmpty, let d = byPath[key], !matches(f, d.anchors), !isLineAnchor(f) {
+                        if let f = fragment, !f.isEmpty, let d = byPath[key], !d.skipped, !matches(f, d.anchors), !isLineAnchor(f) {
                             report(.missingAnchor)
                         }
                     } else if isUnjudgeable(target, opaque: opaqueFolded) {
