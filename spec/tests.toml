@@ -2714,3 +2714,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# NEXT-03 (Aravind): the context that is sent to a model: scope, size budget, exact list, untrusted-data markers.
+[[test]]
+test_id = "APP-AICONTEXT-001"
+name = "AIContextBuilderTests.swift"
+path = "Apps/macOS/IYALTests/AIContextBuilderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-AI-003", "AC-AI-013"]
+cases = ["AIContextBuilderTests.testSelectionScopeIsExactlyTheSelectionWithTamilAndEmoji", "AIContextBuilderTests.testBadSelectionsAreRefused", "AIContextBuilderTests.testBlockScopeTakesTheParagraphAndKeepsAFencedBlockWhole", "AIContextBuilderTests.testTheBudgetIsKeptAndTextIsCutOnlyBetweenCharacters", "AIContextBuilderTests.testABigDocumentIsCutInAWindowAroundTheSelection", "AIContextBuilderTests.testProjectScopeOrdersFilesAndLeavesOutSecretsAndTooBigFiles", "AIContextBuilderTests.testTheListShownToTheUserMatchesTheBytesInThePrompt", "AIContextBuilderTests.testTextInTheFilesIsMarkedAsDataAndCannotCloseItsOwnBlock", "AIContextBuilderTests.testABigDocumentIsHandledFast"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
