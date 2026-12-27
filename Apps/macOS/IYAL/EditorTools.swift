@@ -93,6 +93,14 @@ final class EditorTools {
         return textView.alignTable()
     }
 
+    /// Turns the selected tab or comma separated lines into a Markdown table.
+    @discardableResult
+    func convertSelectionToTable() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertSelectionToTable()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -342,6 +350,7 @@ struct EditorCommands: Commands {
             Button("Code Block") { tools?.insert(.codeBlock) }.disabled(!enabled)
             Button("Mermaid Diagram") { tools?.insert(.mermaid) }.disabled(!enabled)
             Button("Table") { tools?.insert(.table) }.disabled(!enabled)
+            Button("Convert Selection to Table") { tools?.convertSelectionToTable() }.disabled(!enabled)
             Button("Align Table") { tools?.alignTable() }
                 .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)

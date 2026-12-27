@@ -2222,6 +2222,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-DOC-002 (Aravind): Insert > Convert Selection to Table; pure text edit.
+[[test]]
+test_id = "APP-TABLECONV-001"
+name = "TableConverterTests.swift"
+path = "Apps/macOS/IYALTests/TableConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableConverterTests.testCommaSeparatedLinesBecomeATable", "TableConverterTests.testTabsWinOverCommas", "TableConverterTests.testQuotedCellsAndPipes", "TableConverterTests.testShortRowsGetEmptyCellsAndBlankLinesAreSkipped", "TableConverterTests.testLineEndingsAndTheLastBreakStay", "TableConverterTests.testNothingToConvert", "TableConverterTests.testTamilTextIsAligned"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Format > Promote Heading and Demote Heading; pure text edit.
 [[test]]
 test_id = "APP-HEADSHIFT-001"

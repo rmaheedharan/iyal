@@ -294,6 +294,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Convert Selection to Table: tab or comma separated lines become a pipe table (TableConverter), as one
+    /// typed change.
+    @discardableResult
+    func convertSelectionToTable() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TableConverter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Convert to Table")
+        return true
+    }
+
     /// Format > Promote / Demote Heading: moves the heading lines in the selection one level (HeadingShifter), as one
     /// typed change.
     @discardableResult
