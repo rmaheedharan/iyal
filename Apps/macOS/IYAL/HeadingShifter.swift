@@ -13,14 +13,22 @@ enum HeadingShifter {
         let selected = F.selectedLines(ns, selection)
         var lines = selected.lines
         var changed = false
+        // Code and front matter are found in one pass over the text, not once per line.
+        var blocks: Set<Int>?
+        var scanned = false
+        var lineStart = selected.range.location
         for index in lines.indices {
-            // The guard is asked at the start of each line, so a fence that opens or closes inside the selection counts.
-            let lineStart = selected.range.location + lines[..<index].reduce(0) { $0 + $1.content.count + $1.ending.count }
-            guard !AutomaticTextGuard.isGuarded(ns, caret: lineStart) else { continue }
-            if let shifted = shift(lines[index].content, promote: promote) {
-                lines[index].content = shifted
-                changed = true
+            // The offsets are those of the text before the edit, so the length is taken before the line changes.
+            let lineLength = lines[index].content.count + lines[index].ending.count
+            defer { lineStart += lineLength }
+            guard let shifted = shift(lines[index].content, promote: promote) else { continue }
+            if !scanned {
+                blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: selected.range)
+                scanned = true
             }
+            guard let blocks, !blocks.contains(lineStart) else { continue }
+            lines[index].content = shifted
+            changed = true
         }
         guard changed else { return nil }
         let replacement = String(decoding: lines.flatMap { $0.content + $0.ending }, as: UTF16.self)

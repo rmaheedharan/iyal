@@ -54,4 +54,27 @@ final class HeadingShifterTests: XCTestCase {
         XCTAssertNil(run("---\n# x‸\n---\nbody", promote: false))
         XCTAssertEqual(run("⟦# a\n```\n# b\n```\n# c⟧", promote: false), "⟦## a\n```\n# b\n```\n## c⟧")
     }
+
+    /// Vignesh 325a468: the guard used to rescan the text for every line. A big document must finish at once.
+    func testAHugeDocumentIsOnePass() {
+        var text = "```\n# in code\n```\n"
+        for i in 0..<30_000 { text += "## Heading \(i)\nbody text\n" }
+        let ns = text as NSString
+        let edit = HeadingShifter.edit(in: ns, selection: NSRange(location: 0, length: ns.length), promote: false)
+        XCTAssertNotNil(edit)
+        let out = ns.replacingCharacters(in: edit!.range, with: edit!.replacement)
+        XCTAssertTrue(out.hasPrefix("```\n# in code\n```\n### Heading 0\n"))
+        XCTAssertTrue(out.hasSuffix("### Heading 29999\nbody text\n"))
+    }
+
+    func testBlockGuardedLineStartsMatchTheGuard() {
+        let text = "---\ntitle: x\n---\n# a\n```\n# b\n```\n~~~\n# c\n~~~\n# d\n"
+        let ns = text as NSString
+        let set = AutomaticTextGuard.blockGuardedLineStarts(ns, in: NSRange(location: 0, length: ns.length))!
+        var position = 0
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false).dropLast() {
+            XCTAssertEqual(set.contains(position), AutomaticTextGuard.isGuarded(ns, caret: position), "line at \(position): \(line)")
+            position += line.utf16.count + 1
+        }
+    }
 }
