@@ -46,6 +46,10 @@ public protocol RewriteFileSystem {
     func renameNoReplace(_ from: String, _ to: String) throws
     func remove(_ path: String) throws
     func makeDirectory(_ path: String) throws
+    /// The names (not paths) inside a folder; empty when it is missing.
+    func listDirectory(_ path: String) -> [String]
+    /// True when both paths are the same item on disk (same device and inode), also through different spellings.
+    func sameItem(_ a: String, _ b: String) -> Bool
     /// The real path (symbolic links resolved), or nil when nothing is there.
     func realPath(_ path: String) -> String?
     /// Copies extended attributes and access control lists from `source` to `target` (a new temporary file), so that
@@ -68,6 +72,8 @@ public enum LinkRewriteWriteError: Error, Sendable, Equatable {
     case unsafeBackupFolder(String)
     /// The backup copy of a document is not the file that was saved (changed or damaged).
     case backupDamaged(String)
+    /// The manifest in the backup folder is missing parts, belongs to another workspace, or names paths it must not.
+    case manifestInvalid(String)
     /// A step failed and everything done before it was undone.
     case failedAndRolledBack(step: String, message: String)
     /// A step failed and the rollback failed too. `backup` still holds the old bytes of every changed document.
@@ -102,6 +108,8 @@ public enum LinkRewriteWriter {
         // The real workspace folder; everything below is checked against it, and used from it.
         let root = try realRoot(givenRoot, fs: fs)
         try checkBackupFolder(backupDirectory, root: root, fs: fs)
+        // One folder per rewrite: it holds this rewrite's backups and its manifest, and nothing else.
+        guard fs.listDirectory(backupDirectory).isEmpty else { throw LinkRewriteWriteError.unsafeBackupFolder(backupDirectory) }
 
         func checks() throws {
             // Also in the second round: a folder may have been replaced by a symbolic link while staging.
@@ -119,7 +127,10 @@ public enum LinkRewriteWriter {
                 let sourceKind = fs.info(root + "/" + m.from).kind
                 guard sourceKind != .missing else { throw LinkRewriteWriteError.sourceMissing(m.from) }
                 guard sourceKind == .file || sourceKind == .directory else { throw LinkRewriteWriteError.notAnOrdinaryFile(m.from) }
-                guard fs.info(root + "/" + m.to).kind == .missing else { throw LinkRewriteWriteError.destinationExists(m.to) }
+                // A rename that only changes the case of a name finds "itself" at the destination on a disk that ignores case.
+                if fs.info(root + "/" + m.to).kind != .missing {
+                    guard isCaseOnly(m), fs.sameItem(root + "/" + m.from, root + "/" + m.to) else { throw LinkRewriteWriteError.destinationExists(m.to) }
+                }
                 let parent = parentOf(m.to)
                 guard parent.isEmpty || fs.info(root + "/" + parent).kind == .directory else { throw LinkRewriteWriteError.destinationFolderMissing(parent) }
             }
@@ -130,23 +141,29 @@ public enum LinkRewriteWriter {
         var temps: [String: String] = [:]
         var edits: [LinkRewriteReceipt.Edit] = []
         func cleanTemps() { for t in temps.values { try? fs.remove(t) } }
+        func discardAll() { discard(backupDirectory: backupDirectory, fs: fs) }
         do {
             try fs.makeDirectory(backupDirectory)
+            let folders = Array(Set(paths.map { parentOf($0).isEmpty ? root : root + "/" + parentOf($0) })).sorted()
+            // Before anything is staged: if the process dies from here on, `recover` can clean up.
+            try writeManifest(Manifest(state: .staging, root: root, edits: [], moves: moves, temps: [], folders: folders), to: backupDirectory, fs: fs)
             for p in paths {
                 let abs = root + "/" + p
                 let mode = fs.info(abs).mode
                 let backup = try fs.writeNew(in: backupDirectory, bytes: result.before[p]!, mode: 0o600)
-                let temp = try fs.writeNew(in: root + "/" + parentOf(p), bytes: result.after[p]!, mode: mode)
+                let temp = try fs.writeNew(in: folderPath(root, parentOf(p)), bytes: result.after[p]!, mode: mode)
                 temps[p] = temp
                 try fs.copyMetadata(from: abs, to: temp)
                 edits.append(LinkRewriteReceipt.Edit(oldPath: p, currentPath: index.mapped(p) ?? p, backup: backup,
                                                      before: Fingerprint(result.before[p]!), after: Fingerprint(result.after[p]!), mode: mode))
             }
             try checks()
+            try writeManifest(Manifest(state: .staged, root: root, edits: edits.map(Manifest.Edit.init), moves: moves,
+                                       temps: Array(temps.values), folders: folders), to: backupDirectory, fs: fs)
         } catch let e as LinkRewriteWriteError {
-            cleanTemps(); for e in edits { try? fs.remove(e.backup) }; throw e
+            cleanTemps(); discardAll(); throw e
         } catch {
-            cleanTemps(); for e in edits { try? fs.remove(e.backup) }
+            cleanTemps(); discardAll()
             throw LinkRewriteWriteError.failedAndRolledBack(step: "staging", message: "\(error)")
         }
 
@@ -159,7 +176,7 @@ public enum LinkRewriteWriter {
                 do { try revert(d, root: root, fs: fs) } catch { failed = true }
             }
             if failed { return .rollbackFailed(step: step, message: "\(cause)", backup: backupDirectory) }
-            for e in edits { try? fs.remove(e.backup) }
+            discardAll()
             return .failedAndRolledBack(step: step, message: "\(cause)")
         }
         for e in edits {
@@ -167,9 +184,12 @@ public enum LinkRewriteWriter {
             catch { throw rollback("edit " + e.oldPath, error) }
         }
         for m in moves {
-            do { try fs.renameNoReplace(root + "/" + m.from, root + "/" + m.to); done.append(.moved(m)) }
+            do { try renameOne(root + "/" + m.from, root + "/" + m.to, caseOnly: isCaseOnly(m), fs: fs); done.append(.moved(m)) }
             catch { throw rollback("move " + m.from, error) }
         }
+        // From here the manifest says "committed": a restart can still offer the undo.
+        try? writeManifest(Manifest(state: .committed, root: root, edits: edits.map(Manifest.Edit.init), moves: moves, temps: [], folders: []),
+                           to: backupDirectory, fs: fs)
         return LinkRewriteReceipt(root: root, edits: edits, moves: moves, backupDirectory: backupDirectory)
     }
 
@@ -188,15 +208,17 @@ public enum LinkRewriteWriter {
         }
         for m in receipt.moves {
             guard fs.info(root + "/" + m.to).kind != .missing else { throw LinkRewriteWriteError.sourceMissing(m.to) }
-            guard fs.info(root + "/" + m.from).kind == .missing else { throw LinkRewriteWriteError.destinationExists(m.from) }
+            if fs.info(root + "/" + m.from).kind != .missing {
+                guard isCaseOnly(m), fs.sameItem(root + "/" + m.from, root + "/" + m.to) else { throw LinkRewriteWriteError.destinationExists(m.from) }
+            }
         }
         var movedBack: [LinkMove] = []
         func rollForward(_ error: Any) -> LinkRewriteWriteError {
-            for m in movedBack.reversed() { try? fs.renameNoReplace(root + "/" + m.from, root + "/" + m.to) }
+            for m in movedBack.reversed() { try? renameOne(root + "/" + m.from, root + "/" + m.to, caseOnly: isCaseOnly(m), fs: fs) }
             return .failedAndRolledBack(step: "undo of the moves", message: "\(error)")
         }
         for m in receipt.moves.reversed() {
-            do { try fs.renameNoReplace(root + "/" + m.to, root + "/" + m.from); movedBack.append(m) } catch { throw rollForward("moving \(m.to) back to \(m.from): \(error)") }
+            do { try renameOne(root + "/" + m.to, root + "/" + m.from, caseOnly: isCaseOnly(m), fs: fs); movedBack.append(m) } catch { throw rollForward("moving \(m.to) back to \(m.from): \(error)") }
         }
         for e in receipt.edits {
             do { try restore(e, root: root, path: e.oldPath, fs: fs) }
@@ -205,7 +227,7 @@ public enum LinkRewriteWriter {
                 throw LinkRewriteWriteError.rollbackFailed(step: "undo " + e.oldPath, message: "\(error)", backup: receipt.backupDirectory)
             }
         }
-        for e in receipt.edits { try? fs.remove(e.backup) }
+        discard(backupDirectory: receipt.backupDirectory, fs: fs)
     }
 
     // MARK: helpers
@@ -214,7 +236,7 @@ public enum LinkRewriteWriter {
 
     private static func revert(_ step: Done, root: String, fs: RewriteFileSystem) throws {
         switch step {
-        case .moved(let m): try fs.renameNoReplace(root + "/" + m.to, root + "/" + m.from)
+        case .moved(let m): try renameOne(root + "/" + m.to, root + "/" + m.from, caseOnly: isCaseOnly(m), fs: fs)
         case .edited(let e): try restore(e, root: root, path: e.oldPath, fs: fs)
         }
     }
@@ -222,24 +244,24 @@ public enum LinkRewriteWriter {
     /// The old bytes of `edit` written back over the document, through a temporary file in the same folder. The
     /// backup must still be the file that was saved, and the document must still hold what `commit` wrote: an old copy
     /// is never written over text that the person changed since.
-    private static func restore(_ edit: LinkRewriteReceipt.Edit, root: String, path: String, fs: RewriteFileSystem) throws {
+    static func restore(_ edit: LinkRewriteReceipt.Edit, root: String, path: String, fs: RewriteFileSystem) throws {
         let bytes = try fs.read(edit.backup)
         guard Fingerprint(bytes) == edit.before else { throw LinkRewriteWriteError.backupDamaged(path) }
         let target = root + "/" + path
         guard let current = try? fs.read(target), Fingerprint(current) == edit.after else { throw LinkRewriteWriteError.documentChanged(path) }
-        let temp = try fs.writeNew(in: root + "/" + parentOf(path), bytes: bytes, mode: edit.mode)
+        let temp = try fs.writeNew(in: folderPath(root, parentOf(path)), bytes: bytes, mode: edit.mode)
         do { try fs.copyMetadata(from: target, to: temp); try fs.replace(temp, over: target) } catch { try? fs.remove(temp); throw error }
     }
 
     /// The workspace folder as the system sees it. It must exist and be a folder.
-    private static func realRoot(_ root: String, fs: RewriteFileSystem) throws -> String {
+    static func realRoot(_ root: String, fs: RewriteFileSystem) throws -> String {
         guard root.hasPrefix("/"), let real = fs.realPath(root), fs.info(real).kind == .directory else { throw LinkRewriteWriteError.unsafeFolder(root) }
         return real
     }
 
     /// The parent folder of every path must be a real folder inside the workspace with no symbolic link on the way:
     /// its real path is the workspace path spelled out. A folder that does not exist yet is left to the later checks.
-    private static func checkParents(_ paths: [String], root: String, fs: RewriteFileSystem) throws {
+    static func checkParents(_ paths: [String], root: String, fs: RewriteFileSystem) throws {
         var seen = Set<String>()
         for p in paths {
             let parent = parentOf(p)
@@ -251,7 +273,7 @@ public enum LinkRewriteWriter {
     }
 
     /// The backup folder is outside the workspace and is not a symbolic link.
-    private static func checkBackupFolder(_ backup: String, root: String, fs: RewriteFileSystem) throws {
+    static func checkBackupFolder(_ backup: String, root: String, fs: RewriteFileSystem) throws {
         guard backup.hasPrefix("/"), validAbsolute(backup) else { throw LinkRewriteWriteError.unsafeBackupFolder(backup) }
         let existing = fs.info(backup).kind
         guard existing == .missing || existing == .directory else { throw LinkRewriteWriteError.unsafeBackupFolder(backup) }
@@ -267,6 +289,26 @@ public enum LinkRewriteWriter {
         !p.contains("\0") && !p.split(separator: "/", omittingEmptySubsequences: false).dropFirst().contains { $0.isEmpty || $0 == "." || $0 == ".." }
             && p.count > 1
     }
+
+    /// The move only changes the case of the name (`readme.md` to `README.md`, same folder).
+    static func isCaseOnly(_ m: LinkMove) -> Bool {
+        m.from != m.to && LinkChecker.fold(m.from) == LinkChecker.fold(m.to)
+    }
+
+    /// A rename that never replaces. A rename that only changes the case goes through a temporary name, because a
+    /// disk that ignores case sees the new name as the old item and refuses the direct rename.
+    static func renameOne(_ from: String, _ to: String, caseOnly: Bool, fs: RewriteFileSystem) throws {
+        guard caseOnly else { try fs.renameNoReplace(from, to); return }
+        let temp = parentOf(from) + "/.iyal-tmp-case-" + UUID().uuidString
+        try fs.renameNoReplace(from, temp)
+        do { try fs.renameNoReplace(temp, to) } catch {
+            try? fs.renameNoReplace(temp, from)
+            throw error
+        }
+    }
+
+    /// `root` or `root/parent`, never with a doubled slash.
+    static func folderPath(_ root: String, _ parent: String) -> String { parent.isEmpty ? root : root + "/" + parent }
 
     static func parentOf(_ path: String) -> String {
         guard let slash = path.lastIndex(of: "/") else { return "" }
@@ -362,6 +404,16 @@ public struct PosixRewriteFileSystem: RewriteFileSystem {
 
     public func makeDirectory(_ path: String) throws {
         if mkdir(path, 0o700) != 0 { let code = errno; if code != EEXIST { throw Failure(what: "create folder " + path, code: code) } }
+    }
+
+    public func listDirectory(_ path: String) -> [String] {
+        (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+    }
+
+    public func sameItem(_ a: String, _ b: String) -> Bool {
+        var x = stat(), y = stat()
+        guard lstat(a, &x) == 0, lstat(b, &y) == 0 else { return false }
+        return x.st_dev == y.st_dev && x.st_ino == y.st_ino
     }
 
     public func realPath(_ path: String) -> String? {

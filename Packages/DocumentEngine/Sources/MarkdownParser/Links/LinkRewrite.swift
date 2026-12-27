@@ -73,7 +73,7 @@ public struct UnchangedLink: Sendable, Equatable {
     public let reason: Reason
 }
 
-struct Fingerprint: Sendable, Equatable {
+struct Fingerprint: Sendable, Equatable, Codable {
     let count: Int
     let hash: UInt64
     init(_ bytes: [UInt8]) {

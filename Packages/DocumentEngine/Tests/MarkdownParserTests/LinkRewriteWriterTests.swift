@@ -20,15 +20,44 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
     func writeNew(in directory: String, bytes: [UInt8], mode: UInt16) throws -> String { try tick(); return try real.writeNew(in: directory, bytes: bytes, mode: mode) }
     func replace(_ temp: String, over target: String) throws { try tick(); try real.replace(temp, over: target) }
     func renameNoReplace(_ from: String, _ to: String) throws { try tick(); try real.renameNoReplace(from, to) }
-    func remove(_ path: String) throws { try real.remove(path) }
+    /// After a "crash" (failForever) nothing is cleaned up either.
+    func remove(_ path: String) throws { if failForever, let f = failAt, count >= f { throw Injected() }; try real.remove(path) }
     func makeDirectory(_ path: String) throws { try tick(); try real.makeDirectory(path) }
     func realPath(_ path: String) -> String? { real.realPath(path) }
+    func listDirectory(_ path: String) -> [String] { real.listDirectory(path) }
+    func sameItem(_ a: String, _ b: String) -> Bool { real.sameItem(a, b) }
     var metadataCopies: [String] = []
     func copyMetadata(from source: String, to target: String) throws {
         try tick()
         metadataCopies.append((source as NSString).lastPathComponent)
         try real.copyMetadata(from: source, to: target)
     }
+}
+
+/// A disk that ignores case, like the default one of a Mac: a name finds the item whatever its case, and a rename to a
+/// name that exists (also in another case, also the same item) is refused.
+final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
+    let real = PosixRewriteFileSystem()
+    struct Exists: Error {}
+    func resolve(_ path: String) -> String {
+        let folder = (path as NSString).deletingLastPathComponent, name = (path as NSString).lastPathComponent
+        let match = real.listDirectory(folder).first { $0.lowercased() == name.lowercased() }
+        return match.map { folder + "/" + $0 } ?? path
+    }
+    func info(_ path: String) -> RewriteItemInfo { real.info(resolve(path)) }
+    func read(_ path: String) throws -> [UInt8] { try real.read(resolve(path)) }
+    func writeNew(in directory: String, bytes: [UInt8], mode: UInt16) throws -> String { try real.writeNew(in: directory, bytes: bytes, mode: mode) }
+    func replace(_ temp: String, over target: String) throws { try real.replace(temp, over: resolve(target)) }
+    func renameNoReplace(_ from: String, _ to: String) throws {
+        if real.info(resolve(to)).kind != .missing { throw Exists() }
+        try real.renameNoReplace(resolve(from), to)
+    }
+    func remove(_ path: String) throws { try real.remove(path) }
+    func makeDirectory(_ path: String) throws { try real.makeDirectory(path) }
+    func realPath(_ path: String) -> String? { real.realPath(path) }
+    func listDirectory(_ path: String) -> [String] { real.listDirectory(path) }
+    func sameItem(_ a: String, _ b: String) -> Bool { real.sameItem(resolve(a), resolve(b)) }
+    func copyMetadata(from source: String, to target: String) throws { try real.copyMetadata(from: source, to: target) }
 }
 
 @Suite struct LinkRewriteWriterTests {
@@ -114,7 +143,8 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
             steps = fs.count
         }
         #expect(steps >= 8)
-        for failing in 1...steps {
+        // The last two steps write the "committed" note; a failure there does not undo a finished rewrite.
+        for failing in 1...(steps - 2) {
             let t = try Tree(); defer { t.clean() }
             let (result, moves) = try scenario(t)
             try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
@@ -134,8 +164,9 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
         let t = try Tree(); defer { t.clean() }
         let (result, moves) = try scenario(t)
         try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
-        // Steps: 1 folder, 2 documents with backup, temp and attributes (6), 2 edits, then the first move (10) fails and every later step too.
-        let fs = FailingFileSystem(); fs.failAt = 10; fs.failForever = true
+        // Steps: folder (1), manifest (2, 3), 2 documents with backup, temp and attributes (4 to 9), manifest (10, 11), 2 edits (12, 13),
+        // then the first move (14) fails and every later step too.
+        let fs = FailingFileSystem(); fs.failAt = 14; fs.failForever = true
         do { _ = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs); Issue.record("expected an error") }
         catch let e as LinkRewriteWriteError {
             guard case .rollbackFailed(_, _, let backup) = e else { Issue.record("got \(e)"); return }
@@ -329,5 +360,124 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
         #expect(t.read("docs-real/i.md") == "[a](../a.md)\n" && t.exists("a.md") && !t.exists("b.md"))
         #expect(t.snapshot().keys.allSatisfy { !$0.contains(".iyal-tmp-") })
         _ = before
+    }
+
+    // MARK: manifest, recovery, temporary files, case-only rename
+
+    @Test func theManifestSaysCommittedAndLetsAnUndoWorkAfterARestart() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        let before = t.snapshot()
+        _ = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false })
+        // "Restart": nothing is kept in memory. The receipt comes from the backup folder.
+        let report = try #require(try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root))
+        #expect(report.conflicts.isEmpty && report.restoredDocuments.isEmpty)
+        let receipt = try #require(report.committed)
+        try LinkRewriteWriter.undo(receipt, isBeingEdited: { _ in false })
+        #expect(t.snapshot() == before)
+        #expect(try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root) == nil)
+        #expect(PosixRewriteFileSystem().listDirectory(t.backup).isEmpty)
+    }
+
+    @Test func aCrashAtAnyStepIsRepairedByRecover() throws {
+        // Fail step N and every step after it, so the rollback cannot run either: the state is what a crash leaves.
+        var steps = 0
+        do {
+            let t = try Tree(); defer { t.clean() }
+            let (result, moves) = try scenario(t)
+            try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+            let fs = FailingFileSystem()
+            _ = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs)
+            steps = fs.count
+        }
+        #expect(steps >= 12)
+        for crashAt in 1...steps {
+            let t = try Tree(); defer { t.clean() }
+            let (result, moves) = try scenario(t)
+            try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+            let before = t.snapshot()
+            let fs = FailingFileSystem(); fs.failAt = crashAt; fs.failForever = true
+            _ = try? LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs)
+            let report = try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root)
+            if let report, report.committed == nil {
+                #expect(report.conflicts.isEmpty, "crash at step \(crashAt): \(report.conflicts)")
+            }
+            #expect(t.snapshot() == before, "workspace differs after a crash at step \(crashAt) and recover")
+            if report?.committed == nil { #expect(PosixRewriteFileSystem().listDirectory(t.backup).isEmpty, "backup folder not empty after step \(crashAt)") }
+        }
+    }
+
+    @Test func oldTemporaryFilesAreRemovedOnlyInTheListedFoldersAndOnlyWithTheirPrefix() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        // Crash in the middle of staging: the first temporary file exists, the manifest says "staging".
+        let fs = FailingFileSystem(); fs.failAt = 5; fs.failForever = true
+        _ = try? LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs)
+        try t.write(".iyal-tmp-left-over", "x"); try t.write("docs/.iyal-tmp-left-over", "x"); try t.write("keep/.iyal-tmp-elsewhere", "y"); try t.write("keep/.iyal-other", "z")
+        let report = try #require(try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root))
+        #expect(report.removedTemporaryFiles >= 2)
+        #expect(!t.exists(".iyal-tmp-left-over") && !t.exists("docs/.iyal-tmp-left-over"))
+        #expect(t.exists("keep/.iyal-tmp-elsewhere") && t.exists("keep/.iyal-other"))
+    }
+
+    @Test func aDocumentChangedAfterACrashIsALeftAloneConflictAndTheBackupStays() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        let fs = FailingFileSystem(); fs.failAt = 14; fs.failForever = true      // first move fails, rollback fails
+        _ = try? LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs)
+        try t.write("index.md", "[a](archive/a.md) [d](manual/docs/x.md)\nwritten by the person\n")
+        let report = try #require(try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root))
+        #expect(report.conflicts == ["index.md"])
+        #expect(t.read("index.md") == "[a](archive/a.md) [d](manual/docs/x.md)\nwritten by the person\n")
+        #expect(!PosixRewriteFileSystem().listDirectory(t.backup).isEmpty)
+    }
+
+    @Test func aDamagedOrForeignManifestIsRefusedAndNothingIsDeleted() throws {
+        let t = try Tree(); defer { t.clean() }
+        try t.write("keep.md", "k")
+        try FileManager.default.createDirectory(atPath: t.backup, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: URL(fileURLWithPath: t.backup + "/manifest.json"))
+        #expect(throws: LinkRewriteWriteError.manifestInvalid("unreadable")) { try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root) }
+        let evil = """
+        {"version":1,"state":"staged","root":"\(t.root)","edits":[],"moveList":[],"temps":["/etc/passwd"],"folders":["\(t.root)"]}
+        """
+        try Data(evil.utf8).write(to: URL(fileURLWithPath: t.backup + "/manifest.json"))
+        #expect(throws: LinkRewriteWriteError.manifestInvalid("/etc/passwd")) { try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root) }
+        let foreign = evil.replacingOccurrences(of: "\"temps\":[\"/etc/passwd\"]", with: "\"temps\":[]").replacingOccurrences(of: "\"root\":\"\(t.root)\"", with: "\"root\":\"/somewhere/else\"")
+        try Data(foreign.utf8).write(to: URL(fileURLWithPath: t.backup + "/manifest.json"))
+        #expect(throws: LinkRewriteWriteError.manifestInvalid("another workspace")) { try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root) }
+        #expect(t.read("keep.md") == "k")
+    }
+
+    @Test func aBackupFolderThatIsNotEmptyIsRefused() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(atPath: t.backup, withIntermediateDirectories: true)
+        try Data("older".utf8).write(to: URL(fileURLWithPath: t.backup + "/older-backup"))
+        #expect(throws: LinkRewriteWriteError.unsafeBackupFolder(t.backup)) { try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }) }
+    }
+
+    @Test func aRenameThatOnlyChangesTheCaseWorksOnADiskThatIgnoresCaseAndIsUndone() throws {
+        let t = try Tree(); defer { t.clean() }
+        try t.write("readme.md", "# R\n"); try t.write("index.md", "[r](readme.md)\n")
+        let moves = [LinkMove(from: "readme.md", to: "README.md")]
+        let docs = bytes(["index.md": "[r](readme.md)\n"])
+        let result = try LinkRewrite.apply(try LinkRewrite.plan(moves: moves, documents: docs), to: docs)
+        let fs = CaseInsensitiveFileSystem()
+        let before = t.snapshot()
+        let receipt = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs)
+        #expect(t.read("index.md") == "[r](README.md)\n")
+        #expect(PosixRewriteFileSystem().listDirectory(t.root).contains("README.md") && !PosixRewriteFileSystem().listDirectory(t.root).contains("readme.md"))
+        try LinkRewriteWriter.undo(receipt, isBeingEdited: { _ in false }, fileSystem: fs)
+        #expect(t.snapshot() == before)
+        // A different file with the same name in another case is still refused.
+        try t.write("other.md", "o"); try t.write("OTHER.txt", "x")
+        #expect(throws: LinkRewriteWriteError.destinationExists("OTHER.txt")) {
+            try LinkRewriteWriter.commit(LinkRewriteResult(before: [:], after: [:]), moves: [LinkMove(from: "other.md", to: "OTHER.txt")], root: t.root, backupDirectory: t.base.appendingPathComponent("app-storage/b2").path, isBeingEdited: { _ in false }, fileSystem: fs)
+        }
     }
 }

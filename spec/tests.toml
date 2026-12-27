@@ -2851,6 +2851,13 @@ cases = [
   "LinkRewriteWriterTests.aDamagedBackupIsNotWrittenBack()",
   "LinkRewriteWriterTests.newFilesNeverCarrySpecialModeBits()",
   "LinkRewriteWriterTests.aFolderTurnedIntoASymbolicLinkWhileStagingStopsTheCommit()",
+  "LinkRewriteWriterTests.theManifestSaysCommittedAndLetsAnUndoWorkAfterARestart()",
+  "LinkRewriteWriterTests.aCrashAtAnyStepIsRepairedByRecover()",
+  "LinkRewriteWriterTests.oldTemporaryFilesAreRemovedOnlyInTheListedFoldersAndOnlyWithTheirPrefix()",
+  "LinkRewriteWriterTests.aDocumentChangedAfterACrashIsALeftAloneConflictAndTheBackupStays()",
+  "LinkRewriteWriterTests.aDamagedOrForeignManifestIsRefusedAndNothingIsDeleted()",
+  "LinkRewriteWriterTests.aBackupFolderThatIsNotEmptyIsRefused()",
+  "LinkRewriteWriterTests.aRenameThatOnlyChangesTheCaseWorksOnADiskThatIgnoresCaseAndIsUndone()",
 ]
 fixtures = []
 required = true
