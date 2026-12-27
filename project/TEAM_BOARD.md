@@ -581,3 +581,11 @@ Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` tr
 Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` treats `* * *` (a rule) as a bullet. Blocking items 1 and 2 (CRLF cut by Characters instead of UTF-16 units) are fixed with CRLF tests, and item 3 (outdent of a quoted item) too.
 | PREVIEW-5 | Links in the preview (FR-DOC-008, internal document links): a relative link to a Markdown file in the open folder opens that file (through the normal select, so unsaved edits still get the question); web links open in the browser; `#section`, other schemes and paths outside the folder stay plain text | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testLinkTargets` (Linux), `testRelativeLinksToFilesInTheFolderBecomeFileLinks` (Mac CI) | `#section` jumps and links to non-Markdown files are not followed yet |
 | PREVIEW-6 | `[text](#section)` links in the preview scroll to the heading (GitHub style anchors, repeated titles get `-1`, `-2`; Tamil titles work). Part of FR-DOC-008 | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testHeadingAnchorsFollowGitHub` (Linux), `testSectionLinksCarryTheirSlug` (Mac CI) | Only top level headings; headings inside quotes are not targets |
+
+Follow-ups from Vignesh's review of PREVIEW-5 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-5-F1 | A link to a folder or to a file that is not in the Markdown list does nothing and gives no hint; show a short note (for example "This file is not a Markdown file in the list") | Aravind | READY |
+| PREVIEW-5-F2 | Test for a link inside the folder that points to another file inside it (added: `testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed`) | Aravind | DONE |
+

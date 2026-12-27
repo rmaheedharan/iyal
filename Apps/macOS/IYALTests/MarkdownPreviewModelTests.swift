@@ -190,6 +190,20 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertNil(index["missing"])
     }
 
+    func testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed() throws {
+        let root = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let docs = root.appendingPathComponent("docs")
+        try "x".write(to: root.appendingPathComponent("real.md"), atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: docs.appendingPathComponent("alias.md"),
+                                                   withDestinationURL: root.appendingPathComponent("real.md"))
+        // The target is the real file, so the pane opens the same file the sidebar lists.
+        XCTAssertEqual(PreviewLinkTarget.resolve("alias.md", documentFolder: docs, workspaceRoot: root),
+                       .workspaceFile(root.resolvingSymlinksInPath().appendingPathComponent("real.md")))
+        XCTAssertEqual(PreviewImagePath.resolve("alias.md", documentFolder: docs, workspaceRoot: root),
+                       .unsupported("This image type is not shown yet"))
+    }
+
     func testALinkThatPointsOutOfTheWorkspaceIsRefused() throws {
         let root = try tempFolder()
         let outside = try tempFolder()
