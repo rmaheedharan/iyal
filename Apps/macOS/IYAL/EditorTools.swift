@@ -306,6 +306,9 @@ struct EditorCommands: Commands {
                     .keyboardShortcut(.downArrow, modifiers: [.control, .command]).disabled(!enabled)
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
+                Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Join Lines") { tools?.perform(.join) }
+                    .keyboardShortcut("j", modifiers: .control).disabled(!enabled)
                 Button("Delete Line") { tools?.perform(.delete) }
                     .keyboardShortcut("k", modifiers: [.control, .shift]).disabled(!enabled)
             }
