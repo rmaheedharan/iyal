@@ -2349,3 +2349,45 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 30
+
+# FR-EXP-004, AC-IO-005 (Karthik): DOCX export at the structure level (TD018-DOCX-001): structure reader, inline reader, file parts.
+[[test]]
+test_id = "ENGINE-DOCX-001"
+name = "DocxExportTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocxExportTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-005"]
+cases = [
+  "DocxExportTests.headingsAtxAndSetextAndFrontMatterIsSkipped()",
+  "DocxExportTests.fencesKeepTheirTextAndALongerFenceIsNotClosedByAShorterOne()",
+  "DocxExportTests.anUnclosedFenceRunsToTheEnd()",
+  "DocxExportTests.nestedAndMixedLists()",
+  "DocxExportTests.orderedListKeepsItsStartNumber()",
+  "DocxExportTests.taskItemsAndRulesAreNotMixedUp()",
+  "DocxExportTests.quotesNestAndContinueLazily()",
+  "DocxExportTests.tablesHaveAlignmentRaggedRowsAndEscapedPipes()",
+  "DocxExportTests.aPipeLineWithoutADelimiterRowIsAParagraph()",
+  "DocxExportTests.htmlMathAndFootnotesStayTextAndAreCounted()",
+  "DocxExportTests.indentedCodeAndCrlfAndBom()",
+  "DocxExportTests.emphasisStrongStrikeAndCode()",
+  "DocxExportTests.unclosedMarksAndIntrawordUnderscoresStayText()",
+  "DocxExportTests.linksImagesAutolinksAndBareUrls()",
+  "DocxExportTests.escapesAndLineBreaks()",
+  "DocxExportTests.tamilTextAndEmphasisAroundIt()",
+  "DocxExportTests.hostileInputStaysFast()",
+  "DocxExportTests.theFileHasAllPartsAndEveryPartIsWellFormedXML()",
+  "DocxExportTests.onlyWebLinksBecomeHyperlinksAndTheReportSaysWhatWasLost()",
+  "DocxExportTests.orderedListsRestartAtTheirOwnNumbers()",
+  "DocxExportTests.theSameInputGivesTheSameBytes()",
+  "DocxExportTests.controlCharactersCannotBreakTheXML()",
+  "DocxExportTests.imagesAreRecognisedByTheirBytesNotTheirNames()",
+  "DocxExportTests.anImageThatIsReallyAScriptIsNotEmbedded()",
+  "DocxExportTests.anEmptyDocumentIsAValidFile()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

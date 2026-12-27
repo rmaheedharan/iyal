@@ -578,3 +578,13 @@ Follow-ups from Vignesh on PR 137 (non-blocking): WRITE-F1 italic around a `*` t
 Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` treats `* * *` (a rule) as a bullet. WRITE-F1 to F3 as above. Blocking items 1 and 2 (CRLF cut by Characters instead of UTF-16 units) are fixed with CRLF tests; item 3 (outdent of a quoted item) is fixed too.
 
 Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` treats `* * *` (a rule) as a bullet. Blocking items 1 and 2 (CRLF cut by Characters instead of UTF-16 units) are fixed with CRLF tests, and item 3 (outdent of a quoted item) too.
+
+## Update — DOCX export, engine (Karthik, 2026-12-27)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| DOCX-1 | DOCX export at structure level F1 (TD018-DOCX-001), engine only: `ZipWriter`, `MarkdownStructure` + `MarkdownInlines` (small reader; Arul chose it over a cmark shim change; can be replaced later), `DocxExport` (headings, lists, tasks, quotes, code, tables, web links, local PNG/JPEG/GIF, Tamil text), `ExportReport` | Karthik; Vignesh | IN REVIEW | branch `m0/karthik-integration-2`. 24 + 5 Linux tests; the file opens in pandoc and LibreOffice (checked by hand once). No menu item yet. |
+| DOCX-F1 | File > Export > Word Document...: save panel, image loader that stays inside the workspace, report sheet, UX contract from Nila | Aravind; Nila | READY | needs the engine PR first |
+| DOCX-F2 | Open the sample file in Word on a Mac (Tamil font, lists, table) | owner or Iniya | READY | not possible on Linux |
+| DOCX-F3 | Replace the small reader by one that walks the cmark tree when the shim reports levels, links and cells | Karthik | LATER | parser files need both reviewers |
+
