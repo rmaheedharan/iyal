@@ -63,9 +63,17 @@ final class PreviewHTMLExporterTests: XCTestCase {
         XCTAssertFalse(html.contains("onload"))
         let huge = String(repeating: "a", count: MarkdownPreviewModel.maxUnits + 1)
         XCTAssertTrue(page(huge).contains("longer than the export limit"))
-        // A very long run of marks is written as plain escaped text (work budget), so it stays fast.
-        let long = String(repeating: "*a [", count: 5000)
-        XCTAssertEqual(PreviewHTML.inline(long), long)
-        XCTAssertEqual(PreviewHTML.inline(String(repeating: "<", count: 4000)), String(repeating: "&lt;", count: 4000))
+        // A very long run of marks is written as plain escaped text once the work budget is used up, so it stays fast.
+        let long = String(repeating: "*a [", count: 50_000)
+        let shown = PreviewHTML.inline(long).replacingOccurrences(of: "<em>", with: "*").replacingOccurrences(of: "</em>", with: "*")
+        XCTAssertEqual(shown, long)  // nothing is dropped: every mark and letter is still there
+        XCTAssertEqual(PreviewHTML.inline(String(repeating: "<", count: 40_000)), String(repeating: "&lt;", count: 40_000))
+    }
+
+    func testALongNormalParagraphKeepsItsMarks() {
+        let paragraph = String(repeating: "word **bold** and [link](https://e.org) and `code`. ", count: 200)
+        let html = PreviewHTML.inline(paragraph)
+        XCTAssertEqual(html.components(separatedBy: "<strong>bold</strong>").count - 1, 200)
+        XCTAssertEqual(html.components(separatedBy: "<a href=").count - 1, 200)
     }
 }

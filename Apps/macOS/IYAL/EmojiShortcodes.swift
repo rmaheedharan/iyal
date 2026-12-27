@@ -58,6 +58,21 @@ enum EmojiShortcodes {
                 }
                 out += String(c[i..<end]); i = end; continue
             }
+            // A link destination `](...)` and an autolink `<...>` are copied as they are.
+            if ch == "]", i + 1 < c.count, c[i + 1] == "(" {
+                var depth = 0
+                var j = i + 1
+                while j < c.count {
+                    if c[j] == "\\" { j += 2; continue }
+                    if c[j] == "(" { depth += 1 } else if c[j] == ")" { depth -= 1; if depth == 0 { break } }
+                    j += 1
+                }
+                let end = min(j + 1, c.count)
+                out += String(c[i..<end]); i = end; continue
+            }
+            if ch == "<", let close = c[i..<min(i + 2_000, c.count)].firstIndex(of: ">"), !c[i..<close].contains(where: { $0.isWhitespace }) {
+                out += String(c[i...close]); i = close + 1; continue
+            }
             if ch == "\\", i + 1 < c.count { out.append(ch); out.append(c[i + 1]); i += 2; continue }
             if ch == ":" {
                 var j = i + 1

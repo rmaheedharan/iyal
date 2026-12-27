@@ -17,6 +17,14 @@ final class EmojiShortcodesTests: XCTestCase {
         XCTAssertEqual(EmojiShortcodes.replacing(in: "open `:tada: never closed :tada:"), "open `:tada: never closed :tada:")
     }
 
+    func testLinkAddressesAndAutolinksAreNotChanged() {
+        XCTAssertEqual(EmojiShortcodes.replacing(in: "[x :tada:](https://a.com/:tada:) :tada:"), "[x \u{1F389}](https://a.com/:tada:) \u{1F389}")
+        XCTAssertEqual(EmojiShortcodes.replacing(in: "<https://a.com/:fire:> :fire:"), "<https://a.com/:fire:> \u{1F525}")
+        XCTAssertEqual(EmojiShortcodes.replacing(in: "![a](img/:star:.png \"t :star:\") :star:"), "![a](img/:star:.png \"t :star:\") \u{2B50}")
+        XCTAssertEqual(EmojiShortcodes.replacing(in: "a < b :fire: c > d"), "a < b \u{1F525} c > d")
+        XCTAssertEqual(EmojiShortcodes.replacing(in: "](unclosed :fire:"), "](unclosed :fire:")
+    }
+
     func testTamilTextAndLimits() {
         XCTAssertEqual(EmojiShortcodes.replacing(in: "இயல் :star: எழுது"), "இயல் \u{2B50} எழுது")
         let long = String(repeating: ":a", count: EmojiShortcodes.maxUnits)

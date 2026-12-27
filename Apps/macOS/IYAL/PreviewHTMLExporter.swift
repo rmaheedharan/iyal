@@ -145,22 +145,29 @@ enum PreviewHTML {
     }
 
     static let maxInlineDepth = 8
-    static let maxInlineUnits = 3_000
+    /// Steps one inline text may use (a normal paragraph needs about its own length).
+    static let maxInlineSteps = 400_000
+
+    /// Counts the work of one inline text.
+    final class Budget {
+        var steps = 0
+        func spend() -> Bool { steps += 1; return steps <= PreviewHTML.maxInlineSteps }
+    }
 
     /// Inline Markdown to HTML: code spans, links, `**bold**`, `*italic*`, `~~strike~~`, backslash escapes, `<https://...>`.
     static func inline(_ text: String) -> String {
-        // Work budget: the scans for closing marks can grow with the square of the length, so a very long run of
-        // inline text is written as plain escaped text. Nothing is dropped.
-        if text.utf16.count > maxInlineUnits { return escape(text) }
-        return render(Array(EmojiShortcodes.replacing(in: text)), depth: 0)  // PREVIEW-10
+        // Work budget: the scans for closing marks can grow with the square of the length. Every step is counted; when
+        // the budget of one text is used up, the rest is written as plain escaped text. Nothing is dropped.
+        return render(Array(EmojiShortcodes.replacing(in: text)), depth: 0, budget: Budget())  // PREVIEW-10
     }
 
-    private static func render(_ c: [Character], depth: Int) -> String {
+    private static func render(_ c: [Character], depth: Int, budget: Budget) -> String {
         if depth > maxInlineDepth { return escape(String(c)) }
         var out = ""
         var i = 0
         let n = c.count
         while i < n {
+            if !budget.spend() { out += escape(String(c[i...])); break }
             let ch = c[i]
             // Backslash escape of ASCII punctuation.
             if ch == "\\", i + 1 < n, c[i + 1].isASCII, c[i + 1].isPunctuation || c[i + 1].isSymbol {
@@ -170,7 +177,7 @@ enum PreviewHTML {
             if ch == "`" {
                 var run = 0
                 while i + run < n, c[i + run] == "`" { run += 1 }
-                if let end = closingBackticks(c, from: i + run, length: run) {
+                if let end = closingBackticks(c, from: i + run, length: run, budget: budget) {
                     var code = String(c[(i + run)..<end])
                     if code.count > 2, code.hasPrefix(" "), code.hasSuffix(" "), code.contains(where: { $0 != " " }) {
                         code = String(code.dropFirst().dropLast())
@@ -181,14 +188,14 @@ enum PreviewHTML {
                 out += String(repeating: "`", count: run); i += run; continue
             }
             // Picture: only the alt text is kept.
-            if ch == "!", i + 1 < n, c[i + 1] == "[", let link = linkParts(c, open: i + 1) {
+            if ch == "!", i + 1 < n, c[i + 1] == "[", let link = linkParts(c, open: i + 1, budget: budget) {
                 let alt = String(c[(i + 2)..<link.textEnd])
                 out += "<em>[Picture: \(escape(alt))]</em>"
                 i = link.next; continue
             }
             // Link.
-            if ch == "[", let link = linkParts(c, open: i) {
-                let label = render(Array(c[(i + 1)..<link.textEnd]), depth: depth + 1)
+            if ch == "[", let link = linkParts(c, open: i, budget: budget) {
+                let label = render(Array(c[(i + 1)..<link.textEnd]), depth: depth + 1, budget: budget)
                 if let href = safeHref(link.target) {
                     out += "<a href=\"\(escape(href))\" rel=\"noopener noreferrer\">\(label)</a>"
                 } else {
@@ -197,7 +204,7 @@ enum PreviewHTML {
                 i = link.next; continue
             }
             // Autolink <https://...>
-            if ch == "<", let close = c[i...].firstIndex(of: ">") {
+            if ch == "<", let close = c[i..<min(i + 2_000, n)].firstIndex(of: ">") {  // window: no scan to the end of the text
                 let inner = String(c[(i + 1)..<close])
                 let lower = inner.lowercased()
                 if (lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("mailto:")),
@@ -208,8 +215,8 @@ enum PreviewHTML {
             }
             // Emphasis marks.
             if ch == "*" || ch == "_" || ch == "~" {
-                if let (tag, length, end) = emphasis(c, at: i) {
-                    let inner = render(Array(c[(i + length)..<end]), depth: depth + 1)
+                if let (tag, length, end) = emphasis(c, at: i, budget: budget) {
+                    let inner = render(Array(c[(i + length)..<end]), depth: depth + 1, budget: budget)
                     out += "<\(tag)>\(inner)</\(tag)>"
                     i = end + length; continue
                 }
@@ -219,9 +226,10 @@ enum PreviewHTML {
         return out
     }
 
-    private static func closingBackticks(_ c: [Character], from start: Int, length: Int) -> Int? {
+    private static func closingBackticks(_ c: [Character], from start: Int, length: Int, budget: Budget) -> Int? {
         var i = start
         while i < c.count {
+            if !budget.spend() { return nil }
             if c[i] == "`" {
                 var run = 0
                 while i + run < c.count, c[i + run] == "`" { run += 1 }
@@ -233,16 +241,17 @@ enum PreviewHTML {
     }
 
     /// `[text](target)` starting at `open` (the `[`). Returns where the text ends, the raw target and the next index.
-    private static func linkParts(_ c: [Character], open: Int) -> (textEnd: Int, target: String, next: Int)? {
+    private static func linkParts(_ c: [Character], open: Int, budget: Budget) -> (textEnd: Int, target: String, next: Int)? {
         var depth = 0
         var i = open
         var textEnd: Int?
         while i < c.count {
+            if !budget.spend() { return nil }
             if c[i] == "\\" { i += 2; continue }
             if c[i] == "`" {
                 var run = 0
                 while i + run < c.count, c[i + run] == "`" { run += 1 }
-                if let end = closingBackticks(c, from: i + run, length: run) { i = end + run; continue }
+                if let end = closingBackticks(c, from: i + run, length: run, budget: budget) { i = end + run; continue }
                 i += run; continue
             }
             if c[i] == "[" { depth += 1 } else if c[i] == "]" {
@@ -255,6 +264,7 @@ enum PreviewHTML {
         var paren = 0
         var j = end + 1
         while j < c.count {
+            if !budget.spend() { return nil }
             if c[j] == "\\" { j += 2; continue }
             if c[j] == "(" { paren += 1 } else if c[j] == ")" {
                 paren -= 1
@@ -270,7 +280,7 @@ enum PreviewHTML {
     }
 
     /// `**x**`, `*x*`, `__x__`, `_x_`, `~~x~~` starting at `i`: the tag, the mark length and the index of the closing mark.
-    private static func emphasis(_ c: [Character], at i: Int) -> (String, Int, Int)? {
+    private static func emphasis(_ c: [Character], at i: Int, budget: Budget) -> (String, Int, Int)? {
         let mark = c[i]
         var length = 1
         if i + 1 < c.count, c[i + 1] == mark { length = 2 }
@@ -283,11 +293,12 @@ enum PreviewHTML {
         }
         var k = start
         while k < c.count {
+            if !budget.spend() { return nil }
             if c[k] == "\\" { k += 2; continue }
             if c[k] == "`" {
                 var run = 0
                 while k + run < c.count, c[k + run] == "`" { run += 1 }
-                if let end = closingBackticks(c, from: k + run, length: run) { k = end + run; continue }
+                if let end = closingBackticks(c, from: k + run, length: run, budget: budget) { k = end + run; continue }
                 k += run; continue
             }
             if c[k] == mark, k > start, !c[k - 1].isWhitespace {
