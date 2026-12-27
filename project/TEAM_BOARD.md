@@ -557,7 +557,7 @@ Non-blocking follow-ups (none blocks the release):
 
 Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.
 
-| LINKS-3 | Edit > Insert Link to File... (Option+Cmd+K): pick a file by name (same ranking as Quick Open); a Markdown link with a relative, portable path is typed at the caret (selected text becomes the link text; Undo takes it back). Engine `LinkBuilder` (relative path, encoding only where Markdown needs it; test reads each built link back to the same file). Files: `InsertLinkView.swift`, 3 hook lines | Karthik; Vignesh | ON integration branch | `LinkBuilderTests` (3, Linux) | Not done: link to a heading, images and other assets in the picker (the picker lists Markdown files only), Tamil file-name ranking by transliteration |
+| LINKS-3 | Edit > Insert Link to File... (Option+Cmd+K): pick a file by name (same ranking as Quick Open); a Markdown link with a relative, portable path is typed at the caret (selected text becomes the link text; Undo takes it back). Engine `LinkBuilder` (relative path, encoding only where Markdown needs it; test reads each built link back to the same file). Files: `InsertLinkView.swift`, 3 hook lines | Karthik; Vignesh | ON integration branch | `LinkBuilderTests` (3, Linux) | Brackets in the label are dropped (line breaks become a space). Not done: link to a heading, images and other assets in the picker (the picker lists Markdown files only), Tamil file-name ranking by transliteration |
 
 Follow-ups from the reviews of the integration branch (none blocks):
 

@@ -199,11 +199,18 @@ import Testing
     @Test func linksAreEncodedOnlyWhereMarkdownNeedsIt() {
         #expect(LinkBuilder.markdownLink(label: "Notes", document: "a.md", target: "my notes (v2).md") == "[Notes](my%20notes%20%28v2%29.md)")
         #expect(LinkBuilder.markdownLink(label: "", document: "a.md", target: "கட்டுரை/முகப்பு.md") == "[முகப்பு](கட்டுரை/முகப்பு.md)")
-        #expect(LinkBuilder.markdownLink(label: "[x]\ny", document: "d/a.md", target: "b.md", fragment: "Big idea") == "[xy](../b.md#Big%20idea)")
+        #expect(LinkBuilder.markdownLink(label: "[x]\ny", document: "d/a.md", target: "b.md", fragment: "Big idea") == "[x y](../b.md#Big%20idea)")
+    }
+
+    @Test func labelsAndOddNamesCannotBreakTheLink() {
+        #expect(LinkBuilder.markdownLink(label: "two\nlines\\", document: "a.md", target: "b.md") == "[two lines](b.md)")
+        #expect(LinkBuilder.markdownLink(label: "x", document: "a.md", target: "a:b.md") == "[x](./a:b.md)")
+        #expect(LinkBuilder.markdownLink(label: "x", document: "a.md", target: "sub/a:b.md") == "[x](sub/a:b.md)")
+        #expect(LinkBuilder.markdownLink(label: "x", document: "a.md", target: "back\\slash.md") == "[x](back%5Cslash.md)")
     }
 
     @Test func aBuiltLinkIsReadBackToTheSameFile() {
-        for target in ["a b.md", "sub/c(1).md", "ü/é#.md", "100%.md", "q?.md"] {
+        for target in ["a b.md", "sub/c(1).md", "ü/é#.md", "100%.md", "q?.md", "a:b.md", "back\\slash.md"] {
             let md = LinkBuilder.markdownLink(label: "t", document: "deep/er/doc.md", target: target)
             let refs = LinkScanner.scan(Array(md.utf8))
             #expect(refs.count == 1)

@@ -2240,6 +2240,7 @@ cases = [
   "BacklinkTests.aFolderTargetCountsEverythingInsideAndCaseIsFolded()",
   "LinkBuilderTests.relativePathsGoUpAndDown()",
   "LinkBuilderTests.linksAreEncodedOnlyWhereMarkdownNeedsIt()",
+  "LinkBuilderTests.labelsAndOddNamesCannotBreakTheLink()",
   "LinkBuilderTests.aBuiltLinkIsReadBackToTheSameFile()",
 ]
 fixtures = []

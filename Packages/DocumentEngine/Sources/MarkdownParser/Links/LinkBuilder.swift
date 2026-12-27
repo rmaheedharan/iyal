@@ -17,12 +17,17 @@ public enum LinkBuilder {
     /// angle brackets, `%`, `#`, `?`); other characters, Tamil letters included, stay as they are. The label drops
     /// brackets and line breaks. An empty label becomes the file name without its extension.
     public static func markdownLink(label: String, document: String, target: String, fragment: String? = nil) -> String {
-        var text = label.filter { $0 != "[" && $0 != "]" && $0 != "\n" && $0 != "\r" }
+        // Brackets are dropped, a line break becomes a space, and a backslash at the end would escape the closing bracket.
+        var text = String(label.map { $0 == "\n" || $0 == "\r" ? " " : $0 }.filter { $0 != "[" && $0 != "]" })
+        while text.hasSuffix("\\") { text.removeLast() }
         if text.trimmingASCIISpaces().isEmpty {
             let name = target.split(separator: "/").last.map(String.init) ?? target
             if let dot = name.lastIndex(of: "."), dot != name.startIndex { text = String(name[..<dot]) } else { text = name }
         }
-        var dest = encode(relativePath(from: document, to: target))
+        var path = relativePath(from: document, to: target)
+        // A first part with a colon would read as a web scheme (`a:b.md`): `./` keeps it a path.
+        if let first = path.split(separator: "/", omittingEmptySubsequences: false).first, first.contains(":") { path = "./" + path }
+        var dest = encode(path)
         if let fragment, !fragment.isEmpty { dest += "#" + encode(fragment) }
         return "[\(text)](\(dest))"
     }
@@ -37,6 +42,7 @@ public enum LinkBuilder {
             case "<": out += "%3C"
             case ">": out += "%3E"
             case "%": out += "%25"
+            case "\\": out += "%5C"
             case "#": out += "%23"
             case "?": out += "%3F"
             default:
