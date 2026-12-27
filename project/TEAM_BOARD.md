@@ -532,3 +532,14 @@ Non-blocking follow-ups (none blocks the release):
 | OUTLINE-F1 | AC-DOC-011 for FR-DOC-006 (owner-approved); baseline entry for FR-DOC-006 removed | Kaviya; owner | DONE | `acceptance/ACCEPTANCE_SPECIFICATION.md` section N, `spec/acceptance.toml` | Outline tests now also cover AC-DOC-011 |
 
 Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.
+
+| WRITE-4 | Smart lists (AC-DOC-009): Return continues a bullet, number, task box or quote; Return on an empty item ends the list; Tab and Shift+Tab (also Cmd+] and Cmd+[) indent and outdent list items. Opt+Return is a plain break. `ListEditor.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/smart-lists` (stacked on PR 137); `ListEditorTests` (16, Linux) | Later numbers are not renumbered; no change in front matter or fenced code |
+| WRITE-5 | Insert menu (AC-DOC-009): Code Block, Mermaid Diagram, Table, Horizontal Rule at the caret with blank lines around; selected lines go inside a fence. Plain Markdown only. `MarkdownInserter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/insert-menu` (stacked on `m0/smart-lists`); `MarkdownInserterTests` (11, Linux) | No shortcuts yet; no check for the caret inside code |
+
+Follow-ups from Vignesh on PR 137 (non-blocking): WRITE-F1 italic around a `*` that is part of the text (`2*3*4`) counts as already italic; WRITE-F2 a heading on a line indented 4 or more spaces drops the indent; WRITE-F3 cache the status-bar setting and avoid the full string copy every 150 ms if big files feel slow. Items 1 (owner words), 2 (blank selection) and 5 (type, Bold, undo test) are done in the smart-lists and Insert menu PR.
+| WRITE-6 | Format > Lines (AC-DOC-009): Move Line Up/Down (Ctrl+Cmd+Up/Down), Duplicate Line (Shift+Cmd+D), Delete Line (Ctrl+Shift+K). Keeps line endings; the end of the file keeps its own state. `LineEditor.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/insert-menu` (combined PR); `LineEditorTests` (11, Linux) | |
+| WRITE-7 | Format > Toggle Task (Opt+Cmd+X): task boxes of list items; open boxes get checked, all checked get cleared, plain items get a box. In `ListEditor.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/insert-menu`; 4 more `ListEditorTests` | |
+
+Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` treats `* * *` (a rule) as a bullet. WRITE-F1 to F3 as above. Blocking items 1 and 2 (CRLF cut by Characters instead of UTF-16 units) are fixed with CRLF tests; item 3 (outdent of a quoted item) is fixed too.
+
+Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` treats `* * *` (a rule) as a bullet. Blocking items 1 and 2 (CRLF cut by Characters instead of UTF-16 units) are fixed with CRLF tests, and item 3 (outdent of a quoted item) too.
