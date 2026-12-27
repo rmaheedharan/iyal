@@ -277,8 +277,10 @@ public struct TerminalProfile: Sendable, Equatable, Codable {
         var out = ""
         for scalar in text.unicodeScalars {
             let v = scalar.value
-            let hidden = v < 0x20 || v == 0x7F || (0x80...0x9F).contains(v) || v == 0x061C || v == 0x200E || v == 0x200F
-                || (0x202A...0x202E).contains(v) || (0x2066...0x2069).contains(v)
+            if scalar == "\\" { out += "\\\\"; continue }
+            let hidden = v < 0x20 || v == 0x7F || (0x80...0x9F).contains(v) || v == 0x00AD || v == 0x061C || v == 0x180E
+                || (0x200B...0x200F).contains(v) || (0x2028...0x202E).contains(v) || v == 0x2060
+                || (0x2066...0x2069).contains(v) || v == 0xFEFF
             if hidden { out += "\\u{" + String(v, radix: 16, uppercase: true) + "}" } else { out.unicodeScalars.append(scalar) }
         }
         return out

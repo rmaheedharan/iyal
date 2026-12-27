@@ -278,4 +278,14 @@ final class TerminalProfileTests: XCTestCase {
             XCTAssertFalse(text.unicodeScalars.contains { $0.value < 0x20 || (0x202A...0x202E).contains($0.value) || $0.value == 0x200F })
         }
     }
+
+    func testBackslashesAndInvisibleCharactersAreWrittenOut() throws {
+        let profile = TerminalProfile(name: "p", command: "x", arguments: ["a\\u{A}b", "z\u{200B}w", "\u{FEFF}x", "l\u{2028}m", "p\u{2029}q", "s\u{AD}t"])
+        let line = try profile.confirmation(in: context()).commandLine
+        // A typed backslash is doubled, so it cannot pass for an escape the app wrote.
+        XCTAssertEqual(line, "x 'a\\\\u{A}b' 'z\\u{200B}w' '\\u{FEFF}x' 'l\\u{2028}m' 'p\\u{2029}q' 's\\u{AD}t'")
+        let invisible: Set<UInt32> = [0x200B, 0xFEFF, 0x2028, 0x2029, 0xAD]
+        XCTAssertFalse(line.unicodeScalars.contains { invisible.contains($0.value) })
+        XCTAssertEqual(TerminalProfile.visible("C:\\dir"), "C:\\\\dir")
+    }
 }
