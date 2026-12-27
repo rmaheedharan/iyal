@@ -178,8 +178,8 @@ public final class ParseService: Sendable {
                     let outcome: AnalysisOutcome
                     do { outcome = .mapped(try work(model, includeInlines), requestID: id) }
                     catch { outcome = .tilingOnly(.parserRefused, requestID: id) }
+                    timer.cancel()                         // first: an old timer must not mark the next parse as stalled
                     self.finishRun()                       // free the service before the caller wakes up
-                    timer.cancel()
                     once.resumeIfFirst(outcome)
                 }
             }

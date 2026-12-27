@@ -95,21 +95,22 @@ import Testing
         }
         let caller = Task { await service.analyze(self.model("slow\n")) }
         try await waitUntil { service.isBusy }
-        let blockers = (0..<ProcessInfo.processInfo.activeProcessorCount * 2 + 2).map { _ in Task { usleep(700_000) } }
+        let blockers = (0..<ProcessInfo.processInfo.activeProcessorCount * 2 + 2).map { _ in Task { _ = usleep(700_000) } }
         let seen = Mutex<Double?>(nil)
-        let done = DispatchSemaphore(value: 0)
         let begin = ContinuousClock.now
-        Thread.detachNewThread {
-            while ContinuousClock.now - begin < .seconds(0.6) {
-                if service.stalledSince != nil {
-                    seen.withLock { $0 = (ContinuousClock.now - begin) / .seconds(1) }
-                    break
+        // A plain thread watches, so the watching itself does not need a thread of the concurrency pool.
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            Thread.detachNewThread {
+                while ContinuousClock.now - begin < .seconds(0.6) {
+                    if service.stalledSince != nil {
+                        seen.withLock { $0 = (ContinuousClock.now - begin) / .seconds(1) }
+                        break
+                    }
+                    usleep(5_000)
                 }
-                usleep(5_000)
+                done.resume()
             }
-            done.signal()
         }
-        done.wait()
         gate.release.signal()
         for b in blockers { await b.value }
         _ = await caller.value
