@@ -2384,3 +2384,21 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+
+# PREVIEW-9 (Aravind): HTML export of the preview.
+[[test]]
+test_id = "APP-PREVIEW-006"
+name = "PreviewHTMLExporterTests.swift"
+path = "Apps/macOS/IYALTests/PreviewHTMLExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
