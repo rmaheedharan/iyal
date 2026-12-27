@@ -47,4 +47,14 @@ final class CompatibilityScannerTests: XCTestCase {
         let many = String(repeating: "[[a]]\n", count: CompatibilityScanner.maxIssues + 50)
         XCTAssertEqual(CompatibilityScanner.issues(in: many).count, CompatibilityScanner.maxIssues)
     }
+
+    func testCROnlyLinesAndAfterACodeBlock() {
+        // Old Mac line ends (CR alone) split lines; CR LF is one break.
+        let issues = CompatibilityScanner.issues(in: "a\r[[x]]\rb\r\n[[y]]")
+        XCTAssertEqual(issues.map(\.line), [2, 4])
+        XCTAssertEqual(issues.map(\.location), [2, 11])
+        // A `: text` line right after a closing fence starts a paragraph; it is not a definition list.
+        XCTAssertEqual(kinds("```\ncode\n```\n: not a definition"), [])
+        XCTAssertEqual(kinds("Term\n: Definition"), [.definitionList])
+    }
 }
