@@ -239,14 +239,13 @@ public enum LinkRewrite {
             for (i, b) in bytes.enumerated() where b == 0x0A { starts.append(i + 1) }
             lineStarts = starts
         }
-        let starts = lineStarts!
-        var lo = 0, hi = starts.count - 1
+        var lo = 0, hi = lineStarts!.count - 1
         while lo < hi {
             let mid = (lo + hi + 1) / 2
-            if starts[mid] <= offset { lo = mid } else { hi = mid - 1 }
+            if lineStarts![mid] <= offset { lo = mid } else { hi = mid - 1 }
         }
         var columns = 0
-        var p = starts[lo]
+        var p = lineStarts![lo]
         while p < offset, bytes[p] == 0x20 || bytes[p] == 0x09 {
             columns += bytes[p] == 0x09 ? 4 : 1
             p += 1
@@ -268,6 +267,14 @@ public enum LinkRewrite {
 
     /// Counts `href=` and `src=` outside code, front matter and code spans (HTML links are not read by the scanner).
     static func countHTMLAttributes(_ bytes: [UInt8]) -> Int {
+        // Most documents have none: one cheap pass finds out before the code masking is paid for.
+        var maybe = false
+        var k = 3
+        while k < bytes.count {
+            if bytes[k] == 0x3D, (bytes[k - 1] | 0x20 == 0x66 && bytes[k - 2] | 0x20 == 0x65) || (bytes[k - 1] | 0x20 == 0x63 && bytes[k - 2] | 0x20 == 0x72) { maybe = true; break }
+            k += 1
+        }
+        guard maybe else { return 0 }
         let text = LinkScanner.mask(bytes)
         func lower(_ i: Int) -> UInt8 { text[i] | 0x20 }
         var count = 0

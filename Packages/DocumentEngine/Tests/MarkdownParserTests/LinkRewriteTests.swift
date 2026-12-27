@@ -162,7 +162,7 @@ import Testing
         let result = try LinkRewrite.apply(plan, to: documents)
         #expect(plan.editCount == 90_000)
         #expect(result.after["big.md"]?.count == documents["big.md"]!.count)
-        #expect(ContinuousClock.now - start < .seconds(20))
+        #expect(ContinuousClock.now - start < .seconds(10))
     }
 
     @Test func tooManyMovesAreRefused() {
