@@ -1,0 +1,172 @@
+// FR-DOC-002 / AC-DOC-009 (FR-DOC-005 source side): Format > Align Table. Lines up the columns of the pipe table the
+// caret is in, so the Markdown source stays easy to read. Pure text in, one edit out (`FormatEdit`).
+//
+// A table is a header row, a delimiter row (`| --- | :-: |`) and body rows, in lines next to each other. Cells keep their
+// text, their escaped pipes (`\|`) and their pipes inside code spans. Alignment marks (`:--`, `:-:`, `--:`) are kept.
+// Rows with fewer cells get empty cells; rows with more cells make every row that wide (nothing is dropped). Widths count
+// characters as the user sees them, with wide East Asian characters as two. The table's own line endings stay.
+import Foundation
+
+enum TableFormatter {
+    private typealias F = MarkdownFormatter
+
+    /// nil when the caret is not in a table, the table is already aligned, or it is in front matter or fenced code.
+    static func alignEdit(in ns: NSString, caret: Int) -> FormatEdit? {
+        guard caret >= 0, caret <= ns.length else { return nil }
+        // The block of neighbouring lines that hold a pipe.
+        let here = F.selectedLines(ns, NSRange(location: caret, length: 0))
+        guard here.lines.count == 1, isCandidate(here.lines[0].content) else { return nil }
+        var first = here.range
+        var firstLines = here.lines
+        while first.location > 0 {
+            var at = first.location - 1             // the break that ends the line above
+            if ns.character(at: at) == F.lf, at > 0, ns.character(at: at - 1) == F.cr { at -= 1 }
+            let up = F.selectedLines(ns, NSRange(location: at, length: 0))
+            guard up.lines.count == 1, isCandidate(up.lines[0].content) else { break }
+            first = NSRange(location: up.range.location, length: first.length + up.range.length)
+            firstLines = up.lines + firstLines
+        }
+        var end = first.location + first.length
+        while end < ns.length {
+            let down = F.selectedLines(ns, NSRange(location: end, length: 0))
+            guard down.lines.count == 1, isCandidate(down.lines[0].content) else { break }
+            firstLines += down.lines
+            first = NSRange(location: first.location, length: first.length + down.range.length)
+            end = first.location + first.length
+        }
+        let lines = firstLines
+        guard lines.count >= 2, isDelimiterRow(cells(of: lines[1].content)) else { return nil }
+        guard !AutomaticTextGuard.isGuarded(ns, caret: first.location) else { return nil }
+
+        var rows = lines.map { cells(of: $0.content) }
+        let columns = rows.map(\.count).max() ?? 0
+        guard columns > 0 else { return nil }
+        for index in rows.indices {
+            while rows[index].count < columns { rows[index].append(index == 1 ? "---" : "") }
+        }
+        let aligns = rows[1].map(alignment)
+        var widths = [Int](repeating: 3, count: columns)
+        for (r, row) in rows.enumerated() where r != 1 {
+            for (c, cell) in row.enumerated() { widths[c] = max(widths[c], displayWidth(cell)) }
+        }
+        let indent = String(decoding: lines[0].content.prefix { $0 == F.space }.prefix(3), as: UTF16.self)
+        var out = ""
+        for (r, row) in rows.enumerated() {
+            var line = indent + "|"
+            for c in 0..<columns {
+                if r == 1 {
+                    line += " " + delimiter(aligns[c], widths[c]) + " |"
+                } else {
+                    let cell = row[c]
+                    let pad = String(repeating: " ", count: widths[c] - displayWidth(cell))
+                    switch aligns[c] {
+                    case .right: line += " " + pad + cell + " |"
+                    case .center:
+                        let left = String(repeating: " ", count: (widths[c] - displayWidth(cell)) / 2)
+                        let right = String(repeating: " ", count: widths[c] - displayWidth(cell) - left.count)
+                        line += " " + left + cell + right + " |"
+                    default: line += " " + cell + pad + " |"
+                    }
+                }
+            }
+            out += line + String(decoding: lines[r].ending, as: UTF16.self)
+        }
+        let old = ns.substring(with: first)
+        guard out != old else { return nil }
+        let minimal = FormatEdit(range: first, replacement: out, selection: NSRange(location: caret, length: 0)).minimized(in: ns)
+        // The caret goes to the end of its row's text: cell positions move when the padding changes.
+        return FormatEdit(range: minimal.range, replacement: minimal.replacement,
+                          selection: NSRange(location: newCaret(caret, first, lines, out), length: 0))
+    }
+
+    /// The caret moves to the end of its row's text.
+    private static func newCaret(_ caret: Int, _ range: NSRange, _ lines: [F.Line], _ out: String) -> Int {
+        var position = range.location
+        var oldPosition = range.location
+        let newLines = out.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r" || $0 == "\r\n" }
+        for (index, line) in lines.enumerated() {
+            let oldLength = line.content.count + line.ending.count
+            let rowLength = index < newLines.count ? newLines[index].utf16.count : 0
+            if caret < oldPosition + oldLength || index == lines.count - 1 { return position + rowLength }
+            oldPosition += oldLength
+            position += rowLength + line.ending.count
+        }
+        return position
+    }
+
+    // MARK: Parsing
+
+    private static func isCandidate(_ line: [UInt16]) -> Bool { line.contains(0x7C) && !F.isEmptyOrBlank(line) }
+
+    /// The cells of a row, trimmed. A leading and a trailing pipe are not cells. `\|` and pipes in code spans stay.
+    static func cells(of line: [UInt16]) -> [String] {
+        var units = line
+        while let last = units.last, F.isBlank(last) { units.removeLast() }
+        var start = 0
+        while start < units.count, F.isBlank(units[start]) { start += 1 }
+        if start < units.count, units[start] == 0x7C { start += 1 }
+        var parts: [[UInt16]] = [[]]
+        var i = start
+        var backticks = 0           // length of the open code span's fence, 0 outside
+        while i < units.count {
+            let u = units[i]
+            if u == 0x5C, i + 1 < units.count {                   // an escape: keep both units
+                parts[parts.count - 1] += [u, units[i + 1]]
+                i += 2
+                continue
+            }
+            if u == 0x60 {
+                var run = 0
+                while i + run < units.count, units[i + run] == 0x60 { run += 1 }
+                if backticks == 0 { backticks = run } else if backticks == run { backticks = 0 }
+                parts[parts.count - 1] += Array(units[i..<(i + run)])
+                i += run
+                continue
+            }
+            if u == 0x7C, backticks == 0 { parts.append([]) } else { parts[parts.count - 1].append(u) }
+            i += 1
+        }
+        // A trailing pipe leaves an empty last part.
+        if parts.count > 1, parts.last?.allSatisfy(F.isBlank) == true, units.last == 0x7C { parts.removeLast() }
+        return parts.map { String(decoding: $0, as: UTF16.self).trimmingCharacters(in: .whitespaces) }
+    }
+
+    private enum Align { case none, left, center, right }
+
+    private static func isDelimiterRow(_ cells: [String]) -> Bool {
+        !cells.isEmpty && cells.allSatisfy { cell in
+            let body = cell.drop { $0 == ":" }.reversed().drop { $0 == ":" }
+            return !body.isEmpty && body.allSatisfy { $0 == "-" } && cell.filter({ $0 == ":" }).count <= 2
+        }
+    }
+
+    private static func alignment(_ cell: String) -> Align {
+        switch (cell.hasPrefix(":"), cell.hasSuffix(":")) {
+        case (true, true): return .center
+        case (true, false): return .left
+        case (false, true): return .right
+        default: return .none
+        }
+    }
+
+    private static func delimiter(_ align: Align, _ width: Int) -> String {
+        switch align {
+        case .center: return ":" + String(repeating: "-", count: width - 2) + ":"
+        case .left: return ":" + String(repeating: "-", count: width - 1)
+        case .right: return String(repeating: "-", count: width - 1) + ":"
+        case .none: return String(repeating: "-", count: width)
+        }
+    }
+
+    /// Characters as the user sees them; East Asian wide and fullwidth characters and emoji count two.
+    static func displayWidth(_ text: String) -> Int {
+        text.reduce(0) { total, character in
+            guard let scalar = character.unicodeScalars.first else { return total }
+            let v = scalar.value
+            let wide = (0x1100...0x115F).contains(v) || (0x2E80...0xA4CF).contains(v) || (0xAC00...0xD7A3).contains(v)
+                || (0xF900...0xFAFF).contains(v) || (0xFE30...0xFE6F).contains(v) || (0xFF00...0xFF60).contains(v)
+                || (0xFFE0...0xFFE6).contains(v) || (0x1F300...0x1FAFF).contains(v)
+            return total + (wide ? 2 : 1)
+        }
+    }
+}

@@ -84,4 +84,23 @@ final class LineEditorTests: XCTestCase {
     func testBadSelectionDoesNothing() {
         XCTAssertNil(LineEditor.edit(.delete, in: "ab" as NSString, selection: NSRange(location: 5, length: 0), lineBreak: "\n"))
     }
+
+    func testSortOrdersTheSelectedLines() {
+        XCTAssertEqual(run(.sort, "⟦pear\nApple\nfig⟧"), "⟦Apple\nfig\npear⟧")
+        XCTAssertEqual(run(.sort, "x\n⟦b\na\n⟧y"), "x\n⟦a\nb⟧\ny")
+        XCTAssertEqual(run(.sort, "⟦b\r\na\r\nc⟧"), "⟦a\r\nb\r\nc⟧")   // the last line keeps having no ending
+    }
+
+    func testSortDoesNothingForOneLineOrSortedLines() {
+        XCTAssertNil(run(.sort, "‸only"))
+        XCTAssertNil(run(.sort, "⟦a\nb\nc⟧"))
+    }
+
+    func testJoinMakesOneLineWithOneSpace() {
+        XCTAssertEqual(run(.join, "a  ‸\n   b\nc"), "a‸ b\nc")
+        XCTAssertEqual(run(.join, "⟦a\nb\nc⟧\nd"), "a‸ b c\nd")
+        XCTAssertEqual(run(.join, "a‸\n\nb"), "a‸\nb")                     // an empty line joins in without a space
+        XCTAssertEqual(run(.join, "a‸\r\nb", lineBreak: "\r\n"), "a‸ b")
+        XCTAssertNil(run(.join, "last‸"))
+    }
 }

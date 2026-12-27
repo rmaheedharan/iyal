@@ -1,0 +1,66 @@
+// covers: AC-DOC-009
+// FR-DOC-002: Format > Align Table lines up the columns of the pipe table at the caret. Pure text edit.
+import XCTest
+@testable import IYAL
+
+final class TableFormatterTests: XCTestCase {
+    /// Caret ‸ in, caret ‸ out (at the end of its row's text); nil when nothing changes.
+    private func align(_ marked: String) -> String? {
+        let caret = marked.unicodeScalars.firstIndex(of: "‸").map { marked.unicodeScalars[..<$0].reduce(0) { $0 + String($1).utf16.count } } ?? 0
+        let text = marked.replacingOccurrences(of: "‸", with: "")
+        guard let edit = TableFormatter.alignEdit(in: text as NSString, caret: caret) else { return nil }
+        let out = (text as NSString).replacingCharacters(in: edit.range, with: edit.replacement) as NSString
+        XCTAssertLessThanOrEqual(edit.selection.location, out.length)
+        return out.substring(to: edit.selection.location) + "‸" + out.substring(from: edit.selection.location)
+    }
+
+    func testAlignsColumnsToTheWidestCell() {
+        XCTAssertEqual(align("| a | bbb |\n| - | - |\n| cc | d‸ |"),
+                       "| a   | bbb |\n| --- | --- |\n| cc  | d   |‸")
+    }
+
+    func testAlreadyAlignedTableChangesNothing() {
+        XCTAssertNil(align("| aaa | bbb |\n| --- | --- |\n| c‸   | d   |"))
+    }
+
+    func testAlignmentMarksAreKeptAndUsed() {
+        XCTAssertEqual(align("| a | b | c |\n|:--|:-:|--:|\n| 1 | 2 | 3‸ |"),
+                       "| a   |  b  |   c |\n| :-- | :-: | --: |\n| 1   |  2  |   3 |‸")
+    }
+
+    func testRowsWithTooFewCellsGetEmptyCellsAndNothingIsDropped() {
+        XCTAssertEqual(align("| a | b |\n| - | - |\n| 1‸ |\n| x | y | z |"),
+                       "| a   | b   |     |\n| --- | --- | --- |\n| 1   |     |     |‸\n| x   | y   | z   |")
+    }
+
+    func testTablesWithoutOuterPipes() {
+        XCTAssertEqual(align("a | b‸\n- | -\n1 | 2"), "| a   | b   |‸\n| --- | --- |\n| 1   | 2   |")
+    }
+
+    func testEscapedPipesAndCodeSpansStayInTheirCell() {
+        XCTAssertEqual(align("| x | y |\n| - | - |\n| a\\|b | `c|d` |‸"),
+                       "| x    | y     |\n| ---- | ----- |\n| a\\|b | `c|d` |‸")
+    }
+
+    func testTamilAndWideCharactersCountAsTheyAreSeen() {
+        // தமிழ் is 3 characters; 日本 is 2 wide characters (width 4).
+        XCTAssertEqual(align("| தமிழ் | 日本 |\n| - | - |\n| a | b‸ |"),
+                       "| தமிழ் | 日本 |\n| --- | ---- |\n| a   | b    |‸")
+    }
+
+    func testCRLFEndingsStay() {
+        XCTAssertEqual(align("| a | bb |\r\n| - | - |\r\n| c | d‸ |"), "| a   | bb  |\r\n| --- | --- |\r\n| c   | d   |‸")
+    }
+
+    func testNotATable() {
+        XCTAssertNil(align("just text‸"))
+        XCTAssertNil(align("a | b‸\nno delimiter row | x"))
+        XCTAssertNil(align("| a |‸"))
+        XCTAssertNil(align("```\n| a | b |\n| - | - |\n| 1‸ | 2 |\n```"))
+    }
+
+    func testOnlyTheTableAtTheCaretIsTouched() {
+        XCTAssertEqual(align("intro\n\n| a | b |\n| - | - |\n| cc‸ | d |\n\n| x | y |\n| - | - |\n"),
+                       "intro\n\n| a   | b   |\n| --- | --- |\n| cc  | d   |‸\n\n| x | y |\n| - | - |\n")
+    }
+}
