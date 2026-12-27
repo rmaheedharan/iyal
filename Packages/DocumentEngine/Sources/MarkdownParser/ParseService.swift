@@ -55,6 +55,17 @@ public final class ParseService: Sendable {
         var idleWaiters: [CheckedContinuation<Void, Never>] = []
         var peakResident: Int = 0
     }
+    /// A one shot GCD timer. A dispatch source may be started and cancelled from any thread.
+    private final class Watchdog: @unchecked Sendable {
+        private let source: DispatchSourceTimer
+        init(queue: DispatchQueue, after interval: DispatchTimeInterval, fire: @escaping @Sendable () -> Void) {
+            source = DispatchSource.makeTimerSource(queue: queue)
+            source.schedule(deadline: .now() + interval)
+            source.setEventHandler(handler: fire)
+            source.resume()
+        }
+        func cancel() { source.cancel() }
+    }
     /// Lets exactly one of the worker and the watchdog resume the caller.
     private final class Once: Sendable {
         private struct Slot { var done = false; var cont: CheckedContinuation<AnalysisOutcome, Never>?; var early: AnalysisOutcome? }
@@ -82,6 +93,16 @@ public final class ParseService: Sendable {
     }
 
     private let queue = DispatchQueue(label: "io.github.rmaheedharan.iyal.parse", qos: .userInitiated)
+    /// Where the watchdog timers fire. Separate from the parse queue (a blocked parse must not block its own watchdog).
+    private static let watchdogQueue = DispatchQueue(label: "io.github.rmaheedharan.iyal.parse.watchdog", qos: .userInitiated)
+
+    private static func dispatchInterval(_ d: Duration) -> DispatchTimeInterval {
+        let (seconds, attoseconds) = d.components
+        let nanoseconds = seconds.multipliedReportingOverflow(by: 1_000_000_000)
+        if nanoseconds.overflow || seconds < 0 { return seconds < 0 ? .nanoseconds(0) : .seconds(Int(clamping: seconds)) }
+        let total = nanoseconds.partialValue.addingReportingOverflow(attoseconds / 1_000_000_000)
+        return total.overflow ? .seconds(Int(clamping: seconds)) : .nanoseconds(Int(clamping: total.partialValue))
+    }
     private let state = Mutex(State())
     private let work: Work
     private let timeout: Duration
@@ -143,9 +164,12 @@ public final class ParseService: Sendable {
         return await withTaskCancellationHandler {
             await withCheckedContinuation { (cont: CheckedContinuation<AnalysisOutcome, Never>) in
                 once.attach(cont, id: id)
-                let timer = Task { [timeout] in
-                    try? await Task.sleep(for: timeout)
-                    if !Task.isCancelled { self.markStalled(); once.resumeIfFirst(.tilingOnly(.stalled, requestID: id)) }
+                // The watchdog is a GCD timer, not `Task.sleep`: it must fire on time even when every thread of the Swift
+                // concurrency pool is busy (a Task.sleep timer waits for a free pool thread; a busy runner then answered
+                // "stalled" seconds late, M1-18-F3).
+                let timer = Watchdog(queue: Self.watchdogQueue, after: Self.dispatchInterval(timeout)) { [self] in
+                    self.markStalled()
+                    once.resumeIfFirst(.tilingOnly(.stalled, requestID: id))
                 }
                 queue.async { [self, work] in
                     if let r = ProcessMemory.residentBytes() {
@@ -154,8 +178,8 @@ public final class ParseService: Sendable {
                     let outcome: AnalysisOutcome
                     do { outcome = .mapped(try work(model, includeInlines), requestID: id) }
                     catch { outcome = .tilingOnly(.parserRefused, requestID: id) }
+                    timer.cancel()                         // first: an old timer must not mark the next parse as stalled
                     self.finishRun()                       // free the service before the caller wakes up
-                    timer.cancel()
                     once.resumeIfFirst(outcome)
                 }
             }

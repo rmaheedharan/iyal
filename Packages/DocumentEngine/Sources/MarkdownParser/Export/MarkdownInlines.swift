@@ -7,12 +7,31 @@ enum MarkdownInlines {
     static let maxDepth = 6
     static let maxLength = 200_000
 
-    private final class Budget { var left: Int; init(_ n: Int) { left = n } }
+    private final class Budget {
+        var left: Int
+        /// Link reference definitions: folded label to destination.
+        var definitions: [String: String] = [:]
+        init(_ n: Int) { left = n }
+    }
 
-    static func parse(_ text: String, report: inout ExportReport) -> [Inline] {
+    /// The label of a link reference in one spelling: lower case, runs of white space as one space, trimmed.
+    static func foldLabel(_ s: String) -> String {
+        var out = ""
+        var space = false
+        for ch in s.lowercased() {
+            if isSpace(ch) { space = true; continue }
+            if space, !out.isEmpty { out.append(" ") }
+            space = false
+            out.append(ch)
+        }
+        return out
+    }
+
+    static func parse(_ text: String, report: inout ExportReport, definitions: [String: String] = [:]) -> [Inline] {
         var chars = Array(text)
         if chars.count > maxLength { chars = Array(chars[0..<maxLength]); report.cutOff = true }
         let budget = Budget(chars.count * 24 + 2000)
+        budget.definitions = definitions
         return parse(chars[...], depth: 0, budget: budget, report: &report)
     }
 
@@ -191,7 +210,10 @@ enum MarkdownInlines {
             if x == "[" { depth += 1 } else if x == "]" { depth -= 1; if depth == 0 { closeLabel = i; break } }
             i += 1
         }
-        guard let cl = closeLabel, cl + 1 < end, c[cl + 1] == "(" else { return nil }
+        guard let cl = closeLabel else { return nil }
+        guard cl + 1 < end, c[cl + 1] == "(" else {
+            return reference(c, labelStart: at + 1, labelEnd: cl, end: end, budget: budget)
+        }
         var j = cl + 2
         while j < end, c[j] == " " || c[j] == "\n" { j += 1 }
         var dest = ""
@@ -231,6 +253,28 @@ enum MarkdownInlines {
         }
         guard j < end, c[j] == ")" else { return nil }
         return LinkParts(labelStart: at + 1, labelEnd: cl, destination: dest, next: j + 1)
+    }
+
+    /// A reference link: `[label][id]`, `[label][]` or just `[label]`, when the id has a definition (`[id]: address`).
+    /// Without a definition it stays text, as on GitHub.
+    private static func reference(_ c: ArraySlice<Character>, labelStart: Int, labelEnd: Int, end: Int, budget: Budget) -> LinkParts? {
+        guard !budget.definitions.isEmpty else { return nil }
+        var key = String(c[labelStart..<labelEnd])
+        var next = labelEnd + 1
+        if next < end, c[next] == "[" {
+            var j = next + 1
+            while j < end, c[j] != "]", c[j] != "[", j - next <= 1000 {
+                budget.left -= 1
+                if budget.left <= 0 { return nil }
+                j += 1
+            }
+            guard j < end, c[j] == "]" else { return nil }
+            let id = String(c[(next + 1)..<j])
+            if !id.isEmpty { key = id }
+            next = j + 1
+        }
+        guard key.count <= 999, let destination = budget.definitions[foldLabel(key)] else { return nil }
+        return LinkParts(labelStart: labelStart, labelEnd: labelEnd, destination: destination, next: next)
     }
 
     static func isAutolink(_ s: String) -> Bool {
