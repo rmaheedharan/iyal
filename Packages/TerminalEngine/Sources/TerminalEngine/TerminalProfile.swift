@@ -78,7 +78,10 @@ public struct TerminalProfile: Sendable, Equatable, Codable {
     /// Names a profile may not set: the terminal builds these itself (`TerminalEnvironment`), or they change how
     /// programs load code.
     static let reservedNames: Set<String> = ["HOME", "USER", "LOGNAME", "SHELL", "PATH", "TERM", "COLORTERM",
-                                             "TERM_PROGRAM", "PWD", "OLDPWD", "IFS", "ENV", "BASH_ENV", "ZDOTDIR"]
+                                             "TERM_PROGRAM", "PWD", "OLDPWD", "IFS", "ENV", "BASH_ENV", "ZDOTDIR",
+                                             // Variables that make a shell or a tool run code or change its behaviour.
+                                             "SHELLOPTS", "BASHOPTS", "PS4", "PROMPT_COMMAND", "CDPATH", "GLOBIGNORE",
+                                             "NODE_OPTIONS", "PYTHONSTARTUP", "GIT_SSH_COMMAND"]
 
     // MARK: Checks
 
@@ -202,29 +205,38 @@ public struct TerminalProfile: Sendable, Equatable, Codable {
     // MARK: Confirmation (AC-TERM-018)
 
     /// What the user sees before the first run: the exact command, the folder and the environment changes. Values of
-    /// variables that look like secrets are hidden.
+    /// variables that look like secrets are hidden. Control and direction-changing characters are shown as `\u{...}`,
+    /// so the text on screen is the text that runs.
     public struct Confirmation: Sendable, Equatable {
         public var name: String
         public var commandLine: String
         public var folder: String
         public var environmentChanges: [String]
-        /// A text that changes whenever anything the user confirmed changes. The app stores it with the confirmation
-        /// and asks again when it differs.
-        public var fingerprintText: String
+        /// SHA-256 (hex) of everything the user confirmed, with a length in front of every field, so two different
+        /// profiles never give the same text. The app stores this with the confirmation and asks again when it
+        /// differs. It holds no secret text.
+        public var fingerprint: String
     }
 
+    /// Fails for a profile with a blocking issue: nothing is confirmed that could not be started.
     public func confirmation(in context: Context) throws -> Confirmation {
+        let blocking = issues().filter(\.isBlocking)
+        guard blocking.isEmpty else { throw LaunchError.invalid(blocking) }
         let folder = try folder(in: context)
         let line = ([command] + arguments).map { Self.displayWord($0) }.joined(separator: " ")
         let changes = environment.keys.sorted().map { key -> String in
             let value = environment[key] ?? ""
-            return "\(key)=\(Self.looksLikeSecret(key) ? "(hidden)" : value)"
+            return "\(Self.visible(key))=\(Self.looksLikeSecret(key) ? "(hidden)" : Self.visible(value))"
         }
-        // The fingerprint holds the real values (a changed secret must ask again), so it is never shown.
-        let fingerprint = ([name, command, String(arguments.count)] + arguments + [Self.folderKey(startFolder), folder]
-            + environment.keys.sorted().map { "\($0)=\(environment[$0] ?? "")" }).joined(separator: "\u{1F}")
-        return Confirmation(name: name, commandLine: line, folder: folder, environmentChanges: changes,
-                            fingerprintText: fingerprint)
+        // Every field is written as `<byte length>:<bytes>`, so no value can run into the next field. The counts are
+        // part of it too (an extra argument or variable always changes the text).
+        var fields: [String] = [name, command, String(arguments.count)]
+        fields += arguments
+        fields += [Self.folderKey(startFolder), folder, String(environment.count)]
+        for key in environment.keys.sorted() { fields += [key, environment[key] ?? ""] }
+        let canonical = fields.map { "\($0.utf8.count):\($0)" }.joined(separator: "|")
+        return Confirmation(name: Self.visible(name), commandLine: line, folder: Self.visible(folder), environmentChanges: changes,
+                            fingerprint: SHA256.hex(Array(canonical.utf8)))
     }
 
     // MARK: Helpers
@@ -252,10 +264,24 @@ public struct TerminalProfile: Sendable, Equatable, Codable {
     }
 
     /// A word for the confirmation text: plain when it is safe, else quoted, so the user sees what `sh` receives.
+    /// Control and direction-changing characters are shown as `\u{...}`.
     private static func displayWord(_ word: String) -> String {
         let plain = !word.isEmpty && word.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic
             || ("0"..."9").contains($0) || "-_./=:,+@%".unicodeScalars.contains($0)) }
-        return plain ? word : posixQuote(word)
+        return plain ? word : posixQuote(visible(word))
+    }
+
+    /// The text with control characters and the bidirectional controls (U+061C, U+200E/F, U+202A-202E, U+2066-2069) written
+    /// out, so they cannot hide or reorder what the user reads.
+    static func visible(_ text: String) -> String {
+        var out = ""
+        for scalar in text.unicodeScalars {
+            let v = scalar.value
+            let hidden = v < 0x20 || v == 0x7F || (0x80...0x9F).contains(v) || v == 0x061C || v == 0x200E || v == 0x200F
+                || (0x202A...0x202E).contains(v) || (0x2066...0x2069).contains(v)
+            if hidden { out += "\\u{" + String(v, radix: 16, uppercase: true) + "}" } else { out.unicodeScalars.append(scalar) }
+        }
+        return out
     }
 
     private static func folderKey(_ folder: TerminalStartFolder) -> String {
@@ -264,5 +290,54 @@ public struct TerminalProfile: Sendable, Equatable, Codable {
         case .documentFolder: return "documentFolder"
         case .fixed(let path): return "fixed:" + path
         }
+    }
+}
+
+/// SHA-256 (FIPS 180-4), small and portable: CryptoKit is not on every platform this model is tested on.
+enum SHA256 {
+    private static let k: [UInt32] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ]
+
+    static func hex(_ message: [UInt8]) -> String {
+        var h: [UInt32] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+        var data = message
+        data.append(0x80)
+        while data.count % 64 != 56 { data.append(0) }
+        let bitLength = UInt64(message.count) &* 8
+        for shift in stride(from: 56, through: 0, by: -8) { data.append(UInt8((bitLength >> UInt64(shift)) & 0xFF)) }
+        func rotr(_ x: UInt32, _ n: UInt32) -> UInt32 { (x >> n) | (x << (32 - n)) }
+        for chunk in stride(from: 0, to: data.count, by: 64) {
+            var w = [UInt32](repeating: 0, count: 64)
+            for i in 0..<16 {
+                let j = chunk + i * 4
+                w[i] = UInt32(data[j]) << 24 | UInt32(data[j + 1]) << 16 | UInt32(data[j + 2]) << 8 | UInt32(data[j + 3])
+            }
+            for i in 16..<64 {
+                let s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3)
+                let s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10)
+                w[i] = w[i - 16] &+ s0 &+ w[i - 7] &+ s1
+            }
+            var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7]
+            for i in 0..<64 {
+                let s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)
+                let ch = (e & f) ^ (~e & g)
+                let t1 = hh &+ s1 &+ ch &+ k[i] &+ w[i]
+                let s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)
+                let maj = (a & b) ^ (a & c) ^ (b & c)
+                let t2 = s0 &+ maj
+                hh = g; g = f; f = e; e = d &+ t1; d = c; c = b; b = a; a = t1 &+ t2
+            }
+            h[0] = h[0] &+ a; h[1] = h[1] &+ b; h[2] = h[2] &+ c; h[3] = h[3] &+ d
+            h[4] = h[4] &+ e; h[5] = h[5] &+ f; h[6] = h[6] &+ g; h[7] = h[7] &+ hh
+        }
+        return h.map { String(format: "%08x", $0) }.joined()
     }
 }

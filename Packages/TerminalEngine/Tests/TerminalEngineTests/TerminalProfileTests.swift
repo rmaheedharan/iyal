@@ -76,6 +76,10 @@ final class TerminalProfileTests: XCTestCase {
         XCTAssertEqual(issues(["DYLD_INSERT_LIBRARIES": "/x"]), [.environmentNameReserved("DYLD_INSERT_LIBRARIES")])
         XCTAssertEqual(issues(["LD_PRELOAD": "/x"]), [.environmentNameReserved("LD_PRELOAD")])
         XCTAssertEqual(issues(["PATH": "/x"]), [.environmentNameReserved("PATH")])
+        for name in ["SHELLOPTS", "BASHOPTS", "PS4", "PROMPT_COMMAND", "CDPATH", "GLOBIGNORE", "NODE_OPTIONS", "PYTHONSTARTUP",
+                     "GIT_SSH_COMMAND", "bash_env", "ZDOTDIR"] {
+            XCTAssertEqual(issues([name: "x"]), [.environmentNameReserved(name)], name)
+        }
         XCTAssertEqual(issues(["home": "/x"]), [.environmentNameReserved("home")])
         XCTAssertEqual(issues(["A": "x\u{0}"]), [.environmentValueInvalid("A")])
         // A secret-looking name is a warning, not a refusal.
@@ -188,23 +192,23 @@ final class TerminalProfileTests: XCTestCase {
 
     func testTheFingerprintChangesWhenAnythingConfirmedChanges() throws {
         let base = TerminalProfile(name: "p", command: "claude", arguments: ["a"], environment: ["X": "1"])
-        let text = try base.confirmation(in: context()).fingerprintText
-        XCTAssertEqual(try base.confirmation(in: context()).fingerprintText, text)
+        let text = try base.confirmation(in: context()).fingerprint
+        XCTAssertEqual(try base.confirmation(in: context()).fingerprint, text)
         var changed = base; changed.arguments = ["b"]
-        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprintText, text)
+        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprint, text)
         changed = base; changed.command = "opencode"
-        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprintText, text)
+        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprint, text)
         changed = base; changed.environment = ["X": "2"]
-        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprintText, text)
+        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprint, text)
         changed = base; changed.startFolder = .fixed("/tmp")
-        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprintText, text)
+        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprint, text)
         // The same folder reached another way (document folder that equals the root) still differs by its kind.
         changed = base; changed.startFolder = .documentFolder
-        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprintText, text)
+        XCTAssertNotEqual(try changed.confirmation(in: context()).fingerprint, text)
         // A changed secret asks again, though it is hidden on screen.
         let secretA = TerminalProfile(name: "p", command: "x", environment: ["TOKEN": "a"])
         let secretB = TerminalProfile(name: "p", command: "x", environment: ["TOKEN": "b"])
-        XCTAssertNotEqual(try secretA.confirmation(in: context()).fingerprintText, try secretB.confirmation(in: context()).fingerprintText)
+        XCTAssertNotEqual(try secretA.confirmation(in: context()).fingerprint, try secretB.confirmation(in: context()).fingerprint)
     }
 
     func testProfilesSurviveJSON() throws {
@@ -212,5 +216,66 @@ final class TerminalProfileTests: XCTestCase {
                                       environment: ["EDITOR": "vim"])
         let data = try JSONEncoder().encode(profile)
         XCTAssertEqual(try JSONDecoder().decode(TerminalProfile.self, from: data), profile)
+    }
+
+    // MARK: Yazhini review of fdb6524
+
+    func testSHA256KnownAnswers() {
+        XCTAssertEqual(SHA256.hex([]), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+        XCTAssertEqual(SHA256.hex(Array("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        XCTAssertEqual(SHA256.hex(Array("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".utf8)),
+                       "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+        XCTAssertEqual(SHA256.hex(Array(repeating: UInt8(ascii: "a"), count: 1_000_000)),
+                       "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0")
+    }
+
+    func testTheFingerprintIsAHashAndHoldsNoSecretText() throws {
+        let secret = TerminalProfile(name: "p", command: "x", environment: ["TOKEN": "hunter2-very-secret"])
+        let fingerprint = try secret.confirmation(in: context()).fingerprint
+        XCTAssertEqual(fingerprint.count, 64)
+        XCTAssertNil(fingerprint.range(of: "[^0-9a-f]", options: .regularExpression))
+        XCTAssertFalse(fingerprint.contains("hunter2"))
+    }
+
+    func testDifferentProfilesNeverShareAFingerprint() throws {
+        func fingerprint(_ profile: TerminalProfile) throws -> String { try profile.confirmation(in: context()).fingerprint }
+        // The old separator (U+001F) inside arguments and values cannot make two profiles look the same.
+        let a = TerminalProfile(name: "p", command: "x", arguments: ["a\u{1F}b"])
+        let b = TerminalProfile(name: "p", command: "x", arguments: ["a", "b"])
+        XCTAssertNotEqual(try fingerprint(a), try fingerprint(b))
+        let c = TerminalProfile(name: "p", command: "x", environment: ["A": "1\u{1F}B=2"])
+        let d = TerminalProfile(name: "p", command: "x", environment: ["A": "1", "B": "2"])
+        XCTAssertNotEqual(try fingerprint(c), try fingerprint(d))
+        // A shifted boundary between fields, and the argument count.
+        XCTAssertNotEqual(try fingerprint(TerminalProfile(name: "p", command: "x", arguments: ["ab", "c"])),
+                          try fingerprint(TerminalProfile(name: "p", command: "x", arguments: ["a", "bc"])))
+        XCTAssertNotEqual(try fingerprint(TerminalProfile(name: "p", command: "x", arguments: [""])),
+                          try fingerprint(TerminalProfile(name: "p", command: "x", arguments: [])))
+        XCTAssertNotEqual(try fingerprint(TerminalProfile(name: "p", command: "x", environment: ["A": ""])),
+                          try fingerprint(TerminalProfile(name: "p", command: "x")))
+        // Name, command and arguments cannot trade places.
+        XCTAssertNotEqual(try fingerprint(TerminalProfile(name: "p", command: "x", arguments: ["y"])),
+                          try fingerprint(TerminalProfile(name: "p", command: "y", arguments: ["x"])))
+        // Tamil text is counted in bytes, so different text never matches.
+        XCTAssertNotEqual(try fingerprint(TerminalProfile(name: "தமிழ்", command: "x")), try fingerprint(TerminalProfile(name: "தமிழ", command: "x")))
+    }
+
+    func testConfirmationFailsForAnInvalidProfile() {
+        XCTAssertThrowsError(try TerminalProfile(name: "", command: "x").confirmation(in: context())) { error in
+            XCTAssertEqual(error as? TerminalProfile.LaunchError, .invalid([.emptyName]))
+        }
+        XCTAssertThrowsError(try TerminalProfile(name: "p", command: "x", environment: ["PATH": "/x"]).confirmation(in: context()))
+    }
+
+    func testTheConfirmationShowsControlAndDirectionCharactersAsText() throws {
+        let profile = TerminalProfile(name: "p", command: "x", arguments: ["a\nb", "evil\u{202E}gnp.exe", "t\u{2066}x"],
+                                      startFolder: .fixed("/work/a\u{200F}b"), environment: ["E": "v\u{7}w"])
+        let confirmation = try profile.confirmation(in: context())
+        XCTAssertEqual(confirmation.commandLine, "x 'a\\u{A}b' 'evil\\u{202E}gnp.exe' 't\\u{2066}x'")
+        XCTAssertEqual(confirmation.folder, "/work/a\\u{200F}b")
+        XCTAssertEqual(confirmation.environmentChanges, ["E=v\\u{7}w"])
+        for text in [confirmation.commandLine, confirmation.folder] + confirmation.environmentChanges {
+            XCTAssertFalse(text.unicodeScalars.contains { $0.value < 0x20 || (0x202A...0x202E).contains($0.value) || $0.value == 0x200F })
+        }
     }
 }
