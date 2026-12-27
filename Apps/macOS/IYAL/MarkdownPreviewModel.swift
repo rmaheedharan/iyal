@@ -598,3 +598,56 @@ enum PreviewLinkTarget: Equatable, Sendable {
         return .workspaceFile(url)
     }
 }
+
+// MARK: - Heading anchors
+
+/// GitHub style heading anchors: `## My Title!` is `#my-title`. Used for `[x](#my-title)` links inside the preview.
+enum PreviewAnchors {
+    /// Lower case, letters (with their vowel signs), digits, `-` and `_` kept, spaces become `-`, the rest is dropped.
+    static func slug(_ heading: String) -> String {
+        var result = ""
+        for scalar in heading.lowercased().unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+                 .decimalNumber, .letterNumber, .otherNumber, .nonspacingMark, .spacingMark, .enclosingMark:
+                result.unicodeScalars.append(scalar)
+            case .spaceSeparator:
+                result.append("-")
+            default:
+                if scalar == "-" || scalar == "_" { result.unicodeScalars.append(scalar) }
+            }
+        }
+        return result
+    }
+
+    /// The anchor of each top level heading (index in `blocks`). A repeated title gets `-1`, `-2` ... as on GitHub.
+    static func index(of blocks: [PreviewBlock]) -> [String: Int] {
+        var seen: [String: Int] = [:]
+        var result: [String: Int] = [:]
+        for (i, block) in blocks.enumerated() {
+            guard case .heading(_, let text) = block else { continue }
+            let base = slug(stripInlineMarks(text))
+            let count = seen[base, default: 0]
+            seen[base] = count + 1
+            let key = count == 0 ? base : "\(base)-\(count)"
+            if result[key] == nil { result[key] = i }
+        }
+        return result
+    }
+
+    /// Visible text of a heading's inline Markdown: link targets and the marks `*`, `_`, `` ` ``, `~` are removed.
+    static func stripInlineMarks(_ text: String) -> String {
+        var out = ""
+        var index = text.startIndex
+        while index < text.endIndex {
+            if text[index...].hasPrefix("]("), let close = text[index...].firstIndex(of: ")") {
+                index = text.index(after: close)
+                continue
+            }
+            let ch = text[index]
+            if ch != "*" && ch != "`" && ch != "~" && ch != "[" && ch != "]" && ch != "\\" { out.append(ch) }
+            index = text.index(after: index)
+        }
+        return out
+    }
+}

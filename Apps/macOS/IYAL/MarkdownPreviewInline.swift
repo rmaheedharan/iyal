@@ -36,7 +36,10 @@ enum PreviewInline {
                                                  workspaceRoot: links.workspaceRoot) {
                 case .web(let url): result[run.range].link = url
                 case .workspaceFile(let url): result[run.range].link = url
-                case .anchor, .blocked: result[run.range].link = nil
+                case .anchor(let slug):
+                    // The pane scrolls to the heading itself (see `PreviewAnchorURL`).
+                    result[run.range].link = PreviewAnchorURL.make(slug)
+                case .blocked: result[run.range].link = nil
                 }
             } else if !allowedSchemes.contains((link.scheme ?? "").lowercased()) {
                 result[run.range].link = nil
@@ -46,3 +49,22 @@ enum PreviewInline {
     }
 }
 
+
+/// The link of a `#section` reference inside the preview: `iyal-anchor://top/<slug>`. Only the preview pane reads it.
+enum PreviewAnchorURL {
+    static let scheme = "iyal-anchor"
+
+    static func make(_ slug: String) -> URL? {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/")
+        guard let encoded = slug.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "\(scheme)://top/\(encoded)")
+    }
+
+    /// The slug of such a link, or nil for any other URL.
+    static func slug(of url: URL) -> String? {
+        guard url.scheme == scheme else { return nil }
+        let path = url.path.hasPrefix("/") ? String(url.path.dropFirst()) : url.path
+        return path.removingPercentEncoding ?? path
+    }
+}

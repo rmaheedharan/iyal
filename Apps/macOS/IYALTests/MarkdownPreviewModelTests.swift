@@ -176,6 +176,20 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(target(""), .blocked)
     }
 
+    func testHeadingAnchorsFollowGitHub() {
+        XCTAssertEqual(PreviewAnchors.slug("My Title, with Punctuation!"), "my-title-with-punctuation")
+        XCTAssertEqual(PreviewAnchors.slug("Snake_case and-dash 2024"), "snake_case-and-dash-2024")
+        XCTAssertEqual(PreviewAnchors.slug("தமிழ் தலைப்பு"), "தமிழ்-தலைப்பு")
+        let blocks = MarkdownPreviewModel.document(from: "# Intro\n\ntext\n\n## **Setup** and `run`\n\n## Intro\n\n## [Link text](a.md)\n\n## Intro").blocks
+        let index = PreviewAnchors.index(of: blocks)
+        XCTAssertEqual(index["intro"], 0)
+        XCTAssertEqual(index["setup-and-run"], 2)
+        XCTAssertEqual(index["intro-1"], 3)
+        XCTAssertEqual(index["link-text"], 4)
+        XCTAssertEqual(index["intro-2"], 5)
+        XCTAssertNil(index["missing"])
+    }
+
     func testALinkThatPointsOutOfTheWorkspaceIsRefused() throws {
         let root = try tempFolder()
         let outside = try tempFolder()

@@ -70,10 +70,12 @@ struct MarkdownPreviewPane: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                ScrollViewReader { proxy in
                 ScrollView {
                     // Lazy: a long document only builds the blocks that are near the window.
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        PreviewBlocks(blocks: document.blocks, documentURL: documentURL, workspaceRoot: workspaceRoot)
+                        PreviewBlocks(blocks: document.blocks, documentURL: documentURL, workspaceRoot: workspaceRoot,
+                                      topLevel: true)
                         if document.truncated {
                             Text("The preview stops here because the document is long.")
                                 .font(.footnote)
@@ -83,6 +85,18 @@ struct MarkdownPreviewPane: View {
                     .padding(20)
                     .frame(maxWidth: 720, alignment: .leading)
                     .frame(maxWidth: .infinity)
+                }
+                .environment(\.openURL, OpenURLAction { url in
+                    // `#section` links scroll to the heading; a file link opens in IYAL; web links go to the system.
+                    if let slug = PreviewAnchorURL.slug(of: url) {
+                        if let index = PreviewAnchors.index(of: document.blocks)[slug] {
+                            withAnimation { proxy.scrollTo("top-\(index)", anchor: .top) }
+                        }
+                        return .handled
+                    }
+                    if url.isFileURL { openFile(url); return .handled }
+                    return .systemAction
+                })
                 }
             }
         }
@@ -96,11 +110,6 @@ struct MarkdownPreviewPane: View {
             document = built
         }
         .environment(\.previewLinks, PreviewLinkContext(documentURL: documentURL, workspaceRoot: workspaceRoot))
-        .environment(\.openURL, OpenURLAction { url in
-            // A file link opens in IYAL (through the normal select, so the unsaved-edit question stays); web links go to the system.
-            if url.isFileURL { openFile(url); return .handled }
-            return .systemAction
-        })
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Preview")
         .accessibilityIdentifier("preview.pane")
@@ -111,10 +120,16 @@ struct PreviewBlocks: View {
     let blocks: [PreviewBlock]
     let documentURL: URL?
     let workspaceRoot: URL?
+    /// Only the blocks of the document itself get a scroll id (`top-N`), so a `#section` link can scroll to a heading.
+    var topLevel = false
 
     var body: some View {
-        ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-            PreviewBlockView(block: block, documentURL: documentURL, workspaceRoot: workspaceRoot)
+        ForEach(Array(blocks.enumerated()), id: \.offset) { offset, block in
+            if topLevel {
+                PreviewBlockView(block: block, documentURL: documentURL, workspaceRoot: workspaceRoot).id("top-\(offset)")
+            } else {
+                PreviewBlockView(block: block, documentURL: documentURL, workspaceRoot: workspaceRoot)
+            }
         }
     }
 }

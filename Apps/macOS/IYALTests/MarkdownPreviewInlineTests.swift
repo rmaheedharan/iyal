@@ -30,3 +30,17 @@ extension MarkdownPreviewInlineTests {
         XCTAssertEqual(PreviewInline.attributed("[one](b.md) [web](https://example.com)").runs.compactMap(\.link).count, 1)
     }
 }
+
+extension MarkdownPreviewInlineTests {
+    func testSectionLinksCarryTheirSlug() throws {
+        let url = try XCTUnwrap(PreviewAnchorURL.make("தமிழ்-தலைப்பு"))
+        XCTAssertEqual(PreviewAnchorURL.slug(of: url), "தமிழ்-தலைப்பு")
+        XCTAssertEqual(PreviewAnchorURL.slug(of: try XCTUnwrap(PreviewAnchorURL.make("a-b_c"))), "a-b_c")
+        XCTAssertNil(PreviewAnchorURL.slug(of: URL(string: "https://example.com/x")!))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("anchors-\(UUID().uuidString)")
+        let context = try XCTUnwrap(PreviewLinkContext(documentURL: root.appendingPathComponent("a.md"), workspaceRoot: root))
+        let links = PreviewInline.attributed("[go](#my-section)", links: context).runs.compactMap(\.link)
+        XCTAssertEqual(links.count, 1)
+        XCTAssertEqual(PreviewAnchorURL.slug(of: links[0]), "my-section")
+    }
+}
