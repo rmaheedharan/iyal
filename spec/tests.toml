@@ -2222,6 +2222,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-DOC-002 (Aravind): Edit > Toggle Comment; pure text edit.
+[[test]]
+test_id = "APP-COMMENT-001"
+name = "CommentTogglerTests.swift"
+path = "Apps/macOS/IYALTests/CommentTogglerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): typing over a selection wraps it, paste an address makes a link, heading jumps.
 [[test]]
 test_id = "APP-SMARTTYPE-001"

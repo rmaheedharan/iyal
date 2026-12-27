@@ -93,6 +93,14 @@ final class EditorTools {
         return textView.alignTable()
     }
 
+    /// Wraps the selected lines in HTML comments, or takes the comment marks away.
+    @discardableResult
+    func toggleComment() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.toggleComment()
+    }
+
     /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
     @discardableResult
     func indent(outdent: Bool) -> Bool {
@@ -331,6 +339,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
             Button("Previous Heading") { tools?.goToHeading(next: false) }
                 .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Toggle Comment") { tools?.toggleComment() }
+                .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(!enabled)
