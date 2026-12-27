@@ -4,6 +4,7 @@
 // the window text and image files inside the open folder, and writes nothing. Remote images are never fetched.
 // Mermaid, HTML and front matter are shown as source (UXC-DOC-02 DOC-G04, DOC-U01).
 import AppKit
+import ImageIO
 import SwiftUI
 
 /// PREVIEW-2: true while the preview is drawn into a PDF. Then nothing scrolls sideways, long lines wrap and images
@@ -59,7 +60,8 @@ struct MarkdownPreviewPane: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
+                    // Lazy: a long document only builds the blocks that are near the window.
+                    LazyVStack(alignment: .leading, spacing: 12) {
                         PreviewBlocks(blocks: document.blocks, documentURL: documentURL, workspaceRoot: workspaceRoot)
                         if document.truncated {
                             Text("The preview stops here because the document is long.")
@@ -346,11 +348,26 @@ private struct PreviewImageView: View {
     private static func make(_ result: PreviewImageResult) -> (NSImage?, String?) {
         switch result {
         case .data(let data):
-            if let picture = NSImage(data: data) { return (picture, nil) }
+            if let picture = downsampled(data) { return (picture, nil) }
             return (nil, "Image not readable.")
         case .note(let text):
             return (nil, text)
         }
+    }
+
+    /// Decodes at most `maxPixels` on the long side, so a huge picture cannot use all memory (the file size limit alone
+    /// does not bound the decoded size). The orientation of the file is applied.
+    private static let maxPixels = 3000
+
+    private static func downsampled(_ data: Data) -> NSImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
 
     @ViewBuilder
