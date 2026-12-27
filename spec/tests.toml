@@ -2545,6 +2545,7 @@ cases = [
   "DocxExportTests.aReferenceWithoutADefinitionStaysText()",
   "DocxExportTests.theFirstDefinitionWinsAndLabelsIgnoreCaseAndSpacing()",
   "DocxExportTests.aDefinitionInsideACodeFenceOrAfterAParagraphLineIsNotADefinition()",
+  "DocxExportTests.aDefinitionLookingLineInAMathBlockOrIndentedCodeStaysWhereItIs()",
   "DocxExportTests.footnoteDefinitionsAndBadTitlesAreNotLinkDefinitions()",
   "DocxExportTests.manyDefinitionsAndLongLabelsStayFast()",
 ]

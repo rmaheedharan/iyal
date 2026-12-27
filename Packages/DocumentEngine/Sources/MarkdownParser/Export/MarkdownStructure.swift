@@ -95,16 +95,23 @@ public enum MarkdownStructure {
     static let maxDefinitions = 10_000
 
     /// Link reference definitions (`[id]: address "title"`): taken out of the text and kept by their folded label.
-    /// Only at the top level (not in quotes or lists), only where a paragraph does not run on, never in a code fence.
+    /// Only at the top level (not in quotes or lists), only where a paragraph does not run on, never in a code fence,
+    /// a `$$` math block or an indented (4 or more spaces) code block.
     /// The first definition of a label wins. A title on the next line is not read (the line stays text).
     static func takeDefinitions(_ lines: [String]) -> ([String], [String: String]) {
         var kept: [String] = []
         var defs: [String: String] = [:]
         var fence: Reader.Fence?
+        var inMath = false          // inside a "$$" block
         var afterBlank = true       // the line before is blank, a definition, or there is none
         for line in lines {
             let ind = indent(line)
             let body = trimmed(line)
+            if inMath {
+                if body == "$$" { inMath = false }
+                kept.append(line); afterBlank = false; continue
+            }
+            if ind < 4, body == "$$" { inMath = true; kept.append(line); afterBlank = false; continue }
             if let f = fence {
                 if ind < 4, Reader.fenceCloses(body, f) { fence = nil }
                 kept.append(line); afterBlank = false; continue

@@ -155,6 +155,18 @@ import FoundationXML
         if case .paragraph(let p) = runOn[1] { #expect(p == [.text("[a]")]) }
     }
 
+    @Test func aDefinitionLookingLineInAMathBlockOrIndentedCodeStaysWhereItIs() {
+        let math = blocks("$$\n[a]: x.md\n$$\n\n[a]")
+        #expect(math.count == 2)
+        if case .code(_, let text) = math[0] { #expect(text.contains("[a]: x.md")) } else { Issue.record("expected the math block as code") }
+        if case .paragraph(let p) = math[1] { #expect(p == [.text("[a]")]) } else { Issue.record("expected a paragraph") }
+
+        let indented = blocks("    [a]: x.md\n\n[a]")
+        #expect(indented.count == 2)
+        if case .code(_, let text) = indented[0] { #expect(text.contains("[a]: x.md")) } else { Issue.record("expected indented code") }
+        if case .paragraph(let p) = indented[1] { #expect(p == [.text("[a]")]) } else { Issue.record("expected a paragraph") }
+    }
+
     @Test func footnoteDefinitionsAndBadTitlesAreNotLinkDefinitions() {
         #expect(blocks("[^1]: note\n").count == 1)
         #expect(blocks("[a]: x.md extra words\n").count == 1)
