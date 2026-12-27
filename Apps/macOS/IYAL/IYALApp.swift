@@ -175,6 +175,7 @@ struct TerminalCommands: Commands {
 /// File menu commands act on the focused window's model (one model per window, PR #6 item 6).
 struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspaceModel) private var model
+    @FocusedValue(\.editorTools) private var editorTools  // NEXT-06
     @FocusedValue(\.sidebarFocused) private var sidebarFocused
 
     var body: some Commands {
@@ -242,6 +243,10 @@ struct WorkspaceCommands: Commands {
             Button("Insert Link to File\u{2026}") { model?.insertLinkShown = true }
                 .keyboardShortcut("k", modifiers: [.command, .option])
                 .disabled(model?.selectionIsMarkdown != true)
+            // NEXT-06 (FR-DOC-007, AC-DOC-004): copies chosen files into the assets folder (never overwriting) and types their Markdown.
+            Button("Insert Image or File\u{2026}") { if let editorTools { model?.insertAssets(using: editorTools) } }
+                .keyboardShortcut("i", modifiers: [.command, .option, .shift])
+                .disabled(model?.selectionIsMarkdown != true || editorTools?.hasEditor != true)
             Button("Linked From\u{2026}") { model?.linkedFromShown = true }
                 .keyboardShortcut("l", modifiers: [.command, .option])
                 .disabled(model?.selection == nil)

@@ -170,3 +170,57 @@ enum TableFormatter {
         }
     }
 }
+
+// MARK: Insert Row
+
+extension TableFormatter {
+    /// Insert > Table Row Below: an empty row with the table's number of cells goes under the caret's row. On the header
+    /// row or the delimiter row it goes under the delimiter row, so it is the first body row. The caret goes into the
+    /// first cell of the new row. nil when the caret is not in a table row, or the table is in code or front matter.
+    /// `lineBreak` is used when the row is the last line of the file and has no break of its own.
+    static func insertRowEdit(in ns: NSString, caret: Int, lineBreak: String) -> FormatEdit? {
+        typealias F = MarkdownFormatter
+        guard caret >= 0, caret <= ns.length else { return nil }
+        let here = F.selectedLines(ns, NSRange(location: caret, length: 0))
+        guard here.lines.count == 1, isCandidate(here.lines[0].content) else { return nil }
+        guard let blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: here.range),
+              !blocks.contains(here.range.location) else { return nil }
+        // Find the delimiter row: the table's header and delimiter rows are the first two lines of the block, so look
+        // up to the first line of the block and then down one line. A block without a delimiter row is not a table.
+        var top = here
+        while top.range.location > 0 {
+            var at = top.range.location - 1
+            if ns.character(at: at) == F.lf, at > 0, ns.character(at: at - 1) == F.cr { at -= 1 }
+            let up = F.selectedLines(ns, NSRange(location: at, length: 0))
+            guard up.lines.count == 1, isCandidate(up.lines[0].content) else { break }
+            top = up
+        }
+        let afterTop = top.range.location + top.range.length
+        guard afterTop < ns.length else { return nil }
+        let second = F.selectedLines(ns, NSRange(location: afterTop, length: 0))
+        guard second.lines.count == 1, isCandidate(second.lines[0].content),
+              isDelimiterRow(cells(of: second.lines[0].content)) else { return nil }
+        var lines = here.lines
+        var range = here.range
+        // On the header or the delimiter row the new row goes under the delimiter row.
+        if here.range.location <= second.range.location {
+            lines = second.lines
+            range = second.range
+        }
+        let rowCells = cells(of: second.lines[0].content)
+        let columns = max(rowCells.count, 1)
+        let indent = String(decoding: lines[0].content.prefix { $0 == F.space }.prefix(3), as: UTF16.self)
+        let row = indent + "|" + String(repeating: "  |", count: columns)
+        let ending = lines[0].ending
+        let at = range.location + range.length
+        if ending.isEmpty {
+            // The last line of the file: the break goes in front of the new row.
+            let text = lineBreak + row
+            return FormatEdit(range: NSRange(location: at, length: 0), replacement: text,
+                              selection: NSRange(location: at + lineBreak.utf16.count + indent.utf16.count + 2, length: 0))
+        }
+        let breakText = String(decoding: ending, as: UTF16.self)
+        return FormatEdit(range: NSRange(location: at, length: 0), replacement: row + breakText,
+                          selection: NSRange(location: at + indent.utf16.count + 2, length: 0))
+    }
+}

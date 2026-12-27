@@ -83,10 +83,78 @@ public enum MarkdownStructure {
             return String(String.UnicodeScalarView(u))
         }
         lines = skipFrontMatter(lines)
+        let (rest, definitions) = takeDefinitions(lines)
         var reader = Reader(report: report)
+        reader.definitions = definitions
+        lines = rest
         let blocks = reader.blocks(lines, depth: 0)
         report = reader.report
         return blocks
+    }
+
+    static let maxDefinitions = 10_000
+
+    /// Link reference definitions (`[id]: address "title"`): taken out of the text and kept by their folded label.
+    /// Only at the top level (not in quotes or lists), only where a paragraph does not run on, never in a code fence,
+    /// a `$$` math block or an indented (4 or more spaces) code block.
+    /// The first definition of a label wins. A title on the next line is not read (the line stays text).
+    static func takeDefinitions(_ lines: [String]) -> ([String], [String: String]) {
+        var kept: [String] = []
+        var defs: [String: String] = [:]
+        var fence: Reader.Fence?
+        var inMath = false          // inside a "$$" block
+        var afterBlank = true       // the line before is blank, a definition, or there is none
+        for line in lines {
+            let ind = indent(line)
+            let body = trimmed(line)
+            if inMath {
+                if body == "$$" { inMath = false }
+                kept.append(line); afterBlank = false; continue
+            }
+            if ind < 4, body == "$$" { inMath = true; kept.append(line); afterBlank = false; continue }
+            if let f = fence {
+                if ind < 4, Reader.fenceCloses(body, f) { fence = nil }
+                kept.append(line); afterBlank = false; continue
+            }
+            if ind < 4, let f = Reader.fenceOpen(body) { fence = f; kept.append(line); afterBlank = false; continue }
+            if isBlank(line) { kept.append(line); afterBlank = true; continue }
+            if afterBlank, ind < 4, let (label, dest) = definition(body) {
+                if defs.count < maxDefinitions, defs[MarkdownInlines.foldLabel(label)] == nil {
+                    defs[MarkdownInlines.foldLabel(label)] = dest
+                }
+                continue   // a definition leaves `afterBlank` as it was: another may follow
+            }
+            kept.append(line); afterBlank = false
+        }
+        return (kept, defs)
+    }
+
+    /// `[label]: destination "title"` on one line, or nil.
+    static func definition(_ body: String) -> (String, String)? {
+        guard body.hasPrefix("["), let close = body.range(of: "]:") else { return nil }
+        let label = String(body[body.index(after: body.startIndex)..<close.lowerBound])
+        guard !label.isEmpty, label.count <= 999, !label.hasPrefix("^"), !label.contains("["), !label.contains("]"),
+              !label.contains("\\"), label.contains(where: { $0 != " " && $0 != "\t" }) else { return nil }
+        var rest = Substring(body[close.upperBound...]).drop(while: { $0 == " " || $0 == "\t" })
+        var dest = ""
+        if rest.first == "<" {
+            guard let end = rest.firstIndex(of: ">") else { return nil }
+            dest = String(rest[rest.index(after: rest.startIndex)..<end])
+            if dest.contains("<") { return nil }
+            rest = rest[rest.index(after: end)...]
+        } else {
+            let token = rest.prefix(while: { $0 != " " && $0 != "\t" })
+            dest = String(token)
+            rest = rest.dropFirst(token.count)
+        }
+        guard !dest.isEmpty, dest.count <= 4096 else { return nil }
+        let tail = trimmed(String(rest))
+        if !tail.isEmpty {
+            guard let open = tail.first, let closeChar: Character = open == "\"" ? "\"" : open == "'" ? "'" : open == "(" ? ")" : nil,
+                  tail.count >= 2, tail.last == closeChar else { return nil }
+            guard rest.first == " " || rest.first == "\t" else { return nil }
+        }
+        return (label, dest)
     }
 
     private static func skipFrontMatter(_ lines: [String]) -> [String] {
@@ -130,6 +198,7 @@ public enum MarkdownStructure {
 
     struct Reader {
         var report: ExportReport
+        var definitions: [String: String] = [:]
         var made = 0
 
         mutating func blocks(_ lines: [String], depth: Int) -> [Block] {
@@ -149,7 +218,7 @@ public enum MarkdownStructure {
                 if text.hasPrefix("[^"), let close = text.range(of: "]:"), close.lowerBound > text.index(text.startIndex, offsetBy: 2) {
                     me.report.footnotes += 1
                 }
-                out.append(.paragraph(MarkdownInlines.parse(text, report: &me.report)))
+                out.append(.paragraph(MarkdownInlines.parse(text, report: &me.report, definitions: me.definitions)))
             }
             while i < lines.count {
                 made += 1
@@ -163,7 +232,7 @@ public enum MarkdownStructure {
                 if !para.isEmpty, ind < 4, let level = Self.setext(body) {
                     let text = para.map { MarkdownStructure.trimmed($0) }.joined(separator: "\n")
                     para = []
-                    out.append(.heading(level: level, MarkdownInlines.parse(text, report: &report)))
+                    out.append(.heading(level: level, MarkdownInlines.parse(text, report: &report, definitions: definitions)))
                     i += 1; continue
                 }
                 if ind >= 4, para.isEmpty {
@@ -192,7 +261,7 @@ public enum MarkdownStructure {
                     }
                     if let (level, text) = Self.atx(body) {
                         flush(&self)
-                        out.append(.heading(level: level, MarkdownInlines.parse(text, report: &report)))
+                        out.append(.heading(level: level, MarkdownInlines.parse(text, report: &report, definitions: definitions)))
                         i += 1; continue
                     }
                     if Self.isRule(body) { flush(&self); out.append(.rule); i += 1; continue }
@@ -408,11 +477,11 @@ public enum MarkdownStructure {
                 var cells = Self.cells(l)
                 if cells.count > header.count { cells = Array(cells[0..<header.count]) }
                 while cells.count < header.count { cells.append("") }
-                rows.append(cells.map { MarkdownInlines.parse($0, report: &report) })
+                rows.append(cells.map { MarkdownInlines.parse($0, report: &report, definitions: definitions) })
                 j += 1
                 if rows.count >= 10_000 { report.cutOff = true; break }
             }
-            let head = header.map { MarkdownInlines.parse($0, report: &report) }
+            let head = header.map { MarkdownInlines.parse($0, report: &report, definitions: definitions) }
             return (.table(alignments: aligns, header: head, rows: rows), j)
         }
 
