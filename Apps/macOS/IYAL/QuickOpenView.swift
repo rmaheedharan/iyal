@@ -19,7 +19,16 @@ struct QuickOpenView: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($fieldFocused)
                 .padding(12)
-                .onSubmit { open(chosen.flatMap { id in matches.first { $0.file.id == id }?.file } ?? matches.first?.file) }
+                .onSubmit {
+                    if let id = chosen, missingPath(for: id) != nil { return }   // a missing pin opens nothing
+                    open(chosen.flatMap { id in matches.first { $0.file.id == id }?.file } ?? matches.first?.file)
+                }
+                // PIN-F3: Command-Delete removes the chosen missing pin (the keyboard way of the Remove Pin button).
+                .onKeyPress(keys: [.delete], phases: .down) { press in
+                    guard press.modifiers.contains(.command), let id = chosen, let path = missingPath(for: id) else { return .ignored }
+                    removeMissing(path, id: id)
+                    return .handled
+                }
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
                 .accessibilityLabel("Open file by name")
@@ -58,7 +67,9 @@ struct QuickOpenView: View {
                             Button("Remove Pin") { model.removePin(path) }
                                 .accessibilityLabel("Remove pin for \((path as NSString).lastPathComponent)")
                         }
+                        .tag(Self.missingID(path))
                         .accessibilityElement(children: .contain)
+                        .help("Remove this pin (select it and press Command-Delete)")
                     }
                 }
             }
@@ -69,11 +80,31 @@ struct QuickOpenView: View {
         .onExitCommand { model.quickOpenShown = false }
     }
 
+    /// The id of a missing-pin row in the list selection: a made-up address that no file can have.
+    static func missingID(_ path: String) -> URL {
+        URL(string: "iyal-missing-pin://pin/" + (path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "x"))
+            ?? URL(fileURLWithPath: "/iyal-missing-pin")
+    }
+
+    private func missingPath(for id: URL) -> String? { missing.first { Self.missingID($0) == id } }
+
+    /// Removes a missing pin and moves the choice to the next row, so the keyboard keeps working.
+    private func removeMissing(_ path: String, id: URL) {
+        let rows = rowIDs()
+        let at = rows.firstIndex(of: id) ?? 0
+        model.removePin(path)
+        let after = rowIDs()
+        chosen = after.isEmpty ? nil : after[min(at, after.count - 1)]
+    }
+
+    /// The rows in the order they show: files, then missing pins.
+    private func rowIDs() -> [URL] { matches.map(\.file.id) + missing.map { Self.missingID($0) } }
+
     private func move(_ step: Int) {
-        let list = matches
+        let list = rowIDs()
         guard !list.isEmpty else { return }
-        let i = list.firstIndex { $0.file.id == chosen } ?? (step > 0 ? -1 : list.count)
-        chosen = list[min(max(i + step, 0), list.count - 1)].file.id
+        let i = list.firstIndex { $0 == chosen } ?? (step > 0 ? -1 : list.count)
+        chosen = list[min(max(i + step, 0), list.count - 1)]
     }
 
     private func open(_ file: WorkspaceFile?) {
