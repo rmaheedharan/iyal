@@ -2091,3 +2091,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-WS-008 first part (Karthik): Git status, read only; the parser, real repositories, and "looking writes nothing".
+[[test]]
+test_id = "APP-GIT-001"
+name = "GitStatusTests.swift"
+path = "Apps/macOS/IYALTests/GitStatusTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["GitStatusTests.testParsesEveryRecordKind", "GitStatusTests.testDetachedHeadAndUnknownRecordsAreHandledWithoutGuessing", "GitStatusTests.testPrefixKeepsOnlyTheWorkspaceFolder", "GitStatusTests.testTooManyEntriesAreCutAndSaid", "GitStatusTests.testRealRepositoryShowsModifiedStagedAndUntracked", "GitStatusTests.testWorkspaceInsideARepositoryShowsOnlyItsOwnFiles", "GitStatusTests.testAFolderWithoutARepositoryIsSaidSoAndGitMissingIsHandled", "GitStatusTests.testLookingWritesNothing", "GitStatusTests.testARepositorySettingCannotRunAProgram"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800

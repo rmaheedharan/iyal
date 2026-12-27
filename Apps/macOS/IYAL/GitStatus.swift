@@ -1,0 +1,212 @@
+// Git status (FR-WS-008, first part: status visibility, read only). Runs `git status` for the open workspace and
+// turns its machine format into a list of changed files. It never stages, commits or writes: `--no-optional-locks`
+// keeps git from refreshing the index, so `.git` is not changed by looking (AC-WORK-009). The folder may hold a
+// repository the user did not make, so git's own settings that can run programs are switched off on the command line.
+import Foundation
+
+/// What happened to a file, for the index side or the working-tree side of a change.
+enum GitChangeKind: Character, Sendable, Equatable {
+    case modified = "M", added = "A", deleted = "D", renamed = "R", copied = "C", typeChanged = "T", unmerged = "U"
+    case none = "."
+}
+
+/// One entry of `git status`.
+struct GitChange: Sendable, Equatable, Identifiable {
+    enum Group: Int, Sendable, Equatable { case conflicted, changed, untracked }
+    /// Path relative to the workspace folder (not to the repository top).
+    let path: String
+    /// The old path of a rename or copy, relative to the workspace folder when it is inside it.
+    let originalPath: String?
+    let index: GitChangeKind
+    let workingTree: GitChangeKind
+    let group: Group
+    var id: String { path }
+
+    /// One or two letters as `git status --short` shows them: `M`, `A`, `D`, `R`, `??`, `UU`.
+    var badge: String {
+        if group == .untracked { return "??" }
+        let i = index == .none ? "" : String(index.rawValue)
+        let w = workingTree == .none ? "" : String(workingTree.rawValue)
+        return i + w
+    }
+}
+
+/// The result of one look at the repository.
+enum GitStatusOutcome: Sendable, Equatable {
+    /// `branch` is nil for a detached head or an empty repository name. `truncated`: more entries than `GitStatus.maxEntries`.
+    case ok(branch: String?, changes: [GitChange], truncated: Bool)
+    case notARepository
+    case gitMissing
+    case failed(String)
+}
+
+enum GitStatus {
+    static let maxEntries = 5_000
+    static let maxOutputBytes = 16 * 1024 * 1024
+    static let timeLimit: TimeInterval = 10
+
+    // MARK: parsing
+
+    /// Parses `git status --porcelain=v2 --branch -z` output. `prefix` is `git rev-parse --show-prefix` (the path of the
+    /// workspace folder inside the repository, with a trailing "/", or empty): entries outside the folder are dropped and
+    /// the others are made relative to it. Lines that are not understood are skipped, never guessed.
+    static func parse(_ data: Data, prefix: String = "") -> (branch: String?, changes: [GitChange], truncated: Bool) {
+        let fields = data.split(separator: 0, omittingEmptySubsequences: false).map { String(decoding: $0, as: UTF8.self) }
+        var branch: String?
+        var changes: [GitChange] = []
+        var truncated = false
+        func inside(_ p: String) -> String? { prefix.isEmpty ? p : (p.hasPrefix(prefix) ? String(p.dropFirst(prefix.count)) : nil) }
+        func add(_ c: GitChange) {
+            if changes.count >= maxEntries { truncated = true } else { changes.append(c) }
+        }
+        var i = 0
+        while i < fields.count {
+            let f = fields[i]
+            i += 1
+            guard let tag = f.first else { continue }
+            switch tag {
+            case "#":
+                if f.hasPrefix("# branch.head ") {
+                    let name = String(f.dropFirst("# branch.head ".count))
+                    branch = name == "(detached)" ? nil : name
+                }
+            case "1":  // 1 XY sub mH mI mW hH hI path
+                let p = f.split(separator: " ", maxSplits: 8, omittingEmptySubsequences: false)
+                guard p.count == 9, let (x, y) = xy(p[1]), let path = inside(String(p[8])) else { continue }
+                add(GitChange(path: path, originalPath: nil, index: x, workingTree: y, group: .changed))
+            case "2":  // 2 XY sub mH mI mW hH hI Xscore path, then the old path as the next field
+                let p = f.split(separator: " ", maxSplits: 9, omittingEmptySubsequences: false)
+                let old = i < fields.count ? fields[i] : ""
+                i += 1
+                guard p.count == 10, let (x, y) = xy(p[1]) else { continue }
+                let path = inside(String(p[9]))
+                let from = inside(old)
+                guard path != nil || from != nil else { continue }
+                // A rename from or to a place outside the folder shows under the name that is inside.
+                add(GitChange(path: path ?? from ?? "", originalPath: path == nil ? nil : from, index: x, workingTree: y, group: .changed))
+            case "u":  // u XY sub m1 m2 m3 mW h1 h2 h3 path
+                let p = f.split(separator: " ", maxSplits: 10, omittingEmptySubsequences: false)
+                guard p.count == 11, let path = inside(String(p[10])) else { continue }
+                add(GitChange(path: path, originalPath: nil, index: .unmerged, workingTree: .unmerged, group: .conflicted))
+            case "?":  // ? path
+                guard f.count > 2, let path = inside(String(f.dropFirst(2))) else { continue }
+                add(GitChange(path: path, originalPath: nil, index: .none, workingTree: .none, group: .untracked))
+            default: continue  // "!" ignored files are not asked for
+            }
+        }
+        changes.sort { ($0.group.rawValue, $0.path) < ($1.group.rawValue, $1.path) }
+        return (branch, changes, truncated)
+    }
+
+    private static func xy(_ s: Substring) -> (GitChangeKind, GitChangeKind)? {
+        let c = Array(s)
+        guard c.count == 2, let x = GitChangeKind(rawValue: c[0]), let y = GitChangeKind(rawValue: c[1]) else { return nil }
+        return (x, y)
+    }
+
+    // MARK: running git
+
+    /// The arguments for a run, after `-C <folder>`. Settings that can start programs from the repository's own
+    /// configuration are overridden (a folder from somebody else may carry them). `--no-optional-locks`: never write.
+    static let safeArguments: [String] = [
+        "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.pager=cat",
+    ]
+
+    /// The environment of a run: nothing from the app's environment except the path, no prompts, no locks, plain messages.
+    static func environment() -> [String: String] {
+        ["PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0",
+         "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "HOME": NSHomeDirectory()]
+    }
+
+    /// Looks at the repository that holds `folder`. Blocking: call it off the main actor.
+    static func status(of folder: URL, git: URL? = nil, timeLimit: TimeInterval = timeLimit) -> GitStatusOutcome {
+        guard let exe = git ?? findGit() else { return .gitMissing }
+        let base = ["-C", folder.path] + safeArguments
+        let top = run(exe, base + ["rev-parse", "--show-prefix"], timeLimit: timeLimit)
+        switch top {
+        case .failure(let f): return f.notARepository ? .notARepository : .failed(f.message)
+        case .success(let out):
+            let prefix = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let result = run(exe, base + ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal"], timeLimit: timeLimit)
+            switch result {
+            case .failure(let f): return .failed(f.message)
+            case .success(let data):
+                let parsed = parse(data, prefix: prefix)
+                return .ok(branch: parsed.branch, changes: parsed.changes, truncated: parsed.truncated)
+            }
+        }
+    }
+
+    /// The system git, if there is one. The `/usr/bin/git` of macOS is a stub that asks to install the command line
+    /// tools when they are missing; `xcode-select -p` tells whether they are there.
+    static func findGit() -> URL? {
+        for path in ["/usr/bin/git", "/opt/homebrew/bin/git", "/usr/local/bin/git"] where FileManager.default.isExecutableFile(atPath: path) {
+            if path == "/usr/bin/git", !developerToolsInstalled() { continue }
+            return URL(fileURLWithPath: path)
+        }
+        return nil
+    }
+
+    private static func developerToolsInstalled() -> Bool {
+        #if os(macOS)
+        return FileManager.default.fileExists(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
+            || FileManager.default.fileExists(atPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/git")
+            || ProcessInfo.processInfo.environment["DEVELOPER_DIR"] != nil
+        #else
+        return true
+        #endif
+    }
+
+    struct RunFailure: Error { let message: String; let notARepository: Bool }
+
+    private static func run(_ exe: URL, _ args: [String], timeLimit: TimeInterval) -> Result<Data, RunFailure> {
+        let process = Process()
+        process.executableURL = exe
+        process.arguments = args
+        process.environment = environment()
+        process.standardInput = FileHandle.nullDevice
+        let out = Pipe(), err = Pipe()
+        process.standardOutput = out
+        process.standardError = err
+        do { try process.run() } catch { return .failure(RunFailure(message: "git could not be started.", notARepository: false)) }
+        // Read both pipes on other threads so a full pipe never blocks git, and stop at a size limit.
+        let box = OutputBox()
+        let group = DispatchGroup()
+        for (pipe, isOut) in [(out, true), (err, false)] {
+            group.enter()
+            DispatchQueue.global(qos: .utility).async {
+                var total = 0
+                while true {
+                    let chunk = pipe.fileHandleForReading.availableData
+                    if chunk.isEmpty { break }
+                    total += chunk.count
+                    if total > maxOutputBytes { box.overflow(); process.terminate(); break }
+                    box.append(chunk, isOut: isOut)
+                }
+                group.leave()
+            }
+        }
+        let deadline = DispatchTime.now() + timeLimit
+        if group.wait(timeout: deadline) == .timedOut {
+            process.terminate()
+            _ = group.wait(timeout: .now() + 2)
+            return .failure(RunFailure(message: "git took too long.", notARepository: false))
+        }
+        process.waitUntilExit()
+        let (stdout, stderr, over) = box.snapshot()
+        if over { return .failure(RunFailure(message: "git gave too much output.", notARepository: false)) }
+        if process.terminationStatus == 0 { return .success(stdout) }
+        let text = String(decoding: stderr, as: UTF8.self)
+        let notRepo = text.contains("not a git repository")
+        return .failure(RunFailure(message: notRepo ? "This folder is not in a Git repository." : "git could not read this folder.",
+                                   notARepository: notRepo))
+    }
+
+    private final class OutputBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var out = Data(), err = Data(), over = false
+        func append(_ d: Data, isOut: Bool) { lock.lock(); if isOut { out.append(d) } else { err.append(d) }; lock.unlock() }
+        func overflow() { lock.lock(); over = true; lock.unlock() }
+        func snapshot() -> (Data, Data, Bool) { lock.lock(); defer { lock.unlock() }; return (out, err, over) }
+    }
+}

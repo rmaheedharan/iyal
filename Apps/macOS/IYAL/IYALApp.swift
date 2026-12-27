@@ -221,6 +221,10 @@ struct WorkspaceCommands: Commands {
             Button("Find in Workspace\u{2026}") { model?.findInWorkspaceShown = true }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
+            // FR-WS-008 (status only): lists the files Git sees as changed; reads only.
+            Button("Git Changes\u{2026}") { model?.gitChangesShown = true }
+                .keyboardShortcut("g", modifiers: [.command, .shift, .option])
+                .disabled(model?.root == nil)
         }
         CommandGroup(after: .undoRedo) {
             // Decision P-1: the text from before a reload from disk stays reachable by a visible command.
