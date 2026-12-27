@@ -166,10 +166,45 @@ final class GitStatusTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "the setup must make plain git run the filter")
     }
 
-    func testFilterOverridesNameEveryFilterOnce() {
-        XCTAssertEqual(GitStatus.filterOverrides("filter.a.clean\0filter.a.smudge\0filter.b.process\0filter.a.clean\0other.x\0"),
-                       ["-c", "filter.a.clean=", "-c", "filter.a.smudge=", "-c", "filter.b.process="])
-        XCTAssertEqual(GitStatus.filterOverrides(""), [])
+    func testFilterOverridesNameEveryFilterOnceAndKeepEqualsSignsInNames() {
+        let env = GitStatus.filterOverrides("filter.a.clean\0filter.a.smudge\0filter.b=c.process\0filter.a.clean\0other.x\0")
+        XCTAssertEqual(env, ["GIT_CONFIG_COUNT": "3", "GIT_CONFIG_KEY_0": "filter.a.clean", "GIT_CONFIG_VALUE_0": "",
+                             "GIT_CONFIG_KEY_1": "filter.a.smudge", "GIT_CONFIG_VALUE_1": "",
+                             "GIT_CONFIG_KEY_2": "filter.b=c.process", "GIT_CONFIG_VALUE_2": ""])
+        XCTAssertEqual(GitStatus.filterOverrides(""), [:])
+    }
+
+    /// Yazhini B1: a filter whose name contains "=" is switched off too.
+    func testAFilterNameWithAnEqualsSignCannotRunAProgram() throws {
+        let d = try makeDir()
+        try git(d, "init", "-q")
+        let tmp = d.deletingLastPathComponent()
+        let marker = tmp.appendingPathComponent("iyal-filter2-ran-\(UUID().uuidString)")
+        dirs.append(marker)
+        let script = tmp.appendingPathComponent("iyal-filter2-\(UUID().uuidString).sh")
+        dirs.append(script)
+        try Data("#!/bin/sh\ntouch '\(marker.path)'\ncat\n".utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        try write(d, "a.md", "one\n")
+        try git(d, "add", "."); try git(d, "commit", "-q", "-m", "first")
+        try write(d, ".gitattributes", "*.md filter=a=b\n")
+        let config = d.appendingPathComponent(".git/config")
+        let old = try String(contentsOf: config, encoding: .utf8)
+        try Data((old + "[filter \"a=b\"]\n\tclean = \(script.path)\n").utf8).write(to: config)
+        try write(d, "a.md", "two\n")
+        _ = GitStatus.status(of: d)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        try git(d, "status", "--porcelain")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "the setup must make plain git run the filter")
+    }
+
+    /// Yazhini N6: when the settings cannot be read, git is not run for the status.
+    func testAnUnreadableConfigRefusesInsteadOfRunningWithoutOverrides() throws {
+        let d = try makeDir()
+        try git(d, "init", "-q")
+        try Data("[filter\n broken".utf8).write(to: d.appendingPathComponent(".git/config"))
+        let r = GitStatus.status(of: d)
+        if case .ok = r { XCTFail("status must not run") }
     }
 
     /// A submodule's own configuration is not read: `--ignore-submodules=all`.

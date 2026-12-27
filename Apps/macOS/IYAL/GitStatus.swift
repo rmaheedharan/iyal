@@ -133,11 +133,16 @@ enum GitStatus {
             // `filter.<name>.clean` and `.process` of the repository's configuration run a program while git compares
             // files that .gitattributes names. `-c` cannot switch off a name it does not know, so the names in the
             // configuration are listed first (a read of the config files; nothing runs) and each is emptied.
-            if case .success(let names) = run(exe, base + ["config", "--null", "--name-only", "--get-regexp", #"^filter\..*\.(clean|smudge|process)$"#], timeLimit: left()) {
-                base += filterOverrides(String(decoding: names, as: UTF8.self))
+            // Exit 1 means "no such setting": nothing to switch off. Any other failure (a timeout, a broken config
+            // file) means the settings are unknown, so git is not run at all (Yazhini N6).
+            var filterEnvironment: [String: String] = [:]
+            switch run(exe, base + ["config", "--null", "--name-only", "--get-regexp", #"^filter\..*\.(clean|smudge|process)$"#], timeLimit: left()) {
+            case .success(let names): filterEnvironment = filterOverrides(String(decoding: names, as: UTF8.self))
+            case .failure(let f):
+                if f.exitCode != 1 { return .failed("This repository's settings could not be checked.") }
             }
             let result = run(exe, base + ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignore-submodules=all"],
-                             timeLimit: left())
+                             extraEnvironment: filterEnvironment, timeLimit: left())
             switch result {
             case .failure(let f): return .failed(f.message)
             case .success(let data):
@@ -147,14 +152,20 @@ enum GitStatus {
         }
     }
 
-    /// `-c filter.<name>.<key>=` for every `filter.<name>.clean|smudge|process` found in the output of `git config --name-only`.
-    static func filterOverrides(_ nameList: String) -> [String] {
-        var out: [String] = []
+    /// The environment settings that empty every `filter.<name>.clean|smudge|process` found in the output of
+    /// `git config --null --name-only`. They go through `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` / `GIT_CONFIG_VALUE_n`, not
+    /// `-c`: `-c` splits at the first "=", so a filter name that contains "=" would not be switched off.
+    static func filterOverrides(_ nameList: String) -> [String: String] {
+        var env: [String: String] = [:]
         var seen = Set<String>()
+        var n = 0
         for name in nameList.split(separator: "\0") where name.lowercased().hasPrefix("filter.") && seen.insert(String(name)).inserted {
-            out += ["-c", "\(name)="]
+            env["GIT_CONFIG_KEY_\(n)"] = String(name)
+            env["GIT_CONFIG_VALUE_\(n)"] = ""
+            n += 1
         }
-        return out
+        if n > 0 { env["GIT_CONFIG_COUNT"] = String(n) }
+        return env
     }
 
     /// The system git, if there is one. The `/usr/bin/git` of macOS is a stub that asks to install the command line
@@ -177,13 +188,13 @@ enum GitStatus {
         #endif
     }
 
-    struct RunFailure: Error { let message: String; let notARepository: Bool }
+    struct RunFailure: Error { let message: String; let notARepository: Bool; var exitCode: Int32? = nil }
 
-    private static func run(_ exe: URL, _ args: [String], timeLimit: TimeInterval) -> Result<Data, RunFailure> {
+    private static func run(_ exe: URL, _ args: [String], extraEnvironment: [String: String] = [:], timeLimit: TimeInterval) -> Result<Data, RunFailure> {
         let process = Process()
         process.executableURL = exe
         process.arguments = args
-        process.environment = environment()
+        process.environment = environment().merging(extraEnvironment) { _, new in new }
         process.standardInput = FileHandle.nullDevice
         let out = Pipe(), err = Pipe()
         process.standardOutput = out
@@ -219,7 +230,7 @@ enum GitStatus {
         let text = String(decoding: stderr, as: UTF8.self)
         let notRepo = text.contains("not a git repository")
         return .failure(RunFailure(message: notRepo ? "This folder is not in a Git repository." : "git could not read this folder.",
-                                   notARepository: notRepo))
+                                   notARepository: notRepo, exitCode: process.terminationStatus))
     }
 
     private final class OutputBox: @unchecked Sendable {
