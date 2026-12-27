@@ -17,10 +17,16 @@ enum CommentToggler {
         guard selection.location != NSNotFound, selection.location >= 0, selection.length >= 0,
               selection.location + selection.length <= ns.length else { return nil }
         let selected = F.selectedLines(ns, selection)
-        guard !AutomaticTextGuard.isGuarded(ns, caret: selected.range.location) else { return nil }
         var lines = selected.lines
         let filled = lines.indices.filter { !F.isEmptyOrBlank(lines[$0].content) }
         guard !filled.isEmpty else { return nil }
+        // Any line of the selection inside code or front matter (or a fence line itself): nothing happens (one pass).
+        guard let blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: selected.range) else { return nil }
+        var lineStart = selected.range.location
+        for index in lines.indices {
+            if !F.isEmptyOrBlank(lines[index].content), blocks.contains(lineStart) { return nil }
+            lineStart += lines[index].content.count + lines[index].ending.count
+        }
 
         let allCommented = filled.allSatisfy { uncomment(lines[$0].content) != nil }
         if allCommented {
@@ -32,8 +38,10 @@ enum CommentToggler {
             for index in filled {
                 let (indent, body) = F.splitIndent(lines[index].content)
                 var trimmed = body
-                while let last = trimmed.last, F.isBlank(last) { trimmed.removeLast() }
-                lines[index].content = indent + open + [F.space] + trimmed + [F.space] + close
+                var tail: [UInt16] = []
+                while let last = trimmed.last, F.isBlank(last) { tail.insert(last, at: 0); trimmed.removeLast() }
+                // Blanks at the end of the line (two of them are a hard break) stay after the comment.
+                lines[index].content = indent + open + [F.space] + trimmed + [F.space] + close + tail
             }
         }
         let replacement = String(decoding: lines.flatMap { $0.content + $0.ending }, as: UTF16.self)
@@ -48,14 +56,15 @@ enum CommentToggler {
     static func uncomment(_ line: [UInt16]) -> [UInt16]? {
         let (indent, body) = F.splitIndent(line)
         var rest = body
-        while let last = rest.last, F.isBlank(last) { rest.removeLast() }
+        var tail: [UInt16] = []
+        while let last = rest.last, F.isBlank(last) { tail.insert(last, at: 0); rest.removeLast() }
         guard rest.count >= open.count + close.count,
               Array(rest.prefix(open.count)) == open, Array(rest.suffix(close.count)) == close else { return nil }
         var inner = Array(rest.dropFirst(open.count).dropLast(close.count))
         if contains(inner, close) || contains(inner, open) { return nil }   // two comments on one line: leave it
         if inner.first == F.space { inner.removeFirst() }
         if inner.last == F.space { inner.removeLast() }
-        return indent + inner
+        return indent + inner + tail
     }
 
     private static func contains(_ units: [UInt16], _ needle: [UInt16]) -> Bool {

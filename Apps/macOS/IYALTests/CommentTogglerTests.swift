@@ -62,4 +62,15 @@ final class CommentTogglerTests: XCTestCase {
         XCTAssertEqual(run("⟦தமிழ்\r\nb⟧"), "⟦<!-- தமிழ் -->\r\n<!-- b -->⟧")
         XCTAssertEqual(run("a‸\n"), "⟦<!-- a -->⟧\n")
     }
+
+    func testTrailingBlanksStayAfterTheComment() {
+        XCTAssertEqual(run("a  ‸"), "⟦<!-- a -->  ⟧")
+        XCTAssertEqual(run("<!-- a -->  ‸"), "⟦a  ⟧")
+    }
+
+    func testAFenceThatOpensInsideTheSelectionBlocksIt() {
+        XCTAssertNil(run("⟦a\n```\ncode\n```⟧"))
+        XCTAssertNil(run("⟦a\n```⟧"))
+        XCTAssertEqual(run("⟦a\nb⟧\n```\ncode\n```"), "⟦<!-- a -->\n<!-- b -->⟧\n```\ncode\n```")
+    }
 }
