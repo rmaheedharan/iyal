@@ -135,17 +135,22 @@ public enum LinkRewrite {
             let newDocument = index.mapped(path) ?? path
             var edits: [PlannedLinkEdit] = []
             var lineStarts: [Int]?
+            // The same destination written again in one document gets the same answer, so it is worked out once.
+            var memo: [[UInt8]: Decision] = [:]
             for ref in LinkScanner.scan(bytes) {
                 let raw = Array(bytes[ref.range])
-                let cleaned = unescape(String(decoding: raw, as: UTF8.self))
-                guard case .path(let target, _) = LinkResolver.resolve(cleaned, from: path) else { continue }
-                let newTarget = index.mapped(target) ?? target
-                // Read from the new place, the same text still reaches the same file: nothing to change.
-                if case .path(let again, _) = LinkResolver.resolve(cleaned, from: newDocument), again == newTarget { continue }
+                let decision: Decision
+                if let known = memo[raw] { decision = known } else {
+                    decision = decide(raw, document: path, newDocument: newDocument, index: index)
+                    if memo.count < 100_000 { memo[raw] = decision }
+                }
+                let newBytes: [UInt8]
+                switch decision {
+                case .skip: continue
+                case .oddEscape: note(&plan, path, ref, .oddEscape); continue
+                case .change(let b): newBytes = b
+                }
                 if startsIndented(bytes, at: ref.range.lowerBound, lineStarts: &lineStarts) { note(&plan, path, ref, .indentedLine); continue }
-                if hasOddEscape(raw) { note(&plan, path, ref, .oddEscape); continue }
-                let newBytes = rebuilt(raw, newDocument: newDocument, newTarget: newTarget)
-                if newBytes == raw { continue }
                 total += 1
                 if total % 1024 == 0, isCancelled() { throw LinkRewriteError.cancelled }
                 if total > maxEdits { throw LinkRewriteError.tooManyEdits(maxEdits) }
@@ -162,6 +167,20 @@ public enum LinkRewrite {
             }
         }
         return plan
+    }
+
+    enum Decision { case skip, oddEscape, change([UInt8]) }
+
+    /// What to do with one destination as written in `document`, which moves to `newDocument`.
+    private static func decide(_ raw: [UInt8], document: String, newDocument: String, index: MoveIndex) -> Decision {
+        let cleaned = unescape(String(decoding: raw, as: UTF8.self))
+        guard case .path(let target, _) = LinkResolver.resolve(cleaned, from: document) else { return .skip }
+        let newTarget = index.mapped(target) ?? target
+        // Read from the new place, the same text still reaches the same file: nothing to change.
+        if case .path(let again, _) = LinkResolver.resolve(cleaned, from: newDocument), again == newTarget { return .skip }
+        if hasOddEscape(raw) { return .oddEscape }
+        let newBytes = rebuilt(raw, newDocument: newDocument, newTarget: newTarget)
+        return newBytes == raw ? .skip : .change(newBytes)
     }
 
     /// New bytes for every changed document, built in one pass over each. Nothing is returned unless every changed
