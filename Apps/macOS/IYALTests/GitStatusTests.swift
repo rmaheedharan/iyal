@@ -215,4 +215,30 @@ final class GitStatusTests: XCTestCase {
         try git(d, "add", "."); try git(d, "commit", "-q", "-m", "first")
         guard case .ok = GitStatus.status(of: d) else { return XCTFail("not ok") }
     }
+
+    private func fakeGit(_ body: String) throws -> URL {
+        let d = try makeDir()
+        let u = d.appendingPathComponent("git")
+        try Data("#!/bin/sh\n\(body)\n".utf8).write(to: u)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: u.path)
+        return u
+    }
+
+    /// GIT-F1: a git that ignores SIGTERM is ended after the time limit and its process is gone.
+    func testAGitThatIgnoresTermIsStillStopped() throws {
+        let fake = try fakeGit("trap '' TERM\nwhile true; do sleep 1; done")
+        let start = Date()
+        let r = GitStatus.status(of: try makeDir(), git: fake, timeLimit: 0.5)
+        if case .ok = r { XCTFail("must not be ok") }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
+    }
+
+    /// GIT-F1: the output cap counts both pipes together.
+    func testTheOutputCapCountsBothPipes() throws {
+        let half = GitStatus.maxOutputBytes / 2 + 1024
+        let fake = try fakeGit("head -c \(half) /dev/zero 1>&2 &\nhead -c \(half) /dev/zero\nwait")
+        let r = GitStatus.status(of: try makeDir(), git: fake, timeLimit: 20)
+        guard case .failed(let m) = r else { return XCTFail("expected failure, got \(r)") }
+        XCTAssertEqual(m, "git gave too much output.")
+    }
 }

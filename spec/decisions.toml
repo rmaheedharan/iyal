@@ -609,3 +609,27 @@ approved_by = "human product owner"
 date = "2026-12-27"
 summary = "FR-DOC-006 (document outline) gets an acceptance criterion, AC-DOC-011: the outline lists the headings in order with their level, choosing one moves the caret and focus to it, front matter and fenced code (Mermaid too) are skipped, and no byte of the document changes. The wording is in acceptance/ACCEPTANCE_SPECIFICATION.md section N and in spec/acceptance.toml. It is a new criterion, not a change of an existing one."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "PINNED-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-27"
+summary = "FR-WS-006 (pinned documents) gets a new acceptance criterion, AC-WORK-017: pinned documents are listed first in the user's order and open with one action; a pin follows an app rename or move; a pin whose file is gone shows as missing and can be removed; pins live in application-owned storage and never change the workspace. At most 50 pins per workspace. Wording in acceptance/ACCEPTANCE_SPECIFICATION.md section O and spec/acceptance.toml; proposal in implementation/proposals/FR-WS-006-PINNED-DOCUMENTS-AC-PROPOSAL.md. A new criterion, not a change of an existing one."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TD018-DOCX-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-27"
+summary = "DOCX export (FR-EXP-004, AC-IO-005) is built at the structure fidelity level F1 of implementation/proposals/TD-018-DOCX-FIDELITY-PROPOSAL.md (headings, paragraphs, emphasis, links, lists, quotes, code, tables, local images, Tamil text; diagrams, math, footnotes and raw HTML stay as text and are listed in an export report), with no new dependency: IYAL writes the zip and XML itself. The AC-IO-005 wording does not change. PDF export (TD-018 part for AC-IO-004) stays open."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "HARDLINK-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-27"
+summary = "M1-24-F1: a file with more than one hard link is saved as usual and the user gets a clear warning that the save splits the link (the other names keep the old content). Saving is not refused."
+source = "project/DECISION_LOG.md"

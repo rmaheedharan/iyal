@@ -2032,3 +2032,19 @@ fixtures = []
 decision_deps = []
 gate_profiles = ["pr"]
 status = "planned"
+
+[[criterion]]
+id = "AC-WORK-017"
+kind = "product"
+title = "Pinned documents"
+requirement_ids = ["FR-WS-006"]  # PINNED-001 (owner-approved 2026-12-27)
+priority = "P1"  # same as FR-WS-006
+domain = "WORK"
+source = { file = "acceptance/ACCEPTANCE_SPECIFICATION.md", anchor = "ac-work-017--pinned-documents", line = 334, line_end = 335 }
+text_sha256 = "d386b431a33c6670fe1227e4c950116060bdd97f8b5fa6c587fc044e22733384"
+automation = { class = "I", status = "planned" }
+environments = ["linux-portable", "macos-hosted"]
+fixtures = []
+decision_deps = []
+gate_profiles = ["commit", "pr"]
+status = "planned"

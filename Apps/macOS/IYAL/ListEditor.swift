@@ -58,7 +58,8 @@ enum ListEditor {
         var marker: Marker?
         var width = 0
         if q < line.count, line[q] == 0x2D || line[q] == 0x2A || line[q] == 0x2B,
-           q + 1 < line.count, F.isBlank(line[q + 1]) {
+           q + 1 < line.count, F.isBlank(line[q + 1]),
+           !isRule(line[q...]) {
             marker = .bullet(line[q])
             q += 1
             width = 2
@@ -88,6 +89,16 @@ enum ListEditor {
             while q < line.count, F.isBlank(line[q]) { q += 1 }
         }
         return Prefix(leadEnd: leadEnd, indentStart: indentStart, marker: marker, task: task, textStart: q, markerWidth: width, hasQuote: hasQuote)
+    }
+
+    /// A line of three or more of the same mark (`-`, `*` or `_`) with blanks between is a horizontal rule, not a list item.
+    private static func isRule(_ rest: ArraySlice<UInt16>) -> Bool {
+        guard let mark = rest.first, mark == 0x2D || mark == 0x2A else { return false }
+        var count = 0
+        for u in rest {
+            if u == mark { count += 1 } else if !F.isBlank(u) { return false }
+        }
+        return count >= 3
     }
 
     private static func text(_ units: ArraySlice<UInt16>) -> String { String(decoding: units, as: UTF16.self) }

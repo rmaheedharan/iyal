@@ -77,7 +77,7 @@ status = "active"
 release = "TBD"
 milestone = "M1"
 td_refs = []
-notes = "No AC maps to this requirement in the M0-14 crosswalk (V-REQ-001 candidate)."
+notes = "Pinned documents: AC-WORK-017 (PINNED-001, owner-approved 2026-12-27). Recent workspaces: SHIP-07."
 
 [[requirement]]
 id = "FR-WS-007"

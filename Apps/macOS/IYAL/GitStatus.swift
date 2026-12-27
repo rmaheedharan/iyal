@@ -51,7 +51,9 @@ enum GitStatus {
     /// workspace folder inside the repository, with a trailing "/", or empty): entries outside the folder are dropped and
     /// the others are made relative to it. Lines that are not understood are skipped, never guessed.
     static func parse(_ data: Data, prefix: String = "") -> (branch: String?, changes: [GitChange], truncated: Bool) {
-        let fields = data.split(separator: 0, omittingEmptySubsequences: false).map { String(decoding: $0, as: UTF8.self) }
+        // The pieces stay as byte slices; a piece becomes text only when it is read, and reading stops once the cut is made.
+        let pieces = data.split(separator: 0, omittingEmptySubsequences: false)
+        func field(_ n: Int) -> String { String(decoding: pieces[n], as: UTF8.self) }
         var branch: String?
         var changes: [GitChange] = []
         var truncated = false
@@ -60,8 +62,8 @@ enum GitStatus {
             if changes.count >= maxEntries { truncated = true } else { changes.append(c) }
         }
         var i = 0
-        while i < fields.count {
-            let f = fields[i]
+        while i < pieces.count, !truncated {
+            let f = field(i)
             i += 1
             guard let tag = f.first else { continue }
             switch tag {
@@ -76,7 +78,7 @@ enum GitStatus {
                 add(GitChange(path: path, originalPath: nil, index: x, workingTree: y, group: .changed))
             case "2":  // 2 XY sub mH mI mW hH hI Xscore path, then the old path as the next field
                 let p = f.split(separator: " ", maxSplits: 9, omittingEmptySubsequences: false)
-                let old = i < fields.count ? fields[i] : ""
+                let old = i < pieces.count ? field(i) : ""
                 i += 1
                 guard p.count == 10, let (x, y) = xy(p[1]) else { continue }
                 let path = inside(String(p[9]))
@@ -206,20 +208,18 @@ enum GitStatus {
         for (pipe, isOut) in [(out, true), (err, false)] {
             group.enter()
             DispatchQueue.global(qos: .utility).async {
-                var total = 0
                 while true {
                     let chunk = pipe.fileHandleForReading.availableData
                     if chunk.isEmpty { break }
-                    total += chunk.count
-                    if total > maxOutputBytes { box.overflow(); process.terminate(); break }
-                    box.append(chunk, isOut: isOut)
+                    // One cap over both pipes together (Yazhini N4).
+                    if !box.append(chunk, isOut: isOut) { stop(process); break }
                 }
                 group.leave()
             }
         }
         let deadline = DispatchTime.now() + timeLimit
         if group.wait(timeout: deadline) == .timedOut {
-            process.terminate()
+            stop(process)
             _ = group.wait(timeout: .now() + 2)
             return .failure(RunFailure(message: "git took too long.", notARepository: false))
         }
@@ -233,11 +233,25 @@ enum GitStatus {
                                    notARepository: notRepo, exitCode: process.terminationStatus))
     }
 
+    /// Asks git to stop (SIGTERM); when it is still running after a short wait, ends it (SIGKILL) and waits for it.
+    static func stop(_ process: Process, grace: TimeInterval = 1) {
+        process.terminate()
+        let until = Date().addingTimeInterval(grace)
+        while process.isRunning, Date() < until { Thread.sleep(forTimeInterval: 0.02) }
+        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        process.waitUntilExit()
+    }
+
     private final class OutputBox: @unchecked Sendable {
         private let lock = NSLock()
         private var out = Data(), err = Data(), over = false
-        func append(_ d: Data, isOut: Bool) { lock.lock(); if isOut { out.append(d) } else { err.append(d) }; lock.unlock() }
-        func overflow() { lock.lock(); over = true; lock.unlock() }
+        /// False when the two outputs together are past the cap (the chunk is then not kept).
+        func append(_ d: Data, isOut: Bool) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            if out.count + err.count + d.count > GitStatus.maxOutputBytes { over = true; return false }
+            if isOut { out.append(d) } else { err.append(d) }
+            return true
+        }
         func snapshot() -> (Data, Data, Bool) { lock.lock(); defer { lock.unlock() }; return (out, err, over) }
     }
 }
