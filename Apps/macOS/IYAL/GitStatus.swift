@@ -124,7 +124,7 @@ enum GitStatus {
         // One deadline for the whole look, however many git runs it takes (Yazhini: soft timeout).
         let deadline = Date().addingTimeInterval(timeLimit)
         func left() -> TimeInterval { max(0.5, deadline.timeIntervalSinceNow) }
-        var base = ["-C", folder.path] + safeArguments
+        let base = ["-C", folder.path] + safeArguments
         let top = run(exe, base + ["rev-parse", "--show-prefix"], timeLimit: left())
         switch top {
         case .failure(let f): return f.notARepository ? .notARepository : .failed(f.message)
