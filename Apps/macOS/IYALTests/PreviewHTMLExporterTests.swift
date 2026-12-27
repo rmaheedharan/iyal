@@ -120,4 +120,11 @@ final class PreviewHTMLExporterTests: XCTestCase {
         XCTAssertFalse(html.contains("<b>"))
         XCTAssertFalse(html.contains("[TOC]"))
     }
+
+    func testALongTableOfContentsEndsWithAndMore() {
+        let text = "[TOC]\n\n" + (0..<303).map { "## Heading \($0)\n\n" }.joined()
+        let html = PreviewHTML.page(for: MarkdownPreviewModel.document(from: text), title: "a.md")
+        XCTAssertTrue(html.contains("<li class=\"toc-more\">and 3 more</li>"))
+        XCTAssertEqual(html.components(separatedBy: "<li class=\"toc-0\"><a href=").count - 1, 300)
+    }
 }

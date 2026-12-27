@@ -27,9 +27,29 @@ struct CompatibilityButton: View {
 struct CompatibilityList: View {
     let text: String
     let onChoose: (CompatibilityIssue) -> Void
+    /// nil while the text is being read (COMPAT-1-F1: the scan runs off the main thread, once per text, not on every redraw).
+    @State private var issues: [CompatibilityIssue]?
 
     var body: some View {
-        let issues = CompatibilityScanner.issues(in: text)
+        Group {
+            if let issues {
+                content(issues)
+            } else {
+                ProgressView("Checking\u{2026}")
+                    .padding(16)
+                    .frame(width: 380, height: 56)
+            }
+        }
+        .task(id: text) {
+            let source = text
+            let found = await Task.detached(priority: .userInitiated) { CompatibilityScanner.issues(in: source) }.value
+            if Task.isCancelled { return }
+            issues = found
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ issues: [CompatibilityIssue]) -> some View {
         Group {
             if issues.isEmpty {
                 Label("Nothing here will look different on GitHub.", systemImage: "checkmark.circle")

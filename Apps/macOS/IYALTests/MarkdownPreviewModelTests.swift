@@ -243,7 +243,7 @@ final class MarkdownPreviewModelTests: XCTestCase {
     func testATableOfContentsMarkerListsTheHeadingsWithTheirAnchors() {
         let text = "# Guide\n\n[TOC]\n\n## Setup\n\ntext\n\n### Install *now*\n\n## Setup\n\n## தமிழ் பகுதி\n"
         let doc = MarkdownPreviewModel.document(from: text)
-        guard case .tableOfContents(let entries) = doc.blocks[1] else { return XCTFail("expected a table of contents, got \(doc.blocks[1])") }
+        guard case .tableOfContents(let entries, let more) = doc.blocks[1] else { return XCTFail("expected a table of contents, got \(doc.blocks[1])") }
         XCTAssertEqual(entries, [
             PreviewTOCEntry(depth: 0, title: "Guide", anchor: "guide"),
             PreviewTOCEntry(depth: 1, title: "Setup", anchor: "setup"),
@@ -251,6 +251,7 @@ final class MarkdownPreviewModelTests: XCTestCase {
             PreviewTOCEntry(depth: 1, title: "Setup", anchor: "setup-1"),
             PreviewTOCEntry(depth: 1, title: "தமிழ் பகுதி", anchor: PreviewAnchors.slug("தமிழ் பகுதி")),
         ])
+        XCTAssertEqual(more, 0)
         // Every line points at a real heading: the anchors are the ones of the blocks.
         let anchors = PreviewAnchors.index(of: doc.blocks)
         for entry in entries { XCTAssertNotNil(anchors[entry.anchor], entry.anchor) }
@@ -275,13 +276,14 @@ final class MarkdownPreviewModelTests: XCTestCase {
 
     func testTheListStartsAtTheShallowestLevelAndIsCut() {
         let doc = MarkdownPreviewModel.document(from: "[TOC]\n\n## One\n\n#### Deep\n\n### Mid\n")
-        guard case .tableOfContents(let entries) = doc.blocks[0] else { return XCTFail("no table of contents") }
+        guard case .tableOfContents(let entries, _) = doc.blocks[0] else { return XCTFail("no table of contents") }
         XCTAssertEqual(entries.map(\.depth), [0, 2, 1])
         let many = "[TOC]\n\n" + (0..<400).map { "## Heading \($0)\n\n" }.joined()
-        guard case .tableOfContents(let cut) = MarkdownPreviewModel.document(from: many).blocks[0] else { return XCTFail("no table of contents") }
+        guard case .tableOfContents(let cut, let more) = MarkdownPreviewModel.document(from: many).blocks[0] else { return XCTFail("no table of contents") }
         XCTAssertEqual(cut.count, MarkdownPreviewModel.maxTOCEntries)
+        XCTAssertEqual(more, 100)                                // 400 headings, 300 shown
         // Headings without text are skipped.
-        guard case .tableOfContents(let e2) = MarkdownPreviewModel.document(from: "[TOC]\n\n#\n\n## Real\n").blocks[0] else { return XCTFail("no table of contents") }
+        guard case .tableOfContents(let e2, _) = MarkdownPreviewModel.document(from: "[TOC]\n\n#\n\n## Real\n").blocks[0] else { return XCTFail("no table of contents") }
         XCTAssertEqual(e2.map(\.title), ["Real"])
     }
 }

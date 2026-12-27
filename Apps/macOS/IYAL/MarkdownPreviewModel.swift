@@ -50,8 +50,8 @@ indirect enum PreviewBlock: Equatable, Sendable {
     case footnotes(items: [PreviewFootnote])
     case table(header: [String], alignments: [PreviewAlignment], rows: [[String]])
     /// A paragraph that is only `[TOC]` (or `[[toc]]`) shown as the list of the document's headings, each a link to its
-    /// heading (PREVIEW-14). The source text is not changed; other tools show the same marker as a contents list.
-    case tableOfContents(entries: [PreviewTOCEntry])
+    /// heading (PREVIEW-14). `more` counts the headings left out when the list was cut. The source text is not changed; other tools show the same marker as a contents list.
+    case tableOfContents(entries: [PreviewTOCEntry], more: Int)
     /// HTML and other things the preview does not draw. `label` names what it is.
     case source(label: String, text: String)
 }
@@ -115,17 +115,17 @@ enum MarkdownPreviewModel {
         var keys: [Int: String] = [:]
         for (key, index) in PreviewAnchors.index(of: blocks) { keys[index] = key }
         var raw: [(level: Int, title: String, anchor: String)] = []
+        var more = 0
         for (i, block) in blocks.enumerated() {
             guard case .heading(let level, let text) = block, let key = keys[i], !key.isEmpty else { continue }
             let title = PreviewAnchors.stripInlineMarks(text).trimmingCharacters(in: .whitespacesAndNewlines)
             if title.isEmpty { continue }
-            raw.append((level, title, key))
-            if raw.count >= maxTOCEntries { break }
+            if raw.count < maxTOCEntries { raw.append((level, title, key)) } else { more += 1 }
         }
         guard let shallowest = raw.map(\.level).min() else { return blocks }
         let entries = raw.map { PreviewTOCEntry(depth: min(max($0.level - shallowest, 0), 5), title: $0.title, anchor: $0.anchor) }
         return blocks.map { block in
-            if case .paragraph(let t) = block, isTOCMarker(t) { return .tableOfContents(entries: entries) }
+            if case .paragraph(let t) = block, isTOCMarker(t) { return .tableOfContents(entries: entries, more: more) }
             return block
         }
     }
