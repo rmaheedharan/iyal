@@ -151,6 +151,8 @@ All errors name the item and give the reason in plain words. They show as a **sh
 
 ## 8. Links and references (AC-WORK-007) `[Q3]`
 
+Replaced by FILEOPS-LINKS-002 (2026-12-27); Nila writes the new sheet.
+
 AC-WORK-007 asks that rename, move and delete "preserve referential integrity or clearly identify affected references". This contract uses **identify** (Q3 choice A).
 
 | ID | Statement | Test | Refs |
