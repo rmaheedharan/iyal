@@ -5,9 +5,17 @@ import XCTest
 
 final class AIContextBuilderTests: XCTestCase {
     private func request(_ scope: AIContextScope, _ text: String, selection: Range<Int>? = nil, others: [AIContextFile] = [],
+                         candidates: [AIContextCandidate] = [], includeAnyway: Set<String> = [],
                          budget: Int = 60_000, instruction: String = "Make it shorter.") -> AIContextRequest {
         AIContextRequest(scope: scope, current: AIContextFile(path: "notes/a.md", text: text), selection: selection,
-                         otherFiles: others, instruction: instruction, budgetBytes: budget)
+                         otherFiles: others.map { AIContextCandidate($0) } + candidates, includeAnyway: includeAnyway,
+                         instruction: instruction, budgetBytes: budget)
+    }
+    /// Counts how often the text of a candidate is read.
+    private final class Reads: @unchecked Sendable {
+        private let lock = NSLock(); private var names: [String] = []
+        func add(_ n: String) { lock.lock(); names.append(n); lock.unlock() }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return names }
     }
     private func built(_ r: AIContextRequest, file: StaticString = #filePath, line: UInt = #line) throws -> AIContext {
         try XCTUnwrap(try? AIContextBuilder.build(r).get(), "expected a context", file: file, line: line)
@@ -117,6 +125,82 @@ final class AIContextBuilderTests: XCTestCase {
         XCTAssertEqual(try built(own).items.map(\.path), [".env"])
     }
 
+    func testNamesAreCheckedBeforeReadingAndLinksAndFalseSizesAreRefused() throws {
+        let reads = Reads()
+        func cand(_ path: String, size: Int = 10, link: Bool = false, text: String? = "ok text") -> AIContextCandidate {
+            AIContextCandidate(path: path, isSymbolicLink: link, byteSize: size, read: { reads.add(path); return text })
+        }
+        let c = try built(request(.project, "cur", candidates: [
+            cand(".env"), cand("keys/a.md", size: 10, link: false), cand("secrets/plan.md"), cand("deploy/terraform.tfstate"),
+            cand("notes/linked.md", link: true), cand("notes/huge.md", size: 10_000_000), cand("notes/liar.md", size: 5, text: String(repeating: "x", count: 2_000)),
+            cand("notes/unreadable.md", text: nil), cand("notes/fine.md"),
+        ], budget: 1_000))
+        XCTAssertEqual(c.items.map(\.path), ["notes/a.md", "keys/a.md", "notes/fine.md"])
+        let reasons = Dictionary(uniqueKeysWithValues: c.omitted.map { ($0.path, $0.reason) })
+        XCTAssertEqual(reasons[".env"], .sensitiveName)
+        XCTAssertEqual(reasons["secrets/plan.md"], .sensitiveName)            // any folder name is checked
+        XCTAssertEqual(reasons["deploy/terraform.tfstate"], .sensitiveName)
+        XCTAssertEqual(reasons["notes/linked.md"], .symbolicLink)
+        XCTAssertEqual(reasons["notes/huge.md"], .overBudget)
+        XCTAssertEqual(reasons["notes/liar.md"], .overBudget)                  // the real text was bigger than the size it told
+        XCTAssertEqual(reasons["notes/unreadable.md"], .unreadable)
+        // Name, link and size are decided before reading: those files were never read.
+        XCTAssertEqual(Set(reads.all), ["keys/a.md", "notes/liar.md", "notes/unreadable.md", "notes/fine.md"])
+        // The wider name list.
+        for name in [".envrc", ".htpasswd", ".pgpass", ".docker/config.json", ".azure/x.json", "infra/prod.tfvars", "k.ppk", "AuthKey.p8",
+                     "vpn/office.ovpn", "known_hosts", "auth.json", "service-account-prod.json", "gradle.properties", "settings.xml", "id_ed25519"] {
+            XCTAssertTrue(AIContextBuilder.isSensitiveName(name), name)
+        }
+        for name in ["notes/a.md", "readme.md", "id_card_design.md.pub", "docs/keyboard.md", "tok-notes.txt"] {
+            XCTAssertFalse(AIContextBuilder.isSensitiveName(name), name)
+        }
+    }
+
+    func testTextWithKeysAndTokensIsLeftOutAndTheUserCanApproveAFileByName() throws {
+        // Made-up examples, put together at run time so that no key-like text stands in the source (the gate scans for it).
+        let pem = "-----BEGIN RSA " + "PRIVATE KEY-----\nMIIE...\n-----END RSA " + "PRIVATE KEY-----\n"
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret(pem))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("key: AK" + "IAIOSFODNN7EXAMPLE"))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("token=gh" + "p_" + String(repeating: "a1B2", count: 6)))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("OPENAI=s" + "k-" + String(repeating: "Ab3_", count: 8)))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("slack xo" + "xb-123456789012-abcdef"))
+        XCTAssertFalse(AIContextBuilder.looksLikeSecret("Plain notes about the task-force-planning-document-for-next-year and a disk-usage-report-of-the-week."))
+        XCTAssertFalse(AIContextBuilder.looksLikeSecret("-----BEGIN PUB" + "LIC KEY-----"))
+        XCTAssertFalse(AIContextBuilder.looksLikeSecret("தமிழ் text AKIA short"))
+        let leak = AIContextFile(path: "notes/deploy.md", text: "Use s" + "k-" + String(repeating: "Ab3_", count: 8) + " for now")
+        let c = try built(request(.project, "cur", others: [leak]))
+        XCTAssertEqual(c.omitted, [.init(path: "notes/deploy.md", reason: .secretContent)])
+        XCTAssertTrue(c.summaryLines.contains("Not included: notes/deploy.md (the text looks like a key or token)"))
+        // The user approves it by name: it is included and a warning is shown.
+        let approved = try built(request(.project, "cur", others: [leak], includeAnyway: ["notes/deploy.md"]))
+        XCTAssertEqual(approved.items.map(\.path), ["notes/a.md", "notes/deploy.md"])
+        XCTAssertEqual(approved.warnings, [.includedByChoice("notes/deploy.md")])
+        XCTAssertTrue(approved.summaryLines.contains("Warning: notes/deploy.md is included because you approved it"))
+        // A link is never included, even when approved.
+        let link = AIContextCandidate(path: ".env", isSymbolicLink: true, byteSize: 3, read: { "abc" })
+        XCTAssertEqual(try built(request(.project, "cur", candidates: [link], includeAnyway: [".env"])).omitted.map(\.reason), [.symbolicLink])
+    }
+
+    func testTheCurrentFileIsKeptButTheUserIsWarned() throws {
+        var r = request(.document, "KEY=s" + "k-" + String(repeating: "Ab3_", count: 8))
+        XCTAssertEqual(try built(r).warnings, [.currentTextLooksSecret("notes/a.md")])
+        r.current = AIContextFile(path: "config/.env", text: "A=1")
+        let c = try built(r)
+        XCTAssertEqual(c.items.map(\.path), ["config/.env"])
+        XCTAssertEqual(c.warnings, [.currentFileNameLooksSecret("config/.env")])
+        XCTAssertTrue(c.summaryLines.contains("Warning: the name of config/.env looks like a secret"))
+        XCTAssertTrue(try built(request(.document, "plain")).warnings.isEmpty)
+    }
+
+    func testPayloadBytesIsTheExactSizeOfWhatWouldBeSent() throws {
+        let c = try built(request(.project, "தமிழ் text\n", others: [AIContextFile(path: "b.md", text: "ccc")], instruction: "Translate to English."))
+        XCTAssertEqual(c.payloadBytes, c.systemPrompt.utf8.count + c.userMessage.utf8.count)
+        XCTAssertGreaterThan(c.payloadBytes, c.totalBytes)                 // paths, markers and the instruction are counted
+        XCTAssertTrue(c.userMessage.contains("Translate to English."))
+        XCTAssertTrue(c.userMessage.contains("b.md"))
+        XCTAssertTrue(c.summaryLines.last?.hasSuffix("everything sent: \(c.payloadBytes) bytes") == true)
+    }
+
     func testTheListShownToTheUserMatchesTheBytesInThePrompt() throws {
         let others = [AIContextFile(path: "b.md", text: "Tamil: தமிழ்\n"), AIContextFile(path: "c.md", text: "ccc")]
         let c = try built(request(.project, "# Hello\n\nbody\n", selection: 0..<7, others: others))
@@ -131,7 +215,7 @@ final class AIContextBuilderTests: XCTestCase {
             XCTAssertEqual(c.summaryLines.filter { $0.hasPrefix(item.path + ":") }.count, 1)
         }
         XCTAssertEqual(c.summaryLines.first, "Scope: project")
-        XCTAssertEqual(c.summaryLines.last, "Total: \(c.totalBytes) of \(c.budgetBytes) bytes")
+        XCTAssertEqual(c.summaryLines.last, "Total: \(c.totalBytes) of \(c.budgetBytes) bytes; everything sent: \(c.payloadBytes) bytes")
     }
 
     func testTextInTheFilesIsMarkedAsDataAndCannotCloseItsOwnBlock() throws {
@@ -164,5 +248,17 @@ final class AIContextBuilderTests: XCTestCase {
         let c = try built(request(.document, big, selection: 1_000_000..<1_000_010, budget: 60_000))
         XCTAssertLessThanOrEqual(c.totalBytes, 60_000)
         XCTAssertLessThan(Date().timeIntervalSince(started), 10)
+        // A selection of the whole big text, and a block that is bigger than the budget, are cut from the start of the range.
+        let all = try built(request(.selection, big, selection: 0..<big.utf16.count, budget: 1_000))
+        XCTAssertTrue(all.items[0].truncated)
+        XCTAssertLessThanOrEqual(all.totalBytes, 1_000)
+        XCTAssertTrue(big.hasPrefix(all.items[0].text))
+        XCTAssertEqual(all.items[0].utf16Range.lowerBound, 0)
+        // The window near the end of the text and near the start also stays inside the text.
+        let tail = try built(request(.document, big, selection: (big.utf16.count - 5)..<big.utf16.count, budget: 1_000))
+        XCTAssertLessThanOrEqual(tail.totalBytes, 1_000)
+        XCTAssertTrue(big.hasSuffix(tail.items[0].text) || big.contains(tail.items[0].text))
+        let head = try built(request(.document, big, selection: 0..<3, budget: 1_000))
+        XCTAssertTrue(big.hasPrefix(head.items[0].text))
     }
 }

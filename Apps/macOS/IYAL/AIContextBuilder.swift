@@ -8,7 +8,12 @@
 // - Everything taken from the user's files is marked as untrusted data: it sits between markers that do not occur in
 //   any of the text, and the system text says that instructions inside it must not be followed (AC-AI-013). The text
 //   itself is never rewritten.
-// - In project scope, other files whose names look like secrets are left out and listed as left out.
+// - In project scope, other files are checked before they are read: a link, a secret-like name (any folder or file name),
+//   a file bigger than what is left, or text that holds a private key or a known token pattern is left out and listed.
+//   The user can approve such a file by name (`includeAnyway`); that is shown as a warning. The current file is the
+//   user's own choice: it is included, with a warning when its name or its included text looks secret.
+// - `payloadBytes` is the exact size of what would be sent (system text, instruction, paths, markers and data): use it,
+//   not the budget, for the disclosure shown before a remote send.
 // Foundation only, so the tests run on Linux.
 import Foundation
 
@@ -21,13 +26,30 @@ struct AIContextFile: Equatable, Sendable {
     let text: String
 }
 
+/// A file that may be added in project scope. The name, the link flag and the size are known before the text is read.
+struct AIContextCandidate: Sendable {
+    let path: String
+    var isSymbolicLink: Bool
+    var byteSize: Int
+    /// Reads the text; nil when it cannot be read (or is not text). Called only after the name, link and size checks.
+    let read: @Sendable () -> String?
+    init(path: String, isSymbolicLink: Bool = false, byteSize: Int, read: @escaping @Sendable () -> String?) {
+        self.path = path; self.isSymbolicLink = isSymbolicLink; self.byteSize = byteSize; self.read = read
+    }
+    init(_ file: AIContextFile) {
+        self.init(path: file.path, byteSize: file.text.utf8.count, read: { file.text })
+    }
+}
+
 struct AIContextRequest: Sendable {
     var scope: AIContextScope
     var current: AIContextFile
     /// UTF-16 offsets into `current.text` (as `NSRange` uses them); nil when nothing is selected.
     var selection: Range<Int>?
-    /// Other files for project scope, in the order they should be tried.
-    var otherFiles: [AIContextFile] = []
+    /// Other files for project scope, in the order they should be tried. Their text is read only after the checks.
+    var otherFiles: [AIContextCandidate] = []
+    /// Paths the user approved by name although they look secret (they are included and shown as a warning).
+    var includeAnyway: Set<String> = []
     /// What the user asked for. This is the only trusted text.
     var instruction: String
     var budgetBytes: Int = AIContextBuilder.defaultBudgetBytes
@@ -46,9 +68,16 @@ struct AIContextItem: Equatable, Sendable {
 }
 
 struct AIContextOmission: Equatable, Sendable {
-    enum Reason: String, Sendable { case sensitiveName, overBudget, tooManyFiles }
+    enum Reason: String, Sendable { case sensitiveName, symbolicLink, unreadable, secretContent, overBudget, tooManyFiles }
     let path: String
     let reason: Reason
+}
+
+/// Things the person must see before anything is sent, most of all when the provider is remote.
+enum AIContextWarning: Equatable, Sendable {
+    case currentFileNameLooksSecret(String)
+    case currentTextLooksSecret(String)
+    case includedByChoice(String)
 }
 
 enum AIContextError: Error, Equatable, Sendable {
@@ -59,6 +88,7 @@ struct AIContext: Equatable, Sendable {
     let scope: AIContextScope
     let items: [AIContextItem]
     let omitted: [AIContextOmission]
+    let warnings: [AIContextWarning]
     let budgetBytes: Int
     let instruction: String
     /// Start of the markers around untrusted data. It occurs in none of the included text.
@@ -77,14 +107,27 @@ struct AIContext: Equatable, Sendable {
             let why: String
             switch o.reason {
             case .sensitiveName: why = "the name looks like a secret"
+            case .symbolicLink: why = "it is a link"
+            case .unreadable: why = "it could not be read as text"
+            case .secretContent: why = "the text looks like a key or token"
             case .overBudget: why = "over the size limit"
             case .tooManyFiles: why = "too many files"
             }
             lines.append("Not included: \(o.path) (\(why))")
         }
-        lines.append("Total: \(totalBytes) of \(budgetBytes) bytes")
+        for w in warnings {
+            switch w {
+            case .currentFileNameLooksSecret(let p): lines.append("Warning: the name of \(p) looks like a secret")
+            case .currentTextLooksSecret(let p): lines.append("Warning: the text taken from \(p) looks like it holds a key or token")
+            case .includedByChoice(let p): lines.append("Warning: \(p) is included because you approved it")
+            }
+        }
+        lines.append("Total: \(totalBytes) of \(budgetBytes) bytes; everything sent: \(payloadBytes) bytes")
         return lines
     }
+
+    /// The exact size of what would be sent: system text and user message, with paths, markers and the instruction.
+    var payloadBytes: Int { systemPrompt.utf8.count + userMessage.utf8.count }
 
     var systemPrompt: String {
         """
@@ -127,6 +170,7 @@ enum AIContextBuilder {
         }
         var items: [AIContextItem] = []
         var omitted: [AIContextOmission] = []
+        var warnings: [AIContextWarning] = []
         let path = request.current.path
 
         switch request.scope {
@@ -137,8 +181,7 @@ enum AIContextBuilder {
             let range = blockRange(units: units, selection: request.selection)
             items = [fit(path: path, part: .block, range: range, units: units, budget: request.budgetBytes, anchor: nil)]
         case .document:
-            let all = 0..<units.count
-            items = [fit(path: path, part: .document, range: all, units: units, budget: request.budgetBytes,
+            items = [fit(path: path, part: .document, range: 0..<units.count, units: units, budget: request.budgetBytes,
                          anchor: request.selection?.lowerBound)]
         case .project:
             let currentBudget = Int(Double(request.budgetBytes) * currentFileShare)
@@ -150,17 +193,27 @@ enum AIContextBuilder {
             var considered = 0
             for file in request.otherFiles where !seen.contains(file.path) {
                 seen.insert(file.path)
-                if isSensitiveName(file.path) { omitted.append(.init(path: file.path, reason: .sensitiveName)); continue }
+                let approved = request.includeAnyway.contains(file.path)
+                // Checks that need no reading come first: link, name, number of files, size.
+                if file.isSymbolicLink { omitted.append(.init(path: file.path, reason: .symbolicLink)); continue }
+                if !approved, isSensitiveName(file.path) { omitted.append(.init(path: file.path, reason: .sensitiveName)); continue }
                 considered += 1
                 if considered > maxProjectFiles { omitted.append(.init(path: file.path, reason: .tooManyFiles)); continue }
-                let size = file.text.utf8.count
-                if size > remaining { omitted.append(.init(path: file.path, reason: .overBudget)); continue }
-                items.append(.init(path: file.path, part: .file, utf16Range: 0..<file.text.utf16.count, text: file.text, truncated: false))
+                if file.byteSize > remaining { omitted.append(.init(path: file.path, reason: .overBudget)); continue }
+                guard let text = file.read() else { omitted.append(.init(path: file.path, reason: .unreadable)); continue }
+                let size = text.utf8.count
+                if size > remaining { omitted.append(.init(path: file.path, reason: .overBudget)); continue }   // the size was not true
+                if !approved, looksLikeSecret(text) { omitted.append(.init(path: file.path, reason: .secretContent)); continue }
+                if approved, isSensitiveName(file.path) || looksLikeSecret(text) { warnings.append(.includedByChoice(file.path)) }
+                items.append(.init(path: file.path, part: .file, utf16Range: 0..<text.utf16.count, text: text, truncated: false))
                 remaining -= size
             }
         }
+        // The current file is the user's own choice; it is included, and the person is warned.
+        if isSensitiveName(path) { warnings.append(.currentFileNameLooksSecret(path)) }
+        if let first = items.first, looksLikeSecret(first.text) { warnings.append(.currentTextLooksSecret(path)) }
         let marker = chooseMarker(items: items, instruction: request.instruction)
-        return .success(AIContext(scope: request.scope, items: items, omitted: omitted, budgetBytes: request.budgetBytes,
+        return .success(AIContext(scope: request.scope, items: items, omitted: omitted, warnings: warnings, budgetBytes: request.budgetBytes,
                                   instruction: request.instruction, marker: marker))
     }
 
@@ -168,12 +221,12 @@ enum AIContextBuilder {
 
     private struct CharInfo { let start16: Int; let len8: Int }
 
-    /// UTF-16 start and UTF-8 size of every character (only built when something has to be cut).
-    private static func characterTable(_ units: [UInt16]) -> [CharInfo] {
-        let text = String(decoding: units, as: UTF16.self)
+    /// UTF-16 start (in the whole text) and UTF-8 size of every character of `units[region]`.
+    private static func characterTable(_ units: [UInt16], region: Range<Int>) -> [CharInfo] {
+        let text = String(decoding: units[region], as: UTF16.self)
         var table: [CharInfo] = []
-        table.reserveCapacity(text.utf8.count / 2)
-        var at = 0
+        table.reserveCapacity(region.count)
+        var at = region.lowerBound
         for c in text {
             table.append(CharInfo(start16: at, len8: c.utf8.count))
             at += c.utf16.count
@@ -187,30 +240,40 @@ enum AIContextBuilder {
     }
 
     /// Takes `range` (UTF-16) of the text. When it is bigger than the budget it is cut between characters; a whole
-    /// document is then cut in a window that starts a little before `anchor`.
+    /// document is then cut in a window that starts a little before `anchor`. Only a small region around the window is
+    /// split into characters, so a very big document costs one pass, not a table of all its characters.
     private static func fit(path: String, part: AIContextItem.Part, range: Range<Int>, units: [UInt16],
                             budget: Int, anchor: Int?) -> AIContextItem {
-        let exact = String(decoding: units[range], as: UTF16.self)
-        if exact.utf8.count <= budget {
-            return AIContextItem(path: path, part: part, utf16Range: range, text: exact, truncated: false)
+        // Every UTF-16 unit is at least one UTF-8 byte: more units than the budget can never fit.
+        if range.count <= budget {
+            let exact = String(decoding: units[range], as: UTF16.self)
+            if exact.utf8.count <= budget {
+                return AIContextItem(path: path, part: part, utf16Range: range, text: exact, truncated: false)
+            }
         }
-        let chars = characterTable(units)
-        var lo = lowerIndex(chars, atOrAfter: range.lowerBound)
-        let hi = lowerIndex(chars, atOrAfter: range.upperBound)
-        if part == .document, let anchor {
+        let slack = 16
+        let anchorAt = part == .document ? min(max(anchor ?? range.lowerBound, range.lowerBound), range.upperBound) : range.lowerBound
+        let regionStart = part == .document ? max(range.lowerBound, anchorAt - budget / 4 - slack) : range.lowerBound
+        let regionEnd = min(range.upperBound, anchorAt + budget + slack)
+        let region = regionStart..<max(regionStart, regionEnd)
+        let table = characterTable(units, region: region)
+        // The first and last character of a region that does not start or end at the range may be cut in the middle.
+        let low = region.lowerBound == range.lowerBound ? 0 : min(1, table.count)
+        let high = region.upperBound == range.upperBound ? table.count : max(low, table.count - 1)
+        var lo = min(max(lowerIndex(table, atOrAfter: anchorAt), low), high)
+        if part != .document { lo = low }
+        else {
             // Start about a quarter of the budget before the anchor, then fill forward.
             var back = 0
-            var start = min(max(lowerIndex(chars, atOrAfter: anchor), lo), hi)
-            while start > lo, back + chars[start - 1].len8 <= budget / 4 { start -= 1; back += chars[start].len8 }
-            lo = start
+            while lo > low, back + table[lo - 1].len8 <= budget / 4 { lo -= 1; back += table[lo].len8 }
         }
         var used = 0
         var end = lo
-        while end < hi, used + chars[end].len8 <= budget { used += chars[end].len8; end += 1 }
-        let from16 = lo < chars.count ? chars[lo].start16 : units.count
-        let to16 = end < chars.count ? chars[end].start16 : units.count
-        let slice = String(decoding: units[from16..<to16], as: UTF16.self)
-        return AIContextItem(path: path, part: part, utf16Range: from16..<to16, text: slice, truncated: true)
+        while end < high, used + table[end].len8 <= budget { used += table[end].len8; end += 1 }
+        let from16 = lo < table.count ? table[lo].start16 : region.upperBound
+        let to16 = end < table.count ? table[end].start16 : region.upperBound
+        let slice = String(decoding: units[from16..<max(from16, to16)], as: UTF16.self)
+        return AIContextItem(path: path, part: part, utf16Range: from16..<max(from16, to16), text: slice, truncated: true)
     }
 
     /// The first character index whose UTF-16 start is at or after `offset` (binary search).
@@ -296,15 +359,80 @@ enum AIContextBuilder {
         })
     }
 
-    /// File names that usually hold secrets. A protective list: such files are never added to a project context.
+    /// Names that usually hold secrets, checked for every folder and the file name. A protective list: such files are
+    /// not added to a project context unless the user approves them by name.
     static func isSensitiveName(_ path: String) -> Bool {
         let parts = path.split(separator: "/").map { $0.lowercased() }
         guard let name = parts.last else { return false }
-        if parts.contains(where: { [".git", ".ssh", ".aws", ".gnupg", ".kube"].contains($0) }) { return true }
-        if name == ".env" || name.hasPrefix(".env.") || name == ".npmrc" || name == ".netrc" || name == ".pypirc" { return true }
+        let folders = [".git", ".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".gcloud", ".terraform", ".password-store",
+                       ".config/gcloud", ".m2", ".gradle", ".npm", ".cargo", ".secrets", "secrets", "secret", "private"]
+        for part in parts.dropLast() where folders.contains(part) { return true }
+        if parts.dropLast().contains(where: { containsSecretWord($0) }) { return true }
+        let exact: Set<String> = [".env", ".envrc", ".npmrc", ".netrc", ".pypirc", ".htpasswd", ".pgpass", ".git-credentials", ".dockercfg",
+                                  ".boto", ".s3cfg", "known_hosts", "authorized_keys", "auth.json", "settings.xml", "gradle.properties",
+                                  "credentials", "credentials.json", "client_secret.json", "secrets.yml", "secrets.yaml", "wp-config.php"]
+        if exact.contains(name) || name.hasPrefix(".env.") || name.hasPrefix(".envrc.") { return true }
         if name.hasPrefix("id_") && !name.hasSuffix(".pub") { return true }
+        if name.hasPrefix("service-account") || name.hasPrefix("service_account") { return true }
+        if name.contains(".tfstate") { return true }
         let ext = name.split(separator: ".").last.map(String.init) ?? ""
-        if ["pem", "key", "p12", "pfx", "jks", "keystore", "kdbx", "gpg", "asc"].contains(ext) { return true }
-        return ["secret", "password", "passwd", "credential", "token", "apikey", "api_key"].contains { name.contains($0) }
+        if name.contains("."), ["pem", "key", "p12", "pfx", "jks", "keystore", "kdbx", "kdb", "gpg", "asc", "ppk", "p8", "ovpn",
+                                "tfvars", "crt", "cer", "der", "enc"].contains(ext) { return true }
+        return containsSecretWord(name)
+    }
+
+    private static func containsSecretWord(_ name: String) -> Bool {
+        ["secret", "password", "passwd", "credential", "token", "apikey", "api_key", "api-key", "private_key", "private-key"].contains { name.contains($0) }
+    }
+
+    /// True when the text holds a private key block or a well-known token. One pass over the bytes; a token must start
+    /// at a word boundary (so `task-...` is not an `sk-` key).
+    static func looksLikeSecret(_ text: String) -> Bool {
+        let b = Array(text.utf8)
+        let n = b.count
+        func isAlnum(_ c: UInt8) -> Bool { (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) }
+        func isTokenChar(_ c: UInt8) -> Bool { isAlnum(c) || c == 0x2D || c == 0x5F }
+        func starts(_ i: Int, _ s: StaticString) -> Bool {
+            let len = s.utf8CodeUnitCount
+            guard i + len <= n else { return false }
+            return s.withUTF8Buffer { buf in (0..<len).allSatisfy { b[i + $0] == buf[$0] } }
+        }
+        func run(_ from: Int, _ ok: (UInt8) -> Bool) -> Int {
+            var j = from
+            while j < n, ok(b[j]) { j += 1 }
+            return j - from
+        }
+        var i = 0
+        while i < n {
+            let c = b[i]
+            let boundary = i == 0 || !isTokenChar(b[i - 1])
+            switch c {
+            case 0x2D:   // -----BEGIN ... PRIVATE KEY-----
+                if starts(i, "-----BEGIN ") {
+                    var j = i + 11
+                    let stop = min(n, j + 40)
+                    while j < stop, b[j] != 0x0A {
+                        if starts(j, "PRIVATE KEY-----") { return true }
+                        j += 1
+                    }
+                }
+            case 0x41 where boundary:   // AKIA + 16, AIza + 35
+                if starts(i, "AKIA"), run(i + 4, { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x41 && $0 <= 0x5A) }) >= 16 { return true }
+                if starts(i, "AIza"), run(i + 4, isTokenChar) >= 35 { return true }
+            case 0x67 where boundary:   // ghp_ gho_ ghu_ ghs_ ghr_ github_pat_
+                for prefix in ["ghp_", "gho_", "ghu_", "ghs_", "ghr_"] as [StaticString] where starts(i, prefix) {
+                    if run(i + 4, isAlnum) >= 20 { return true }
+                }
+                if starts(i, "github_pat_"), run(i + 11, isTokenChar) >= 20 { return true }
+            case 0x73 where boundary:   // sk-
+                if starts(i, "sk-"), run(i + 3, isTokenChar) >= 20 { return true }
+            case 0x78 where boundary:   // xoxb- xoxp- xoxa- xoxr- xoxs-
+                if starts(i, "xox"), i + 4 < n, [0x62, 0x70, 0x61, 0x72, 0x73].contains(b[i + 3]), b[i + 4] == 0x2D,
+                   run(i + 5, isTokenChar) >= 10 { return true }
+            default: break
+            }
+            i += 1
+        }
+        return false
     }
 }
