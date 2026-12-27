@@ -58,6 +58,7 @@ final class WorkspaceModel {
     var selection: WorkspaceFile?
     /// The pinned documents of the open folder (AC-WORK-017); see `WorkspaceModel+Pins.swift`.
     var pinned = PinnedDocuments()
+    @ObservationIgnored var pinsSaveWarned = false
     /// The task listing the folder; tests await it.
     private(set) var loadTask: Task<Void, Never>?
     private var loadGeneration = 0

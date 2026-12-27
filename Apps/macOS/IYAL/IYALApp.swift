@@ -211,7 +211,7 @@ struct WorkspaceCommands: Commands {
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
             // AC-WORK-017: pinned documents come first in Open Quickly.
             Button(model?.selectionIsPinned == true ? "Unpin Document" : "Pin Document") { model?.togglePin() }
-                .keyboardShortcut("p", modifiers: [.command, .option])
+                .keyboardShortcut("p", modifiers: [.control, .command])   // Opt+Cmd+P is the preview toggle (Vignesh)
                 .disabled(model?.canTogglePin != true)
             // FR-DOC-008: lists links that point nowhere; reads only.
             Button("Check Links\u{2026}") { model?.checkLinksShown = true }
