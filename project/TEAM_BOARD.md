@@ -532,3 +532,8 @@ Non-blocking follow-ups (none blocks the release):
 | LINKS-F5 | Names in another Unicode form (NFC or NFD, Tamil vowel signs) match as on APFS; test added | DONE in this PR |
 | LINKS-F6 | Two equal links on one line have different list ids (byte offset in the id) | DONE in this PR |
 | LINKS-F7 | The run stops when the sheet closes; unused variable removed. Not done: the 100 ms wait before the caret moves (same as FINDWS-F4, needs an editor event) | PARTLY DONE |
+## Update — Git Changes (Karthik, 2026-12-27)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| GIT-1 | Edit > Git Changes... (Option+Shift+Cmd+G): a sheet shows the branch and the files Git sees as changed (M, A, D, R, ??, conflicts) for the open workspace, also when the workspace is a folder inside a bigger repository. Choosing a Markdown file opens it. Read only, FR-WS-008 first part. `git status --porcelain=v2 -z --no-optional-locks`, with the repository's own `core.fsmonitor` and hooks switched off and a clean environment, 10 s limit, 16 MB output limit. Files: `GitStatus.swift`, `GitChangesView.swift`, 3 small hooks | Karthik; Vignesh, Yazhini (runs an outside program) | IN REVIEW | branch `m0/git-changes`; `GitStatusTests` (APP-GIT-001, 9 tests run on Linux with real git 2.43) | No acceptance criterion exists for FR-WS-008 (M7): Kaviya to write one, owner to approve. Not done on purpose: stage, commit, diff view, badges in the sidebar (hot file), ignored files, submodules. Needs a UX contract by Nila. Mac CI is the first compile of the sheet |
