@@ -309,6 +309,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Delete Table Row: takes away the caret's body row (TableFormatter), as one typed change.
+    @discardableResult
+    func deleteTableRow() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0,
+              let edit = TableFormatter.deleteRowEdit(in: textStorage?.mutableString ?? string as NSString,
+                                                      caret: selectedRange().location) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Delete Table Row")
+        return true
+    }
+
     /// Insert > Convert Selection to Table: tab or comma separated lines become a pipe table (TableConverter), as one
     /// typed change.
     @discardableResult

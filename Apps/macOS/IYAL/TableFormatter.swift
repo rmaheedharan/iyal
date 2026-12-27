@@ -185,21 +185,7 @@ extension TableFormatter {
         guard here.lines.count == 1, isCandidate(here.lines[0].content) else { return nil }
         guard let blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: here.range),
               !blocks.contains(here.range.location) else { return nil }
-        // Find the delimiter row: the table's header and delimiter rows are the first two lines of the block, so look
-        // up to the first line of the block and then down one line. A block without a delimiter row is not a table.
-        var top = here
-        while top.range.location > 0 {
-            var at = top.range.location - 1
-            if ns.character(at: at) == F.lf, at > 0, ns.character(at: at - 1) == F.cr { at -= 1 }
-            let up = F.selectedLines(ns, NSRange(location: at, length: 0))
-            guard up.lines.count == 1, isCandidate(up.lines[0].content) else { break }
-            top = up
-        }
-        let afterTop = top.range.location + top.range.length
-        guard afterTop < ns.length else { return nil }
-        let second = F.selectedLines(ns, NSRange(location: afterTop, length: 0))
-        guard second.lines.count == 1, isCandidate(second.lines[0].content),
-              isDelimiterRow(cells(of: second.lines[0].content)) else { return nil }
+        guard let second = delimiterRow(in: ns, above: here) else { return nil }
         var lines = here.lines
         var range = here.range
         // On the header or the delimiter row the new row goes under the delimiter row.
@@ -222,5 +208,53 @@ extension TableFormatter {
         let breakText = String(decoding: ending, as: UTF16.self)
         return FormatEdit(range: NSRange(location: at, length: 0), replacement: row + breakText,
                           selection: NSRange(location: at + indent.utf16.count + 2, length: 0))
+    }
+}
+
+extension TableFormatter {
+    /// The delimiter row of the table that holds `here` (one line): the table's header and delimiter rows are the first
+    /// two lines of the block of pipe lines, so look up to the first line of the block and then down one line. nil when
+    /// the block has no delimiter row, so it is not a table.
+    fileprivate static func delimiterRow(in ns: NSString, above here: (range: NSRange, lines: [MarkdownFormatter.Line]))
+        -> (range: NSRange, lines: [MarkdownFormatter.Line])? {
+        typealias F = MarkdownFormatter
+        var top = here
+        while top.range.location > 0 {
+            var at = top.range.location - 1
+            if ns.character(at: at) == F.lf, at > 0, ns.character(at: at - 1) == F.cr { at -= 1 }
+            let up = F.selectedLines(ns, NSRange(location: at, length: 0))
+            guard up.lines.count == 1, isCandidate(up.lines[0].content) else { break }
+            top = up
+        }
+        let afterTop = top.range.location + top.range.length
+        guard afterTop < ns.length else { return nil }
+        let second = F.selectedLines(ns, NSRange(location: afterTop, length: 0))
+        guard second.lines.count == 1, isCandidate(second.lines[0].content),
+              isDelimiterRow(cells(of: second.lines[0].content)) else { return nil }
+        return second
+    }
+
+    /// Insert > Delete Table Row: takes away the caret's body row. The header row and the delimiter row stay (a table
+    /// without them is not a table). The caret goes to the start of the row that moves up into the place, or to the end
+    /// of the row above when the last row was deleted. nil when the caret is not in a body row of a table.
+    static func deleteRowEdit(in ns: NSString, caret: Int) -> FormatEdit? {
+        typealias F = MarkdownFormatter
+        guard caret >= 0, caret <= ns.length else { return nil }
+        let here = F.selectedLines(ns, NSRange(location: caret, length: 0))
+        guard here.lines.count == 1, isCandidate(here.lines[0].content),
+              let second = delimiterRow(in: ns, above: here),
+              here.range.location > second.range.location,
+              let blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: here.range),
+              !blocks.contains(here.range.location) else { return nil }
+        let end = here.range.location + here.range.length
+        if !here.lines[0].ending.isEmpty {
+            return FormatEdit(range: here.range, replacement: "", selection: NSRange(location: here.range.location, length: 0))
+        }
+        // The last line of the file has no break of its own: the break in front of it goes instead.
+        var start = here.range.location
+        if start > 0, ns.character(at: start - 1) == F.lf { start -= 1 }
+        if start > 0, ns.character(at: start) == F.lf, ns.character(at: start - 1) == F.cr { start -= 1 }
+        return FormatEdit(range: NSRange(location: start, length: end - start), replacement: "",
+                          selection: NSRange(location: start, length: 0))
     }
 }
