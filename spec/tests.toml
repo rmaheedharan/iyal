@@ -2620,3 +2620,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# NEXT-06 (Aravind): asset import plan (names, paths, Markdown), plan only.
+[[test]]
+test_id = "APP-ASSET-001"
+name = "AssetImportPlannerTests.swift"
+path = "Apps/macOS/IYALTests/AssetImportPlannerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImportPlannerTests.testPictureAndOtherFileGetPathsAndMarkdown", "AssetImportPlannerTests.testClashesIgnoreCaseAndUnicodeFormAndTheBatch", "AssetImportPlannerTests.testUnsafeNamesBecomeSafe", "AssetImportPlannerTests.testTamilNamesStayReadable", "AssetImportPlannerTests.testPathsStayInsideTheWorkspaceAndMarkdownIsSafe", "AssetImportPlannerTests.testFoldersLimitsAndLongNames"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
