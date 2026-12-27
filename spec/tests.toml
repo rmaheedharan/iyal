@@ -2763,6 +2763,13 @@ cases = [
   "LinkRewriteWriterTests.symbolicLinksAndHardLinkedFilesAreNotWritten()",
   "LinkRewriteWriterTests.unsafePathsAreRefused()",
   "LinkRewriteWriterTests.undoPutsEveryByteAndNameBackAndRefusesAfterALaterEdit()",
+  "LinkRewriteWriterTests.attributesAreCopiedToEveryNewFileAndEveryRestoredFile()",
+  "LinkRewriteWriterTests.aSymbolicLinkInAParentFolderIsRefusedAndNothingOutsideIsTouched()",
+  "LinkRewriteWriterTests.aWorkspaceThatIsItselfAThroughALinkIsUsedByItsRealPath()",
+  "LinkRewriteWriterTests.aBackupFolderInsideTheWorkspaceOrAsASymbolicLinkIsRefused()",
+  "LinkRewriteWriterTests.aDocumentThePersonChangedIsNeverOverwrittenByARollbackOrAnUndo()",
+  "LinkRewriteWriterTests.aDamagedBackupIsNotWrittenBack()",
+  "LinkRewriteWriterTests.newFilesNeverCarrySpecialModeBits()",
 ]
 fixtures = []
 required = true

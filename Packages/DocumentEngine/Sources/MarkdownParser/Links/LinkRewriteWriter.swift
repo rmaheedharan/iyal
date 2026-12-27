@@ -46,6 +46,11 @@ public protocol RewriteFileSystem {
     func renameNoReplace(_ from: String, _ to: String) throws
     func remove(_ path: String) throws
     func makeDirectory(_ path: String) throws
+    /// The real path (symbolic links resolved), or nil when nothing is there.
+    func realPath(_ path: String) -> String?
+    /// Copies extended attributes and access control lists from `source` to `target` (a new temporary file), so that
+    /// a rename over the document does not lose them. macOS: `copyfile(COPYFILE_XATTR | COPYFILE_ACL)`.
+    func copyMetadata(from source: String, to target: String) throws
 }
 
 public enum LinkRewriteWriteError: Error, Sendable, Equatable {
@@ -57,6 +62,12 @@ public enum LinkRewriteWriteError: Error, Sendable, Equatable {
     case destinationExists(String)
     case destinationFolderMissing(String)
     case invalidPath(String)
+    /// The workspace folder, or the parent folder of a path, is not a real folder inside it (a symbolic link on the way).
+    case unsafeFolder(String)
+    /// The backup folder is inside the workspace, or is a symbolic link.
+    case unsafeBackupFolder(String)
+    /// The backup copy of a document is not the file that was saved (changed or damaged).
+    case backupDamaged(String)
     /// A step failed and everything done before it was undone.
     case failedAndRolledBack(step: String, message: String)
     /// A step failed and the rollback failed too. `backup` still holds the old bytes of every changed document.
@@ -69,6 +80,7 @@ public struct LinkRewriteReceipt: Sendable, Equatable {
         let oldPath: String       // workspace path before the moves
         let currentPath: String   // workspace path after the moves
         let backup: String        // absolute path of the old bytes
+        let before: Fingerprint
         let after: Fingerprint
         let mode: UInt16
     }
@@ -81,11 +93,16 @@ public struct LinkRewriteReceipt: Sendable, Equatable {
 public enum LinkRewriteWriter {
     /// `isBeingEdited` is asked for every changed document and every move source (workspace paths, before the move),
     /// twice: before staging and again just before the first rename. A true answer stops the work.
-    public static func commit(_ result: LinkRewriteResult, moves: [LinkMove], root: String, backupDirectory: String,
+    public static func commit(_ result: LinkRewriteResult, moves: [LinkMove], root givenRoot: String, backupDirectory: String,
                               isBeingEdited: (String) -> Bool, fileSystem fs: RewriteFileSystem = PosixRewriteFileSystem()) throws -> LinkRewriteReceipt {
         let index = try LinkRewrite.MoveIndex(moves)
-        for p in result.after.keys + moves.flatMap({ [$0.from, $0.to] }) { guard validPath(p) else { throw LinkRewriteWriteError.invalidPath(p) } }
+        let allPaths = Array(result.after.keys) + moves.flatMap { [$0.from, $0.to] }
+        for p in allPaths { guard validPath(p) else { throw LinkRewriteWriteError.invalidPath(p) } }
         let paths = result.after.keys.sorted()
+        // The real workspace folder; everything below is checked against it, and used from it.
+        let root = try realRoot(givenRoot, fs: fs)
+        try checkBackupFolder(backupDirectory, root: root, fs: fs)
+        try checkParents(allPaths, root: root, fs: fs)
 
         func checks() throws {
             for p in paths {
@@ -98,7 +115,9 @@ public enum LinkRewriteWriter {
             }
             for m in moves {
                 if isBeingEdited(m.from) { throw LinkRewriteWriteError.editInProgress(m.from) }
-                guard fs.info(root + "/" + m.from).kind != .missing else { throw LinkRewriteWriteError.sourceMissing(m.from) }
+                let sourceKind = fs.info(root + "/" + m.from).kind
+                guard sourceKind != .missing else { throw LinkRewriteWriteError.sourceMissing(m.from) }
+                guard sourceKind == .file || sourceKind == .directory else { throw LinkRewriteWriteError.notAnOrdinaryFile(m.from) }
                 guard fs.info(root + "/" + m.to).kind == .missing else { throw LinkRewriteWriteError.destinationExists(m.to) }
                 let parent = parentOf(m.to)
                 guard parent.isEmpty || fs.info(root + "/" + parent).kind == .directory else { throw LinkRewriteWriteError.destinationFolderMissing(parent) }
@@ -116,9 +135,11 @@ public enum LinkRewriteWriter {
                 let abs = root + "/" + p
                 let mode = fs.info(abs).mode
                 let backup = try fs.writeNew(in: backupDirectory, bytes: result.before[p]!, mode: 0o600)
-                temps[p] = try fs.writeNew(in: root + "/" + parentOf(p), bytes: result.after[p]!, mode: mode)
+                let temp = try fs.writeNew(in: root + "/" + parentOf(p), bytes: result.after[p]!, mode: mode)
+                temps[p] = temp
+                try fs.copyMetadata(from: abs, to: temp)
                 edits.append(LinkRewriteReceipt.Edit(oldPath: p, currentPath: index.mapped(p) ?? p, backup: backup,
-                                                     after: Fingerprint(result.after[p]!), mode: mode))
+                                                     before: Fingerprint(result.before[p]!), after: Fingerprint(result.after[p]!), mode: mode))
             }
             try checks()
         } catch let e as LinkRewriteWriteError {
@@ -155,7 +176,9 @@ public enum LinkRewriteWriter {
     /// change when a document no longer holds the bytes that `commit` wrote or a move target is gone or taken.
     public static func undo(_ receipt: LinkRewriteReceipt, isBeingEdited: (String) -> Bool,
                             fileSystem fs: RewriteFileSystem = PosixRewriteFileSystem()) throws {
-        let root = receipt.root
+        let root = try realRoot(receipt.root, fs: fs)
+        try checkBackupFolder(receipt.backupDirectory, root: root, fs: fs)
+        try checkParents(receipt.edits.map(\.currentPath) + receipt.edits.map(\.oldPath) + receipt.moves.flatMap { [$0.from, $0.to] }, root: root, fs: fs)
         for e in receipt.edits {
             if isBeingEdited(e.currentPath) { throw LinkRewriteWriteError.editInProgress(e.currentPath) }
             let abs = root + "/" + e.currentPath
@@ -167,12 +190,12 @@ public enum LinkRewriteWriter {
             guard fs.info(root + "/" + m.from).kind == .missing else { throw LinkRewriteWriteError.destinationExists(m.from) }
         }
         var movedBack: [LinkMove] = []
-        func rollForward(_ error: Error) -> LinkRewriteWriteError {
+        func rollForward(_ error: Any) -> LinkRewriteWriteError {
             for m in movedBack.reversed() { try? fs.renameNoReplace(root + "/" + m.from, root + "/" + m.to) }
-            return .failedAndRolledBack(step: "undo", message: "\(error)")
+            return .failedAndRolledBack(step: "undo of the moves", message: "\(error)")
         }
         for m in receipt.moves.reversed() {
-            do { try fs.renameNoReplace(root + "/" + m.to, root + "/" + m.from); movedBack.append(m) } catch { throw rollForward(error) }
+            do { try fs.renameNoReplace(root + "/" + m.to, root + "/" + m.from); movedBack.append(m) } catch { throw rollForward("moving \(m.to) back to \(m.from): \(error)") }
         }
         for e in receipt.edits {
             do { try restore(e, root: root, path: e.oldPath, fs: fs) }
@@ -195,11 +218,53 @@ public enum LinkRewriteWriter {
         }
     }
 
-    /// The old bytes of `edit` written back over the document, through a temporary file in the same folder.
+    /// The old bytes of `edit` written back over the document, through a temporary file in the same folder. The
+    /// backup must still be the file that was saved, and the document must still hold what `commit` wrote: an old copy
+    /// is never written over text that the person changed since.
     private static func restore(_ edit: LinkRewriteReceipt.Edit, root: String, path: String, fs: RewriteFileSystem) throws {
         let bytes = try fs.read(edit.backup)
+        guard Fingerprint(bytes) == edit.before else { throw LinkRewriteWriteError.backupDamaged(path) }
+        let target = root + "/" + path
+        guard let current = try? fs.read(target), Fingerprint(current) == edit.after else { throw LinkRewriteWriteError.documentChanged(path) }
         let temp = try fs.writeNew(in: root + "/" + parentOf(path), bytes: bytes, mode: edit.mode)
-        do { try fs.replace(temp, over: root + "/" + path) } catch { try? fs.remove(temp); throw error }
+        do { try fs.copyMetadata(from: target, to: temp); try fs.replace(temp, over: target) } catch { try? fs.remove(temp); throw error }
+    }
+
+    /// The workspace folder as the system sees it. It must exist and be a folder.
+    private static func realRoot(_ root: String, fs: RewriteFileSystem) throws -> String {
+        guard root.hasPrefix("/"), let real = fs.realPath(root), fs.info(real).kind == .directory else { throw LinkRewriteWriteError.unsafeFolder(root) }
+        return real
+    }
+
+    /// The parent folder of every path must be a real folder inside the workspace with no symbolic link on the way:
+    /// its real path is the workspace path spelled out. A folder that does not exist yet is left to the later checks.
+    private static func checkParents(_ paths: [String], root: String, fs: RewriteFileSystem) throws {
+        var seen = Set<String>()
+        for p in paths {
+            let parent = parentOf(p)
+            guard seen.insert(parent).inserted else { continue }
+            let folder = parent.isEmpty ? root : root + "/" + parent
+            guard let real = fs.realPath(folder) else { continue }
+            guard real == folder else { throw LinkRewriteWriteError.unsafeFolder(parent) }
+        }
+    }
+
+    /// The backup folder is outside the workspace and is not a symbolic link.
+    private static func checkBackupFolder(_ backup: String, root: String, fs: RewriteFileSystem) throws {
+        guard backup.hasPrefix("/"), validAbsolute(backup) else { throw LinkRewriteWriteError.unsafeBackupFolder(backup) }
+        let existing = fs.info(backup).kind
+        guard existing == .missing || existing == .directory else { throw LinkRewriteWriteError.unsafeBackupFolder(backup) }
+        let parent = parentOf(String(backup.dropFirst()))
+        let parentPath = "/" + parent
+        guard let realParent = fs.realPath(parentPath) else { throw LinkRewriteWriteError.unsafeBackupFolder(backup) }
+        let name = String(backup.split(separator: "/").last ?? "")
+        let resolved = (realParent == "/" ? "" : realParent) + "/" + name
+        if resolved == root || resolved.hasPrefix(root + "/") || root.hasPrefix(resolved + "/") { throw LinkRewriteWriteError.unsafeBackupFolder(backup) }
+    }
+
+    private static func validAbsolute(_ p: String) -> Bool {
+        !p.contains("\0") && !p.split(separator: "/", omittingEmptySubsequences: false).dropFirst().contains { $0.isEmpty || $0 == "." || $0 == ".." }
+            && p.count > 1
     }
 
     static func parentOf(_ path: String) -> String {
@@ -240,13 +305,13 @@ public struct PosixRewriteFileSystem: RewriteFileSystem {
 
     public func read(_ path: String) throws -> [UInt8] {
         let fd = open(path, O_RDONLY | O_NOFOLLOW)
-        guard fd >= 0 else { throw Failure(what: "open " + path, code: errno) }
+        guard fd >= 0 else { let code = errno; throw Failure(what: "open " + path, code: code) }
         defer { close(fd) }
         var out: [UInt8] = []
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
         while true {
             let n = buffer.withUnsafeMutableBytes { systemRead(fd, $0.baseAddress, $0.count) }
-            if n < 0 { if errno == EINTR { continue }; throw Failure(what: "read " + path, code: errno) }
+            if n < 0 { let code = errno; if code == EINTR { continue }; throw Failure(what: "read " + path, code: code) }
             if n == 0 { break }
             out.append(contentsOf: buffer[0..<n])
         }
@@ -256,44 +321,57 @@ public struct PosixRewriteFileSystem: RewriteFileSystem {
     public func writeNew(in directory: String, bytes: [UInt8], mode: UInt16) throws -> String {
         for _ in 0..<8 {
             let path = directory + "/.iyal-tmp-" + UUID().uuidString
-            let fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, mode_t(mode))
-            if fd < 0 { if errno == EEXIST { continue }; throw Failure(what: "create " + path, code: errno) }
-            var ok = true
+            // Only the permission bits: no setuid, setgid or sticky bit is ever copied to a new file.
+            let permissions = mode_t(mode & 0o777)
+            let fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, permissions)
+            if fd < 0 { let code = errno; if code == EEXIST { continue }; throw Failure(what: "create " + path, code: code) }
+            var failure: Int32 = 0
             var offset = 0
             while offset < bytes.count {
                 let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress! + offset, bytes.count - offset) }
-                if n < 0 { if errno == EINTR { continue }; ok = false; break }
+                if n < 0 { let code = errno; if code == EINTR { continue }; failure = code; break }
                 offset += n
             }
-            let code = errno
             // The mode is set again: the process mask may have removed bits at creation.
-            if ok, fchmod(fd, mode_t(mode)) != 0 { ok = false }
-            if ok, fsync(fd) != 0 { ok = false }
+            if failure == 0, fchmod(fd, permissions) != 0 { failure = errno }
+            if failure == 0, fsync(fd) != 0 { failure = errno }
             close(fd)
-            if !ok { unlink(path); throw Failure(what: "write " + path, code: code) }
+            if failure != 0 { unlink(path); throw Failure(what: "write " + path, code: failure) }
             return path
         }
         throw Failure(what: "create temporary file in " + directory, code: EEXIST)
     }
 
     public func replace(_ temp: String, over target: String) throws {
-        if rename(temp, target) != 0 { throw Failure(what: "rename " + temp, code: errno) }
+        if rename(temp, target) != 0 { let code = errno; throw Failure(what: "rename " + temp, code: code) }
     }
 
     public func renameNoReplace(_ from: String, _ to: String) throws {
         #if canImport(Darwin)
-        if renamex_np(from, to, UInt32(RENAME_EXCL)) != 0 { throw Failure(what: "move " + from, code: errno) }
+        if renamex_np(from, to, UInt32(RENAME_EXCL)) != 0 { let code = errno; throw Failure(what: "move " + from, code: code) }
         #else
         if info(to).kind != .missing { throw Failure(what: "move " + from, code: EEXIST) }
-        if rename(from, to) != 0 { throw Failure(what: "move " + from, code: errno) }
+        if rename(from, to) != 0 { let code = errno; throw Failure(what: "move " + from, code: code) }
         #endif
     }
 
     public func remove(_ path: String) throws {
-        if unlink(path) != 0, errno != ENOENT { throw Failure(what: "remove " + path, code: errno) }
+        if unlink(path) != 0 { let code = errno; if code != ENOENT { throw Failure(what: "remove " + path, code: code) } }
     }
 
     public func makeDirectory(_ path: String) throws {
-        if mkdir(path, 0o700) != 0, errno != EEXIST { throw Failure(what: "create folder " + path, code: errno) }
+        if mkdir(path, 0o700) != 0 { let code = errno; if code != EEXIST { throw Failure(what: "create folder " + path, code: code) } }
+    }
+
+    public func realPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    public func copyMetadata(from source: String, to target: String) throws {
+        #if canImport(Darwin)
+        if copyfile(source, target, nil, copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL)) != 0 { let code = errno; throw Failure(what: "copy attributes of " + source, code: code) }
+        #endif
     }
 }

@@ -22,6 +22,13 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
     func renameNoReplace(_ from: String, _ to: String) throws { try tick(); try real.renameNoReplace(from, to) }
     func remove(_ path: String) throws { try real.remove(path) }
     func makeDirectory(_ path: String) throws { try tick(); try real.makeDirectory(path) }
+    func realPath(_ path: String) -> String? { real.realPath(path) }
+    var metadataCopies: [String] = []
+    func copyMetadata(from source: String, to target: String) throws {
+        try tick()
+        metadataCopies.append((source as NSString).lastPathComponent)
+        try real.copyMetadata(from: source, to: target)
+    }
 }
 
 @Suite struct LinkRewriteWriterTests {
@@ -127,8 +134,8 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
         let t = try Tree(); defer { t.clean() }
         let (result, moves) = try scenario(t)
         try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
-        // Steps: 1 folder, 2 documents with backup and temp (4), 2 edits, then the first move (8) fails and every later step too.
-        let fs = FailingFileSystem(); fs.failAt = 8; fs.failForever = true
+        // Steps: 1 folder, 2 documents with backup, temp and attributes (6), 2 edits, then the first move (10) fails and every later step too.
+        let fs = FailingFileSystem(); fs.failAt = 10; fs.failForever = true
         do { _ = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs); Issue.record("expected an error") }
         catch let e as LinkRewriteWriteError {
             guard case .rollbackFailed(_, _, let backup) = e else { Issue.record("got \(e)"); return }
@@ -207,5 +214,96 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
         try LinkRewriteWriter.undo(receipt, isBeingEdited: { _ in false })
         #expect(t.snapshot() == before)
         #expect(t.snapshot().keys.allSatisfy { !$0.contains(".iyal-tmp-") })
+    }
+
+    @Test func attributesAreCopiedToEveryNewFileAndEveryRestoredFile() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        let fs = FailingFileSystem()
+        let receipt = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs)
+        #expect(fs.metadataCopies.sorted() == ["index.md", "x.md"])
+        fs.metadataCopies = []
+        try LinkRewriteWriter.undo(receipt, isBeingEdited: { _ in false }, fileSystem: fs)
+        #expect(fs.metadataCopies.sorted() == ["index.md", "x.md"])
+    }
+
+    @Test func aSymbolicLinkInAParentFolderIsRefusedAndNothingOutsideIsTouched() throws {
+        let t = try Tree(); defer { t.clean() }
+        let outside = t.base.appendingPathComponent("outside").path
+        try FileManager.default.createDirectory(atPath: outside, withIntermediateDirectories: true)
+        try Data("[a](a.md)\n".utf8).write(to: URL(fileURLWithPath: outside + "/i.md"))
+        try t.write("a.md", "x")
+        try FileManager.default.createSymbolicLink(atPath: t.root + "/shared", withDestinationPath: outside)
+        let moves = [LinkMove(from: "a.md", to: "b.md")]
+        let docs = ["shared/i.md": "[a](../a.md)\n"]
+        let result = LinkRewriteResult(before: bytes(["shared/i.md": "[a](a.md)\n"]), after: bytes(["shared/i.md": "[a](b.md)\n"]))
+        _ = docs
+        #expect(throws: LinkRewriteWriteError.unsafeFolder("shared")) { try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }) }
+        #expect((try? String(contentsOfFile: outside + "/i.md", encoding: .utf8)) == "[a](a.md)\n")
+        // A move through a symbolic link folder is refused as well.
+        try t.write("real/f.md", "y")
+        try FileManager.default.createSymbolicLink(atPath: t.root + "/via", withDestinationPath: t.root + "/real")
+        #expect(throws: LinkRewriteWriteError.unsafeFolder("via")) {
+            try LinkRewriteWriter.commit(LinkRewriteResult(before: [:], after: [:]), moves: [LinkMove(from: "via/f.md", to: "g.md")], root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false })
+        }
+        #expect(t.exists("real/f.md"))
+    }
+
+    @Test func aWorkspaceThatIsItselfAThroughALinkIsUsedByItsRealPath() throws {
+        let t = try Tree(); defer { t.clean() }
+        let link = t.base.appendingPathComponent("link-to-ws").path
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: t.root)
+        try t.write("i.md", "[a](a.md)\n"); try t.write("a.md", "x")
+        let moves = [LinkMove(from: "a.md", to: "b.md")]
+        let docs = bytes(["i.md": "[a](a.md)\n"])
+        let result = try LinkRewrite.apply(try LinkRewrite.plan(moves: moves, documents: docs), to: docs)
+        _ = try LinkRewriteWriter.commit(result, moves: moves, root: link, backupDirectory: t.backup, isBeingEdited: { _ in false })
+        #expect(t.read("i.md") == "[a](b.md)\n" && t.exists("b.md"))
+    }
+
+    @Test func aBackupFolderInsideTheWorkspaceOrAsASymbolicLinkIsRefused() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        let before = t.snapshot()
+        for bad in [t.root + "/backup", t.root, t.base.path, t.root + "/docs/inner"] {
+            #expect(throws: LinkRewriteWriteError.unsafeBackupFolder(bad)) { try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: bad, isBeingEdited: { _ in false }) }
+        }
+        let elsewhere = t.base.appendingPathComponent("elsewhere").path
+        try FileManager.default.createDirectory(atPath: elsewhere, withIntermediateDirectories: true)
+        let linkedBackup = t.base.appendingPathComponent("app-storage/linked").path
+        try FileManager.default.createSymbolicLink(atPath: linkedBackup, withDestinationPath: elsewhere)
+        #expect(throws: LinkRewriteWriteError.unsafeBackupFolder(linkedBackup)) { try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: linkedBackup, isBeingEdited: { _ in false }) }
+        #expect(t.snapshot() == before)
+    }
+
+    @Test func aDocumentThePersonChangedIsNeverOverwrittenByARollbackOrAnUndo() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        let receipt = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false })
+        try t.write("index.md", "[a](archive/a.md) [d](manual/docs/x.md)\nmy new text\n")
+        #expect(throws: LinkRewriteWriteError.documentChanged("index.md")) { try LinkRewriteWriter.undo(receipt, isBeingEdited: { _ in false }) }
+        #expect(t.read("index.md") == "[a](archive/a.md) [d](manual/docs/x.md)\nmy new text\n")
+    }
+
+    @Test func aDamagedBackupIsNotWrittenBack() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        let receipt = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false })
+        let backups = try FileManager.default.contentsOfDirectory(atPath: t.backup)
+        for b in backups { try Data("tampered".utf8).write(to: URL(fileURLWithPath: t.backup + "/" + b)) }
+        do { try LinkRewriteWriter.undo(receipt, isBeingEdited: { _ in false }); Issue.record("expected an error") }
+        catch let e as LinkRewriteWriteError { guard case .rollbackFailed = e else { Issue.record("got \(e)"); return } }
+        #expect(t.read("index.md") == "[a](archive/a.md) [d](manual/docs/x.md)\n")
+    }
+
+    @Test func newFilesNeverCarrySpecialModeBits() throws {
+        let t = try Tree(); defer { t.clean() }
+        let fs = PosixRewriteFileSystem()
+        let path = try fs.writeNew(in: t.root, bytes: [1], mode: 0o4755)
+        #expect(fs.info(path).mode == 0o755)
     }
 }
