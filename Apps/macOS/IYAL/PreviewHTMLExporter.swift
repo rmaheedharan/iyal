@@ -78,7 +78,8 @@ enum PreviewHTML {
         case .code(let language, let text):
             return "<pre><code\(languageClass(language))>\(escape(text))</code></pre>\n"
         case .diagram(let source):
-            return "<pre class=\"diagram\"><code class=\"language-mermaid\">\(escape(source))</code></pre>\n"
+            return "<figure class=\"diagram\">\n<figcaption>Mermaid diagram (drawn in a later release, text kept as is)</figcaption>\n"
+                + "<pre><code class=\"language-mermaid\">\(escape(source))</code></pre>\n</figure>\n"
         case .rule:
             return "<hr>\n"
         case .footnotes(let items):
@@ -376,6 +377,7 @@ enum PreviewHTML {
     .list .item { margin: 0.2em 0; } .marker { display: inline-block; min-width: 1.4em; }
     .image, .note { font-style: italic; opacity: 0.75; }
     .footnotes { font-size: 0.9em; }
+    figure.diagram { margin: 1em 0; } figure.diagram figcaption { font-size: 0.85em; opacity: 0.75; }
     a.anchor { margin-left: 0.4em; text-decoration: none; opacity: 0; font-weight: normal; }
     h1:hover a.anchor, h2:hover a.anchor, h3:hover a.anchor, h4:hover a.anchor, h5:hover a.anchor, h6:hover a.anchor,
     a.anchor:focus { opacity: 0.6; }
