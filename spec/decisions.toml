@@ -633,3 +633,11 @@ approved_by = "human product owner"
 date = "2026-12-27"
 summary = "M1-24-F1: a file with more than one hard link is saved as usual and the user gets a clear warning that the save splits the link (the other names keep the old content). Saving is not refused."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "FILEOPS-LINKS-002"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-27"
+summary = "Links to a renamed or moved file (AC-WORK-007, UXC-FILEOPS-01 Q3), changing FILEOPS-LINKS-001: IYAL asks first, shows a preview of the link changes (document, line, old and new link), and after the person agrees it updates the links in those documents. The update is one reversible step (one undo restores every document). Links in fenced code (Mermaid included), front matter and code spans are never changed. If the person does not agree, IYAL renames or moves the file and changes no other document, as before. FILEOPS-LINKS-001 no longer applies where it says IYAL does not rewrite links."
+source = "project/DECISION_LOG.md"

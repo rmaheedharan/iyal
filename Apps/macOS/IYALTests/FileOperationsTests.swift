@@ -334,7 +334,47 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertFalse(model.canUndoFileAction)
     }
 
+    /// SHIP-12-F10: a different item with the same name, size and time is not the one that was renamed: undo is refused.
+    func testUndoRenameIsRefusedForAnotherItemWithTheSameNameSizeAndTime() async throws {
+        let dir = try makeDir(["a.md": "same"])
+        let model = await openModel(dir)
+        model.renameRow("a.md")
+        model.nameDraft = "b.md"
+        model.commitName(fieldHasFocus: true)
+        await settle(model)
+        let b = dir.appendingPathComponent("b.md")
+        let modified = try FileManager.default.attributesOfItem(atPath: b.path)[.modificationDate] as? Date
+        let kept = dir.appendingPathComponent("kept.md")
+        try FileManager.default.moveItem(at: b, to: kept)  // the first item stays alive, so its number cannot be reused
+        try Data("same".utf8).write(to: b)
+        if let modified { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: b.path) }
+        model.undoFileAction()
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["b.md", "kept.md"])
+        XCTAssertEqual(model.fileHistory.undoTitle, "Can\u{2019}t Undo Rename")
+    }
+
     // MARK: Move
+
+    /// SHIP-12-F10 (Yazhini): after a Move, a different item with the same name, size and time is not moved back.
+    func testUndoMoveIsRefusedForAnotherItemWithTheSameNameSizeAndTime() async throws {
+        let dir = try makeDir(["a.md": "same"], folders: ["docs"])
+        let model = await openModel(dir)
+        model.moveRow("a.md", to: dir.appendingPathComponent("docs"))
+        await model.fileTask?.value
+        if model.fileSheet != nil { model.answerFileSheet(0) }
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["docs", "docs/a.md"])
+        let moved = dir.appendingPathComponent("docs/a.md")
+        let modified = try FileManager.default.attributesOfItem(atPath: moved.path)[.modificationDate] as? Date
+        try FileManager.default.moveItem(at: moved, to: dir.appendingPathComponent("docs/kept.md"))
+        try Data("same".utf8).write(to: moved)
+        if let modified { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: moved.path) }
+        model.undoFileAction()
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["docs", "docs/a.md", "docs/kept.md"])
+        XCTAssertEqual(model.fileHistory.undoTitle, "Can\u{2019}t Undo Move")
+    }
 
     /// V03, V06, L01, L02, V05: Move To... asks first when documents link to the item and names them; the move keeps
     /// the open document's edits; the new parent opens and the row stays selected. A folder outside the workspace is refused.
@@ -430,6 +470,41 @@ final class FileOperationsTests: XCTestCase {
         await settle(model)
         XCTAssertEqual(try entries(dir), ["a.md", "b.md"])
         XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("a.md"), encoding: .utf8), "a")
+    }
+
+    /// SHIP-12-F10 (Yazhini): a different item in the Trash under the same name is not restored; and undo then redo of
+    /// an untouched item works (the identity is read again after each step).
+    func testUndoTrashIsRefusedForAnotherItemAndRedoWorksForTheSameOne() async throws {
+        let dir = try makeDir(["a.md": "same", "b.md": "b"])
+        let model = await openModel(dir)
+        model.requestTrash(row: "a.md")
+        await model.fileTask?.value
+        model.answerFileSheet(1)
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["b.md"])
+        let inTrash = try XCTUnwrap(model.fileHistory.undoStack.last?.after)
+        trashed.append(inTrash)
+
+        model.undoFileAction()
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["a.md", "b.md"])
+        model.redoFileAction()
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["b.md"], "redo of the same, untouched item works")
+        let again = try XCTUnwrap(model.fileHistory.undoStack.last?.after)
+        trashed.append(again)
+
+        // Now a different item takes the place of the trashed one.
+        let modified = try FileManager.default.attributesOfItem(atPath: again.path)[.modificationDate] as? Date
+        let aside = again.deletingLastPathComponent().appendingPathComponent("iyal-aside-\(UUID().uuidString).md")
+        try FileManager.default.moveItem(at: again, to: aside)
+        trashed.append(aside)
+        try Data("same".utf8).write(to: again)
+        if let modified { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: again.path) }
+        model.undoFileAction()
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["b.md"], "nothing was restored")
+        XCTAssertEqual(model.fileHistory.undoTitle, "Can\u{2019}t Undo Move to Trash")
     }
 
     /// D02: a folder's sheet says how many items are inside; the links of D03 are named.

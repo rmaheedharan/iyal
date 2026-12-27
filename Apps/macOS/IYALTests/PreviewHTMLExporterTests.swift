@@ -102,4 +102,11 @@ final class PreviewHTMLExporterTests: XCTestCase {
         XCTAssertTrue(page("# Title\n\nMostly English with one இயல் word.\n").contains("<html lang=\"en\">"))
         XCTAssertTrue(page("").contains("<html lang=\"en\">"))
     }
+
+    func testAMermaidFenceIsKeptAsTextWithANote() {
+        let html = page("```mermaid\ngraph TD; A-->B\n```\n")
+        XCTAssertTrue(html.contains("<figcaption>Mermaid diagram (drawn in a later release, text kept as is)</figcaption>"))
+        XCTAssertTrue(html.contains("<code class=\"language-mermaid\">graph TD; A--&gt;B</code>"))
+        XCTAssertFalse(html.contains("<script"))
+    }
 }
