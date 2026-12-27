@@ -12,7 +12,7 @@ enum PreviewHTML {
 
     /// The whole page for a document. `title` is the file name.
     static func page(for document: PreviewDocument, title: String) -> String {
-        var out = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+        var out = "<!DOCTYPE html>\n<html lang=\"\(language(of: document.blocks))\">\n<head>\n<meta charset=\"utf-8\">\n"
         out += "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n"
         out += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         out += "<title>\(escape(title))</title>\n<style>\n\(stylesheet)\n</style>\n</head>\n<body>\n<main>\n"
@@ -22,6 +22,26 @@ enum PreviewHTML {
         }
         out += "</main>\n</body>\n</html>\n"
         return out
+    }
+
+    /// The language of the page, for screen readers and hyphenation: `ta` when Tamil letters outnumber Latin letters in the
+    /// first 20,000 characters of headings and paragraphs, otherwise `en`. A guess from the script only.
+    static func language(of blocks: [PreviewBlock]) -> String {
+        var tamil = 0, latin = 0, seen = 0
+        for block in blocks {
+            let text: String
+            switch block {
+            case .heading(_, let t), .paragraph(let t): text = t
+            default: continue
+            }
+            for scalar in text.unicodeScalars {
+                if (0x0B80...0x0BFF).contains(scalar.value) { tamil += 1 }
+                else if scalar.isASCII, scalar.properties.isAlphabetic { latin += 1 }
+            }
+            seen += text.utf16.count
+            if seen > 20_000 { break }
+        }
+        return tamil > latin ? "ta" : "en"
     }
 
     /// The HTML of a list of blocks. Top level headings get the same anchors as the preview and GitHub.
@@ -39,8 +59,10 @@ enum PreviewHTML {
         switch block {
         case .heading(let level, let text):
             let n = min(max(level, 1), 6)
-            let attribute = (id?.isEmpty == false) ? " id=\"\(escape(id!))\"" : ""
-            return "<h\(n)\(attribute)>\(inline(text))</h\(n)>\n"
+            guard let id, !id.isEmpty else { return "<h\(n)>\(inline(text))</h\(n)>\n" }
+            // A small `#` link to the heading itself, so a reader can copy the address of a section (hidden when printed).
+            let anchor = "<a class=\"anchor\" href=\"#\(escape(id))\" aria-label=\"Link to this section\">#</a>"
+            return "<h\(n) id=\"\(escape(id))\">\(inline(text))\(anchor)</h\(n)>\n"
         case .paragraph(let text):
             return "<p>\(inline(text))</p>\n"
         case .image(let alt, _, _):
@@ -158,7 +180,7 @@ enum PreviewHTML {
     static func inline(_ text: String) -> String {
         // Work budget: the scans for closing marks can grow with the square of the length. Every step is counted; when
         // the budget of one text is used up, the rest is written as plain escaped text. Nothing is dropped.
-        return render(Array(EmojiShortcodes.replacing(in: text)), depth: 0, budget: Budget())  // PREVIEW-10
+        return render(Array(AutolinkLiterals.linking(EmojiShortcodes.replacing(in: text))), depth: 0, budget: Budget())  // PREVIEW-10, 11
     }
 
     private static func render(_ c: [Character], depth: Int, budget: Budget) -> String {
@@ -354,8 +376,23 @@ enum PreviewHTML {
     .list .item { margin: 0.2em 0; } .marker { display: inline-block; min-width: 1.4em; }
     .image, .note { font-style: italic; opacity: 0.75; }
     .footnotes { font-size: 0.9em; }
+    a.anchor { margin-left: 0.4em; text-decoration: none; opacity: 0; font-weight: normal; }
+    h1:hover a.anchor, h2:hover a.anchor, h3:hover a.anchor, h4:hover a.anchor, h5:hover a.anchor, h6:hover a.anchor,
+    a.anchor:focus { opacity: 0.6; }
+    @media print {
+      body { color: #000; background: #fff; font-size: 11pt; }
+      main { max-width: none; padding: 0; }
+      a { color: inherit; text-decoration: underline; }
+      a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
+      a.anchor { display: none; }
+      pre { white-space: pre-wrap; word-break: break-word; border: 1px solid #999; background: none; }
+      h1, h2, h3, h4, h5, h6 { break-after: avoid; }
+      table, pre, blockquote, .callout, tr { break-inside: avoid; }
+      th { background: #eee; }
+    }
     @media (prefers-color-scheme: dark) {
       body { color: #f5f5f7; background: #1c1c1e; } a { color: #6cb0ff; }
     }
+    @media print { body { color: #000; background: #fff; } a { color: inherit; } }
     """
 }

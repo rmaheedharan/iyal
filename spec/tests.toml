@@ -1732,6 +1732,7 @@ cases = [
   "ParseServiceTests.aCancelledCallerReturnsAtOnceWithTilingOnly()",
   "ParseServiceTests.theResidentMemoryPeakIsRecordedForMonitoring()",
   "ParseServiceTests.refusedInputAndReadOnlyDocumentsFallBackToTiling()",
+  "ParseServiceTests.theWatchdogFiresEvenWhenEveryConcurrencyThreadIsBusy()",
 ]
 fixtures = []
 required = true
@@ -1869,6 +1870,24 @@ evidence = "xcresult"
 timeout_s = 1800
 
 # CORE-T2 (Aravind): terminal panel model in the app (UXC-TERM-01 A01..A07, C01, C02, S07).
+# NEXT-07 (Aravind): terminal launch profiles; model and checks only, never starts a terminal.
+[[test]]
+test_id = "TERM-PROFILE-001"
+name = "TerminalProfileTests.swift"
+path = "Packages/TerminalEngine/Tests/TerminalEngineTests/TerminalProfileTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-008", "AC-TERM-011", "AC-TERM-018"]
+cases = ["TerminalProfileTests.testAValidProfileHasNoIssues", "TerminalProfileTests.testNameChecks", "TerminalProfileTests.testCommandChecks", "TerminalProfileTests.testArgumentChecks", "TerminalProfileTests.testFolderChecks", "TerminalProfileTests.testEnvironmentChecks", "TerminalProfileTests.testPosixQuote", "TerminalProfileTests.testScriptText", "TerminalProfileTests.testTheScriptPassesEveryWordUnchanged", "TerminalProfileTests.testAMissingCommandEndsWith127AndRunsNothingElse", "TerminalProfileTests.testLaunchBuildsTheStartFromTheAllowListPlusTheProfileVariables", "TerminalProfileTests.testStartFolders", "TerminalProfileTests.testLaunchRefusesABadProfileAndAMissingDocumentFolder", "TerminalProfileTests.testANonPosixLoginShellRunsTheProfileThroughZsh", "TerminalProfileTests.testConfirmationShowsTheExactCommandFolderAndEnvironment", "TerminalProfileTests.testTheFingerprintChangesWhenAnythingConfirmedChanges", "TerminalProfileTests.testProfilesSurviveJSON", "TerminalProfileTests.testSHA256KnownAnswers", "TerminalProfileTests.testTheFingerprintIsAHashAndHoldsNoSecretText", "TerminalProfileTests.testDifferentProfilesNeverShareAFingerprint", "TerminalProfileTests.testConfirmationFailsForAnInvalidProfile", "TerminalProfileTests.testTheConfirmationShowsControlAndDirectionCharactersAsText", "TerminalProfileTests.testBackslashesAndInvisibleCharactersAreWrittenOut"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "APP-TERM-001"
 name = "TerminalPanelModelTests.swift"
@@ -2588,7 +2607,14 @@ cases = [
   "DocxExportTests.anEmptyDocumentIsAValidFile()",
   "DocxExportTests.aLongRunOfAnglesDoesNotHang()",
   "DocxExportTests.anAutolinkAtTheStartOfALineIsALinkNotHtml()",
-  "DocxExportTests.marksAreWrittenInSchemaOrder()"
+  "DocxExportTests.marksAreWrittenInSchemaOrder()",
+  "DocxExportTests.referenceLinksAndImagesUseTheirDefinitionsAndTheDefinitionLinesLeaveTheText()",
+  "DocxExportTests.aReferenceWithoutADefinitionStaysText()",
+  "DocxExportTests.theFirstDefinitionWinsAndLabelsIgnoreCaseAndSpacing()",
+  "DocxExportTests.aDefinitionInsideACodeFenceOrAfterAParagraphLineIsNotADefinition()",
+  "DocxExportTests.aDefinitionLookingLineInAMathBlockOrIndentedCodeStaysWhereItIs()",
+  "DocxExportTests.footnoteDefinitionsAndBadTitlesAreNotLinkDefinitions()",
+  "DocxExportTests.manyDefinitionsAndLongLabelsStayFast()",
 ]
 fixtures = []
 required = true
@@ -2624,7 +2650,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-003"]
-cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks"]
+cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks", "PreviewHTMLExporterTests.testHeadingLinksAndPrintStylesAreSafe", "PreviewHTMLExporterTests.testEveryHeadingGetsItsOwnAnchor", "PreviewHTMLExporterTests.testThePageLanguageFollowsTheScript"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2643,6 +2669,60 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-003"]
 cases = ["EmojiShortcodesTests.testKnownShortcodesBecomeEmoji", "EmojiShortcodesTests.testUnknownCodeTimesAndEscapesStayAsTyped", "EmojiShortcodesTests.testLinkAddressesAndAutolinksAreNotChanged", "EmojiShortcodesTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-11 (Aravind): bare web addresses become links in the preview and exports.
+[[test]]
+test_id = "APP-PREVIEW-008"
+name = "AutolinkLiteralsTests.swift"
+path = "Apps/macOS/IYALTests/AutolinkLiteralsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["AutolinkLiteralsTests.testBareAddressesBecomeAutolinks", "AutolinkLiteralsTests.testCodeLinksAndWordsStayAsTyped", "AutolinkLiteralsTests.testExportsKeepOnlySafeLinks", "AutolinkLiteralsTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-06 (Aravind): asset import plan (names, paths, Markdown), plan only.
+[[test]]
+test_id = "APP-ASSET-001"
+name = "AssetImportPlannerTests.swift"
+path = "Apps/macOS/IYALTests/AssetImportPlannerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImportPlannerTests.testPictureAndOtherFileGetPathsAndMarkdown", "AssetImportPlannerTests.testClashesIgnoreCaseAndUnicodeFormAndTheBatch", "AssetImportPlannerTests.testUnsafeNamesBecomeSafe", "AssetImportPlannerTests.testTamilNamesStayReadable", "AssetImportPlannerTests.testPathsStayInsideTheWorkspaceAndMarkdownIsSafe", "AssetImportPlannerTests.testFoldersLimitsAndLongNames"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-06 (Aravind): the copy step of the asset import (exclusive create, no links, inside the workspace).
+[[test]]
+test_id = "APP-ASSET-002"
+name = "AssetImporterTests.swift"
+path = "Apps/macOS/IYALTests/AssetImporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused", "AssetImporterTests.testAPipeIsRefusedAndNeverRead", "AssetImporterTests.testNoTemporaryFileStaysAndTheFolderNameIsReported", "AssetImporterTests.testReasonsAreShown", "AssetImporterTests.testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites", "AssetImporterTests.testOldTemporaryFilesAreRemovedByExactNameOnly"]
 fixtures = []
 required = true
 profiles = ["pr"]
