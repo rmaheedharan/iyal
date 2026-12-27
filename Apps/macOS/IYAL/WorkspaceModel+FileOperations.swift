@@ -63,7 +63,7 @@ struct FileEntry: Equatable, Sendable {
         }
     }
 
-    /// False when the item at `itemURL(undo:)` is not the one this entry recorded.
+    /// False when the item at `itemURL(undo:)` is not the one this entry recorded (or none was recorded).
     func identityHolds(undo: Bool) -> Bool { ItemIdentity.holds(identity, at: itemURL(undo: undo)) }
 
     /// The words after "Undo " and "Redo " (M06).
@@ -553,6 +553,9 @@ extension WorkspaceModel {
                 _ = try ops.move(entry.before, into: entry.after.deletingLastPathComponent(), inside: root,
                                  onClash: .refuse, finalName: entry.after.lastPathComponent)
             }
+            // The item is now where the opposite step will look; read its identity again (it changes when a copy
+            // across disks made a new item). When it cannot be read, the entry stays unverifiable and is blocked.
+            updated.identity = ItemIdentity.of(updated.itemURL(undo: !undo))
             return .done(updated)
         } catch let error as FileOperationError {
             switch error {

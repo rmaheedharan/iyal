@@ -53,8 +53,11 @@ final class ItemIdentityTests: XCTestCase {
         XCTAssertNotEqual(ItemIdentity.of(link), ItemIdentity.of(target))
     }
 
-    func testNothingRecordedMeansThePathOnlyCheckApplies() throws {
-        XCTAssertTrue(ItemIdentity.holds(nil, at: dir.appendingPathComponent("missing.md")))
+    /// Yazhini: when the identity could not be read, undo fails closed, also when something is at the place.
+    func testNothingRecordedIsAnAnswerOfNo() throws {
+        let a = try make("a.md")
+        XCTAssertFalse(ItemIdentity.holds(nil, at: a))
+        XCTAssertFalse(ItemIdentity.holds(nil, at: dir.appendingPathComponent("missing.md")))
         XCTAssertNil(ItemIdentity.of(dir.appendingPathComponent("missing.md")))
     }
 }
