@@ -489,6 +489,12 @@ Follow-up rows from the outline (PR #130):
 | FINDWS-1 | Edit > Find in Workspace... (Shift+Cmd+F): a sheet searches the text of every Markdown file in the workspace (case and accents ignored, plain text). Each hit shows the line, file and line number; Return or double-click opens the file with the caret on the match. Read only: no index file, nothing written. `WorkspaceSearch.swift`, `FindInWorkspaceView.swift`; small hooks in `WorkspaceModel`, `WorkspaceView`, `IYALApp` | Aravind; Vignesh | IN REVIEW | branch `m0/find-replace`; `WorkspaceSearchTests` (APP-SEARCH-002, 9 tests, run on Linux) | Covers AC-IO-001 (no new criterion). The macOS CI on the head commit is the first compile of the view. Not done on purpose: replace, regex, whole-word, other file types, index for big workspaces, highlight of all hits in the open file |
 
 
+## Update — GitHub compatibility notice (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| COMPAT-1 | Toolbar button "GitHub Compatibility" (Opt+Cmd+G; profile section 7 point 3, FR-EXP-005): a popover lists, with line numbers, what GitHub shows differently (wiki links, `%%` comments, `==mark==`, `:::` containers, definition lists, heading attributes, inline footnotes, script/iframe/style/form HTML). Choosing a row moves the caret. Text is never changed. Files: `CompatibilityScanner.swift`, `CompatibilityView.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/compat-notice`; `CompatibilityScannerTests` (6 tests, run on Linux with Swift 6.3.1) | Not done: a count badge on the button, a View menu item, other findings (for example a link to a missing file) |
+
 ## Update — Daily release PR 2026-12-26, second PR (Aravind, 2026-12-26)
 
 PR 126 (v0.7.0) merged at 11:03 UTC. The same branch `release/2026-12-26` then took four more features, so a second daily PR goes to main. Label `release:minor`, so the next version is `v0.8.0`. Only the owner merges it (merge commit, not squash).
