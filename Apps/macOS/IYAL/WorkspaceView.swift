@@ -233,6 +233,9 @@ struct WorkspaceView: View {
     @State private var structure = StructureTracker()
     /// FR-DOC-006: the outline moves the editor's caret through this.
     @State private var outline = OutlineController()
+    /// FR-DOC-002: Format menu, status bar and Go to Line act on the editor through this.
+    @State private var tools = EditorTools()
+    @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
 
     init(model: WorkspaceModel, registry: WindowRegistry, terminal: TerminalPanelModel = TerminalPanelModel()) {
         self.model = model
@@ -262,7 +265,9 @@ struct WorkspaceView: View {
                     EditorTextView(text: $model.text, structure: structure,
                                    registerCommit: { [model] in model.commitPendingEdit = $0 },
                                    registerComposing: { [model] in model.isComposing = $0 },
-                                   registerReveal: { [outline] in outline.reveal = $0 })
+                                   registerReveal: { [outline] in outline.reveal = $0 },
+                                   tools: tools)
+                    if showStatusBar { EditorStatusBar(tools: tools) }
                 }
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
@@ -276,6 +281,8 @@ struct WorkspaceView: View {
             }
         }
         .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
+        .sheet(isPresented: $tools.goToLineShown) { GoToLineView(tools: tools) }
+        .focusedSceneValue(\.editorTools, tools)
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
         .sheet(isPresented: $model.findInWorkspaceShown) {
             FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }

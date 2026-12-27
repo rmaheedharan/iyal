@@ -520,3 +520,15 @@ Non-blocking follow-ups (none blocks the release):
 | TERM-HERE-F1 | Add a test with an odd folder name (spaces, Tamil, quotes, leading dash) | Aravind; Iniya | READY |
 | TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
 | OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |
+
+## Update — Release 2026-12-27, editor writing tools (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| WRITE-1 | Format menu (AC-DOC-002, AC-DOC-009): Bold Cmd+B, Italic Cmd+I, Strikethrough Shift+Cmd+X, Code Opt+Cmd+E, Link Shift+Cmd+K, Heading 1 to 3 Opt+Cmd+1..3, Body Text Opt+Cmd+0, Bulleted list, Numbered list, Quote. Each is a toggle and one typed edit with its own undo step; line endings stay. `MarkdownFormatter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-writing-tools`; `MarkdownFormatterTests` (28, run on Linux) | Not done on purpose: bold or italic over several lines (beeps), word selection at a bare caret, fence check |
+| WRITE-2 | Status bar under the editor: line and column, words and characters, selected words; View > Hide Status Bar (app setting). Counts run off the main thread after 150 ms. `DocumentStatistics.swift`, `EditorTools.swift` | Aravind; Vignesh | IN REVIEW | `DocumentStatisticsTests` (11, Linux), `EditorToolsTests` (Mac) | Files over 5 million units show no counts |
+| WRITE-3 | Edit > Go to Line... (Cmd+L; also a click on the position in the status bar): `12` or `12:5` | Aravind; Vignesh | IN REVIEW | same tests | |
+| SHIP-13-F3 | Quick Open stays Cmd+P | Arul; owner | DONE | `spec/decisions.toml`, `project/DECISION_LOG.md` | |
+| OUTLINE-F1 | AC-DOC-011 for FR-DOC-006 (owner-approved); baseline entry for FR-DOC-006 removed | Kaviya; owner | DONE | `acceptance/ACCEPTANCE_SPECIFICATION.md` section N, `spec/acceptance.toml` | Outline tests now also cover AC-DOC-011 |
+
+Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.

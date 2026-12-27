@@ -593,3 +593,19 @@ approved_by = "human product owner"
 date = "2026-12-26"
 summary = "AC-DOC-010 with autosave into the file (M1-30, AUTOSAVE-001): the owner approved option A, a wording change. There is no recovery screen. After an abnormal termination the file is valid and holds all edits up to the last autosave (at most 10 seconds of typing lost, UXC-AUTOSAVE-01 section 1); the file is never corrupted. The new AC-DOC-010 wording is written by Kaviya in a follow-up task; the acceptance text is not edited by this decision entry. A small recovery copy (option B) was not chosen."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "SHIP-13-F3"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-27"
+summary = "Quick Open (File > Open Quickly...) keeps the shortcut Cmd+P. Cmd+Shift+O is not used. The question was SHIP-13-F3 (Cmd+P or the Xcode habit Cmd+Shift+O)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "OUTLINE-F1"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-27"
+summary = "FR-DOC-006 (document outline) gets an acceptance criterion, AC-DOC-011: the outline lists the headings in order with their level, choosing one moves the caret and focus to it, front matter and fenced code (Mermaid too) are skipped, and no byte of the document changes. The wording is in acceptance/ACCEPTANCE_SPECIFICATION.md section N and in spec/acceptance.toml. It is a new criterion, not a change of an existing one."
+source = "project/DECISION_LOG.md"
