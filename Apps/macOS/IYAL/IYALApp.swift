@@ -209,6 +209,10 @@ struct WorkspaceCommands: Commands {
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
+            // FR-DOC-008: lists links that point nowhere; reads only.
+            Button("Check Links\u{2026}") { model?.checkLinksShown = true }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
         }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.
@@ -221,6 +225,18 @@ struct WorkspaceCommands: Commands {
             Button("Find in Workspace\u{2026}") { model?.findInWorkspaceShown = true }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
+            // FR-WS-008 (status only): lists the files Git sees as changed; reads only.
+            // FR-DOC-008: the documents that link to the open file; reads only.
+            // FR-DOC-008: a Markdown link to another file of the workspace, typed at the caret.
+            Button("Insert Link to File\u{2026}") { model?.insertLinkShown = true }
+                .keyboardShortcut("k", modifiers: [.command, .option])
+                .disabled(model?.selectionIsMarkdown != true)
+            Button("Linked From\u{2026}") { model?.linkedFromShown = true }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(model?.selection == nil)
+            Button("Git Changes\u{2026}") { model?.gitChangesShown = true }
+                .keyboardShortcut("g", modifiers: [.command, .shift, .option])
+                .disabled(model?.root == nil)
         }
         CommandGroup(after: .undoRedo) {
             // Decision P-1: the text from before a reload from disk stays reachable by a visible command.

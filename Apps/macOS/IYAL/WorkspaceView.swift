@@ -287,6 +287,14 @@ struct WorkspaceView: View {
         .sheet(isPresented: $model.findInWorkspaceShown) {
             FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }
         }
+        .sheet(isPresented: $model.checkLinksShown) {
+            CheckLinksView(model: model) { [outline] in outline.reveal?($0) }
+        }
+        .sheet(isPresented: $model.gitChangesShown) { GitChangesView(model: model) }
+        .sheet(isPresented: $model.insertLinkShown) { InsertLinkView(model: model, tools: tools) }
+        .sheet(isPresented: $model.linkedFromShown) {
+            LinkedFromView(model: model) { [outline] in outline.reveal?($0) }
+        }
         .toolbar { ToolbarItem { CompatibilityButton(model: model) { [outline] in outline.reveal?($0) } } }  // FR-EXP-005
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s

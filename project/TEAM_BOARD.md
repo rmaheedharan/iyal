@@ -521,6 +521,30 @@ Non-blocking follow-ups (none blocks the release):
 | TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
 | OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |
 
+## Update — Link integrity (Karthik, 2026-12-27)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| LINKS-1 | Edit > Check Links... (Shift+Cmd+L): a sheet lists links that point nowhere (missing file, missing heading, capital letters differ, leaves the workspace); choosing one opens the file at that line. Read only: no index, nothing written. Engine in `Packages/DocumentEngine/Sources/MarkdownParser/Links/` (`LinkScanner`, `LinkResolver` with GitHub heading anchors, `LinkChecker`). The "N documents link to this" scan of file operations (UXC-FILEOPS-01-L01, L05) now uses the same scanner, so links in code spans and front matter are no longer counted | Karthik; Vignesh | IN REVIEW | branch `m0/link-integrity`; `LinkCheckerTests` (ENGINE-LINK-001, 14 tests, run on Linux with Swift 6.2.1, warnings as errors), `WorkspaceLinkCheckTests` (APP-LINKS-001; the run logic was also run on Linux with stubs) | Covers AC-WORK-007 and FR-DOC-008 (no new criterion). Owner decision FILEOPS-LINKS-001 kept: links are listed, never rewritten. Not done on purpose: indented code blocks, bare URLs, HTML `href`, rewriting links. The sheet views are compiled first on the Mac CI |
+
+## Update — Link check hardening (Karthik, 2026-12-27; follow-ups of PR 136, Vignesh)
+
+| ID | Item | Status |
+|---|---|---|
+| LINKS-F1 | Only each document's links and heading anchors are kept, not its text (`DocumentLinks`) | DONE in this PR |
+| LINKS-F2 | A work budget inside the scanner (16 steps per byte): 5 MB of `[` is scanned in bounded time; test added | DONE in this PR |
+| LINKS-F3 | Links into hidden folders (`.github/...`) and into folders reached through a symbolic link are not called broken | DONE in this PR |
+| LINKS-F4 | Heading anchors: underlined titles (`===`, `---`), headings in quotes and lists, `_emphasis_` marks dropped | DONE in this PR |
+| LINKS-F5 | Names in another Unicode form (NFC or NFD, Tamil vowel signs) match as on APFS; test added | DONE in this PR |
+| LINKS-F6 | Two equal links on one line have different list ids (byte offset in the id) | DONE in this PR |
+| LINKS-F7 | The run stops when the sheet closes; unused variable removed. Not done: the 100 ms wait before the caret moves (same as FINDWS-F4, needs an editor event) | PARTLY DONE |
+## Update — Git Changes (Karthik, 2026-12-27)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| GIT-1 | Edit > Git Changes... (Option+Shift+Cmd+G): a sheet shows the branch and the files Git sees as changed (M, A, D, R, ??, conflicts) for the open workspace, also when the workspace is a folder inside a bigger repository. Choosing a Markdown file opens it. Read only, FR-WS-008 first part. `git status --porcelain=v2 -z --no-optional-locks`, with the repository's own `core.fsmonitor` and hooks switched off and a clean environment, 10 s limit, 16 MB output limit. Files: `GitStatus.swift`, `GitChangesView.swift`, 3 small hooks | Karthik; Vignesh, Yazhini (runs an outside program) | IN REVIEW | branch `m0/git-changes`; `GitStatusTests` (APP-GIT-001, 9 tests run on Linux with real git 2.43) | No acceptance criterion exists for FR-WS-008 (M7): Kaviya to write one, owner to approve. Not done on purpose: stage, commit, diff view, badges in the sidebar (hot file), ignored files, submodules. Needs a UX contract by Nila. Mac CI is the first compile of the sheet |
+
+| LINKS-2 | Edit > Linked From... (Option+Cmd+L): lists the documents that link to the open file, with line and link text; Return opens the document at the link. Same engine (`LinkChecker.backlinks`), read only. Files: `LinkedFromView.swift`, `WorkspaceLinkCheck.swift` (shared walk), 3 hook lines | Karthik; Vignesh | ON integration branch `m0/karthik-integration` | `BacklinkTests` (2), `WorkspaceLinkCheckTests` | Not done: a count in the sidebar, folders as targets in the UI (the engine handles them) |
 ## Update — Release 2026-12-27, editor writing tools (Aravind, 2026-12-27)
 
 | ID | Item | Owner; review | Status | Evidence | Notes |
@@ -533,6 +557,16 @@ Non-blocking follow-ups (none blocks the release):
 
 Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.
 
+| LINKS-3 | Edit > Insert Link to File... (Option+Cmd+K): pick a file by name (same ranking as Quick Open); a Markdown link with a relative, portable path is typed at the caret (selected text becomes the link text; Undo takes it back). Engine `LinkBuilder` (relative path, encoding only where Markdown needs it; test reads each built link back to the same file). Files: `InsertLinkView.swift`, 3 hook lines | Karthik; Vignesh | ON integration branch | `LinkBuilderTests` (3, Linux) | Brackets in the label are dropped (line breaks become a space). Not done: link to a heading, images and other assets in the picker (the picker lists Markdown files only), Tamil file-name ranking by transliteration |
+
+Follow-ups from the reviews of the integration branch (none blocks):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| GIT-F1 | On timeout git is stopped with SIGTERM only: use kill after a short wait and wait for exit; count the output cap over both pipes together; stop splitting all 16 MB into strings before the 5,000 cap (Yazhini N4) | Karthik; Yazhini | READY |
+| GIT-F2 | `GIT_CEILING_DIRECTORIES`: a workspace without its own repository can show a parent repository such as one in the home folder (shows only own-folder entries; Yazhini N5) | Karthik | READY |
+| LINKS-F8 | `LinkChecker.lookup` is slow for a link to a non-Markdown file with a `#fragment` in a big workspace (dictionary scan); two-line setext titles; move the FR-WS-008 comment; replace the 100 ms wait before the caret moves in the sheets with an editor event (Vignesh, non-blocking) | Karthik | READY |
+| LINKS-F9 | FR-DOC-008 and FR-WS-008 have no acceptance criterion and no UX contract (Check Links, Linked From, Insert Link, Git Changes): Kaviya to write criteria for the owner's approval, Nila the contracts | Kaviya; Nila | READY |
 | WRITE-4 | Smart lists (AC-DOC-009): Return continues a bullet, number, task box or quote; Return on an empty item ends the list; Tab and Shift+Tab (also Cmd+] and Cmd+[) indent and outdent list items. Opt+Return is a plain break. `ListEditor.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/smart-lists` (stacked on PR 137); `ListEditorTests` (16, Linux) | Later numbers are not renumbered; no change in front matter or fenced code |
 | WRITE-5 | Insert menu (AC-DOC-009): Code Block, Mermaid Diagram, Table, Horizontal Rule at the caret with blank lines around; selected lines go inside a fence. Plain Markdown only. `MarkdownInserter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/insert-menu` (stacked on `m0/smart-lists`); `MarkdownInserterTests` (11, Linux) | No shortcuts yet; no check for the caret inside code |
 
