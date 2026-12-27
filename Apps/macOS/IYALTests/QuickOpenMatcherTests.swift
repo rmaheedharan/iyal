@@ -37,4 +37,24 @@ final class QuickOpenMatcherTests: XCTestCase {
         let many = (0..<80).map { f("n\($0).md") }
         XCTAssertEqual(QuickOpenMatcher.rank(many, query: "n").count, QuickOpenMatcher.maxResults)
     }
+
+    // AC-WORK-017: pinned documents come first.
+    func testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped() {
+        let files = [f("a.md"), f("b.md"), f("c.md"), f("d.md")]
+        let r = QuickOpenMatcher.rank(files, query: "", pinned: ["c.md", "missing.md", "a.md"]).map(\.file.relativePath)
+        XCTAssertEqual(r, ["c.md", "a.md", "b.md", "d.md"])
+    }
+
+    func testAPinnedFileWinsATieButNotABetterMatch() {
+        let files = [f("plan-b.md"), f("plan-a.md"), f("plan.md")]
+        XCTAssertEqual(names(files, "plan"), ["plan.md", "plan-a.md", "plan-b.md"])
+        let r = QuickOpenMatcher.rank(files, query: "plan", pinned: ["plan-b.md"]).map(\.file.relativePath)
+        XCTAssertEqual(r, ["plan.md", "plan-b.md", "plan-a.md"])
+    }
+
+    func testTamilNamesInAnotherUnicodeFormCountAsPinned() {
+        let nfc = "\u{0B95}\u{0BCA}.md", nfd = "\u{0B95}\u{0BC6}\u{0BBE}.md"
+        let r = QuickOpenMatcher.rank([f("a.md"), f(nfc)], query: "", pinned: [nfd]).map(\.file.relativePath)
+        XCTAssertEqual(r.first, nfc)
+    }
 }
