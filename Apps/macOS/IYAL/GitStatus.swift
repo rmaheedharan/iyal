@@ -193,15 +193,16 @@ enum GitStatus {
     struct RunFailure: Error { let message: String; let notARepository: Bool; var exitCode: Int32? = nil }
 
     private static func run(_ exe: URL, _ args: [String], extraEnvironment: [String: String] = [:], timeLimit: TimeInterval) -> Result<Data, RunFailure> {
-        let process = Process()
-        process.executableURL = exe
-        process.arguments = args
-        process.environment = environment().merging(extraEnvironment) { _, new in new }
-        process.standardInput = FileHandle.nullDevice
         let out = Pipe(), err = Pipe()
-        process.standardOutput = out
-        process.standardError = err
-        do { try process.run() } catch { return .failure(RunFailure(message: "git could not be started.", notARepository: false)) }
+        // git starts in its own process group, so a stop reaches git's own child programs too (GIT-F1-N).
+        guard let pid = spawn(exe.path, args, environment: environment().merging(extraEnvironment) { _, new in new },
+                              stdoutFD: out.fileHandleForWriting.fileDescriptor,
+                              stderrFD: err.fileHandleForWriting.fileDescriptor) else {
+            return .failure(RunFailure(message: "git could not be started.", notARepository: false))
+        }
+        // Only git holds the write ends now, so the readers see the end of the output when git (and its children) end.
+        try? out.fileHandleForWriting.close()
+        try? err.fileHandleForWriting.close()
         // Read both pipes on other threads so a full pipe never blocks git, and stop at a size limit.
         let box = OutputBox()
         let group = DispatchGroup()
@@ -212,34 +213,81 @@ enum GitStatus {
                     let chunk = pipe.fileHandleForReading.availableData
                     if chunk.isEmpty { break }
                     // One cap over both pipes together (Yazhini N4).
-                    if !box.append(chunk, isOut: isOut) { stop(process); break }
+                    if !box.append(chunk, isOut: isOut) { kill(-pid, SIGKILL); break }
                 }
                 group.leave()
             }
         }
         let deadline = DispatchTime.now() + timeLimit
         if group.wait(timeout: deadline) == .timedOut {
-            stop(process)
+            stop(pid: pid)
             _ = group.wait(timeout: .now() + 2)
             return .failure(RunFailure(message: "git took too long.", notARepository: false))
         }
-        process.waitUntilExit()
+        let status = stop(pid: pid, grace: 0)
         let (stdout, stderr, over) = box.snapshot()
         if over { return .failure(RunFailure(message: "git gave too much output.", notARepository: false)) }
-        if process.terminationStatus == 0 { return .success(stdout) }
+        if status == 0 { return .success(stdout) }
         let text = String(decoding: stderr, as: UTF8.self)
         let notRepo = text.contains("not a git repository")
         return .failure(RunFailure(message: notRepo ? "This folder is not in a Git repository." : "git could not read this folder.",
-                                   notARepository: notRepo, exitCode: process.terminationStatus))
+                                   notARepository: notRepo, exitCode: status))
     }
 
-    /// Asks git to stop (SIGTERM); when it is still running after a short wait, ends it (SIGKILL) and waits for it.
-    static func stop(_ process: Process, grace: TimeInterval = 1) {
-        process.terminate()
-        let until = Date().addingTimeInterval(grace)
-        while process.isRunning, Date() < until { Thread.sleep(forTimeInterval: 0.02) }
-        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-        process.waitUntilExit()
+    /// Starts a program in its own process group, with no input and the two given files as its output.
+    static func spawn(_ path: String, _ args: [String], environment: [String: String], stdoutFD: Int32, stderrFD: Int32) -> pid_t? {
+        #if os(macOS)
+        var actions: posix_spawn_file_actions_t? = nil
+        #else
+        var actions = posix_spawn_file_actions_t()
+        #endif
+        posix_spawn_file_actions_init(&actions)
+        defer { posix_spawn_file_actions_destroy(&actions) }
+        posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
+        posix_spawn_file_actions_adddup2(&actions, stdoutFD, 1)
+        posix_spawn_file_actions_adddup2(&actions, stderrFD, 2)
+        #if os(macOS)
+        var attr: posix_spawnattr_t? = nil
+        #else
+        var attr = posix_spawnattr_t()
+        #endif
+        posix_spawnattr_init(&attr)
+        defer { posix_spawnattr_destroy(&attr) }
+        posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETPGROUP))
+        posix_spawnattr_setpgroup(&attr, 0)
+        let argv: [UnsafeMutablePointer<CChar>?] = ([path] + args).map { strdup($0) } + [nil]
+        let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
+        defer { for p in argv { free(p) }; for p in envp { free(p) } }
+        var pid: pid_t = 0
+        let rc = posix_spawn(&pid, path, &actions, &attr, argv, envp)
+        return rc == 0 ? pid : nil
+    }
+
+    /// Ends git and everything it started: asks the whole group to stop (SIGTERM), after the grace time ends it (SIGKILL),
+    /// and collects git's exit. Returns git's exit code (a negative number when a signal ended it).
+    @discardableResult
+    static func stop(pid: pid_t, grace: TimeInterval = 1) -> Int32 {
+        var status: Int32 = 0
+        var reaped = false
+        func poll() -> Bool {
+            if reaped { return true }
+            let r = waitpid(pid, &status, WNOHANG)
+            if r == pid || (r < 0 && errno != EINTR) { reaped = true }
+            return reaped
+        }
+        if grace > 0 {
+            kill(-pid, SIGTERM)
+            let until = Date().addingTimeInterval(grace)
+            while !poll(), Date() < until { Thread.sleep(forTimeInterval: 0.02) }
+        }
+        _ = poll()
+        // Whatever is left in the group is ended, also when git itself has already gone.
+        kill(-pid, SIGKILL)
+        while !reaped {
+            let r = waitpid(pid, &status, 0)
+            if r == pid || (r < 0 && errno != EINTR) { reaped = true }
+        }
+        return (status & 0x7f) == 0 ? (status >> 8) & 0xff : -(status & 0x7f)
     }
 
     private final class OutputBox: @unchecked Sendable {
