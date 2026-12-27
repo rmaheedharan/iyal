@@ -2574,7 +2574,14 @@ cases = [
   "DocxExportTests.anEmptyDocumentIsAValidFile()",
   "DocxExportTests.aLongRunOfAnglesDoesNotHang()",
   "DocxExportTests.anAutolinkAtTheStartOfALineIsALinkNotHtml()",
-  "DocxExportTests.marksAreWrittenInSchemaOrder()"
+  "DocxExportTests.marksAreWrittenInSchemaOrder()",
+  "DocxExportTests.referenceLinksAndImagesUseTheirDefinitionsAndTheDefinitionLinesLeaveTheText()",
+  "DocxExportTests.aReferenceWithoutADefinitionStaysText()",
+  "DocxExportTests.theFirstDefinitionWinsAndLabelsIgnoreCaseAndSpacing()",
+  "DocxExportTests.aDefinitionInsideACodeFenceOrAfterAParagraphLineIsNotADefinition()",
+  "DocxExportTests.aDefinitionLookingLineInAMathBlockOrIndentedCodeStaysWhereItIs()",
+  "DocxExportTests.footnoteDefinitionsAndBadTitlesAreNotLinkDefinitions()",
+  "DocxExportTests.manyDefinitionsAndLongLabelsStayFast()",
 ]
 fixtures = []
 required = true

@@ -119,6 +119,69 @@ import FoundationXML
         #expect(inlines("_x_") == [.emphasis([.text("x")])])
     }
 
+    // MARK: reference links and images (definitions)
+
+    private func paragraph(_ md: String) -> [Inline]? {
+        if case .paragraph(let p)? = blocks(md).first { return p }
+        return nil
+    }
+
+    @Test func referenceLinksAndImagesUseTheirDefinitionsAndTheDefinitionLinesLeaveTheText() {
+        let md = "See [the site][Home], [home] and [text][] and ![pic][img].\n\n[home]: https://example.com/h \"Title\"\n[img]: <pics/a b.png>\n[text]: other.md\n"
+        let b = blocks(md)
+        #expect(b.count == 1, "the definition lines are not shown")
+        let p = paragraph(md) ?? []
+        #expect(p.contains(.link([.text("the site")], destination: "https://example.com/h")))
+        #expect(p.contains(.link([.text("home")], destination: "https://example.com/h")))
+        #expect(p.contains(.link([.text("text")], destination: "other.md")))
+        #expect(p.contains(.image(alt: "pic", destination: "pics/a b.png")))
+    }
+
+    @Test func aReferenceWithoutADefinitionStaysText() {
+        let p = paragraph("[a][nope] and [b]\n\n[c]: x.md") ?? []
+        #expect(p == [.text("[a][nope] and [b]")])
+    }
+
+    @Test func theFirstDefinitionWinsAndLabelsIgnoreCaseAndSpacing() {
+        let md = "[Two  Words]\n\n[two words]: first.md\n[TWO WORDS]: second.md"
+        #expect(paragraph(md) == [.link([.text("Two  Words")], destination: "first.md")])
+    }
+
+    @Test func aDefinitionInsideACodeFenceOrAfterAParagraphLineIsNotADefinition() {
+        let fenced = blocks("```\n[a]: x.md\n```\n\n[a]")
+        #expect(fenced.count == 2)
+        let runOn = blocks("text\n[a]: x.md\n\n[a]")
+        #expect(runOn.count == 2)
+        if case .paragraph(let p) = runOn[1] { #expect(p == [.text("[a]")]) }
+    }
+
+    @Test func aDefinitionLookingLineInAMathBlockOrIndentedCodeStaysWhereItIs() {
+        let math = blocks("$$\n[a]: x.md\n$$\n\n[a]")
+        #expect(math.count == 2)
+        if case .code(_, let text) = math[0] { #expect(text.contains("[a]: x.md")) } else { Issue.record("expected the math block as code") }
+        if case .paragraph(let p) = math[1] { #expect(p == [.text("[a]")]) } else { Issue.record("expected a paragraph") }
+
+        let indented = blocks("    [a]: x.md\n\n[a]")
+        #expect(indented.count == 2)
+        if case .code(_, let text) = indented[0] { #expect(text.contains("[a]: x.md")) } else { Issue.record("expected indented code") }
+        if case .paragraph(let p) = indented[1] { #expect(p == [.text("[a]")]) } else { Issue.record("expected a paragraph") }
+    }
+
+    @Test func footnoteDefinitionsAndBadTitlesAreNotLinkDefinitions() {
+        #expect(blocks("[^1]: note\n").count == 1)
+        #expect(blocks("[a]: x.md extra words\n").count == 1)
+        #expect(paragraph("[a]\n\n[a]: x.md \"unclosed") == [.text("[a]")])
+    }
+
+    @Test func manyDefinitionsAndLongLabelsStayFast() {
+        var md = ""
+        for i in 0..<20_000 { md += "[l\(i)]: u\(i).md\n" }
+        md += "\n" + String(repeating: "[a][", count: 20_000)
+        let start = Date()
+        _ = blocks(md)
+        #expect(Date().timeIntervalSince(start) < 5)
+    }
+
     @Test func linksImagesAutolinksAndBareUrls() {
         #expect(inlines("[t](https://a.b/c \"title\")") == [.link([.text("t")], destination: "https://a.b/c")])
         #expect(inlines("[t](<a b.md>)") == [.link([.text("t")], destination: "a b.md")])
