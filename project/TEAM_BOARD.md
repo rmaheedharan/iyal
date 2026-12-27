@@ -560,3 +560,11 @@ Follow-ups from Vignesh's review of PR #140 (non-blocking):
 
 Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.
 | PREVIEW-4 (dropped) | A word count under the preview was dropped: the editor writing tools already show words, characters and lines in the status bar (`DocumentStatistics.swift`, FR-DOC-002) | Aravind | DROPPED | — | The shared front matter check `MarkdownPreviewModel.frontMatterEnd` stays for the preview |
+
+Follow-ups from Vignesh's early review of the preview branch (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-1-F6 | Small pictures may be enlarged by the thumbnail call; 2x (retina) pictures show twice as big. Use the real pixel size and the file's scale. Check a small picture on the Mac | Aravind | READY |
+| PREVIEW-1-F7 | Animated GIFs show the first frame only | Aravind | READY |
+
