@@ -21,6 +21,11 @@ struct PreviewListItem: Equatable, Sendable {
     let text: String
 }
 
+/// GitHub alert kinds (`> [!NOTE]`).
+enum PreviewCalloutKind: String, Equatable, Sendable, CaseIterable {
+    case note = "NOTE", tip = "TIP", important = "IMPORTANT", warning = "WARNING", caution = "CAUTION"
+}
+
 indirect enum PreviewBlock: Equatable, Sendable {
     case heading(level: Int, text: String)
     case paragraph(text: String)
@@ -28,6 +33,8 @@ indirect enum PreviewBlock: Equatable, Sendable {
     case image(alt: String, source: String, title: String?)
     case list(items: [PreviewListItem])
     case quote(blocks: [PreviewBlock])
+    /// A GitHub alert: a quote whose first line is `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`.
+    case callout(kind: PreviewCalloutKind, blocks: [PreviewBlock])
     case code(language: String?, text: String)
     /// A Mermaid fence. Drawing it comes with the diagram work; for now the source is shown, kept as is.
     case diagram(source: String)
@@ -60,7 +67,8 @@ enum MarkdownPreviewModel {
         var blocks: [PreviewBlock] = []
         // Front matter: the first line is `---` and a later line is `---` or `...`.
         if let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---",
-           let close = lines.dropFirst().firstIndex(where: { isFrontMatterCloser($0) }) {
+           let close = lines.dropFirst().firstIndex(where: { isFrontMatterCloser($0) }),
+           looksLikeFrontMatter(lines[1..<close]) {
             let body = lines[1..<close].joined(separator: "\n")
             blocks.append(.source(label: "Front matter, kept as is", text: body))
             lines.removeFirst(close + 1)
@@ -86,6 +94,14 @@ enum MarkdownPreviewModel {
         }
         result.append(current)
         return result
+    }
+
+    /// Front matter is key/value text: its first non blank line has a colon, starts a list or is a comment. This keeps a
+    /// `---` rule near the top of a normal document from hiding the text below it.
+    private static func looksLikeFrontMatter(_ body: ArraySlice<String>) -> Bool {
+        guard let first = body.first(where: { !isBlank($0) }) else { return true }
+        let t = first.trimmingCharacters(in: .whitespaces)
+        return t.contains(":") || t.hasPrefix("-") || t.hasPrefix("#")
     }
 
     private static func isFrontMatterCloser(_ line: String) -> Bool {
@@ -181,7 +197,11 @@ enum MarkdownPreviewModel {
                     inner.append(String(rest)); j += 1
                 }
                 if depth < maxQuoteDepth {
-                    blocks.append(.quote(blocks: parse(inner, depth: depth + 1, truncated: &truncated)))
+                    if let first = inner.first, let kind = calloutKind(first) {
+                        blocks.append(.callout(kind: kind, blocks: parse(Array(inner.dropFirst()), depth: depth + 1, truncated: &truncated)))
+                    } else {
+                        blocks.append(.quote(blocks: parse(inner, depth: depth + 1, truncated: &truncated)))
+                    }
                 } else {
                     blocks.append(.source(label: "Markdown source", text: inner.joined(separator: "\n")))
                 }
@@ -190,7 +210,9 @@ enum MarkdownPreviewModel {
             }
 
             // List.
-            if paragraph.isEmpty, listItem(line) != nil {
+            // A list can start right after a paragraph line when it is a bullet or starts at 1 (CommonMark).
+            if let item = listItem(line), paragraph.isEmpty || (!item.rest.isEmpty && (item.ordered == nil || item.ordered == 1)) {
+                flushParagraph()
                 let (items, next) = readList(lines, from: i)
                 blocks.append(.list(items: items))
                 i = next
@@ -223,6 +245,12 @@ enum MarkdownPreviewModel {
     }
 
     // MARK: Pieces
+
+    private static func calloutKind(_ firstLine: String) -> PreviewCalloutKind? {
+        let t = firstLine.trimmingCharacters(in: .whitespaces)
+        guard t.hasPrefix("[!"), t.hasSuffix("]") else { return nil }
+        return PreviewCalloutKind(rawValue: String(t.dropFirst(2).dropLast()).uppercased())
+    }
 
     private static func fenceOpening(_ line: String) -> (marker: Character, length: Int, language: String?)? {
         let rest = line.drop(while: { $0 == " " })

@@ -51,6 +51,35 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(blocks("* * *"), [.rule])
     }
 
+    func testGitHubAlertsBecomeCallouts() {
+        XCTAssertEqual(blocks("> [!WARNING]\n> Careful\n> now\n\n> [!note]\n> low case"), [
+            .callout(kind: .warning, blocks: [.paragraph(text: "Careful\nnow")]),
+            .callout(kind: .note, blocks: [.paragraph(text: "low case")]),
+        ])
+        // Not alerts: unknown word, text after the tag, or a tag that is not on the first line.
+        XCTAssertEqual(blocks("> [!OTHER]\n> x"), [.quote(blocks: [.paragraph(text: "[!OTHER]\nx")])])
+        XCTAssertEqual(blocks("> text\n> [!NOTE]"), [.quote(blocks: [.paragraph(text: "text\n[!NOTE]")])])
+    }
+
+    func testAListMayInterruptAParagraph() {
+        guard case .paragraph(let lead) = blocks("Intro\n- a\n- b")[0], case .list(let items) = blocks("Intro\n- a\n- b")[1] else {
+            return XCTFail("expected paragraph then list")
+        }
+        XCTAssertEqual(lead, "Intro")
+        XCTAssertEqual(items.map(\.text), ["a", "b"])
+        // Only an ordered list that starts at 1 may interrupt; "2." stays text.
+        XCTAssertEqual(blocks("Year\n2. not a list"), [.paragraph(text: "Year\n2. not a list")])
+        XCTAssertEqual(blocks("Intro\n1. first").count, 2)
+    }
+
+    func testARuleNearTheTopIsNotFrontMatter() {
+        XCTAssertEqual(blocks("---\nJust a sentence here\n---\nmore"), [
+            .rule, .heading(level: 2, text: "Just a sentence here"), .paragraph(text: "more"),  // setext heading, as CommonMark reads it
+        ])
+        XCTAssertEqual(blocks("---\nJust a sentence here\n---\nmore").first, .rule)
+        XCTAssertEqual(blocks("---\n---\ntext").first, .source(label: "Front matter, kept as is", text: ""))
+    }
+
     func testQuoteNests() {
         XCTAssertEqual(blocks("> # T\n> text\n>\n> > deep"), [
             .quote(blocks: [.heading(level: 1, text: "T"), .paragraph(text: "text"),

@@ -540,3 +540,5 @@ Follow-ups from Vignesh's review of PR #140 (non-blocking):
 | COMPAT-1-F2 | A line that ends with only CR (no LF) is read as one line | Aravind | READY |
 | COMPAT-1-F3 | `previousBlank` is not updated after a closing fence or front matter, so `: text` after a code block can be flagged as a definition list | Aravind | READY |
 
+| PREVIEW-3 | GitHub alerts (`> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION) show as callouts in the preview and the PDF (FR-DOC-005 callouts). Also closes PREVIEW-1-F1 (a list can start right after a paragraph line) and PREVIEW-1-F2 (a `---` pair is front matter only when its first line is key/value text) | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export` (integration branch for the day); 3 new model tests (15 on Linux) | Callout colours are named system colours; Mac look not checked |
+

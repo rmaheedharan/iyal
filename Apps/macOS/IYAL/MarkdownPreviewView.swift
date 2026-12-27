@@ -149,6 +149,20 @@ private struct PreviewBlockView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Block quote")
+        case .callout(let kind, let blocks):
+            // GitHub alert: a coloured bar, an icon and the kind's name. The colour is not the only sign (icon and word).
+            let style = Self.calloutStyle(kind)
+            HStack(alignment: .top, spacing: 10) {
+                Rectangle().fill(style.color).frame(width: 3)
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(style.title, systemImage: style.symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(style.color)
+                    PreviewBlocks(blocks: blocks, documentURL: documentURL, workspaceRoot: workspaceRoot)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(style.title)
         case .code(let language, let text):
             PreviewSourceBox(label: language, text: text, accessibility: "Code")
         case .diagram(let source):
@@ -159,6 +173,16 @@ private struct PreviewBlockView: View {
             Divider().padding(.vertical, 6)
         case .table(let header, let alignments, let rows):
             PreviewTableView(header: header, alignments: alignments, rows: rows)
+        }
+    }
+
+    private static func calloutStyle(_ kind: PreviewCalloutKind) -> (title: String, symbol: String, color: Color) {
+        switch kind {
+        case .note: return ("Note", "info.circle", .blue)
+        case .tip: return ("Tip", "lightbulb", .green)
+        case .important: return ("Important", "exclamationmark.bubble", .purple)
+        case .warning: return ("Warning", "exclamationmark.triangle", .orange)
+        case .caution: return ("Caution", "xmark.octagon", .red)
         }
     }
 
