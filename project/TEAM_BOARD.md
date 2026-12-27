@@ -565,6 +565,6 @@ Follow-ups from Vignesh's early review of the preview branch (non-blocking):
 
 | ID | Item | Owner | Status |
 |---|---|---|---|
-| PREVIEW-1-F6 | Small pictures may be enlarged by the thumbnail call; 2x (retina) pictures show twice as big. Use the real pixel size and the file's scale. Check a small picture on the Mac | Aravind | READY |
+| PREVIEW-1-F6 | Pictures within 3,000 pixels now go through `NSImage(data:)` and keep their own size and scale; only larger ones are scaled down. Check a small and a 2x picture on the Mac | Aravind | IN REVIEW (code done, Mac check open) |
 | PREVIEW-1-F7 | Animated GIFs show the first frame only | Aravind | READY |
 
