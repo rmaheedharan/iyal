@@ -102,9 +102,10 @@ public enum LinkRewriteWriter {
         // The real workspace folder; everything below is checked against it, and used from it.
         let root = try realRoot(givenRoot, fs: fs)
         try checkBackupFolder(backupDirectory, root: root, fs: fs)
-        try checkParents(allPaths, root: root, fs: fs)
 
         func checks() throws {
+            // Also in the second round: a folder may have been replaced by a symbolic link while staging.
+            try checkParents(allPaths, root: root, fs: fs)
             for p in paths {
                 let abs = root + "/" + p
                 if isBeingEdited(p) { throw LinkRewriteWriteError.editInProgress(p) }
@@ -371,7 +372,11 @@ public struct PosixRewriteFileSystem: RewriteFileSystem {
 
     public func copyMetadata(from source: String, to target: String) throws {
         #if canImport(Darwin)
-        if copyfile(source, target, nil, copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL)) != 0 { let code = errno; throw Failure(what: "copy attributes of " + source, code: code) }
+        // A file system without extended attributes answers ENOTSUP: there is nothing to keep, so it is not an error.
+        if copyfile(source, target, nil, copyfile_flags_t(COPYFILE_XATTR | COPYFILE_ACL | COPYFILE_NOFOLLOW)) != 0 {
+            let code = errno
+            if code != ENOTSUP { throw Failure(what: "copy attributes of " + source, code: code) }
+        }
         #endif
     }
 }

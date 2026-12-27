@@ -306,4 +306,28 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
         let path = try fs.writeNew(in: t.root, bytes: [1], mode: 0o4755)
         #expect(fs.info(path).mode == 0o755)
     }
+
+    @Test func aFolderTurnedIntoASymbolicLinkWhileStagingStopsTheCommit() throws {
+        let t = try Tree(); defer { t.clean() }
+        try t.write("docs/i.md", "[a](../a.md)\n"); try t.write("a.md", "x"); try t.write("other/keep.md", "k")
+        let moves = [LinkMove(from: "a.md", to: "b.md")]
+        let docs = bytes(["docs/i.md": "[a](../a.md)\n"])
+        let result = try LinkRewrite.apply(try LinkRewrite.plan(moves: moves, documents: docs), to: docs)
+        // On the second round of checks the folder docs becomes a symbolic link to another folder.
+        var rounds = 0
+        let before = t.snapshot()
+        #expect(throws: LinkRewriteWriteError.unsafeFolder("docs")) {
+            try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { p in
+                rounds += 1
+                if rounds == 2 {   // the last question of the first round (document, then move source)
+                    try? FileManager.default.moveItem(atPath: t.root + "/docs", toPath: t.root + "/docs-real")
+                    try? FileManager.default.createSymbolicLink(atPath: t.root + "/docs", withDestinationPath: t.root + "/docs-real")
+                }
+                return false
+            })
+        }
+        #expect(t.read("docs-real/i.md") == "[a](../a.md)\n" && t.exists("a.md") && !t.exists("b.md"))
+        #expect(t.snapshot().keys.allSatisfy { !$0.contains(".iyal-tmp-") })
+        _ = before
+    }
 }

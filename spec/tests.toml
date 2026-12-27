@@ -2850,6 +2850,7 @@ cases = [
   "LinkRewriteWriterTests.aDocumentThePersonChangedIsNeverOverwrittenByARollbackOrAnUndo()",
   "LinkRewriteWriterTests.aDamagedBackupIsNotWrittenBack()",
   "LinkRewriteWriterTests.newFilesNeverCarrySpecialModeBits()",
+  "LinkRewriteWriterTests.aFolderTurnedIntoASymbolicLinkWhileStagingStopsTheCommit()",
 ]
 fixtures = []
 required = true
