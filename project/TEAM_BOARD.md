@@ -630,7 +630,7 @@ Follow-ups from Vignesh's review of PREVIEW-7 (non-blocking):
 
 | ID | Item | Owner | Status |
 |---|---|---|---|
-| PREVIEW-7-F1 | Number notes in the order they are first used (as GitHub does), not the order they are defined | Aravind | READY |
-| PREVIEW-7-F2 | `[^a]` inside inline code is replaced too; skip code spans | Aravind | READY |
-| PREVIEW-7-F3 | A footnote body with a line break shows the break; join lines with a space in the footnote view | Aravind | READY |
+| PREVIEW-7-F1 | Number notes in the order they are first used (as GitHub does), not the order they are defined | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F2 | `[^a]` inside inline code is replaced too; skip code spans | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F3 | A footnote body with a line break shows the break; join lines with a space in the footnote view | Aravind | DONE (branch `m0/visual-2`) |
 | PREVIEW-7-F4 | Definitions inside quotes or lists, and notes with several paragraphs, are not moved | Aravind | READY |

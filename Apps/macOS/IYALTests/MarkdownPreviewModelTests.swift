@@ -80,22 +80,25 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(blocks("---\n---\ntext").first, .source(label: "Front matter, kept as is", text: ""))
     }
 
-    func testFootnotesMoveToTheEndWithNumbers() {
-        let text = "Claim[^a] and more[^b] and again[^a] and none[^zz].\n\n[^b]: Second note\n\n[^a]: First note\n  continues\n\nLast paragraph"
+    func testFootnotesMoveToTheEndNumberedByFirstUse() {
+        let text = "Claim[^a] and more[^b] and again[^a] and none[^zz] and `[^b]` in code.\n\n[^b]: Second note\n\n[^a]: First note\n  continues\n\nLast paragraph"
         XCTAssertEqual(blocks(text), [
-            .paragraph(text: "Claim\u{00B2} and more\u{00B9} and again\u{00B2} and none[^zz]."),
+            .paragraph(text: "Claim\u{00B9} and more\u{00B2} and again\u{00B9} and none[^zz] and `[^b]` in code."),
             .paragraph(text: "Last paragraph"),
             .footnotes(items: [
-                PreviewFootnote(number: 1, id: "b", text: "Second note"),
-                PreviewFootnote(number: 2, id: "a", text: "First note\ncontinues"),
+                PreviewFootnote(number: 1, id: "a", text: "First note continues"),
+                PreviewFootnote(number: 2, id: "b", text: "Second note"),
             ]),
         ])
         // No definitions: nothing changes.
         XCTAssertEqual(blocks("Text[^x]."), [.paragraph(text: "Text[^x].")])
-        // Two digit numbers.
-        let many = (1...11).map { "[^n\($0)]: note \($0)" }.joined(separator: "\n\n") + "\n\nsee[^n11]"
+        // A note that is never used still shows, after the used ones. Two digit numbers work.
+        let many = (1...11).map { "[^n\($0)]: note \($0)" }.joined(separator: "\n\n") + "\n\nsee[^n11] and[^n2]"
         guard case .paragraph(let see) = blocks(many).first(where: { if case .paragraph = $0 { return true }; return false })! else { return XCTFail() }
-        XCTAssertEqual(see, "see\u{00B9}\u{00B9}")
+        XCTAssertEqual(see, "see\u{00B9} and\u{00B2}")
+        guard case .footnotes(let items) = blocks(many).last! else { return XCTFail() }
+        XCTAssertEqual(items.count, 11)
+        XCTAssertEqual(items.prefix(2).map(\.id), ["n11", "n2"])
     }
 
     func testQuoteNests() {

@@ -91,22 +91,55 @@ enum MarkdownPreviewModel {
     /// A paragraph that starts `[^id]: text` is a footnote definition: it moves to a list at the end, and every `[^id]`
     /// of the text becomes its number as a raised digit. A reference with no definition stays as typed.
     static func applyFootnotes(_ blocks: [PreviewBlock]) -> [PreviewBlock] {
-        var notes: [PreviewFootnote] = []
+        var definitions: [String: String] = [:]   // id -> raw note text
         var rest: [PreviewBlock] = []
         for block in blocks {
-            if case .paragraph(let text) = block, let note = footnoteDefinition(text, number: notes.count + 1),
-               !notes.contains(where: { $0.id == note.id }) {
-                notes.append(note)
+            if case .paragraph(let text) = block, let note = footnoteDefinition(text, number: 0), definitions[note.id] == nil {
+                definitions[note.id] = note.text
             } else {
                 rest.append(block)
             }
         }
-        guard !notes.isEmpty else { return blocks }
-        let numbers = Dictionary(notes.map { ($0.id, $0.number) }, uniquingKeysWith: { first, _ in first })
+        guard !definitions.isEmpty else { return blocks }
+        // Numbers follow the order of first use in the text, as on GitHub. A note that is never used goes last.
+        var order: [String] = []
+        for block in rest { collectReferences(in: block, defined: definitions, into: &order) }
+        for id in definitions.keys.sorted() where !order.contains(id) { order.append(id) }
+        let numbers = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0 + 1) })
         var result = rest.map { replacingReferences(in: $0, numbers: numbers) }
-        let items = notes.map { PreviewFootnote(number: $0.number, id: $0.id, text: replacingReferences($0.text, numbers: numbers)) }
+        let items = order.map { id in
+            PreviewFootnote(number: numbers[id] ?? 0, id: id,
+                            text: replacingReferences(definitions[id] ?? "", numbers: numbers).replacingOccurrences(of: "\n", with: " "))
+        }
         result.append(.footnotes(items: items))
         return result
+    }
+
+    private static func referenceIDs(in text: String, defined: [String: String]) -> [String] {
+        var ids: [String] = []
+        var index = text.startIndex
+        var inCode = false
+        while index < text.endIndex {
+            let ch = text[index]
+            if ch == "`" { inCode.toggle() }
+            if !inCode, text[index...].hasPrefix("[^"), let close = text[index...].firstIndex(of: "]") {
+                let id = String(text[text.index(index, offsetBy: 2)..<close])
+                if defined[id] != nil { ids.append(id) }
+            }
+            index = text.index(after: index)
+        }
+        return ids
+    }
+
+    private static func collectReferences(in block: PreviewBlock, defined: [String: String], into order: inout [String]) {
+        func add(_ text: String) { for id in referenceIDs(in: text, defined: defined) where !order.contains(id) { order.append(id) } }
+        switch block {
+        case .heading(_, let text), .paragraph(let text): add(text)
+        case .list(let items): items.forEach { add($0.text) }
+        case .quote(let blocks), .callout(_, let blocks): blocks.forEach { collectReferences(in: $0, defined: defined, into: &order) }
+        case .table(let header, _, let rows): header.forEach(add); rows.forEach { $0.forEach(add) }
+        default: break
+        }
     }
 
     private static func footnoteDefinition(_ text: String, number: Int) -> PreviewFootnote? {
@@ -125,8 +158,10 @@ enum MarkdownPreviewModel {
         guard text.contains("[^") else { return text }
         var out = ""
         var index = text.startIndex
+        var inCode = false
         while index < text.endIndex {
-            if text[index...].hasPrefix("[^"), let close = text[index...].firstIndex(of: "]") {
+            if text[index] == "`" { inCode.toggle() }
+            if !inCode, text[index...].hasPrefix("[^"), let close = text[index...].firstIndex(of: "]") {
                 let id = String(text[text.index(index, offsetBy: 2)..<close])
                 if let number = numbers[id], !id.isEmpty {
                     out += String(number).map { String(raised[$0] ?? $0) }.joined()
