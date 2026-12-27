@@ -260,4 +260,20 @@ import Testing
         }
         #expect(LinkRewrite.maxTotalBytes >= LinkScanner.maxBytes)
     }
+
+    @Test func manyDistinctLinksInOneBigDocumentScaleInStraightLines() throws {
+        // Distinct names, so nothing is reused: twice the links must take about twice the time, not four times.
+        func run(_ n: Int) throws -> Duration {
+            let body = (0..<n).map { "[a](f\($0).md) " }.joined()
+            let moves = [LinkMove(from: "f0.md", to: "g0.md")]
+            let documents = ["i.md": Array(body.utf8)]
+            let start = ContinuousClock.now
+            let plan = try LinkRewrite.plan(moves: moves, documents: documents)
+            _ = try LinkRewrite.apply(plan, to: documents)
+            return ContinuousClock.now - start
+        }
+        _ = try run(2_000)
+        let small = try run(20_000), large = try run(40_000)
+        #expect(large < small * 3 + .milliseconds(200), "20,000 links took \(small), 40,000 took \(large)")
+    }
 }

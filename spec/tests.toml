@@ -2734,6 +2734,7 @@ cases = [
   "LinkRewriteTests.nestedListItemsAndContentsListsAreChangedButIndentedTextIsNot()",
   "LinkRewriteTests.ampersandsAndInvisibleCharactersInNamesAreEncodedButTamilJoinersStay()",
   "LinkRewriteTests.aPlanCanBeCancelledAndTooMuchDataIsRefused()",
+  "LinkRewriteTests.manyDistinctLinksInOneBigDocumentScaleInStraightLines()",
 ]
 fixtures = []
 required = true
