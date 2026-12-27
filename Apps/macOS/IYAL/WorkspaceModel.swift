@@ -56,6 +56,8 @@ final class WorkspaceModel {
     }
     /// File shown in the content area. Selecting a folder does not change it (UXC-SHELL-01-S22).
     var selection: WorkspaceFile?
+    /// The pinned documents of the open folder (AC-WORK-017); see `WorkspaceModel+Pins.swift`.
+    var pinned = PinnedDocuments()
     /// The task listing the folder; tests await it.
     private(set) var loadTask: Task<Void, Never>?
     private var loadGeneration = 0
@@ -398,6 +400,7 @@ final class WorkspaceModel {
         previousAccessGranted = folder.startAccessingSecurityScopedResource()
         scopedRoot = folder
         root = folder
+        loadPins()
         missingFolder = nil
         folderToRemember = folder
         selection = nil

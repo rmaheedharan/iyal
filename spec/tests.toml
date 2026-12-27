@@ -2065,7 +2065,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-IO-001"]
-cases = ["QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder", "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains", "QuickOpenMatcherTests.testIgnoresCaseAndAccents", "QuickOpenMatcherTests.testLettersInOrderMatchesAndOthersDoNot", "QuickOpenMatcherTests.testTamilNameMatches", "QuickOpenMatcherTests.testResultsAreLimited"]
+cases = ["QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder", "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains", "QuickOpenMatcherTests.testIgnoresCaseAndAccents", "QuickOpenMatcherTests.testLettersInOrderMatchesAndOthersDoNot", "QuickOpenMatcherTests.testTamilNameMatches", "QuickOpenMatcherTests.testResultsAreLimited", "QuickOpenMatcherTests.testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped", "QuickOpenMatcherTests.testAPinnedFileWinsATieButNotABetterMatch", "QuickOpenMatcherTests.testTamilNamesInAnotherUnicodeFormCountAsPinned"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2399,3 +2399,21 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# FR-WS-006, AC-WORK-017 (Karthik): where pinned documents are kept (app storage, never the workspace).
+[[test]]
+test_id = "APP-PINS-001"
+name = "PinnedStoreTests.swift"
+path = "Apps/macOS/IYALTests/PinnedStoreTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-017"]
+cases = ["PinnedStoreTests.testSaveAndReload", "PinnedStoreTests.testADamagedFileIsNeverWrittenOver", "PinnedStoreTests.testNothingIsWrittenInsideTheWorkspace"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800

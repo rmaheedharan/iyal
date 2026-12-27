@@ -588,3 +588,11 @@ Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` tr
 | DOCX-F2 | Open the sample file in Word on a Mac (Tamil font, lists, table) | owner or Iniya | READY | not possible on Linux |
 | DOCX-F3 | Replace the small reader by one that walks the cmark tree when the shim reports levels, links and cells | Karthik | LATER | parser files need both reviewers |
 
+## Update — pinned documents, first UI (Karthik, 2026-12-27)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| PIN-1 | Pinned documents (PINNED-001, AC-WORK-017): `PinnedDocuments` and `PinnedLibrary` (engine, 13 tests), `PinnedStore` (app storage file, never in the workspace, never written over when unreadable), File > Pin Document / Unpin Document (Opt+Cmd+P), Open Quickly lists pins first with a pin mark, missing pins shown with Remove Pin, pins follow app renames and moves (`retarget`) | Karthik; Vignesh | IN REVIEW | branch `m0/karthik-integration-2`. Linux: engine tests, matcher tests and store tests run in a harness. The SwiftUI parts (QuickOpenView, menu item, model hooks) compile only on the Mac run. |
+| PIN-F1 | Mac UI check: Open Quickly with pins and a missing pin; Pin Document menu text; rename of a pinned file keeps the pin | Iniya | READY | needs the Mac run |
+| PIN-F2 | Pins in the sidebar (a section at the top) | Aravind with Nila contract | LATER | Quick Open is the first UI (owner proposal) |
+
