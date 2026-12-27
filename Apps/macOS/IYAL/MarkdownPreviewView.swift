@@ -6,6 +6,16 @@
 import AppKit
 import SwiftUI
 
+/// PREVIEW-2: true while the preview is drawn into a PDF. Then nothing scrolls sideways, long lines wrap and images
+/// are read at once (the renderer draws one frame).
+private struct PreviewExportingKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var previewExporting: Bool {
+        get { self[PreviewExportingKey.self] }
+        set { self[PreviewExportingKey.self] = newValue }
+    }
+}
+
 /// Adds the Preview toolbar button (Opt+Cmd+P) and the trailing pane to the workspace window.
 struct MarkdownPreviewHost: ViewModifier {
     let model: WorkspaceModel
@@ -78,7 +88,7 @@ struct MarkdownPreviewPane: View {
     }
 }
 
-private struct PreviewBlocks: View {
+struct PreviewBlocks: View {
     let blocks: [PreviewBlock]
     let documentURL: URL?
     let workspaceRoot: URL?
@@ -179,17 +189,24 @@ private struct PreviewSourceBox: View {
     let label: String?
     let text: String
     let accessibility: String
+    @Environment(\.previewExporting) private var exporting
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let label, !label.isEmpty {
                 Text(label).font(.caption).foregroundStyle(.secondary)
             }
-            ScrollView(.horizontal) {
+            if exporting {
                 Text(text.isEmpty ? " " : text)
                     .font(.system(.body, design: .monospaced))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: true, vertical: true)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ScrollView(.horizontal) {
+                    Text(text.isEmpty ? " " : text)
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: true)
+                }
             }
         }
         .padding(10)
@@ -205,9 +222,15 @@ private struct PreviewTableView: View {
     let header: [String]
     let alignments: [PreviewAlignment]
     let rows: [[String]]
+    @Environment(\.previewExporting) private var exporting
 
     var body: some View {
-        ScrollView(.horizontal) {
+        if exporting { grid } else { ScrollView(.horizontal) { grid }.accessibilityElement(children: .contain).accessibilityLabel(label) }
+    }
+
+    private var label: String { "Table, \(rows.count) rows, \(header.count) columns" }
+
+    private var grid: some View {
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     ForEach(Array(header.enumerated()), id: \.offset) { column, cell in
@@ -225,9 +248,6 @@ private struct PreviewTableView: View {
                 }
             }
             .padding(.vertical, 2)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Table, \(rows.count) rows, \(header.count) columns")
     }
 
     private func cellView(_ text: String, column: Int) -> some View {
@@ -245,6 +265,35 @@ private struct PreviewTableView: View {
     }
 }
 
+/// What reading a preview image gave.
+enum PreviewImageResult: Sendable {
+    case data(Data)
+    case note(String)
+}
+
+enum PreviewImageLoader {
+    /// Resolves the path (inside the open folder only) and reads the bytes of a regular file under the size limit.
+    /// Blocking: call it off the main thread, except while exporting.
+    static func read(source: String, documentURL: URL?, workspaceRoot: URL?) -> PreviewImageResult {
+        guard let documentURL, let workspaceRoot else { return .note("Image not shown.") }
+        let folder = documentURL.deletingLastPathComponent()
+        switch PreviewImagePath.resolve(source, documentFolder: folder, workspaceRoot: workspaceRoot) {
+        case .remote:
+            return .note("Web image not loaded. IYAL does not fetch web images.")
+        case .outsideWorkspace:
+            return .note("Image is outside the open folder, so it is not shown.")
+        case .unsupported(let reason):
+            return .note(reason + ".")
+        case .file(let url):
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                  values.isRegularFile == true, let size = values.fileSize, size <= PreviewImagePath.maxBytes,
+                  let data = try? Data(contentsOf: url, options: .mappedIfSafe)
+            else { return .note("Image not found or not readable: \(url.lastPathComponent)") }
+            return .data(data)
+        }
+    }
+}
+
 /// AC-DOC-004 (first part): a local image inside the open folder. Remote and outside images show a note; nothing is fetched.
 private struct PreviewImageView: View {
     let alt: String
@@ -252,55 +301,57 @@ private struct PreviewImageView: View {
     let title: String?
     let documentURL: URL?
     let workspaceRoot: URL?
+    @Environment(\.previewExporting) private var exporting
     @State private var image: NSImage?
     @State private var note: String?
 
     var body: some View {
-        Group {
-            if let image {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: image.size.width > 0 ? image.size.width : nil)
-                    .accessibilityLabel(alt.isEmpty ? "Image" : alt)
-                    .help(title ?? alt)
-            } else {
-                Label(note ?? "Loading image\u{2026}", systemImage: "photo")
-                    .foregroundStyle(.secondary)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
-                    .accessibilityLabel(alt.isEmpty ? (note ?? "Image") : "\(alt). \(note ?? "")")
-            }
+        if exporting {
+            // The PDF renderer draws one frame, so the file is read here, not in a task.
+            content(from: Self.make(PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot)))
+        } else {
+            content(from: (image, note))
+                .task(id: source) { await load() }
         }
-        .task(id: source) { await load() }
+    }
+
+    private static func make(_ result: PreviewImageResult) -> (NSImage?, String?) {
+        switch result {
+        case .data(let data):
+            if let picture = NSImage(data: data) { return (picture, nil) }
+            return (nil, "Image not readable.")
+        case .note(let text):
+            return (nil, text)
+        }
+    }
+
+    @ViewBuilder
+    private func content(from state: (NSImage?, String?)) -> some View {
+        if let image = state.0 {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: image.size.width > 0 ? image.size.width : nil)
+                .accessibilityLabel(alt.isEmpty ? "Image" : alt)
+                .help(title ?? alt)
+        } else {
+            Label(state.1 ?? "Loading image\u{2026}", systemImage: "photo")
+                .foregroundStyle(.secondary)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityLabel(alt.isEmpty ? (state.1 ?? "Image") : "\(alt). \(state.1 ?? "")")
+        }
     }
 
     private func load() async {
         image = nil
-        guard let documentURL, let workspaceRoot else { note = "Image not shown."; return }
-        let folder = documentURL.deletingLastPathComponent()
-        switch PreviewImagePath.resolve(source, documentFolder: folder, workspaceRoot: workspaceRoot) {
-        case .remote:
-            note = "Web image not loaded. IYAL does not fetch web images."
-        case .outsideWorkspace:
-            note = "Image is outside the open folder, so it is not shown."
-        case .unsupported(let reason):
-            note = reason + "."
-        case .file(let url):
-            // Read the bytes off the main thread; the picture is made here. Only a regular file under the size limit.
-            let data = await Task.detached(priority: .userInitiated) { () -> Data? in
-                guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-                      values.isRegularFile == true, let size = values.fileSize, size <= PreviewImagePath.maxBytes
-                else { return nil }
-                return try? Data(contentsOf: url, options: .mappedIfSafe)
-            }.value
-            if Task.isCancelled { return }
-            if let data, let loaded = NSImage(data: data) {
-                image = loaded
-            } else {
-                note = "Image not found or not readable: \(url.lastPathComponent)"
-            }
-        }
+        let (documentURL, workspaceRoot, source) = (self.documentURL, self.workspaceRoot, self.source)
+        // Read the bytes off the main thread; the picture is made here.
+        let result = await Task.detached(priority: .userInitiated) {
+            PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot)
+        }.value
+        if Task.isCancelled { return }
+        (image, note) = Self.make(result)
     }
 }

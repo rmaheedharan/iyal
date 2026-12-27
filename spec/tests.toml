@@ -2127,3 +2127,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# PREVIEW-2 (Aravind): Export as PDF.
+[[test]]
+test_id = "APP-PREVIEW-003"
+name = "PreviewPDFExporterTests.swift"
+path = "Apps/macOS/IYALTests/PreviewPDFExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["PreviewPDFExporterTests.testPageCount", "PreviewPDFExporterTests.testShortDocumentGivesOnePageWithItsText", "PreviewPDFExporterTests.testLongDocumentGivesSeveralPages", "PreviewPDFExporterTests.testTooLargeDocumentGivesNoPDF"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
