@@ -85,6 +85,14 @@ final class EditorTools {
         return textView.toggleTasks()
     }
 
+    /// Lines up the columns of the table at the caret.
+    @discardableResult
+    func alignTable() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.alignTable()
+    }
+
     /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
     @discardableResult
     func indent(outdent: Bool) -> Bool {
@@ -299,6 +307,8 @@ struct EditorCommands: Commands {
             Button("Code Block") { tools?.insert(.codeBlock) }.disabled(!enabled)
             Button("Mermaid Diagram") { tools?.insert(.mermaid) }.disabled(!enabled)
             Button("Table") { tools?.insert(.table) }.disabled(!enabled)
+            Button("Align Table") { tools?.alignTable() }
+                .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {

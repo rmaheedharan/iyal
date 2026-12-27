@@ -2205,3 +2205,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Align Table; pure text edit.
+[[test]]
+test_id = "APP-TABLEALIGN-001"
+name = "TableFormatterTests.swift"
+path = "Apps/macOS/IYALTests/TableFormatterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableFormatterTests.testAlignsColumnsToTheWidestCell", "TableFormatterTests.testAlreadyAlignedTableChangesNothing", "TableFormatterTests.testAlignmentMarksAreKeptAndUsed", "TableFormatterTests.testRowsWithTooFewCellsGetEmptyCellsAndNothingIsDropped", "TableFormatterTests.testTablesWithoutOuterPipes", "TableFormatterTests.testEscapedPipesAndCodeSpansStayInTheirCell", "TableFormatterTests.testTamilAndWideCharactersCountAsTheyAreSeen", "TableFormatterTests.testCRLFEndingsStay", "TableFormatterTests.testNotATable", "TableFormatterTests.testOnlyTheTableAtTheCaretIsTouched"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

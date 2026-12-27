@@ -247,6 +247,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Align Table: lines up the columns of the table at the caret (TableFormatter), as one typed change.
+    @discardableResult
+    func alignTable() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0,
+              let edit = TableFormatter.alignEdit(in: textStorage?.mutableString ?? string as NSString,
+                                                  caret: selectedRange().location) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Align Table")
+        return true
+    }
+
     /// Go to Line: puts the caret at the offset, shows it and gives the editor the keyboard focus. Changes no text.
     func moveCaret(to offset: Int) {
         let length = (string as NSString).length
