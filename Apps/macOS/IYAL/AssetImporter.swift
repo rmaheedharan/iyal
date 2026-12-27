@@ -46,7 +46,8 @@ enum AssetImporter {
     /// Plans and copies. `sources` are the files the user chose; `documentFolder` and `assetsFolder` are relative to
     /// `workspaceRoot` (see `AssetImportPlanner`).
     static func importFiles(_ sources: [URL], workspaceRoot: URL, assetsFolder: String = "assets",
-                            documentFolder: String = "") -> AssetImportResult {
+                            documentFolder: String = "",
+                            linker: @Sendable (String, String) -> Int32 = { link($0, $1) }) -> AssetImportResult {
         var result = AssetImportResult()
         let entries = sources.map { AssetImportSource(name: $0.lastPathComponent, isDirectory: isDirectory($0)) }
         guard AssetImportPlanner.isAcceptableFolder(assetsFolder), AssetImportPlanner.isAcceptableFolder(documentFolder) else {
@@ -61,6 +62,7 @@ enum AssetImporter {
         // The link in the Markdown uses the folder name as it is on disk (a case-insensitive disk may call it `Assets`).
         let assetsFolder = prepared.relative
         result.folderName = assetsFolder
+        removeOldTemporaryFiles(in: folder)
         var batchBytes: Int64 = 0
         // Names that were given up because another file took them in the meantime are planned again (a few rounds).
         var pending = Array(sources.indices)
@@ -73,7 +75,7 @@ enum AssetImporter {
             for item in plan.items {
                 let index = pending[item.sourceIndex]
                 let destination = folder.appendingPathComponent(item.fileName)
-                switch copyOne(from: sources[index], to: destination, folder: folder, batchBytes: &batchBytes) {
+                switch copyOne(from: sources[index], to: destination, folder: folder, batchBytes: &batchBytes, linker: linker) {
                 case .done:
                     result.copied.append(.init(sourceIndex: index, destination: destination, markdown: item.markdown))
                 case .nameTaken:
@@ -132,7 +134,8 @@ enum AssetImporter {
         case failed(String)
     }
 
-    private static func copyOne(from source: URL, to destination: URL, folder: URL, batchBytes: inout Int64) -> CopyOutcome {
+    private static func copyOne(from source: URL, to destination: URL, folder: URL, batchBytes: inout Int64,
+                                linker: @Sendable (String, String) -> Int32) -> CopyOutcome {
         // O_NONBLOCK: a named pipe or a device does not make the open wait; the check below then refuses it.
         let input = open(source.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         guard input >= 0 else { return .failed(errno == ELOOP ? "The file is a link." : "The file could not be opened.") }
@@ -178,14 +181,72 @@ enum AssetImporter {
             return .failed(failure)
         }
         // A hard link never replaces: it fails when the final name exists, so another file is never overwritten.
-        let linked = link(temp.path, destination.path)
+        let linked = linker(temp.path, destination.path)
         let linkError = errno
-        unlink(temp.path)
         if linked != 0 {
-            return linkError == EEXIST ? .nameTaken : .failed(describe(linkError, "The copy could not be put in place."))
+            if linkError == EEXIST { unlink(temp.path); return .nameTaken }
+            // Some disks (FAT, exFAT, some network disks) have no hard links. Then the final name is created exclusively
+            // and filled from the temporary copy; if that fails, only the file created here is removed.
+            let outcome = copyExclusively(from: temp, to: destination)
+            unlink(temp.path)
+            if case .done = outcome {} else { return outcome }
+        } else {
+            unlink(temp.path)
         }
         batchBytes += size
         return .done
+    }
+
+    /// Fallback for disks without hard links: `O_EXCL` create of the final name, then the bytes of the temporary copy.
+    private static func copyExclusively(from temp: URL, to destination: URL) -> CopyOutcome {
+        let input = open(temp.path, O_RDONLY | O_NOFOLLOW)
+        guard input >= 0 else { return .failed(describe(errno, "The copy could not be put in place.")) }
+        defer { close(input) }
+        let output = open(destination.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o644)
+        if output < 0 { return errno == EEXIST ? .nameTaken : .failed(describe(errno, "The copy could not be put in place.")) }
+        var failure: String?
+        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+        readLoop: while true {
+            let n = buffer.withUnsafeMutableBytes { read(input, $0.baseAddress, $0.count) }
+            if n < 0 { if errno == EINTR { continue }; failure = describe(errno, "The copy could not be read."); break }
+            if n == 0 { break }
+            var offset = 0
+            while offset < n {
+                let w = buffer.withUnsafeBytes { write(output, $0.baseAddress! + offset, n - offset) }
+                if w < 0 { if errno == EINTR { continue }; failure = describe(errno, "The copy could not be written."); break readLoop }
+                offset += w
+            }
+        }
+        if failure == nil, fsync(output) != 0 { failure = describe(errno, "The copy could not be saved.") }
+        if close(output) != 0, failure == nil { failure = describe(errno, "The copy could not be saved.") }
+        if let failure {
+            unlink(destination.path)  // only the file this call just created
+            return .failed(failure)
+        }
+        return .done
+    }
+
+    // MARK: Old temporary files
+
+    /// A temporary file name this importer makes: `.iyal-import-` + a UUID + `.tmp`.
+    static func isTemporaryName(_ name: String) -> Bool {
+        let prefix = ".iyal-import-", suffix = ".tmp"
+        guard name.hasPrefix(prefix), name.hasSuffix(suffix), name.utf8.count == prefix.utf8.count + 36 + suffix.utf8.count else { return false }
+        return UUID(uuidString: String(name.dropFirst(prefix.count).dropLast(suffix.count))) != nil
+    }
+
+    /// Removes temporary files an earlier crashed import left behind: exact name pattern, regular files (not links),
+    /// older than a day.
+    static func removeOldTemporaryFiles(in folder: URL, olderThan age: TimeInterval = 24 * 3600, now: Date = Date()) {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return }
+        for name in names where isTemporaryName(name) {
+            let path = folder.appendingPathComponent(name).path
+            var st = stat()
+            guard lstat(path, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG,
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+                  let modified = attributes[.modificationDate] as? Date else { continue }
+            if now.timeIntervalSince(modified) > age { unlink(path) }
+        }
     }
 
     private static func hasRoom(for size: Int64, in folder: URL) -> Bool {

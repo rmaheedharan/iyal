@@ -120,4 +120,44 @@ final class AssetImporterTests: XCTestCase {
         let r = AssetImporter.importFiles([outside.appendingPathComponent("missing.png")], workspaceRoot: root)
         XCTAssertEqual(r.failed.first?.reason, "The file could not be opened.")
     }
+
+    func testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites() throws {
+        let assets = root.appendingPathComponent("assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let noLinks: @Sendable (String, String) -> Int32 = { _, _ in errno = EPERM; return -1 }
+        let r = AssetImporter.importFiles([try make("a.png", "bytes")], workspaceRoot: root, linker: noLinks)
+        XCTAssertEqual(r.copied.count, 1)
+        XCTAssertEqual(try String(contentsOf: assets.appendingPathComponent("a.png"), encoding: .utf8), "bytes")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: assets.path), ["a.png"])
+        // The name appears just before the copy (the final name is taken): the existing file stays and the next name is used.
+        let racing: @Sendable (String, String) -> Int32 = { temp, final in
+            if final.hasSuffix("/b.png") { FileManager.default.createFile(atPath: final, contents: Data("other".utf8)) }
+            errno = EPERM; return -1
+        }
+        let b = AssetImporter.importFiles([try make("b.png", "mine")], workspaceRoot: root, linker: racing)
+        XCTAssertEqual(try String(contentsOf: assets.appendingPathComponent("b.png"), encoding: .utf8), "other")
+        XCTAssertEqual(b.copied.map { $0.destination.lastPathComponent }, ["b-2.png"])
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: assets.path)), ["a.png", "b.png", "b-2.png"])
+    }
+
+    func testOldTemporaryFilesAreRemovedByExactNameOnly() throws {
+        let assets = root.appendingPathComponent("assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let old = ".iyal-import-\(UUID().uuidString).tmp"
+        let young = ".iyal-import-\(UUID().uuidString).tmp"
+        for name in [old, young, ".iyal-import-notauuid.tmp", "keep.png", ".iyal-import-\(UUID().uuidString).tmp.png"] {
+            try Data("x".utf8).write(to: assets.appendingPathComponent(name))
+        }
+        let twoDaysAgo = Date().addingTimeInterval(-2 * 24 * 3600)
+        try FileManager.default.setAttributes([.modificationDate: twoDaysAgo], ofItemAtPath: assets.appendingPathComponent(old).path)
+        XCTAssertTrue(AssetImporter.isTemporaryName(old))
+        XCTAssertFalse(AssetImporter.isTemporaryName(".iyal-import-notauuid.tmp"))
+        AssetImporter.removeOldTemporaryFiles(in: assets)
+        let left = Set(try FileManager.default.contentsOfDirectory(atPath: assets.path))
+        XCTAssertFalse(left.contains(old))
+        XCTAssertTrue(left.contains(young))
+        XCTAssertTrue(left.contains(".iyal-import-notauuid.tmp"))
+        XCTAssertTrue(left.contains("keep.png"))
+        XCTAssertEqual(left.count, 4)
+    }
 }
