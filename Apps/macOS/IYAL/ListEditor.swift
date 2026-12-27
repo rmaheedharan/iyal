@@ -171,4 +171,44 @@ enum ListEditor {
         }
         return FormatEdit(range: range, replacement: replacement, selection: newSelection).minimized(in: ns)
     }
+
+    // MARK: Task boxes
+
+    /// Toggles the task boxes of the list items in the selection. List items without a box get one (`[ ]`). When some
+    /// box is open, every box gets checked; when all are checked, every box is cleared. nil when no line is a list item.
+    static func taskEdit(in ns: NSString, selection: NSRange) -> FormatEdit? {
+        guard selection.location >= 0, selection.length >= 0, selection.location + selection.length <= ns.length else { return nil }
+        let selected = F.selectedLines(ns, selection)
+        var lines = selected.lines
+        let items = lines.indices.compactMap { index -> (Int, Prefix)? in
+            guard let prefix = parse(lines[index].content), prefix.marker != nil else { return nil }
+            return (index, prefix)
+        }
+        guard !items.isEmpty else { return nil }
+        func boxIndex(_ line: [UInt16], _ prefix: Prefix) -> Int {
+            var p = prefix.leadEnd + prefix.markerWidth - 1
+            while p < line.count, F.isBlank(line[p]) { p += 1 }
+            return p
+        }
+        let boxed = items.filter { $0.1.task }
+        let anyOpen = boxed.contains { lines[$0.0].content[boxIndex(lines[$0.0].content, $0.1) + 1] == F.space }
+        let check = boxed.isEmpty ? false : anyOpen
+        for (index, prefix) in items {
+            var content = lines[index].content
+            let at = boxIndex(content, prefix)
+            let mark: UInt16 = check ? 0x78 : F.space
+            if prefix.task {
+                content[at + 1] = mark
+            } else {
+                content.insert(contentsOf: [0x5B, mark, 0x5D, F.space], at: at)
+            }
+            lines[index].content = content
+        }
+        let replacement = lines.map { text(($0.content + $0.ending)[...]) }.joined()
+        let delta = replacement.utf16.count - selected.range.length
+        let newSelection = selection.length == 0
+            ? NSRange(location: selection.location + (items.first?.1.task == true ? 0 : max(delta, 0)), length: 0)
+            : NSRange(location: selection.location, length: selection.length + delta)
+        return FormatEdit(range: selected.range, replacement: replacement, selection: newSelection).minimized(in: ns)
+    }
 }

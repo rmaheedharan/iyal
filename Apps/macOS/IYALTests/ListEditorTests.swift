@@ -140,4 +140,34 @@ final class ListEditorTests: XCTestCase {
         XCTAssertEqual(p?.markerWidth, 2)
         XCTAssertNil(ListEditor.parse(Array("plain".utf16)))
     }
+
+    // MARK: Task boxes
+
+    private func toggle(_ marked: String) -> String? {
+        let p = parse(marked)
+        return show(ListEditor.taskEdit(in: p.text as NSString, selection: p.selection), on: p.text)
+    }
+
+    func testTaskToggleChecksAndClears() {
+        XCTAssertEqual(toggle("- [ ] a‸"), "- [x] a‸")
+        XCTAssertEqual(toggle("- [x] a‸"), "- [ ] a‸")
+        XCTAssertEqual(toggle("- [X] a‸"), "- [ ] a‸")
+        XCTAssertEqual(toggle("1. [ ] a‸"), "1. [x] a‸")
+    }
+
+    func testTaskToggleGivesAPlainItemABox() {
+        XCTAssertEqual(toggle("- a‸"), "- [ ] a‸")
+        XCTAssertEqual(toggle("  * தமிழ்‸"), "  * [ ] தமிழ்‸")
+    }
+
+    func testTaskToggleOverSeveralItemsAgrees() {
+        XCTAssertEqual(toggle("⟦- [ ] a\n- [x] b⟧"), "⟦- [x] a\n- [x] b⟧")
+        XCTAssertEqual(toggle("⟦- [x] a\n- [x] b⟧"), "⟦- [ ] a\n- [ ] b⟧")
+        XCTAssertEqual(toggle("⟦- [ ] a\n- b\ntext⟧"), "⟦- [x] a\n- [x] b\ntext⟧")
+    }
+
+    func testTaskToggleOnPlainTextDoesNothing() {
+        XCTAssertNil(toggle("text‸"))
+        XCTAssertNil(toggle("> quote‸"))
+    }
 }

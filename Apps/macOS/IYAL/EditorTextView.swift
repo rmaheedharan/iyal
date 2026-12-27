@@ -232,6 +232,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Toggle Task: task boxes of the list items in the selection (ListEditor). True when it changed the text.
+    @discardableResult
+    func toggleTasks() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = ListEditor.taskEdit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Toggle Task")
+        return true
+    }
+
     /// Go to Line: puts the caret at the offset, shows it and gives the editor the keyboard focus. Changes no text.
     func moveCaret(to offset: Int) {
         let length = (string as NSString).length

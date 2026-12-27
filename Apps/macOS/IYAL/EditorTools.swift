@@ -77,6 +77,14 @@ final class EditorTools {
         return textView.perform(command)
     }
 
+    /// Checks or clears the task boxes of the list items in the selection.
+    @discardableResult
+    func toggleTasks() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.toggleTasks()
+    }
+
     /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
     @discardableResult
     func indent(outdent: Bool) -> Bool {
@@ -268,6 +276,8 @@ struct EditorCommands: Commands {
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
             Button("Quote") { tools?.apply(.quote) }.disabled(!enabled)
+            Button("Toggle Task") { tools?.toggleTasks() }
+                .keyboardShortcut("x", modifiers: [.command, .option]).disabled(!enabled)
             Divider()
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
