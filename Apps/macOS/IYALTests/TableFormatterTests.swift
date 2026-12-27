@@ -102,4 +102,35 @@ final class TableFormatterTests: XCTestCase {
         XCTAssertNil(insertRow("| a | b |‸\n| c | d |"))      // pipes, but no delimiter row: not a table
         XCTAssertNil(insertRow("| a |‸"))
     }
+
+    // MARK: Delete row
+
+    private func deleteRow(_ marked: String) -> String? {
+        var text = ""
+        var caret = 0
+        for scalar in marked.unicodeScalars {
+            if scalar == "‸" { caret = text.utf16.count } else { text.unicodeScalars.append(scalar) }
+        }
+        guard let edit = TableFormatter.deleteRowEdit(in: text as NSString, caret: caret) else { return nil }
+        let out = (text as NSString).replacingCharacters(in: edit.range, with: edit.replacement) as NSString
+        return out.substring(to: edit.selection.location) + "‸" + out.substring(from: edit.selection.location)
+    }
+
+    func testDeleteRowTakesTheBodyRowAway() {
+        XCTAssertEqual(deleteRow("| a |\n| - |\n| 1‸ |\n| 2 |"), "| a |\n| - |\n‸| 2 |")
+        XCTAssertEqual(deleteRow("| a |\r\n| - |\r\n| 1‸ |\r\n| 2 |"), "| a |\r\n| - |\r\n‸| 2 |")
+    }
+
+    func testDeleteTheLastRowTakesItsBreakToo() {
+        XCTAssertEqual(deleteRow("| a |\n| - |\n| 1 |\n| 2‸ |"), "| a |\n| - |\n| 1 |‸")
+        XCTAssertEqual(deleteRow("| a |\r\n| - |\r\n| 2‸ |"), "| a |\r\n| - |‸")
+    }
+
+    func testDeleteRowKeepsTheHeaderAndDelimiterRows() {
+        XCTAssertNil(deleteRow("| a |‸\n| - |\n| 1 |"))
+        XCTAssertNil(deleteRow("| a |\n| - |‸\n| 1 |"))
+        XCTAssertNil(deleteRow("plain‸"))
+        XCTAssertNil(deleteRow("| a | b |\n| c | d‸ |"))
+        XCTAssertNil(deleteRow("```\n| a |\n| - |\n| 1‸ |\n```"))
+    }
 }
