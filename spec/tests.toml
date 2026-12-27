@@ -1869,6 +1869,24 @@ evidence = "xcresult"
 timeout_s = 1800
 
 # CORE-T2 (Aravind): terminal panel model in the app (UXC-TERM-01 A01..A07, C01, C02, S07).
+# NEXT-07 (Aravind): terminal launch profiles; model and checks only, never starts a terminal.
+[[test]]
+test_id = "TERM-PROFILE-001"
+name = "TerminalProfileTests.swift"
+path = "Packages/TerminalEngine/Tests/TerminalEngineTests/TerminalProfileTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-008", "AC-TERM-011", "AC-TERM-018"]
+cases = ["TerminalProfileTests.testAValidProfileHasNoIssues", "TerminalProfileTests.testNameChecks", "TerminalProfileTests.testCommandChecks", "TerminalProfileTests.testArgumentChecks", "TerminalProfileTests.testFolderChecks", "TerminalProfileTests.testEnvironmentChecks", "TerminalProfileTests.testPosixQuote", "TerminalProfileTests.testScriptText", "TerminalProfileTests.testTheScriptPassesEveryWordUnchanged", "TerminalProfileTests.testAMissingCommandEndsWith127AndRunsNothingElse", "TerminalProfileTests.testLaunchBuildsTheStartFromTheAllowListPlusTheProfileVariables", "TerminalProfileTests.testStartFolders", "TerminalProfileTests.testLaunchRefusesABadProfileAndAMissingDocumentFolder", "TerminalProfileTests.testANonPosixLoginShellRunsTheProfileThroughZsh", "TerminalProfileTests.testConfirmationShowsTheExactCommandFolderAndEnvironment", "TerminalProfileTests.testTheFingerprintChangesWhenAnythingConfirmedChanges", "TerminalProfileTests.testProfilesSurviveJSON", "TerminalProfileTests.testSHA256KnownAnswers", "TerminalProfileTests.testTheFingerprintIsAHashAndHoldsNoSecretText", "TerminalProfileTests.testDifferentProfilesNeverShareAFingerprint", "TerminalProfileTests.testConfirmationFailsForAnInvalidProfile", "TerminalProfileTests.testTheConfirmationShowsControlAndDirectionCharactersAsText", "TerminalProfileTests.testBackslashesAndInvisibleCharactersAreWrittenOut"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "APP-TERM-001"
 name = "TerminalPanelModelTests.swift"
