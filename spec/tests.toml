@@ -2312,7 +2312,23 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt"]
+cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt", "CommentTogglerTests.testInsideAMultiLineCommentNothingHappens"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Footnote.
+[[test]]
+test_id = "APP-FOOTNOTE-001"
+name = "FootnoteInserterTests.swift"
+path = "Apps/macOS/IYALTests/FootnoteInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["FootnoteInserterTests.testFirstFootnote", "FootnoteInserterTests.testReferenceGoesAfterTheSelection", "FootnoteInserterTests.testNumberFollowsTheLargestOne", "FootnoteInserterTests.testDefinitionsAreKeptTogether", "FootnoteInserterTests.testCodeAndFrontMatterAreLeftAlone", "FootnoteInserterTests.testLineEndingsAndTamilText", "FootnoteInserterTests.testEmptyText", "FootnoteInserterTests.testATripleClickSelectionKeepsTheReferenceOnItsLine", "FootnoteInserterTests.testATextThatEndsInsideAFenceIsLeftAlone"]
 fixtures = []
 required = true
 profiles = ["pr"]
