@@ -294,6 +294,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Table Row Below: an empty row under the caret's table row (TableFormatter), as one typed change.
+    @discardableResult
+    func insertTableRow() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0,
+              let edit = TableFormatter.insertRowEdit(in: textStorage?.mutableString ?? string as NSString,
+                                                      caret: selectedRange().location, lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Table Row")
+        return true
+    }
+
     /// Insert > Convert Selection to Table: tab or comma separated lines become a pipe table (TableConverter), as one
     /// typed change.
     @discardableResult
