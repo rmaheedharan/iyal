@@ -1732,6 +1732,7 @@ cases = [
   "ParseServiceTests.aCancelledCallerReturnsAtOnceWithTilingOnly()",
   "ParseServiceTests.theResidentMemoryPeakIsRecordedForMonitoring()",
   "ParseServiceTests.refusedInputAndReadOnlyDocumentsFallBackToTiling()",
+  "ParseServiceTests.theWatchdogFiresEvenWhenEveryConcurrencyThreadIsBusy()",
 ]
 fixtures = []
 required = true

@@ -72,7 +72,10 @@ import Testing
         let start = ContinuousClock.now
         let stalled = await service.analyze(model("slow\n"))
         guard case .tilingOnly(.stalled, _) = stalled else { Issue.record("expected stalled, got \(stalled)"); return }
-        #expect(ContinuousClock.now - start < .seconds(5))
+        // The time the watchdog fired, not the time this task got a thread again: on a busy runner the awaiting task can
+        // wait seconds for a thread of the concurrency pool (that failed a Mac run with 6.09 s, M1-18-F3).
+        let firedAt = try #require(service.stalledSince)
+        #expect(firedAt - start < .seconds(5))
         #expect(service.isBusy)                            // the worker is still inside the C call
         guard case .tilingOnly(.busy, _) = await service.analyze(model("more\n")) else { Issue.record("expected busy"); return }
         gate.release.signal()
@@ -80,6 +83,39 @@ import Testing
         let after = await service.analyze(model("after\n"))
         if case .tilingOnly(.stalled, _) = after { gate.release.signal() }   // a new slow parse; let it end
         else { guard case .mapped = after else { Issue.record("expected mapped, got \(after)"); return } }
+    }
+
+    /// M1-18-F3: the watchdog must not depend on a free thread of the Swift concurrency pool. This blocks every pool thread
+    /// for 0.7 s and watches `stalledSince` from a plain thread: the watchdog (100 ms) must mark the stall long before.
+    @Test func theWatchdogFiresEvenWhenEveryConcurrencyThreadIsBusy() async throws {
+        let gate = Gate()
+        let service = ParseService(timeout: .milliseconds(100)) { m, i in
+            gate.started.signal(); gate.release.wait()
+            return try m.mapped(includeInlines: i)
+        }
+        let caller = Task { await service.analyze(self.model("slow\n")) }
+        try await waitUntil { service.isBusy }
+        let blockers = (0..<ProcessInfo.processInfo.activeProcessorCount * 2 + 2).map { _ in Task { usleep(700_000) } }
+        let seen = Mutex<Double?>(nil)
+        let done = DispatchSemaphore(value: 0)
+        let begin = ContinuousClock.now
+        Thread.detachNewThread {
+            while ContinuousClock.now - begin < .seconds(0.6) {
+                if service.stalledSince != nil {
+                    seen.withLock { $0 = (ContinuousClock.now - begin) / .seconds(1) }
+                    break
+                }
+                usleep(5_000)
+            }
+            done.signal()
+        }
+        done.wait()
+        gate.release.signal()
+        for b in blockers { await b.value }
+        _ = await caller.value
+        let elapsed = seen.withLock { $0 }
+        #expect(elapsed != nil)
+        #expect((elapsed ?? 99) < 0.5)
     }
 
     @Test func waitUntilIdleReturnsAtOnceWhenFreeAndAfterTheParseWhenBusy() async throws {
