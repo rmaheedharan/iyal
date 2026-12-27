@@ -121,13 +121,23 @@ enum GitStatus {
     /// Looks at the repository that holds `folder`. Blocking: call it off the main actor.
     static func status(of folder: URL, git: URL? = nil, timeLimit: TimeInterval = timeLimit) -> GitStatusOutcome {
         guard let exe = git ?? findGit() else { return .gitMissing }
-        let base = ["-C", folder.path] + safeArguments
-        let top = run(exe, base + ["rev-parse", "--show-prefix"], timeLimit: timeLimit)
+        // One deadline for the whole look, however many git runs it takes (Yazhini: soft timeout).
+        let deadline = Date().addingTimeInterval(timeLimit)
+        func left() -> TimeInterval { max(0.5, deadline.timeIntervalSinceNow) }
+        var base = ["-C", folder.path] + safeArguments
+        let top = run(exe, base + ["rev-parse", "--show-prefix"], timeLimit: left())
         switch top {
         case .failure(let f): return f.notARepository ? .notARepository : .failed(f.message)
         case .success(let out):
             let prefix = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            let result = run(exe, base + ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal"], timeLimit: timeLimit)
+            // `filter.<name>.clean` and `.process` of the repository's configuration run a program while git compares
+            // files that .gitattributes names. `-c` cannot switch off a name it does not know, so the names in the
+            // configuration are listed first (a read of the config files; nothing runs) and each is emptied.
+            if case .success(let names) = run(exe, base + ["config", "--null", "--name-only", "--get-regexp", #"^filter\..*\.(clean|smudge|process)$"#], timeLimit: left()) {
+                base += filterOverrides(String(decoding: names, as: UTF8.self))
+            }
+            let result = run(exe, base + ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignore-submodules=all"],
+                             timeLimit: left())
             switch result {
             case .failure(let f): return .failed(f.message)
             case .success(let data):
@@ -135,6 +145,16 @@ enum GitStatus {
                 return .ok(branch: parsed.branch, changes: parsed.changes, truncated: parsed.truncated)
             }
         }
+    }
+
+    /// `-c filter.<name>.<key>=` for every `filter.<name>.clean|smudge|process` found in the output of `git config --name-only`.
+    static func filterOverrides(_ nameList: String) -> [String] {
+        var out: [String] = []
+        var seen = Set<String>()
+        for name in nameList.split(separator: "\0") where name.lowercased().hasPrefix("filter.") && seen.insert(String(name)).inserted {
+            out += ["-c", "\(name)="]
+        }
+        return out
     }
 
     /// The system git, if there is one. The `/usr/bin/git` of macOS is a stub that asks to install the command line

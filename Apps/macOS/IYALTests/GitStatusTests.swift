@@ -141,4 +141,43 @@ final class GitStatusTests: XCTestCase {
         _ = GitStatus.status(of: d)
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
     }
+
+    /// A clean or process filter named in the repository's configuration runs a program while git compares files.
+    func testAFilterOfTheRepositoryCannotRunAProgram() throws {
+        let d = try makeDir()
+        try git(d, "init", "-q")
+        let tmp = d.deletingLastPathComponent()
+        let marker = tmp.appendingPathComponent("iyal-filter-ran-\(UUID().uuidString)")
+        dirs.append(marker)
+        let script = tmp.appendingPathComponent("iyal-filter-\(UUID().uuidString).sh")
+        dirs.append(script)
+        try Data("#!/bin/sh\ntouch '\(marker.path)'\ncat\n".utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        try write(d, "a.md", "one\n")
+        try git(d, "add", "."); try git(d, "commit", "-q", "-m", "first")
+        try write(d, ".gitattributes", "*.md filter=evil\n")
+        try git(d, "config", "filter.evil.clean", script.path)
+        try git(d, "config", "filter.evil.process", script.path)
+        try write(d, "a.md", "two\n")  // git must compare this file, which runs the clean filter
+        _ = GitStatus.status(of: d)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        // The test is only worth something if a plain `git status` would have run the program.
+        try git(d, "status", "--porcelain")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path), "the setup must make plain git run the filter")
+    }
+
+    func testFilterOverridesNameEveryFilterOnce() {
+        XCTAssertEqual(GitStatus.filterOverrides("filter.a.clean\0filter.a.smudge\0filter.b.process\0filter.a.clean\0other.x\0"),
+                       ["-c", "filter.a.clean=", "-c", "filter.a.smudge=", "-c", "filter.b.process="])
+        XCTAssertEqual(GitStatus.filterOverrides(""), [])
+    }
+
+    /// A submodule's own configuration is not read: `--ignore-submodules=all`.
+    func testASubmoduleDirectoryDoesNotMakeStatusFail() throws {
+        let d = try makeDir()
+        try git(d, "init", "-q")
+        try write(d, "a.md", "one\n")
+        try git(d, "add", "."); try git(d, "commit", "-q", "-m", "first")
+        guard case .ok = GitStatus.status(of: d) else { return XCTFail("not ok") }
+    }
 }
