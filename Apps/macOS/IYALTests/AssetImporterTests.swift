@@ -1,0 +1,97 @@
+// covers: AC-DOC-004
+// NEXT-06: the importer copies files into the assets folder without overwriting, without following links and without
+// leaving the workspace. Uses a temporary folder only.
+import XCTest
+@testable import IYAL
+
+final class AssetImporterTests: XCTestCase {
+    private var base: URL!
+    private var root: URL!
+    private var outside: URL!
+
+    override func setUpWithError() throws {
+        base = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-asset-\(UUID().uuidString)")
+        root = base.appendingPathComponent("ws")
+        outside = base.appendingPathComponent("outside")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: base) }
+
+    private func make(_ name: String, _ text: String = "data", in folder: URL? = nil) throws -> URL {
+        let url = (folder ?? outside).appendingPathComponent(name)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    func testCopiesWithTheSameBytesAndGivesMarkdown() throws {
+        let a = try make("My Photo.PNG", "pixels")
+        let b = try make("இயல்.txt", "tamil")
+        let r = AssetImporter.importFiles([a, b], workspaceRoot: root, documentFolder: "notes")
+        XCTAssertEqual(r.copied.count, 2)
+        XCTAssertTrue(r.failed.isEmpty)
+        XCTAssertEqual(r.copied[0].markdown, "![My Photo](../assets/My-Photo.png)")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("assets/My-Photo.png"), encoding: .utf8), "pixels")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("assets/இயல்.txt"), encoding: .utf8), "tamil")
+        // The sources are untouched.
+        XCTAssertEqual(try String(contentsOf: a, encoding: .utf8), "pixels")
+    }
+
+    func testNeverOverwritesAnExistingFile() throws {
+        let assets = root.appendingPathComponent("assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        _ = try make("a.png", "old", in: assets)
+        _ = try make("A-2.png", "old2", in: assets)
+        let src = try make("a.png", "new")
+        let r = AssetImporter.importFiles([src, src], workspaceRoot: root)
+        XCTAssertEqual(r.copied.map { $0.destination.lastPathComponent }, ["a-3.png", "a-4.png"])
+        XCTAssertEqual(try String(contentsOf: assets.appendingPathComponent("a.png"), encoding: .utf8), "old")
+        XCTAssertEqual(try String(contentsOf: assets.appendingPathComponent("A-2.png"), encoding: .utf8), "old2")
+    }
+
+    func testLinksAreNeverFollowed() throws {
+        let secret = try make("secret.txt", "secret")
+        // A source that is a link is refused.
+        let link = outside.appendingPathComponent("link.txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: secret)
+        let r = AssetImporter.importFiles([link], workspaceRoot: root)
+        XCTAssertTrue(r.copied.isEmpty)
+        XCTAssertEqual(r.failed.count, 1)
+        // A link as the assets folder that points outside is refused, and nothing is written outside.
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("assets"))
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("assets"), withDestinationURL: outside)
+        let ok = try make("fine.png")
+        try FileManager.default.moveItem(at: ok, to: base.appendingPathComponent("fine.png"))
+        let okMoved = base.appendingPathComponent("fine.png")
+        let r2 = AssetImporter.importFiles([okMoved], workspaceRoot: root)
+        XCTAssertTrue(r2.copied.isEmpty)
+        XCTAssertEqual(r2.failed.count, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path).sorted(), ["link.txt", "secret.txt"])
+    }
+
+    func testLinkedFileInsideAssetsIsNotFollowed() throws {
+        let assets = root.appendingPathComponent("assets")
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let victim = try make("victim.txt", "keep")
+        try FileManager.default.createSymbolicLink(at: assets.appendingPathComponent("x.png"), withDestinationURL: victim)
+        let src = try make("x.png", "new")
+        let r = AssetImporter.importFiles([src], workspaceRoot: root)
+        XCTAssertEqual(r.copied.map { $0.destination.lastPathComponent }, ["x-2.png"])
+        XCTAssertEqual(try String(contentsOf: victim, encoding: .utf8), "keep")
+    }
+
+    func testFoldersBadSettingsAndMissingFilesAreRefused() throws {
+        let dir = outside.appendingPathComponent("dir")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let r = AssetImporter.importFiles([dir, outside.appendingPathComponent("missing.png")], workspaceRoot: root)
+        XCTAssertEqual(r.refused, [0])
+        XCTAssertEqual(r.failed.map(\.sourceIndex), [1])
+        let bad = AssetImporter.importFiles([try make("z.png")], workspaceRoot: root, assetsFolder: "../escape")
+        XCTAssertEqual(bad.refused, [0])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: base.appendingPathComponent("escape").path))
+        let nested = AssetImporter.importFiles([try make("n.png")], workspaceRoot: root, assetsFolder: "media/pics")
+        XCTAssertEqual(nested.copied.count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("media/pics/n.png").path))
+    }
+}

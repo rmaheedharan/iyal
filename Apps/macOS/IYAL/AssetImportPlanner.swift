@@ -22,6 +22,8 @@ enum AssetImportRefusal: Equatable, Sendable {
     case hiddenFile
     case emptyName
     case tooManyFiles
+    /// The assets folder setting has a `..` part or starts with `/`: nothing is planned.
+    case badFolder
 }
 
 struct AssetImportItem: Equatable, Sendable {
@@ -53,7 +55,7 @@ enum AssetImportPlanner {
     static let maxStemBytes = 100
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tiff", "tif", "bmp", "svg"]
     /// Names that some systems do not allow as a file name; they get a suffix.
-    private static let reservedStems: Set<String> = ["con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "lpt1", "lpt2", "lpt3"]
+    private static let reservedStems: Set<String> = Set(["con", "prn", "aux", "nul"] + (1...9).flatMap { ["com\($0)", "lpt\($0)"] })
 
     /// - Parameters:
     ///   - sources: the dropped or chosen files, in order.
@@ -63,6 +65,10 @@ enum AssetImportPlanner {
     static func plan(sources: [AssetImportSource], assetsFolder: String = "assets", documentFolder: String = "",
                      existingNames: Set<String> = []) -> AssetImportPlan {
         var plan = AssetImportPlan(items: [], refused: [])
+        if !isAcceptableFolder(assetsFolder) || !isAcceptableFolder(documentFolder) {
+            plan.refused = sources.indices.map { ($0, .badFolder) }
+            return plan
+        }
         let folderParts = cleanFolder(assetsFolder)
         let documentParts = cleanFolder(documentFolder)
         var taken = Set(existingNames.map(fold))
@@ -162,6 +168,12 @@ enum AssetImportPlanner {
 
     // MARK: Paths
 
+    /// A folder setting must stay inside the workspace: no `..` part and no leading `/`.
+    static func isAcceptableFolder(_ path: String) -> Bool {
+        if path.hasPrefix("/") || path.contains("\\") || path.contains("\0") { return false }
+        return !path.split(separator: "/", omittingEmptySubsequences: true).contains("..")
+    }
+
     /// Folder parts without empty, `.` or `..` parts (a folder that leaves the workspace is not possible).
     private static func cleanFolder(_ path: String) -> [String] {
         path.split(separator: "/").map(String.init).filter { $0 != "." && $0 != ".." && !$0.isEmpty }
@@ -177,7 +189,7 @@ enum AssetImportPlanner {
         if part == ".." { return part }
         var out = ""
         for scalar in part.unicodeScalars {
-            if " ()[]<>%#?\"\\`".unicodeScalars.contains(scalar) || scalar.properties.generalCategory == .control {
+            if " ()[]<>%#?&\"\\`".unicodeScalars.contains(scalar) || scalar.properties.generalCategory == .control {
                 for byte in String(scalar).utf8 { out += String(format: "%%%02X", byte) }
             } else {
                 out.unicodeScalars.append(scalar)

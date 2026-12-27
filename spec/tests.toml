@@ -2638,3 +2638,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# NEXT-06 (Aravind): the copy step of the asset import (exclusive create, no links, inside the workspace).
+[[test]]
+test_id = "APP-ASSET-002"
+name = "AssetImporterTests.swift"
+path = "Apps/macOS/IYALTests/AssetImporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

@@ -52,9 +52,17 @@ final class AssetImportPlannerTests: XCTestCase {
 
     func testPathsStayInsideTheWorkspaceAndMarkdownIsSafe() {
         let sources = [AssetImportSource(name: "a.png")]
-        let p = AssetImportPlanner.plan(sources: sources, assetsFolder: "../../outside/./assets", documentFolder: "../x/y")
-        XCTAssertEqual(p.items[0].workspacePath, "outside/assets/a.png")
-        XCTAssertEqual(p.items[0].relativePath, "../../outside/assets/a.png")
+        for bad in ["../outside", "a/../../b", "/etc", "a\\b"] {
+            let p = AssetImportPlanner.plan(sources: sources, assetsFolder: bad)
+            XCTAssertTrue(p.items.isEmpty, bad)
+            XCTAssertEqual(p.refused.first?.reason, .badFolder, bad)
+        }
+        XCTAssertEqual(AssetImportPlanner.plan(sources: sources, documentFolder: "../x").refused.first?.reason, .badFolder)
+        let ok = AssetImportPlanner.plan(sources: sources, assetsFolder: "media/./pics", documentFolder: "x/y")
+        XCTAssertEqual(ok.items[0].workspacePath, "media/pics/a.png")
+        XCTAssertEqual(ok.items[0].relativePath, "../../media/pics/a.png")
+        XCTAssertEqual(plan(["a&b.png"]).items[0].relativePath, "assets/a%26b.png")
+        XCTAssertEqual(plan(["com9.txt", "LPT7.txt", "com10.txt"]).items.map(\.fileName), ["com9-file.txt", "LPT7-file.txt", "com10.txt"])
         let q = plan(["a](javascript:alert(1)) [x.png", "[b]*c*_d_.png"])
         XCTAssertFalse(q.items[0].markdown.contains("](javascript"))
         XCTAssertEqual(q.items[1].markdown, "![\\[b\\] c d](assets/%5Bb%5D-c-_d_.png)")
