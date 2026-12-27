@@ -209,6 +209,10 @@ struct WorkspaceCommands: Commands {
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
+            // FR-DOC-008: lists links that point nowhere; reads only.
+            Button("Check Links\u{2026}") { model?.checkLinksShown = true }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
         }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.

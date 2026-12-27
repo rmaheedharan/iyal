@@ -514,3 +514,9 @@ Non-blocking follow-ups (none blocks the release):
 | TERM-HERE-F1 | Add a test with an odd folder name (spaces, Tamil, quotes, leading dash) | Aravind; Iniya | READY |
 | TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
 | OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |
+
+## Update — Link integrity (Karthik, 2026-12-27)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| LINKS-1 | Edit > Check Links... (Shift+Cmd+L): a sheet lists links that point nowhere (missing file, missing heading, capital letters differ, leaves the workspace); choosing one opens the file at that line. Read only: no index, nothing written. Engine in `Packages/DocumentEngine/Sources/MarkdownParser/Links/` (`LinkScanner`, `LinkResolver` with GitHub heading anchors, `LinkChecker`). The "N documents link to this" scan of file operations (UXC-FILEOPS-01-L01, L05) now uses the same scanner, so links in code spans and front matter are no longer counted | Karthik; Vignesh | IN REVIEW | branch `m0/link-integrity`; `LinkCheckerTests` (ENGINE-LINK-001, 14 tests, run on Linux with Swift 6.2.1, warnings as errors), `WorkspaceLinkCheckTests` (APP-LINKS-001; the run logic was also run on Linux with stubs) | Covers AC-WORK-007 and FR-DOC-008 (no new criterion). Owner decision FILEOPS-LINKS-001 kept: links are listed, never rewritten. Not done on purpose: indented code blocks, bare URLs, HTML `href`, rewriting links. The sheet views are compiled first on the Mac CI |

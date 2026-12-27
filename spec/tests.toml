@@ -2091,3 +2091,54 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-DOC-008, AC-WORK-007 (Karthik): link scanner, resolver, heading anchors and link checker in the DocumentEngine package.
+[[test]]
+test_id = "ENGINE-LINK-001"
+name = "LinkCheckerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkCheckerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkCheckerTests.findsInlineLinksImagesAndDefinitionsWithByteRanges()",
+  "LinkCheckerTests.codeFrontMatterAndCodeSpansAreNotLinks()",
+  "LinkCheckerTests.aLongerFenceStaysOpenUntilItsOwnClose()",
+  "LinkCheckerTests.tamilAndPercentEncodedNamesKeepTheirBytes()",
+  "LinkCheckerTests.nestedImageInsideALinkAndBalancedParentheses()",
+  "LinkCheckerTests.linkTextMayWrapOverLinesButNotAcrossParagraphs()",
+  "LinkCheckerTests.footnoteAndPlainBracketsAreIgnored()",
+  "LinkCheckerTests.crlfAndBomDocumentsAreScanned()",
+  "LinkCheckerTests.resolvesRelativeRootAnchorAndExternalDestinations()",
+  "LinkCheckerTests.headingAnchorsFollowGitHub()",
+  "LinkCheckerTests.checkerReportsMissingTargetsAnchorsCaseAndEscapes()",
+  "LinkCheckerTests.linkLinesToSourceFilesAreNotHeadings()",
+  "LinkCheckerTests.documentsLinkingToAFileOrFolderAreFoundAndOwnLinksIgnored()",
+  "LinkCheckerTests.scanNeverChangesTheSourceAndHandlesHugeAndHostileInput()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+# FR-DOC-008 (Karthik): Check Links run over a real folder.
+[[test]]
+test_id = "APP-LINKS-001"
+name = "WorkspaceLinkCheckTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceLinkCheckTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800

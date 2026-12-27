@@ -280,6 +280,9 @@ struct WorkspaceView: View {
         .sheet(isPresented: $model.findInWorkspaceShown) {
             FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }
         }
+        .sheet(isPresented: $model.checkLinksShown) {
+            CheckLinksView(model: model) { [outline] in outline.reveal?($0) }
+        }
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
         .frame(minWidth: 520, minHeight: 320)
