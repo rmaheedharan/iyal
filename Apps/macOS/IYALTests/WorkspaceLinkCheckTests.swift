@@ -1,6 +1,5 @@
 // covers: AC-WORK-007
 // Check Links (FR-DOC-008): the run over a real folder finds broken links, counts unsaved text of the open file, writes nothing.
-import MarkdownParser
 import XCTest
 @testable import IYAL
 
@@ -77,11 +76,5 @@ final class WorkspaceLinkCheckTests: XCTestCase {
         XCTAssertTrue(o.complete)
         XCTAssertEqual(o.status, "1 link from 1 document.")
         XCTAssertEqual(WorkspaceLinkCheck.backlinks(root: dir, to: "a.md").status, "No document links to this file.")
-    }
-
-    func testCompatibilityOffsetsAreInUTF16() {
-        let text = "தமிழ் [[x]]"
-        let note = CompatibilityScanner.scan(Array(text.utf8))[0]
-        XCTAssertEqual(CompatibilityView.utf16Offset(ofByte: note.offset, in: Array(text.utf8)), 6)
     }
 }

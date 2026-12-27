@@ -186,36 +186,3 @@ import Testing
         #expect(LinkChecker.backlinks(to: "nothing.md", in: s).isEmpty)
     }
 }
-
-@Suite struct CompatibilityScannerTests {
-    func kinds(_ s: String) -> [CompatibilityNote.Kind] { CompatibilityScanner.scan(Array(s.utf8)).map(\.kind) }
-
-    @Test func findsEachConstructGitHubShowsDifferently() {
-        let text = "# Title {#top .big}\n\nSee [[Other Page]] and ==marked== and %%hidden%% and ^[note].\n\nTerm\n: Definition\n\n:::note\ntext\n:::\n\n![a](file:///Users/me/p.png) ![b](/Users/me/q.png) ![ok](img/p.png)\n"
-        #expect(kinds(text) == [.headingAttributes, .wikiLink, .highlight, .obsidianComment, .inlineFootnote, .definitionList,
-                                .directive, .directive, .localImagePath, .localImagePath])
-    }
-
-    @Test func codeFrontMatterAndPlainTextAreQuiet() {
-        let text = "---\ntitle: ==x== [[y]]\n---\n```\n[[a]] ==b== %%c%%\n```\n`[[d]]` a == b == c, 1 === 2, C = a[[0]]\n\n: after a blank line it is not a definition\n"
-        // `a[[0]]` is a wiki-link shape and is reported; the rest is quiet (spaces inside `== b ==`, `===`, code, front matter).
-        #expect(kinds(text) == [.wikiLink])
-    }
-
-    @Test func notesCarryLineOffsetAndShortSnippet() {
-        let n = CompatibilityScanner.scan(Array("a\n\nTamil [[தமிழ்]] x\n".utf8))
-        #expect(n.count == 1 && n[0].line == 3 && n[0].snippet == "[[தமிழ்]]")
-        #expect(Array("a\n\nTamil [[தமிழ்]] x\n".utf8)[n[0].offset] == 0x5B)
-    }
-
-    @Test func windowsAndHomePathsAreLocalButRelativeAndRootPathsAreNot() {
-        for p in ["file:///x.png", "C:\\pics\\a.png", "c:/a.png", "/Volumes/D/a.png", "/home/u/a.png"] { #expect(CompatibilityScanner.isLocalPath(p)) }
-        for p in ["img/a.png", "/assets/a.png", "https://e.com/a.png", "../a.png"] { #expect(!CompatibilityScanner.isLocalPath(p)) }
-    }
-
-    @Test func hostileInputFinishes() {
-        let big = [UInt8](repeating: 0x3D, count: 1_000_000)
-        _ = CompatibilityScanner.scan(big)
-        _ = CompatibilityScanner.scan([UInt8](repeating: 0x5B, count: 500_000))
-    }
-}

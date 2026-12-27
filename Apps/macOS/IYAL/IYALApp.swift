@@ -230,10 +230,6 @@ struct WorkspaceCommands: Commands {
             Button("Linked From\u{2026}") { model?.linkedFromShown = true }
                 .keyboardShortcut("l", modifiers: [.command, .option])
                 .disabled(model?.selection == nil)
-            // FR-EXP-005 (first part): what GitHub shows differently in the open document; reads only.
-            Button("Check Compatibility\u{2026}") { model?.compatibilityShown = true }
-                .keyboardShortcut("c", modifiers: [.command, .option, .shift])
-                .disabled(model?.selectionIsMarkdown != true)
             Button("Git Changes\u{2026}") { model?.gitChangesShown = true }
                 .keyboardShortcut("g", modifiers: [.command, .shift, .option])
                 .disabled(model?.root == nil)
