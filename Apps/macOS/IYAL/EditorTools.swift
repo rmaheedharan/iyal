@@ -117,6 +117,14 @@ final class EditorTools {
         return textView.insertCallout(kind: kind)
     }
 
+    /// Puts the selected lines between two `$$` lines (or takes the marks away again).
+    @discardableResult
+    func insertMathBlock() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertMathBlock()
+    }
+
     /// Wraps the selected lines in a collapsible `<details>` block and selects its title.
     @discardableResult
     func insertDetails() -> Bool {
@@ -400,6 +408,7 @@ struct EditorCommands: Commands {
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
             Button("Footnote") { tools?.insertFootnote() }.disabled(!enabled)
             Button("Collapsible Section") { tools?.insertDetails() }.disabled(!enabled)
+            Button("Math Block") { tools?.insertMathBlock() }.disabled(!enabled)
             Menu("Callout") {
                 ForEach(CalloutInserter.kinds, id: \.self) { kind in
                     Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
