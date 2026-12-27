@@ -55,4 +55,8 @@ final class TableConverterTests: XCTestCase {
     func testTamilTextIsAligned() {
         XCTAssertEqual(run("⟦பெயர்,வயது\nஅனு,3⟧")?.contains("| ---"), true)
     }
+
+    func testBlanksAfterAClosingQuoteAreDropped() {
+        XCTAssertEqual(run("⟦x,y\n\"a\"  ,b⟧"), "⟦| x   | y   |\n| --- | --- |\n| a   | b   |⟧")
+    }
 }

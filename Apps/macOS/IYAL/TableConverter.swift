@@ -61,7 +61,11 @@ enum TableConverter {
         while let c = chars.popFirst() {
             if quoted {
                 if c == "\"" {
-                    if chars.first == "\"" { current.append("\""); chars = chars.dropFirst() } else { quoted = false }
+                    if chars.first == "\"" { current.append("\""); chars = chars.dropFirst() } else {
+                        quoted = false
+                        // Blanks between the closing quote and the next separator are not part of the cell.
+                        while let next = chars.first, next == " " || next == "\t" { chars = chars.dropFirst() }
+                    }
                 } else { current.append(c) }
             } else if c == "\"" && separator == "," && current.trimmingCharacters(in: .whitespaces).isEmpty {
                 quoted = true
