@@ -73,4 +73,12 @@ final class CommentTogglerTests: XCTestCase {
         XCTAssertNil(run("⟦a\n```⟧"))
         XCTAssertEqual(run("⟦a\nb⟧\n```\ncode\n```"), "⟦<!-- a -->\n<!-- b -->⟧\n```\ncode\n```")
     }
+
+    func testInsideAMultiLineCommentNothingHappens() {
+        XCTAssertNil(run("<!--\nnote‸\n-->"))
+        XCTAssertNil(run("<!-- start\n⟦a\nb⟧\n-->"))
+        // After the comment ended, or when the opener is in code, lines are ordinary again.
+        XCTAssertEqual(run("<!--\nx\n-->\nnote‸"), "<!--\nx\n-->\n⟦<!-- note -->⟧")
+        XCTAssertEqual(run("```\n<!--\n```\nnote‸"), "```\n<!--\n```\n⟦<!-- note -->⟧")
+    }
 }

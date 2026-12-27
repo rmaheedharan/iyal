@@ -2312,7 +2312,23 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt"]
+cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt", "CommentTogglerTests.testInsideAMultiLineCommentNothingHappens"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Footnote.
+[[test]]
+test_id = "APP-FOOTNOTE-001"
+name = "FootnoteInserterTests.swift"
+path = "Apps/macOS/IYALTests/FootnoteInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["FootnoteInserterTests.testFirstFootnote", "FootnoteInserterTests.testReferenceGoesAfterTheSelection", "FootnoteInserterTests.testNumberFollowsTheLargestOne", "FootnoteInserterTests.testDefinitionsAreKeptTogether", "FootnoteInserterTests.testCodeAndFrontMatterAreLeftAlone", "FootnoteInserterTests.testLineEndingsAndTamilText", "FootnoteInserterTests.testEmptyText", "FootnoteInserterTests.testATripleClickSelectionKeepsTheReferenceOnItsLine", "FootnoteInserterTests.testATextThatEndsInsideAFenceIsLeftAlone"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2710,7 +2726,25 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-004"]
-cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused", "AssetImporterTests.testAPipeIsRefusedAndNeverRead", "AssetImporterTests.testNoTemporaryFileStaysAndTheFolderNameIsReported", "AssetImporterTests.testReasonsAreShown", "AssetImporterTests.testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites", "AssetImporterTests.testOldTemporaryFilesAreRemovedByExactNameOnly"]
+cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused", "AssetImporterTests.testAPipeIsRefusedAndNeverRead", "AssetImporterTests.testNoTemporaryFileStaysAndTheFolderNameIsReported", "AssetImporterTests.testReasonsAreShown", "AssetImporterTests.testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites", "AssetImporterTests.testAFinalNameThatIsNotTheCopiedFileIsNotReportedAsSaved", "AssetImporterTests.testAFolderSwappedForALinkAfterTheChecksCannotSendFilesOutside", "AssetImporterTests.testOldTemporaryFilesAreRemovedByExactNameOnly"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-03 (Aravind): the context that is sent to a model: scope, size budget, exact list, untrusted-data markers.
+[[test]]
+test_id = "APP-AICONTEXT-001"
+name = "AIContextBuilderTests.swift"
+path = "Apps/macOS/IYALTests/AIContextBuilderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-AI-003", "AC-AI-013"]
+cases = ["AIContextBuilderTests.testSelectionScopeIsExactlyTheSelectionWithTamilAndEmoji", "AIContextBuilderTests.testBadSelectionsAreRefused", "AIContextBuilderTests.testBlockScopeTakesTheParagraphAndKeepsAFencedBlockWhole", "AIContextBuilderTests.testTheBudgetIsKeptAndTextIsCutOnlyBetweenCharacters", "AIContextBuilderTests.testABigDocumentIsCutInAWindowAroundTheSelection", "AIContextBuilderTests.testProjectScopeOrdersFilesAndLeavesOutSecretsAndTooBigFiles", "AIContextBuilderTests.testNamesAreCheckedBeforeReadingAndLinksAndFalseSizesAreRefused", "AIContextBuilderTests.testTextWithKeysAndTokensIsLeftOutAndTheUserCanApproveAFileByName", "AIContextBuilderTests.testMoreTokenShapesAndTheConfigFolderAreRecognised", "AIContextBuilderTests.testSafeReadOpensWithoutFollowingLinksAndRefusesNonFilesAndBinary", "AIContextBuilderTests.testTheCurrentFileIsKeptButTheUserIsWarned", "AIContextBuilderTests.testPayloadBytesIsTheExactSizeOfWhatWouldBeSent", "AIContextBuilderTests.testTheListShownToTheUserMatchesTheBytesInThePrompt", "AIContextBuilderTests.testTextInTheFilesIsMarkedAsDataAndCannotCloseItsOwnBlock", "AIContextBuilderTests.testABigDocumentIsHandledFast"]
 fixtures = []
 required = true
 profiles = ["pr"]

@@ -28,6 +28,9 @@ enum CommentToggler {
             lineStart += lines[index].content.count + lines[index].ending.count
         }
 
+        // Inside a comment that began on an earlier line the marks would end it too early: nothing happens.
+        if isInsideOpenComment(ns, before: selected.range.location) { return nil }
+
         let allCommented = filled.allSatisfy { uncomment(lines[$0].content) != nil }
         if allCommented {
             for index in filled { lines[index].content = uncomment(lines[index].content) ?? lines[index].content }
@@ -50,6 +53,34 @@ enum CommentToggler {
         return FormatEdit(range: selected.range, replacement: replacement,
                           selection: NSRange(location: selected.range.location, length: selectedLength))
             .minimized(in: ns)
+    }
+
+    /// True when a `<!--` before `position` (outside code and front matter) has no `-->` yet. Also true when the text is
+    /// too long to scan, so that nothing happens.
+    private static func isInsideOpenComment(_ ns: NSString, before position: Int) -> Bool {
+        guard position > 0 else { return false }
+        guard let skipped = AutomaticTextGuard.blockGuardedLineStarts(ns, in: NSRange(location: 0, length: position)) else { return true }
+        var inside = false
+        var lineStart = 0
+        while lineStart < position {
+            var end = 0
+            var contentsEnd = 0
+            ns.getLineStart(nil, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: lineStart, length: 0))
+            if !skipped.contains(lineStart) {
+                let units = Array(ns.substring(with: NSRange(location: lineStart, length: contentsEnd - lineStart)).utf16)
+                var index = 0
+                while index < units.count {
+                    let marker = inside ? close : open
+                    if index + marker.count <= units.count, Array(units[index..<index + marker.count]) == marker {
+                        inside.toggle()
+                        index += marker.count
+                    } else { index += 1 }
+                }
+            }
+            if end <= lineStart { break }
+            lineStart = end
+        }
+        return inside
     }
 
     /// The line without its comment marks (and one blank inside each mark), or nil when it is not a one-line comment.

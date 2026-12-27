@@ -13,7 +13,7 @@
 
 ## 1. Owner questions (answer once, as a batch)
 
-**Answered 2026-12-19: Q1 A, Q2 A, Q3 A, Q4 A, Q5 A** (FILEOPS-WS-001, FILEOPS-CLASH-001, FILEOPS-LINKS-001, FILEOPS-MOVETO-001, FILEOPS-DELETE-001). The contract below stands as written. Recommended choice is first in the table. Where I had to write something, the recommended choice is written in the contract and tagged `[Q#]`.
+**Answered 2026-12-19: Q1 A, Q2 A, Q3 A, Q4 A, Q5 A. Q3 was changed by the owner on 2026-12-27 (FILEOPS-LINKS-002): IYAL asks first, shows a preview, then updates the links, as one undo. The sheet wording in L02 below is the 2026-12-19 text and Nila writes the new sheet and preview contract; until then the engine is built without UI.** (FILEOPS-WS-001, FILEOPS-CLASH-001, FILEOPS-LINKS-001, FILEOPS-MOVETO-001, FILEOPS-DELETE-001). The contract below stands as written. Recommended choice is first in the table. Where I had to write something, the recommended choice is written in the contract and tagged `[Q#]`.
 
 | # | Question | Choices |
 |---|---|---|
@@ -151,6 +151,8 @@ All errors name the item and give the reason in plain words. They show as a **sh
 
 ## 8. Links and references (AC-WORK-007) `[Q3]`
 
+Replaced by FILEOPS-LINKS-002 (2026-12-27); Nila writes the new sheet.
+
 AC-WORK-007 asks that rename, move and delete "preserve referential integrity or clearly identify affected references". This contract uses **identify** (Q3 choice A).
 
 | ID | Statement | Test | Refs |
@@ -188,7 +190,7 @@ AC-WORK-007 asks that rename, move and delete "preserve referential integrity or
 - **Copy and Duplicate**, Cut/Paste of files, and **dropping files from Finder into the sidebar** (copy from outside): not in M1-02. A dropped outside file stays rejected (S26, P-5). Kaviya may add a task.
 - **Delete of the workspace folder itself**, multi-root, and **Trash emptying**: not in the app.
 - **Tabs and many open documents** (M1-13): this contract only says what happens to the one open document (R05, R06, D04). M1-13 must revisit D04 and R05 for several open documents.
-- **Rewriting links** (Q3 B): not in this contract unless the owner chooses it.
+- **Rewriting links** (Q3 B): the owner chose it on 2026-12-27 (FILEOPS-LINKS-002). The UI contract (preview sheet, buttons, undo wording) is still to be written by Nila.
 - **Git:** IYAL does not run Git. A new, renamed or trashed file shows in Git as the user would expect (new file, rename or delete). That is the user's content changing, not an app file.
 
 ## 12. Answer to M1-02: "create a workspace" (AC-WORK-001)
