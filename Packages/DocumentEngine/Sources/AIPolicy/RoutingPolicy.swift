@@ -26,7 +26,9 @@ public enum ProviderEndpoint: Sendable, Equatable, Hashable {
     /// A socket file on this machine.
     case unixSocket(path: String)
     /// A network address. It counts as local only for a literal loopback address (127.x.x.x or ::1). A name such as
-    /// "localhost" can be made to point elsewhere, so it counts as remote.
+    /// "localhost" can be made to point elsewhere, so it counts as remote. Known limit: a program that listens on a
+    /// loopback address can itself forward to the internet (a local proxy, an SSH tunnel). The address cannot tell, so
+    /// the person who sets up such a provider is the one who decides it is local; the application never does.
     case network(host: String, port: Int)
 
     var isLocal: Bool {
@@ -66,14 +68,15 @@ public struct AIProvider: Sendable, Equatable, Hashable {
 
 /// Text that is shown to the person and comes from a configuration or a model.
 public enum DisplayText {
-    /// Control, direction and invisible separator characters become U+FFFD; at most 80 characters.
+    /// Control, direction and invisible separator characters become U+FFFD; at most 80 characters. The joiners U+200C and
+    /// U+200D stay: Tamil and other scripts need them.
     public static func safe(_ s: String) -> String {
         var out = ""
         var count = 0
         for u in s.unicodeScalars {
             if count >= 80 { break }
             switch u.value {
-            case 0x00...0x1F, 0x7F...0x9F, 0x200B...0x200F, 0x2028...0x202E, 0x2060...0x2069, 0x061C, 0x180E, 0xFEFF, 0xE0000...0xE007F:
+            case 0x00...0x1F, 0x7F...0x9F, 0x200B, 0x200E, 0x200F, 0x2028...0x202E, 0x2060...0x2069, 0x061C, 0x180E, 0xFEFF, 0xE0000...0xE007F:
                 out.unicodeScalars.append("\u{FFFD}")
             default: out.unicodeScalars.append(u)
             }
@@ -150,29 +153,46 @@ public struct Disclosure: Sendable, Equatable {
     }
     /// The permission to send what this disclosure says. Call it only after the person said yes, or when the privacy
     /// setting allows this send without a question.
-    public func ticket() -> SendTicket {
-        SendTicket(id: UUID(), providerID: provider.id, scope: scope, maxBytes: contentBytes, turn: turn)
+    public func ticket(confirmedBy confirmation: UserConfirmation) -> SendTicket {
+        precondition(confirmation.disclosure == self, "The confirmation is for another disclosure.")
+        return makeTicket()
+    }
+
+    /// Used by the policy itself when the person's privacy setting allows this send without a question.
+    func makeTicket() -> SendTicket {
+        SendTicket(id: UUID(), providerID: provider.id, endpoint: provider.endpoint, scope: scope, maxBytes: contentBytes, turn: turn)
     }
 }
 
-/// Permission for one send: this provider, this scope, up to this many bytes, in this turn.
+/// The person said yes to this disclosure. Only the code that handles the person's answer (the Send button) makes
+/// one, so a ticket cannot be made by accident anywhere else; every use is easy to find.
+public struct UserConfirmation: Sendable, Equatable {
+    public let disclosure: Disclosure
+    public init(confirming disclosure: Disclosure) { self.disclosure = disclosure }
+}
+
+/// Permission for one send: this provider at this address, this scope, up to this many bytes, in this turn.
 public struct SendTicket: Sendable, Equatable {
     public let id: UUID
     public let providerID: String
+    /// Where the send goes. A provider with the same id but another address (a changed configuration) is refused.
+    public let endpoint: ProviderEndpoint
     public let scope: ContextScope
     public let maxBytes: Int
     public let turn: Int
 }
 
 /// Spends tickets. The code that sends asks it right before it sends; a ticket that does not match, or was spent, says no.
-public struct TicketBook: Sendable, Equatable {
+/// A class with a lock, so that two sends that race for one ticket cannot both win.
+public final class TicketBook: @unchecked Sendable {
+    private let lock = NSLock()
     private var spent: Set<UUID> = []
     public init() {}
-    public mutating func spend(_ ticket: SendTicket, provider: AIProvider, scope: ContextScope, bytes: Int, turn: Int) -> Bool {
-        guard !spent.contains(ticket.id), ticket.providerID == provider.id, provider.kind == .remote, ticket.scope == scope,
+    public func spend(_ ticket: SendTicket, provider: AIProvider, scope: ContextScope, bytes: Int, turn: Int) -> Bool {
+        guard ticket.providerID == provider.id, ticket.endpoint == provider.endpoint, provider.kind == .remote, ticket.scope == scope,
               bytes <= ticket.maxBytes, ticket.turn == turn else { return false }
-        spent.insert(ticket.id)
-        return true
+        lock.lock(); defer { lock.unlock() }
+        return spent.insert(ticket.id).inserted
     }
 }
 
@@ -194,7 +214,7 @@ public enum RoutingPolicy {
             if request.localAvailability == .ready { return .runLocal }
             let why: String
             switch request.localAvailability {
-            case .unavailable(let reason): why = "The local model \(request.provider.name) is not available: \(reason)."
+            case .unavailable(let reason): why = "The local model \(request.provider.name) is not available: \(DisplayText.safe(reason))."
             default: why = "The local model \(request.provider.name) is not ready."
             }
             switch fallback {
@@ -215,7 +235,7 @@ public enum RoutingPolicy {
             case .askEachTime:
                 return .askBeforeSending(disclosure)
             case .allow(let providers, let upTo):
-                return providers.contains(request.provider.id) && request.scope <= upTo ? .runRemote(disclosure, disclosure.ticket()) : .askBeforeSending(disclosure)
+                return providers.contains(request.provider.id) && request.scope <= upTo ? .runRemote(disclosure, disclosure.makeTicket()) : .askBeforeSending(disclosure)
             }
         }
     }

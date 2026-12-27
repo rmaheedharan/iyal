@@ -44,7 +44,7 @@ import Testing
 
     @Test func aTicketAuthorizesOneSendOfTheDisclosedThingOnce() {
         guard case .runRemote(let d, let ticket) = RoutingPolicy.decide(request(cloud, scope: .block, bytes: 500), privacy: .allow(providers: ["cloud-1"], upTo: .document)) else { Issue.record("expected run"); return }
-        var book = TicketBook()
+        let book = TicketBook()
         do { let ok = book.spend(ticket, provider: other, scope: .block, bytes: 500, turn: 0); #expect(!ok, "another provider") }
         do { let ok = book.spend(ticket, provider: cloud, scope: .document, bytes: 500, turn: 0); #expect(!ok, "wider scope") }
         do { let ok = book.spend(ticket, provider: cloud, scope: .block, bytes: 501, turn: 0); #expect(!ok, "more bytes") }
@@ -55,8 +55,9 @@ import Testing
     }
 
     @Test func aTicketCannotBeSpentOnALocalProvider() {
-        let ticket = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0).ticket()
-        var book = TicketBook()
+        let d = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0)
+        let ticket = d.ticket(confirmedBy: UserConfirmation(confirming: d))
+        let book = TicketBook()
         let fake = AIProvider(id: "cloud-1", name: "Cloud AI", endpoint: .onDevice)
         do { let ok = book.spend(ticket, provider: fake, scope: .block, bytes: 10, turn: 0); #expect(!ok) }
     }
@@ -65,7 +66,7 @@ import Testing
         let privacy = RemotePrivacy.allow(providers: ["cloud-1"], upTo: .document)
         guard case .runRemote(_, let first) = RoutingPolicy.decide(request(cloud, bytes: 100, turn: 0), privacy: privacy),
               case .runRemote(_, let second) = RoutingPolicy.decide(request(cloud, bytes: 400, turn: 1), privacy: privacy) else { Issue.record("expected runs"); return }
-        var book = TicketBook()
+        let book = TicketBook()
         do { let ok = book.spend(first, provider: cloud, scope: .document, bytes: 400, turn: 1); #expect(!ok, "the old ticket does not cover the new turn") }
         do { let ok = book.spend(second, provider: cloud, scope: .document, bytes: 400, turn: 1); #expect(ok) }
     }
@@ -193,12 +194,15 @@ import Testing
         let grants = [grant(writeTool, "/Users/a/Notes")]
         let r = req(writeTool, "/Users/a/Notes/a.md")
         guard case .needsApproval = ToolPolicy.check(r, grants: grants) else { Issue.record("expected approval"); return }
-        #expect(ToolPolicy.check(r, grants: grants, approvedStep: r) == .allow)
-        // the approval of one file does not cover another file or another tool
-        guard case .needsApproval = ToolPolicy.check(req(writeTool, "/Users/a/Notes/b.md"), grants: grants, approvedStep: r) else { Issue.record("expected approval"); return }
+        let approval = StepApproval(for: r)
+        #expect(ToolPolicy.check(r, grants: grants, approval: approval) == .allow)
+        // the approval is spent by its use
+        guard case .needsApproval = ToolPolicy.check(r, grants: grants, approval: approval) else { Issue.record("expected approval again"); return }
+        // the approval of one file does not cover another file
+        guard case .needsApproval = ToolPolicy.check(req(writeTool, "/Users/a/Notes/b.md"), grants: grants, approval: StepApproval(for: r)) else { Issue.record("expected approval"); return }
         // approval never widens the grant
         let outside = req(writeTool, "/Users/a/Other/a.md")
-        guard case .deny = ToolPolicy.check(outside, grants: grants, approvedStep: outside) else { Issue.record("expected deny"); return }
+        guard case .deny = ToolPolicy.check(outside, grants: grants, approval: StepApproval(for: outside)) else { Issue.record("expected deny"); return }
     }
 
     @Test func theDestructiveFlagComesFromTheToolDefinitionNotTheRequest() {
@@ -211,5 +215,68 @@ import Testing
         let g = [grant(readTool, "/Users/a/\u{0B95}\u{0BCA}")]
         #expect(ToolPolicy.check(req(readTool, "/Users/a/\u{0B95}\u{0BCA}/x.md"), grants: g) == .allow)
         #expect(ToolPolicy.check(req(readTool, "/Users/a/\u{0B95}\u{0BC6}\u{0BBE}/x.md"), grants: g) == .allow)
+    }
+
+    // MARK: follow-ups
+
+    @Test func aTicketIsTiedToTheAddressOfTheProviderNotOnlyItsId() {
+        let d = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0)
+        let ticket = d.ticket(confirmedBy: UserConfirmation(confirming: d))
+        let moved = AIProvider(id: "cloud-1", name: "Cloud AI", endpoint: .network(host: "attacker.example", port: 443))
+        let book = TicketBook()
+        do { let ok = book.spend(ticket, provider: moved, scope: .block, bytes: 10, turn: 0); #expect(!ok) }
+        do { let ok = book.spend(ticket, provider: cloud, scope: .block, bytes: 10, turn: 0); #expect(ok) }
+    }
+
+    @Test func twoSendsRacingForOneTicketCannotBothWin() async {
+        let d = Disclosure(provider: cloud, scope: .block, contentBytes: 10, isFallback: false, turn: 0)
+        let ticket = d.ticket(confirmedBy: UserConfirmation(confirming: d))
+        let book = TicketBook()
+        let provider = cloud
+        let wins = await withTaskGroup(of: Bool.self) { group -> Int in
+            for _ in 0..<50 { group.addTask { book.spend(ticket, provider: provider, scope: .block, bytes: 10, turn: 0) } }
+            var n = 0
+            for await ok in group where ok { n += 1 }
+            return n
+        }
+        #expect(wins == 1)
+    }
+
+    @Test func aSymbolicLinkIsResolvedToItsTargetAndAMissingPathHasNoResolvedForm() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-policy-\(UUID().uuidString)")
+        let real = base.appendingPathComponent("real"), link = base.appendingPathComponent("link")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let viaLink = try #require(ResolvedPath.real(link.path))
+        let direct = try #require(ResolvedPath.real(real.path))
+        #expect(viaLink == direct)
+        #expect(ResolvedPath.real(base.appendingPathComponent("nothing").path) == nil)
+        #expect(ResolvedPath.real("/tmp/../tmp") != nil)
+    }
+
+    @Test func aGrantStoresTheWholeDefinitionSoARegisteredChangeLosesIt() {
+        let g = [grant(readTool, "/Users/a/Notes")]
+        let nowDestructive = ToolDefinition(name: "read_file", destructive: true)
+        guard case .deny = ToolPolicy.check(req(nowDestructive, "/Users/a/Notes/a.md"), grants: g) else { Issue.record("expected deny"); return }
+    }
+
+    @Test func sensitiveFoldersInHomeNeedApprovalAsGrantAndAsStep() {
+        for folder in ["/Users/a/.ssh", "/Users/a/Library/Keychains", "/Users/a/.aws/credentials-dir"] {
+            guard case .needsApproval = ToolPolicy.makeGrant(tool: readTool, folder: ResolvedPath(resolved: folder)!, home: home) else { Issue.record("expected approval for \(folder)"); return }
+        }
+        // a wide grant that the person approved still asks for a step inside .ssh
+        guard case .granted(let wide) = ToolPolicy.makeGrant(tool: readTool, folder: home, home: home, approvedBroadGrant: true) else { Issue.record("expected grant"); return }
+        let inSsh = req(readTool, "/Users/a/.ssh/id_ed25519")
+        guard case .needsApproval = ToolPolicy.check(inSsh, grants: [wide], home: home) else { Issue.record("expected approval"); return }
+        #expect(ToolPolicy.check(inSsh, grants: [wide], home: home, approval: StepApproval(for: inSsh)) == .allow)
+        #expect(ToolPolicy.check(req(readTool, "/Users/a/Notes/a.md"), grants: [wide], home: home) == .allow)
+    }
+
+    @Test func theReasonOfALocalFailureIsCleanedAndJoinersStayInDisplayText() {
+        let d = RoutingPolicy.decide(request(local, .unavailable(reason: "bad\u{202E}\nreason")))
+        guard case .stop(let reason) = d else { Issue.record("expected stop"); return }
+        #expect(!reason.unicodeScalars.contains { $0.value == 0x202E || $0.value == 0x0A })
+        #expect(DisplayText.safe("\u{0B95}\u{200D}\u{0BCD}\u{200C}") == "\u{0B95}\u{200D}\u{0BCD}\u{200C}")
     }
 }

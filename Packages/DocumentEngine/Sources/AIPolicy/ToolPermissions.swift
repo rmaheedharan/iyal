@@ -16,8 +16,17 @@ public struct ResolvedPath: Sendable, Equatable, Hashable {
     public let components: [String]
     public var path: String { "/" + components.joined(separator: "/") }
 
-    /// nil when the path is not absolute, has a `.` or `..` part, an empty name after a slash that is not trailing, or a NUL.
-    public init?(resolved path: String) {
+    /// The real path of an item that exists: symbolic links and `.` and `..` parts resolved by the system. This is the
+    /// only way for code outside this module to make a path; nil when nothing is there.
+    public static func real(_ path: String) -> ResolvedPath? {
+        guard !path.contains("\0"), let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return ResolvedPath(resolved: String(cString: resolved))
+    }
+
+    /// nil when the path is not absolute, has a `.` or `..` part, or a NUL. Not public: a path that was only checked
+    /// for its spelling must not look resolved.
+    init?(resolved path: String) {
         guard path.hasPrefix("/"), !path.contains("\0") else { return nil }
         let parts = path.precomposedStringWithCanonicalMapping.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
         if parts.contains(".") || parts.contains("..") { return nil }
@@ -37,10 +46,11 @@ public struct ToolDefinition: Sendable, Equatable, Hashable {
     public init(name: String, destructive: Bool) { self.name = name; self.destructive = destructive }
 }
 
+/// The grant holds the whole definition, so a tool that is registered again as destructive is not covered by an old grant.
 public struct ToolGrant: Sendable, Equatable {
-    public let tool: String
+    public let tool: ToolDefinition
     public let folder: ResolvedPath
-    fileprivate init(tool: String, folder: ResolvedPath) { self.tool = tool; self.folder = folder }
+    fileprivate init(tool: ToolDefinition, folder: ResolvedPath) { self.tool = tool; self.folder = folder }
 }
 
 public enum GrantResult: Sendable, Equatable {
@@ -62,7 +72,35 @@ public enum ToolDecision: Sendable, Equatable {
     case deny(reason: String)
 }
 
+/// The person's approval of one step. It is good for one use: `ToolPolicy.check` spends it.
+public final class StepApproval: @unchecked Sendable {
+    public let step: ToolRequest
+    private let lock = NSLock()
+    private var used = false
+    public init(for step: ToolRequest) { self.step = step }
+    func spend(for request: ToolRequest) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !used, step == request else { return false }
+        used = true
+        return true
+    }
+}
+
 public enum ToolPolicy {
+    /// Folders in the home folder that hold keys, passwords or private messages. A grant for one of them, or a step
+    /// in one of them under a wider grant, needs the person's approval of that step.
+    public static let sensitiveHomeFolders: [[String]] = [
+        [".ssh"], [".gnupg"], [".aws"], [".kube"], [".docker"], [".config"],
+        ["Library", "Keychains"], ["Library", "Mail"], ["Library", "Messages"], ["Library", "Cookies"], ["Library", "Safari"],
+    ]
+
+    static func isSensitive(_ path: ResolvedPath, home: ResolvedPath) -> Bool {
+        sensitiveHomeFolders.contains { part in
+            guard let folder = ResolvedPath(resolved: "/" + (home.components + part).joined(separator: "/")) else { return false }
+            return folder.contains(path)
+        }
+    }
+
     /// Makes a grant. The root folder, the home folder and any folder above home are too broad: they need the
     /// person's approval of the grant itself (`approvedBroadGrant`).
     public static func makeGrant(tool: ToolDefinition, folder: ResolvedPath, home: ResolvedPath, approvedBroadGrant: Bool = false) -> GrantResult {
@@ -70,15 +108,21 @@ public enum ToolPolicy {
         if tooBroad, !approvedBroadGrant {
             return .needsApproval(reason: "This folder holds your whole home folder or more. Give the tool a smaller folder, or approve this grant.")
         }
-        return .granted(ToolGrant(tool: tool.name, folder: folder))
+        if isSensitive(folder, home: home), !approvedBroadGrant {
+            return .needsApproval(reason: "This folder can hold keys, passwords or private messages. Approve this grant, or give the tool another folder.")
+        }
+        return .granted(ToolGrant(tool: tool, folder: folder))
     }
 
-    /// `approvedStep` is the step the person approved just now, or nil. It counts only for a request equal to it.
-    public static func check(_ request: ToolRequest, grants: [ToolGrant], approvedStep: ToolRequest? = nil) -> ToolDecision {
-        guard grants.contains(where: { $0.tool == request.tool.name && $0.folder.contains(request.path) }) else {
+    /// `approval` is the person's answer to an earlier `needsApproval` for this very step. It is spent when it is used.
+    /// With `home`, a step inside a sensitive folder of the home folder needs approval too, also under a wide grant.
+    public static func check(_ request: ToolRequest, grants: [ToolGrant], home: ResolvedPath? = nil, approval: StepApproval? = nil) -> ToolDecision {
+        guard grants.contains(where: { $0.tool == request.tool && $0.folder.contains(request.path) }) else {
             return .deny(reason: "The tool \(DisplayText.safe(request.tool.name)) has no permission for this folder.")
         }
-        if request.destructive { return approvedStep == request ? .allow : .needsApproval(reason: "This step deletes or overwrites something.") }
-        return .allow
+        let sensitive = home.map { isSensitive(request.path, home: $0) } ?? false
+        guard request.destructive || sensitive else { return .allow }
+        if let approval, approval.spend(for: request) { return .allow }
+        return .needsApproval(reason: request.destructive ? "This step deletes or overwrites something." : "This step reads a folder that can hold keys, passwords or private messages.")
     }
 }
