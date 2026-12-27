@@ -172,6 +172,8 @@ final class WorkspaceModel {
     var gitChangesShown = false
     /// Linked From (FR-DOC-008): the sheet that lists the documents linking to the open file is showing.
     var linkedFromShown = false
+    /// Compatibility Notes (FR-EXP-005, first part): the sheet is showing.
+    var compatibilityShown = false
     /// Quick Open (P1, search filenames): the file finder sheet is showing.
     var quickOpenShown = false
     /// SHIP-12: a sheet of a file operation (extension change, name clash, links, Trash) waits for an answer.
