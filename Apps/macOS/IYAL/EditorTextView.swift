@@ -294,6 +294,38 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Promote / Demote Heading: moves the heading lines in the selection one level (HeadingShifter), as one
+    /// typed change.
+    @discardableResult
+    func shiftHeadings(promote: Bool) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = HeadingShifter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange(), promote: promote) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(promote ? "Promote Heading" : "Demote Heading")
+        return true
+    }
+
+    /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
+    /// one typed change.
+    @discardableResult
+    func toggleComment() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = CommentToggler.edit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Toggle Comment")
+        return true
+    }
+
     /// Go to Line: puts the caret at the offset, shows it and gives the editor the keyboard focus. Changes no text.
     func moveCaret(to offset: Int) {
         let length = (string as NSString).length

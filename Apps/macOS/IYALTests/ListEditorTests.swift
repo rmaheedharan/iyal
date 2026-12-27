@@ -146,6 +146,15 @@ final class ListEditorTests: XCTestCase {
         XCTAssertNil(ListEditor.parse(Array("plain".utf16)))
     }
 
+    func testARuleIsNotAListItem() {
+        XCTAssertNil(ListEditor.parse(Array("* * *".utf16)))
+        XCTAssertNil(ListEditor.parse(Array("- - -".utf16)))
+        XCTAssertNil(ListEditor.parse(Array("  *  *  *  ".utf16)))
+        XCTAssertNotNil(ListEditor.parse(Array("* * a".utf16)))
+        XCTAssertNotNil(ListEditor.parse(Array("- -".utf16)))
+        XCTAssertEqual(enter("* * *‸"), nil)
+    }
+
     // MARK: Task boxes
 
     private func toggle(_ marked: String) -> String? {
