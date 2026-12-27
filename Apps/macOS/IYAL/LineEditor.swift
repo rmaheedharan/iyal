@@ -22,6 +22,12 @@ enum LineCommand: Equatable, Sendable {
 enum LineEditor {
     private typealias F = MarkdownFormatter
 
+    /// Whether a line holds text besides its list marker, task box or quote mark.
+    private static func hasText(_ content: [UInt16]) -> Bool {
+        if let prefix = ListEditor.parse(content) { return content[prefix.textStart...].contains { !F.isBlank($0) } }
+        return content.contains { !F.isBlank($0) }
+    }
+
     /// nil when the command cannot apply (first line up, last line down, a bad selection).
     static func edit(_ command: LineCommand, in ns: NSString, selection: NSRange, lineBreak lb: String) -> FormatEdit? {
         guard selection.location != NSNotFound, selection.location >= 0, selection.length >= 0,
@@ -94,10 +100,12 @@ enum LineEditor {
             }
             var content = joined[0].content
             for line in joined.dropFirst() {
+                let keepsMarker = !hasText(content)
                 while let last = content.last, F.isBlank(last) { content.removeLast() }
                 // A list marker, task box or quote mark in front of the joined line goes away: `- a` and `- b` give `- a b`.
                 var rest = line.content[...]
-                if let prefix = ListEditor.parse(line.content) { rest = line.content[prefix.textStart...] }
+                // When the line before has no text yet (an empty item `- `, or a blank line), the marker is kept.
+                if !keepsMarker, let prefix = ListEditor.parse(line.content) { rest = line.content[prefix.textStart...] }
                 while let first = rest.first, F.isBlank(first) { rest = rest.dropFirst() }
                 if !content.isEmpty && !rest.isEmpty { content.append(F.space) }
                 content += rest

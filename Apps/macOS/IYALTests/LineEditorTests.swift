@@ -110,5 +110,7 @@ final class LineEditorTests: XCTestCase {
         XCTAssertEqual(run(.join, "- [ ] a‸\n- [x] b"), "- [ ] a‸ b")
         XCTAssertEqual(run(.join, "> a‸\n> b"), "> a‸ b")
         XCTAssertEqual(run(.join, "⟦- a\n- b\n- c⟧"), "- a‸ b c")
+        XCTAssertEqual(run(.join, "- ‸\n- b"), "-‸ - b")        // an empty first item: the marker of the second line stays
+        XCTAssertEqual(run(.join, "‸\n- b"), "‸- b")
     }
 }
