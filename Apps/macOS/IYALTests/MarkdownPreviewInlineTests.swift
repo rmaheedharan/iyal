@@ -20,7 +20,9 @@ extension MarkdownPreviewInlineTests {
         let context = try XCTUnwrap(PreviewLinkContext(documentURL: root.appendingPathComponent("docs/a.md"), workspaceRoot: root))
         let text = PreviewInline.attributed("[one](b.md) [two](../c.md) [out](../../x.md) [web](https://example.com) [anchor](#top) [bad](file:///etc/passwd)",
                                             links: context)
-        let urls = text.runs.compactMap(\.link)
+        // `#top` is a section link of the preview pane (PREVIEW-6), the other kinds are files and web.
+        let urls = text.runs.compactMap(\.link).filter { PreviewAnchorURL.slug(of: $0) == nil }
+        XCTAssertEqual(text.runs.compactMap(\.link).count, 4)
         XCTAssertEqual(urls.count, 3)
         XCTAssertTrue(urls[0].isFileURL)
         XCTAssertTrue(urls[0].path.hasSuffix("/docs/b.md"))
