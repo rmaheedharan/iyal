@@ -49,6 +49,17 @@ final class EditorToolsTests: XCTestCase {
 
     private func settle() async { try? await Task.sleep(for: .milliseconds(120)) }
 
+    /// Waits until the status bar shows what the next lines expect (up to 5 s): a loaded CI runner can be slower than
+    /// the fixed pause of `settle()`.
+    private func settle(until condition: () -> Bool) async {
+        await settle()
+        var waited = 0
+        while !condition(), waited < 245 {
+            try? await Task.sleep(for: .milliseconds(20))
+            waited += 1
+        }
+    }
+
     func testBoldIsOneTypedEditAndOneUndoStep() async {
         let h = await makeHarness(text: "a word b")
         let tv = h.textView
@@ -157,18 +168,18 @@ final class EditorToolsTests: XCTestCase {
     func testStatusBarFollowsTextAndSelection() async {
         let h = await makeHarness(text: "one two\nthree")
         h.textView.setSelectedRange(NSRange(location: 9, length: 0))
-        await settle()
+        await settle(until: { h.tools.statistics?.words == 3 && h.tools.line == 2 && h.tools.column == 2 })
         XCTAssertEqual(h.tools.statistics?.words, 3)
         XCTAssertEqual(h.tools.line, 2)
         XCTAssertEqual(h.tools.column, 2)
         XCTAssertNil(h.tools.selectedWords)
         h.textView.setSelectedRange(NSRange(location: 0, length: 7))
-        await settle()
+        await settle(until: { h.tools.selectedWords == 2 })
         XCTAssertEqual(h.tools.selectedWords, 2)
         XCTAssertTrue(h.tools.countsText.contains("2 of 3 words selected"), h.tools.countsText)
         h.textView.setSelectedRange(NSRange(location: 13, length: 0))
         h.textView.insertText(" four", replacementRange: NSRange(location: NSNotFound, length: 0))
-        await settle()
+        await settle(until: { h.tools.statistics?.words == 4 })
         XCTAssertEqual(h.tools.statistics?.words, 4)
     }
 
