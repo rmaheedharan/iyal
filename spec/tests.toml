@@ -2618,3 +2618,37 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-DOC-008, AC-WORK-007 (Karthik): link rewrite plan, apply and undo for renamed and moved files (owner decision 2026-12-27).
+[[test]]
+test_id = "ENGINE-LINKREWRITE-001"
+name = "LinkRewriteTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkRewriteTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkRewriteTests.aRenamedFileIsUpdatedInLinksImagesAndDefinitionsWithFragmentAndQuery()",
+  "LinkRewriteTests.aPlanChangesNothingAndTheApplyTouchesOnlyDestinationBytes()",
+  "LinkRewriteTests.codeMermaidFrontMatterAndSpansAreNeverChanged()",
+  "LinkRewriteTests.aFolderMoveUpdatesEveryLinkIntoItAndLinksFromInsideItStayWhole()",
+  "LinkRewriteTests.aFolderMovedToAnotherDepthFixesTheLinksThatLeaveIt()",
+  "LinkRewriteTests.aMovedDocumentKeepsItsOwnRelativeLinksPointingAtTheSameFiles()",
+  "LinkRewriteTests.twoFilesSwappedDoNotConfuseTheirLinks()",
+  "LinkRewriteTests.namesWithSpacesAndColonsAreWrittenSafely()",
+  "LinkRewriteTests.caseOnlyRenameAndUnicodeFormsAreFound()",
+  "LinkRewriteTests.linksThatNeedNoChangeProduceNoEditAndOutsideAndExternalLinksAreLeftAlone()",
+  "LinkRewriteTests.badMovesAreRefused()",
+  "LinkRewriteTests.aDocumentThatChangedAfterThePlanStopsTheWholeApply()",
+  "LinkRewriteTests.undoRestoresTheExactOldBytesOnlyWhenNothingElseChanged()",
+  "LinkRewriteTests.aDocumentOverTheLimitIsReportedNotChanged()",
+  "LinkRewriteTests.manyLinksAndManyDocumentsPlanInBoundedTime()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
