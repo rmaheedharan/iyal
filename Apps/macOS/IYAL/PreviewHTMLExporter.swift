@@ -204,7 +204,7 @@ enum PreviewHTML {
                 i = link.next; continue
             }
             // Autolink <https://...>
-            if ch == "<", let close = c[i..<min(i + 2_000, n)].firstIndex(of: ">") {  // window: no scan to the end of the text
+            if ch == "<", let close = autolinkEnd(c, from: i, budget: budget) {
                 let inner = String(c[(i + 1)..<close])
                 let lower = inner.lowercased()
                 if (lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("mailto:")),
@@ -224,6 +224,15 @@ enum PreviewHTML {
             out += escape(String(ch)); i += 1
         }
         return out
+    }
+
+    /// The `>` that closes `<` within a window of 2,000 characters (no scan to the end of the text). The real length of
+    /// the scan is charged to the work budget.
+    private static func autolinkEnd(_ c: [Character], from i: Int, budget: Budget) -> Int? {
+        let window = min(i + 2_000, c.count)
+        let found = c[i..<window].firstIndex(of: ">")
+        budget.steps += (found ?? window) - i
+        return found
     }
 
     private static func closingBackticks(_ c: [Character], from start: Int, length: Int, budget: Budget) -> Int? {
