@@ -57,4 +57,15 @@ final class QuickOpenMatcherTests: XCTestCase {
         let r = QuickOpenMatcher.rank([f("a.md"), f(nfc)], query: "", pinned: [nfd]).map(\.file.relativePath)
         XCTAssertEqual(r.first, nfc)
     }
+
+    // PIN-F3: a missing pin row has its own id in the list selection.
+    func testMissingPinRowsHaveTheirOwnIdsThatNoFileCanHave() {
+        let ids = ["a.md", "A.md", "folder/a.md", "folder a.md", "\u{0B95}\u{0BCA}.md", "a/b c#d?.md"].map { QuickOpenView.missingID($0) }
+        XCTAssertEqual(Set(ids).count, ids.count)
+        for id in ids {
+            XCTAssertFalse(id.isFileURL)
+            XCTAssertEqual(id.scheme, "iyal-missing-pin")
+        }
+        XCTAssertNotEqual(QuickOpenView.missingID("a.md"), f("a.md").id)
+    }
 }
