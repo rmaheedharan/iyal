@@ -128,7 +128,7 @@ final class AIContextBuilderTests: XCTestCase {
     func testNamesAreCheckedBeforeReadingAndLinksAndFalseSizesAreRefused() throws {
         let reads = Reads()
         func cand(_ path: String, size: Int = 10, link: Bool = false, text: String? = "ok text") -> AIContextCandidate {
-            AIContextCandidate(path: path, isSymbolicLink: link, byteSize: size, read: { reads.add(path); return text })
+            AIContextCandidate(path: path, isSymbolicLink: link, byteSize: size, read: { _ in reads.add(path); return text })
         }
         let c = try built(request(.project, "cur", candidates: [
             cand(".env"), cand("keys/a.md", size: 10, link: false), cand("secrets/plan.md"), cand("deploy/terraform.tfstate"),
@@ -164,6 +164,12 @@ final class AIContextBuilderTests: XCTestCase {
         XCTAssertTrue(AIContextBuilder.looksLikeSecret("token=gh" + "p_" + String(repeating: "a1B2", count: 6)))
         XCTAssertTrue(AIContextBuilder.looksLikeSecret("OPENAI=s" + "k-" + String(repeating: "Ab3_", count: 8)))
         XCTAssertTrue(AIContextBuilder.looksLikeSecret("slack xo" + "xb-123456789012-abcdef"))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("-----BEGIN PGP " + "PRIVATE KEY BLOCK-----\n"))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("pay=s" + "k_live_" + String(repeating: "Zz9", count: 6)))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("pay=s" + "k_test_" + String(repeating: "Zz9", count: 6)))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("//registry:_authToken=np" + "m_" + String(repeating: "aB3x", count: 9)))
+        XCTAssertTrue(AIContextBuilder.looksLikeSecret("password = py" + "pi-" + String(repeating: "AgEI_cHl-", count: 5)))
+        XCTAssertFalse(AIContextBuilder.looksLikeSecret("the npm_install step and a pypi-style index and sk_live_demo"))
         XCTAssertFalse(AIContextBuilder.looksLikeSecret("Plain notes about the task-force-planning-document-for-next-year and a disk-usage-report-of-the-week."))
         XCTAssertFalse(AIContextBuilder.looksLikeSecret("-----BEGIN PUB" + "LIC KEY-----"))
         XCTAssertFalse(AIContextBuilder.looksLikeSecret("தமிழ் text AKIA short"))
@@ -177,8 +183,64 @@ final class AIContextBuilderTests: XCTestCase {
         XCTAssertEqual(approved.warnings, [.includedByChoice("notes/deploy.md")])
         XCTAssertTrue(approved.summaryLines.contains("Warning: notes/deploy.md is included because you approved it"))
         // A link is never included, even when approved.
-        let link = AIContextCandidate(path: ".env", isSymbolicLink: true, byteSize: 3, read: { "abc" })
+        let link = AIContextCandidate(path: ".env", isSymbolicLink: true, byteSize: 3, read: { _ in "abc" })
         XCTAssertEqual(try built(request(.project, "cur", candidates: [link], includeAnyway: [".env"])).omitted.map(\.reason), [.symbolicLink])
+    }
+
+    func testMoreTokenShapesAndTheConfigFolderAreRecognised() throws {
+        let secrets = [
+            "id=AS" + "IA" + String(repeating: "Q7", count: 8),
+            "gl" + "pat-" + String(repeating: "abC9", count: 6),
+            "HF=h" + "f_" + String(repeating: "aZ09", count: 9),
+            "jwt: ey" + "JhbGciOiJIUzI1NiJ9.ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0.sig",
+            "Authorization: Bear" + "er " + String(repeating: "aB3.", count: 8),
+            "DB=postgres:/" + "/admin:hun" + "ter2@db.example.org/app",
+            "url = https:/" + "/user:p%40ss@example.org/x",
+        ]
+        for text in secrets { XCTAssertTrue(AIContextBuilder.looksLikeSecret(text), text) }
+        let fine = [
+            "see https://example.org/path and http://host:8080/x for details",
+            "mail user@example.org, ratio 3:4 at 10:30",
+            "Bearer of bad news", "the eyJ prefix alone", "hf_ alone",
+        ]
+        for text in fine { XCTAssertFalse(AIContextBuilder.looksLikeSecret(text), text) }
+        XCTAssertTrue(AIContextBuilder.isSensitiveName(".config/gcloud/credentials.db"))
+        XCTAssertTrue(AIContextBuilder.isSensitiveName("home/.config/anything.md"))
+    }
+
+    func testSafeReadOpensWithoutFollowingLinksAndRefusesNonFilesAndBinary() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("aic-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let ok = dir.appendingPathComponent("ok.md")
+        try Data("தமிழ் text".utf8).write(to: ok)
+        XCTAssertEqual(AIContextBuilder.safeRead(ok, maxBytes: 100), "தமிழ் text")
+        // Longer than the limit: comes back cut (more bytes than the limit), so the builder refuses it by size.
+        let cut = try XCTUnwrap(AIContextBuilder.safeRead(ok, maxBytes: 4))
+        XCTAssertGreaterThan(cut.utf8.count, 4)
+        // A link is not followed.
+        let link = dir.appendingPathComponent("link.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: ok)
+        XCTAssertNil(AIContextBuilder.safeRead(link, maxBytes: 100))
+        // A named pipe does not block and is refused.
+        let fifo = dir.appendingPathComponent("pipe.md")
+        XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
+        XCTAssertNil(AIContextBuilder.safeRead(fifo, maxBytes: 100))
+        // A folder, a missing file, binary data and text that is not UTF-8.
+        XCTAssertNil(AIContextBuilder.safeRead(dir, maxBytes: 100))
+        XCTAssertNil(AIContextBuilder.safeRead(dir.appendingPathComponent("missing.md"), maxBytes: 100))
+        let bin = dir.appendingPathComponent("b.bin"); try Data([0x61, 0, 0x62]).write(to: bin)
+        XCTAssertNil(AIContextBuilder.safeRead(bin, maxBytes: 100))
+        let bad = dir.appendingPathComponent("bad.txt"); try Data([0x61, 0xFF, 0xFE]).write(to: bad)
+        XCTAssertNil(AIContextBuilder.safeRead(bad, maxBytes: 100))
+        // End to end: a candidate made from disk is read with the remaining budget.
+        let cand = AIContextCandidate(path: "ok.md", url: ok, isSymbolicLink: false, byteSize: 16)
+        XCTAssertEqual(try built(request(.project, "cur", candidates: [cand])).items.map(\.path), ["notes/a.md", "ok.md"])
+        let tooBig = AIContextCandidate(path: "ok.md", url: ok, isSymbolicLink: false, byteSize: 1)       // told a wrong size
+        XCTAssertEqual(try built(request(.project, "cur", candidates: [tooBig], budget: 256)).items.count, 2)
+        let big = dir.appendingPathComponent("big.md"); try Data(repeating: 0x61, count: 5_000).write(to: big)
+        let liar = AIContextCandidate(path: "big.md", url: big, isSymbolicLink: false, byteSize: 1)
+        XCTAssertEqual(try built(request(.project, "cur", candidates: [liar], budget: 1_000)).omitted.map(\.reason), [.overBudget])
     }
 
     func testTheCurrentFileIsKeptButTheUserIsWarned() throws {

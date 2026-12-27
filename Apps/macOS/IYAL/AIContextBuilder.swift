@@ -16,6 +16,11 @@
 //   not the budget, for the disclosure shown before a remote send.
 // Foundation only, so the tests run on Linux.
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#else
+import Glibc
+#endif
 
 enum AIContextScope: String, CaseIterable, Sendable {
     case selection, block, document, project
@@ -31,13 +36,19 @@ struct AIContextCandidate: Sendable {
     let path: String
     var isSymbolicLink: Bool
     var byteSize: Int
-    /// Reads the text; nil when it cannot be read (or is not text). Called only after the name, link and size checks.
-    let read: @Sendable () -> String?
-    init(path: String, isSymbolicLink: Bool = false, byteSize: Int, read: @escaping @Sendable () -> String?) {
+    /// Reads the text, at most `maxBytes` (a text longer than that may come back cut or whole; the builder checks the size
+    /// again). nil when it cannot be read or is not text. Called only after the name, link and size checks. A real reader
+    /// must open without following links, refuse anything but a regular file and stop at `maxBytes`: use `AIContextBuilder.safeRead`.
+    let read: @Sendable (_ maxBytes: Int) -> String?
+    init(path: String, isSymbolicLink: Bool = false, byteSize: Int, read: @escaping @Sendable (_ maxBytes: Int) -> String?) {
         self.path = path; self.isSymbolicLink = isSymbolicLink; self.byteSize = byteSize; self.read = read
     }
     init(_ file: AIContextFile) {
-        self.init(path: file.path, byteSize: file.text.utf8.count, read: { file.text })
+        self.init(path: file.path, byteSize: file.text.utf8.count, read: { _ in file.text })
+    }
+    /// A candidate read from disk with `AIContextBuilder.safeRead`.
+    init(path: String, url: URL, isSymbolicLink: Bool, byteSize: Int) {
+        self.init(path: path, isSymbolicLink: isSymbolicLink, byteSize: byteSize, read: { AIContextBuilder.safeRead(url, maxBytes: $0) })
     }
 }
 
@@ -200,7 +211,7 @@ enum AIContextBuilder {
                 considered += 1
                 if considered > maxProjectFiles { omitted.append(.init(path: file.path, reason: .tooManyFiles)); continue }
                 if file.byteSize > remaining { omitted.append(.init(path: file.path, reason: .overBudget)); continue }
-                guard let text = file.read() else { omitted.append(.init(path: file.path, reason: .unreadable)); continue }
+                guard let text = file.read(remaining) else { omitted.append(.init(path: file.path, reason: .unreadable)); continue }
                 let size = text.utf8.count
                 if size > remaining { omitted.append(.init(path: file.path, reason: .overBudget)); continue }   // the size was not true
                 if !approved, looksLikeSecret(text) { omitted.append(.init(path: file.path, reason: .secretContent)); continue }
@@ -365,7 +376,7 @@ enum AIContextBuilder {
         let parts = path.split(separator: "/").map { $0.lowercased() }
         guard let name = parts.last else { return false }
         let folders = [".git", ".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".gcloud", ".terraform", ".password-store",
-                       ".config/gcloud", ".m2", ".gradle", ".npm", ".cargo", ".secrets", "secrets", "secret", "private"]
+                       ".config", ".m2", ".gradle", ".npm", ".cargo", ".secrets", "secrets", "secret", "private"]
         for part in parts.dropLast() where folders.contains(part) { return true }
         if parts.dropLast().contains(where: { containsSecretWord($0) }) { return true }
         let exact: Set<String> = [".env", ".envrc", ".npmrc", ".netrc", ".pypirc", ".htpasswd", ".pgpass", ".git-credentials", ".dockercfg",
@@ -412,20 +423,50 @@ enum AIContextBuilder {
                     var j = i + 11
                     let stop = min(n, j + 40)
                     while j < stop, b[j] != 0x0A {
-                        if starts(j, "PRIVATE KEY-----") { return true }
+                        if starts(j, "PRIVATE KEY-----") || starts(j, "PRIVATE KEY BLOCK-----") { return true }
                         j += 1
                     }
                 }
             case 0x41 where boundary:   // AKIA + 16, AIza + 35
-                if starts(i, "AKIA"), run(i + 4, { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x41 && $0 <= 0x5A) }) >= 16 { return true }
+                if starts(i, "AKIA") || starts(i, "ASIA"), run(i + 4, { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x41 && $0 <= 0x5A) }) >= 16 { return true }
                 if starts(i, "AIza"), run(i + 4, isTokenChar) >= 35 { return true }
             case 0x67 where boundary:   // ghp_ gho_ ghu_ ghs_ ghr_ github_pat_
                 for prefix in ["ghp_", "gho_", "ghu_", "ghs_", "ghr_"] as [StaticString] where starts(i, prefix) {
                     if run(i + 4, isAlnum) >= 20 { return true }
                 }
                 if starts(i, "github_pat_"), run(i + 11, isTokenChar) >= 20 { return true }
-            case 0x73 where boundary:   // sk-
+                if starts(i, "glpat-"), run(i + 6, isTokenChar) >= 20 { return true }
+            case 0x42 where boundary, 0x62 where boundary:   // Bearer <token>
+                if starts(i, "Bearer ") || starts(i, "bearer "),
+                   run(i + 7, { isTokenChar($0) || $0 == 0x2E || $0 == 0x7E || $0 == 0x2B || $0 == 0x2F || $0 == 0x3D }) >= 20 { return true }
+            case 0x68 where boundary:   // hf_ (Hugging Face)
+                if starts(i, "hf_"), run(i + 3, isAlnum) >= 30 { return true }
+            case 0x65 where boundary:   // a JWT: eyJ... . eyJ...
+                if starts(i, "eyJ") {
+                    let r = run(i + 3, isTokenChar)
+                    if r >= 7, i + 3 + r < n, b[i + 3 + r] == 0x2E, starts(i + 4 + r, "eyJ") { return true }
+                }
+            case 0x3A:   // a web address that carries a user name and a password before the host
+                if starts(i, "://") {
+                    var j = i + 3
+                    let stop = min(n, j + 200)
+                    func plain(_ c: UInt8) -> Bool { c > 0x20 && c != 0x2F && c != 0x40 && c != 0x3F && c != 0x23 && c != 0x7F }
+                    let userStart = j
+                    while j < stop, plain(b[j]), b[j] != 0x3A { j += 1 }
+                    if j > userStart, j < stop, b[j] == 0x3A {
+                        let passStart = j + 1
+                        j = passStart
+                        while j < stop, plain(b[j]) { j += 1 }
+                        if j > passStart, j < n, b[j] == 0x40 { return true }
+                    }
+                }
+            case 0x73 where boundary:   // sk- (API keys), sk_live_ and sk_test_ (payment keys)
                 if starts(i, "sk-"), run(i + 3, isTokenChar) >= 20 { return true }
+                if starts(i, "sk_live_") || starts(i, "sk_test_"), run(i + 8, isAlnum) >= 16 { return true }
+            case 0x6E where boundary:   // npm_ tokens
+                if starts(i, "npm_"), run(i + 4, isAlnum) >= 30 { return true }
+            case 0x70 where boundary:   // pypi- tokens
+                if starts(i, "pypi-"), run(i + 5, isTokenChar) >= 40 { return true }
             case 0x78 where boundary:   // xoxb- xoxp- xoxa- xoxr- xoxs-
                 if starts(i, "xox"), i + 4 < n, [0x62, 0x70, 0x61, 0x72, 0x73].contains(b[i + 3]), b[i + 4] == 0x2D,
                    run(i + 5, isTokenChar) >= 10 { return true }
@@ -434,5 +475,28 @@ enum AIContextBuilder {
             i += 1
         }
         return false
+    }
+
+    /// Reads a text file for a project context: opened without following a link and without waiting (a pipe or device
+    /// does not block), must be a regular file, reads at most `maxBytes + 1` bytes, refuses binary data (a NUL byte) and
+    /// text that is not UTF-8. A text longer than `maxBytes` comes back cut (so the caller sees it is too big).
+    static func safeRead(_ url: URL, maxBytes: Int) -> String? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var st = stat()
+        guard fstat(fd, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, maxBytes >= 0 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: maxBytes + 1)
+        var got = 0
+        while got < bytes.count {
+            let n = bytes.withUnsafeMutableBytes { read(fd, $0.baseAddress! + got, $0.count - got) }
+            if n < 0 { if errno == EINTR { continue }; return nil }
+            if n == 0 { break }
+            got += n
+        }
+        bytes.removeSubrange(got...)
+        if bytes.contains(0) { return nil }
+        if got > maxBytes { return String(decoding: bytes, as: UTF8.self) }      // too big: the caller refuses it by size
+        return String(validating: bytes, as: UTF8.self)
     }
 }
