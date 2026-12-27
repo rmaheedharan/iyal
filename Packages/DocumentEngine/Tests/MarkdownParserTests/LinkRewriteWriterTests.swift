@@ -76,7 +76,9 @@ final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
         let backup: String
         let base: URL
         init() throws {
-            base = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-writer-\(UUID().uuidString)")
+            // On a Mac the temporary folder is a symbolic link (/var -> /private/var); the writer works on real paths, so the tests do too.
+            let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            base = temp.appendingPathComponent("iyal-writer-\(UUID().uuidString)")
             root = base.appendingPathComponent("ws").path
             backup = base.appendingPathComponent("app-storage/backup-1").path
             try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
