@@ -1,3 +1,4 @@
+import Foundation
 // FR-DOC-008, FR-EXP-005 (first part): finds links that point nowhere. Pure: the caller passes the documents'
 // bytes and the list of workspace paths. Nothing is read from disk, nothing is written.
 
@@ -17,7 +18,9 @@ public struct LinkDiagnostic: Sendable, Equatable, Identifiable {
     public let line: Int
     public let destination: String
     public let problem: Problem
-    public var id: String { "\(document):\(line):\(destination):\(problem.rawValue)" }
+    /// Byte offset of the destination in the document (makes two equal links on one line different).
+    public let offset: Int
+    public var id: String { "\(document):\(offset):\(problem.rawValue)" }
 }
 
 /// The result of one check.
@@ -30,58 +33,90 @@ public struct LinkCheckResult: Sendable, Equatable {
     public init() {}
 }
 
+/// What the checker keeps of one document: its links and its heading anchors, not its text. Built one document at a time,
+/// so a run over many big documents does not hold them all in memory.
+public struct DocumentLinks: Sendable, Equatable {
+    public let path: String
+    public let references: [LinkReference]
+    public let anchors: Set<String>
+    public let skipped: Bool
+
+    public init(path: String, bytes: [UInt8]) {
+        self.path = path
+        if bytes.count > LinkScanner.maxBytes {
+            references = []; anchors = []; skipped = true
+        } else {
+            references = LinkScanner.scan(bytes); anchors = HeadingAnchors.anchors(in: bytes); skipped = false
+        }
+    }
+}
+
 public enum LinkChecker {
     /// `documents`: workspace path to bytes, for Markdown files. `existing`: every file and folder path of the
     /// workspace (folders may be listed without a trailing "/"). Result order: document path, then line.
-    public static func check(documents: [String: [UInt8]], existing: Set<String>) -> LinkCheckResult {
+    public static func check(documents: [String: [UInt8]], existing: Set<String>, opaque: Set<String> = []) -> LinkCheckResult {
+        check(summaries: documents.keys.sorted().map { DocumentLinks(path: $0, bytes: documents[$0]!) }, existing: existing, opaque: opaque)
+    }
+
+    /// Same as `check(documents:existing:)` for documents that were read one at a time.
+    /// `opaque`: folders the caller could not list (a link to a folder elsewhere, a folder it did not open). A path
+    /// below one of them, or with a hidden part (a name starting with "."), is not judged: it may exist.
+    public static func check(summaries: [DocumentLinks], existing: Set<String>, opaque: Set<String> = []) -> LinkCheckResult {
         var result = LinkCheckResult()
-        var folded: [String: Int] = [:]
-        for p in existing { folded[fold(p), default: 0] += 1 }
+        var exact = Set<String>()        // NFC spelling: APFS treats canonically equal names as the same name
+        var foldedAll = Set<String>()    // NFC and lower case
         var folders = Set<String>()
         for p in existing {
+            exact.insert(nfc(p)); foldedAll.insert(fold(p))
             var parts = p.split(separator: "/").map(String.init)
-            while parts.count > 1 { parts.removeLast(); folders.insert(parts.joined(separator: "/")) }
+            while parts.count > 1 { parts.removeLast(); let f = parts.joined(separator: "/"); folders.insert(nfc(f)); foldedAll.insert(fold(f)) }
         }
-        var foldedFolders = Set(folders.map(fold))
-        foldedFolders.formUnion(existing.map(fold))  // an explicit entry may itself be a folder
-        var anchorCache: [String: Set<String>] = [:]
-        func anchors(of path: String) -> Set<String>? {
-            if let c = anchorCache[path] { return c }
-            guard let bytes = documents[path] else { return nil }
-            let a = HeadingAnchors.anchors(in: bytes)
-            anchorCache[path] = a
-            return a
-        }
-        for path in documents.keys.sorted() {
-            let bytes = documents[path]!
-            if bytes.count > LinkScanner.maxBytes { result.skippedDocuments.append(path); continue }
-            for ref in LinkScanner.scan(bytes) {
+        let opaqueFolded = opaque.map(fold)
+        let byPath = Dictionary(summaries.map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
+        for doc in summaries.sorted(by: { $0.path < $1.path }) {
+            if doc.skipped { result.skippedDocuments.append(doc.path); continue }
+            for ref in doc.references {
                 func report(_ p: LinkDiagnostic.Problem) {
-                    result.diagnostics.append(LinkDiagnostic(document: path, line: ref.line, destination: ref.destination, problem: p))
+                    result.diagnostics.append(LinkDiagnostic(document: doc.path, line: ref.line, destination: ref.destination,
+                                                             problem: p, offset: ref.range.lowerBound))
                 }
-                switch LinkResolver.resolve(ref.destination, from: path) {
+                switch LinkResolver.resolve(ref.destination, from: doc.path) {
                 case .external, .empty: continue
                 case .outsideWorkspace:
                     result.checkedLinks += 1; report(.outsideWorkspace)
                 case .anchor(let name):
                     result.checkedLinks += 1
-                    if let a = anchors(of: path), !matches(name, a) { report(.missingAnchor) }
+                    if !matches(name, doc.anchors) { report(.missingAnchor) }
                 case .path(let target, let fragment):
-                    result.checkedLinks += 1
-                    if existing.contains(target) || folders.contains(target) {
-                        if let f = fragment, !f.isEmpty, let a = anchors(of: target), !matches(f, a), !isLineAnchor(f) {
+                    let key = nfc(target)
+                    if exact.contains(key) || folders.contains(key) {
+                        result.checkedLinks += 1
+                        if let f = fragment, !f.isEmpty, let d = lookup(byPath, key), !matches(f, d.anchors), !isLineAnchor(f) {
                             report(.missingAnchor)
                         }
-                    } else if foldedFolders.contains(fold(target)) {
-                        report(.caseMismatch)
+                    } else if isUnjudgeable(target, opaque: opaqueFolded) {
+                        continue
                     } else {
-                        report(.missingTarget)
+                        result.checkedLinks += 1
+                        report(foldedAll.contains(fold(target)) ? .caseMismatch : .missingTarget)
                     }
                 }
             }
         }
-        result.diagnostics.sort { ($0.document, $0.line, $0.destination) < ($1.document, $1.line, $1.destination) }
+        result.diagnostics.sort { ($0.document, $0.offset) < ($1.document, $1.offset) }
         return result
+    }
+
+    private static func lookup(_ byPath: [String: DocumentLinks], _ key: String) -> DocumentLinks? {
+        if let d = byPath[key] { return d }
+        return byPath.first { nfc($0.key) == key }?.value
+    }
+
+    /// A path with a hidden part, or below a folder the caller could not list.
+    static func isUnjudgeable(_ path: String, opaque: [String]) -> Bool {
+        if path.split(separator: "/").contains(where: { $0.hasPrefix(".") }) { return true }
+        let f = fold(path)
+        return opaque.contains { f == $0 || f.hasPrefix($0 + "/") }
     }
 
     /// Documents (workspace paths) that link to `target` (a file, or anything inside a folder), not counting links from
@@ -114,6 +149,7 @@ public enum LinkChecker {
         return f.dropFirst().allSatisfy { $0.isNumber || $0 == "-" || $0 == "L" }
     }
 
-    /// Case and accent folding that keeps Tamil letters apart (no normalisation of marks).
-    static func fold(_ s: String) -> String { s.lowercased() }
+    /// Canonical (NFC) spelling, then lower case: a Tamil name typed in another Unicode form still matches, as on APFS.
+    static func fold(_ s: String) -> String { nfc(s).lowercased() }
+    static func nfc(_ s: String) -> String { s.precomposedStringWithCanonicalMapping }
 }

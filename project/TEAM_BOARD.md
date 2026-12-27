@@ -520,3 +520,15 @@ Non-blocking follow-ups (none blocks the release):
 | ID | Item | Owner | Status | Evidence | Notes |
 |---|---|---|---|---|---|
 | LINKS-1 | Edit > Check Links... (Shift+Cmd+L): a sheet lists links that point nowhere (missing file, missing heading, capital letters differ, leaves the workspace); choosing one opens the file at that line. Read only: no index, nothing written. Engine in `Packages/DocumentEngine/Sources/MarkdownParser/Links/` (`LinkScanner`, `LinkResolver` with GitHub heading anchors, `LinkChecker`). The "N documents link to this" scan of file operations (UXC-FILEOPS-01-L01, L05) now uses the same scanner, so links in code spans and front matter are no longer counted | Karthik; Vignesh | IN REVIEW | branch `m0/link-integrity`; `LinkCheckerTests` (ENGINE-LINK-001, 14 tests, run on Linux with Swift 6.2.1, warnings as errors), `WorkspaceLinkCheckTests` (APP-LINKS-001; the run logic was also run on Linux with stubs) | Covers AC-WORK-007 and FR-DOC-008 (no new criterion). Owner decision FILEOPS-LINKS-001 kept: links are listed, never rewritten. Not done on purpose: indented code blocks, bare URLs, HTML `href`, rewriting links. The sheet views are compiled first on the Mac CI |
+
+## Update — Link check hardening (Karthik, 2026-12-27; follow-ups of PR 136, Vignesh)
+
+| ID | Item | Status |
+|---|---|---|
+| LINKS-F1 | Only each document's links and heading anchors are kept, not its text (`DocumentLinks`) | DONE in this PR |
+| LINKS-F2 | A work budget inside the scanner (16 steps per byte): 5 MB of `[` is scanned in bounded time; test added | DONE in this PR |
+| LINKS-F3 | Links into hidden folders (`.github/...`) and into folders reached through a symbolic link are not called broken | DONE in this PR |
+| LINKS-F4 | Heading anchors: underlined titles (`===`, `---`), headings in quotes and lists, `_emphasis_` marks dropped | DONE in this PR |
+| LINKS-F5 | Names in another Unicode form (NFC or NFD, Tamil vowel signs) match as on APFS; test added | DONE in this PR |
+| LINKS-F6 | Two equal links on one line have different list ids (byte offset in the id) | DONE in this PR |
+| LINKS-F7 | The run stops when the sheet closes; unused variable removed. Not done: the 100 ms wait before the caret moves (same as FINDWS-F4, needs an editor event) | PARTLY DONE |

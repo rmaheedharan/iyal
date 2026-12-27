@@ -91,9 +91,19 @@ public enum HeadingAnchors {
         let masked = LinkScanner.mask(source, codeSpans: false)
         var seen: [String: Int] = [:]
         var result = Set<String>()
-        for raw in masked.split(separator: 0x0A, omittingEmptySubsequences: false) {
-            var line = Array(raw)
-            while let l = line.last, l == 0x0D || l == 0x20 || l == 0x09 { line.removeLast() }
+        func add(_ heading: String) {
+            let base = slug(plainText(heading.trimmingASCIISpaces()))
+            let n = seen[base, default: 0]
+            seen[base] = n + 1
+            result.insert(n == 0 ? base : "\(base)-\(n)")
+        }
+        let lines: [[UInt8]] = masked.split(separator: 0x0A, omittingEmptySubsequences: false).map { raw in
+            var l = Array(raw)
+            while let last = l.last, last == 0x0D || last == 0x20 || last == 0x09 { l.removeLast() }
+            return l
+        }
+        for (n, original) in lines.enumerated() {
+            let line = stripContainers(original)
             var i = 0
             while i < line.count, line[i] == 0x20, i < 3 { i += 1 }
             var hashes = 0
@@ -101,15 +111,46 @@ public enum HeadingAnchors {
             if (1...6).contains(hashes), i + hashes == line.count || (i + hashes < line.count && (line[i + hashes] == 0x20 || line[i + hashes] == 0x09)) {
                 var body = Array(line[(i + hashes)...])
                 while let l = body.last, l == 0x23 || l == 0x20 { body.removeLast() }  // closing hashes
-                let text = String(decoding: body, as: UTF8.self).trimmingASCIISpaces()
-                let base = slug(plainText(text))
-                let n = seen[base, default: 0]
-                seen[base] = n + 1
-                result.insert(n == 0 ? base : "\(base)-\(n)")
+                add(String(decoding: body, as: UTF8.self))
+            } else if n + 1 < lines.count, !line.isEmpty, isSetextUnderline(stripContainers(lines[n + 1])),
+                      !isListOrRule(line), !(i >= 4) {
+                add(String(decoding: line, as: UTF8.self))  // a title over `====` or `----`
             }
-            collectHTMLAnchors(line, into: &result)
+            collectHTMLAnchors(original, into: &result)
         }
         return result
+    }
+
+    /// Takes off block-quote marks and one list marker at the start of a line, so a heading inside them is found.
+    static func stripContainers(_ line: [UInt8]) -> [UInt8] {
+        var i = 0
+        func skipSpaces() { while i < line.count, line[i] == 0x20 { i += 1 } }
+        skipSpaces()
+        while i < line.count, line[i] == 0x3E { i += 1; skipSpaces() }
+        let afterQuote = i
+        if i < line.count, line[i] == 0x2D || line[i] == 0x2A || line[i] == 0x2B, i + 1 < line.count, line[i + 1] == 0x20 {
+            i += 2
+        } else {
+            var d = i
+            while d < line.count, line[d] >= 0x30, line[d] <= 0x39 { d += 1 }
+            if d > i, d - i <= 9, d + 1 < line.count, line[d] == 0x2E || line[d] == 0x29, line[d + 1] == 0x20 { i = d + 2 }
+        }
+        if i == afterQuote && afterQuote == 0 { return line }
+        return Array(line[i...])
+    }
+
+    private static func isSetextUnderline(_ l: [UInt8]) -> Bool {
+        var s = l[...]
+        while let f = s.first, f == 0x20 { s = s.dropFirst() }
+        guard let c = s.first, c == 0x3D || c == 0x2D else { return false }
+        return s.allSatisfy { $0 == c }
+    }
+
+    /// A list item or a rule (`---`, `***`) is not the first line of a setext heading.
+    private static func isListOrRule(_ l: [UInt8]) -> Bool {
+        guard let f = l.first(where: { $0 != 0x20 }) else { return true }
+        if f == 0x2D || f == 0x2A || f == 0x2B || f == 0x5F { return true }
+        return false
     }
 
     /// GitHub's slug of heading text.
@@ -146,6 +187,11 @@ public enum HeadingAnchors {
                 }
             }
             if c == "*" || c == "`" || c == "~" { i += 1; continue }
+            if c == "_" {
+                // An underscore at the edge of a word is an emphasis mark; inside a word (snake_case) it stays.
+                let before = i > 0 ? chars[i - 1] : " ", after = i + 1 < chars.count ? chars[i + 1] : " "
+                if !(before.isLetter || before.isNumber) || !(after.isLetter || after.isNumber) { i += 1; continue }
+            }
             if c == "\\" , i + 1 < chars.count { out.append(chars[i + 1]); i += 2; continue }
             out.append(c)
             i += 1

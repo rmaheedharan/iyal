@@ -55,4 +55,15 @@ final class WorkspaceLinkCheckTests: XCTestCase {
         XCTAssertEqual(WorkspaceLinkCheck.offset(ofLine: 2, in: "தமிழ்\ncd"), 6)
         XCTAssertEqual(WorkspaceLinkCheck.offset(ofLine: 9, in: "ab\ncd"), 5)
     }
+
+    /// A link into a hidden folder or into a folder reached through a symbolic link is not called broken: IYAL did not list it.
+    func testHiddenFoldersAndLinkedFoldersAreNotJudged() throws {
+        let other = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("iyal-links-out-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: other) }
+        try FileManager.default.createSymbolicLink(at: dir.appendingPathComponent("linked"), withDestinationURL: other)
+        try write("a.md", "[h](.github/x.md) [l](linked/deep/f.md) [m](missing.md)\n")
+        let o = WorkspaceLinkCheck.run(root: dir)
+        XCTAssertEqual(o.result.diagnostics.map(\.destination), ["missing.md"])
+    }
 }

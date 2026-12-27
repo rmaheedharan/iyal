@@ -2116,6 +2116,12 @@ cases = [
   "LinkCheckerTests.linkLinesToSourceFilesAreNotHeadings()",
   "LinkCheckerTests.documentsLinkingToAFileOrFolderAreFoundAndOwnLinksIgnored()",
   "LinkCheckerTests.scanNeverChangesTheSourceAndHandlesHugeAndHostileInput()",
+  "LinkCheckerTests.headingsInQuotesListsAndUnderlinedTitlesAreAnchors()",
+  "LinkCheckerTests.tamilNamesInAnotherUnicodeFormStillMatchAsOnApfs()",
+  "LinkCheckerTests.hiddenAndUnlistedFoldersAreNotJudged()",
+  "LinkCheckerTests.twoEqualLinksOnOneLineGetDifferentIds()",
+  "LinkCheckerTests.summariesKeepOnlyLinksAndAnchorsAndGiveTheSameResult()",
+  "LinkCheckerTests.aFiveMegabyteDocumentOfBracketsIsScannedInBoundedTime()",
 ]
 fixtures = []
 required = true
@@ -2134,7 +2140,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007"]
-cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd"]
+cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd", "WorkspaceLinkCheckTests.testHiddenFoldersAndLinkedFoldersAreNotJudged"]
 fixtures = []
 required = true
 profiles = ["pr"]

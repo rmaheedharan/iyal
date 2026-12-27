@@ -85,7 +85,7 @@ import Testing
         ]
         let r = LinkChecker.check(documents: docs, existing: ["a.md", "b.md", "img/p.png"])
         let got = r.diagnostics.map { "\($0.document):\($0.line):\($0.destination):\($0.problem.rawValue)" }
-        #expect(got == ["a.md:2:#zzz:missingAnchor", "a.md:2:b.md#nope:missingAnchor", "a.md:3:missing.md:missingTarget",
+        #expect(got == ["a.md:2:b.md#nope:missingAnchor", "a.md:2:#zzz:missingAnchor", "a.md:3:missing.md:missingTarget",
                         "a.md:4:B.MD:caseMismatch", "a.md:5:../x.md:outsideWorkspace"])
         #expect(r.checkedLinks == 10)
     }
@@ -117,5 +117,55 @@ import Testing
         _ = scan(ticks)
         let big = [UInt8](repeating: 0x41, count: LinkScanner.maxBytes + 1)
         #expect(LinkScanner.scan(big).isEmpty)
+    }
+
+    // MARK: hardening (follow-ups of the first review)
+
+    @Test func headingsInQuotesListsAndUnderlinedTitlesAreAnchors() {
+        let text = "Title one\n=========\n\n> ## Quoted head\n\n- ### In list\n1. ## Numbered\n\nSecond\n------\n\n---\n\n## _Emph_ and snake_case\n"
+        let a = HeadingAnchors.anchors(in: Array(text.utf8))
+        #expect(a == ["title-one", "quoted-head", "in-list", "numbered", "second", "emph-and-snake_case"])
+    }
+
+    @Test func tamilNamesInAnotherUnicodeFormStillMatchAsOnApfs() {
+        let nfc = "\u{0B95}\u{0BCA}.md"            // கொ as one vowel sign
+        let nfd = "\u{0B95}\u{0BC6}\u{0BBE}.md"   // கொ as two vowel signs: the same name on APFS
+        #expect(Array(nfd.unicodeScalars) != Array(nfc.unicodeScalars))
+        let docs: [String: [UInt8]] = ["a.md": Array("[x](\(nfc))".utf8)]
+        #expect(LinkChecker.check(documents: docs, existing: ["a.md", nfd]).diagnostics.isEmpty)
+        let upper = LinkChecker.check(documents: ["a.md": Array("[x](Readme.MD)".utf8)], existing: ["a.md", "readme.md"])
+        #expect(upper.diagnostics.map(\.problem) == [.caseMismatch])
+    }
+
+    @Test func hiddenAndUnlistedFoldersAreNotJudged() {
+        let docs: [String: [UInt8]] = ["a.md": Array("[h](.github/x.md) [o](linked/deep/f.md) [m](missing.md)".utf8)]
+        let r = LinkChecker.check(documents: docs, existing: ["a.md", "linked"], opaque: ["linked"])
+        #expect(r.diagnostics.map(\.destination) == ["missing.md"])
+        #expect(r.checkedLinks == 1)
+    }
+
+    @Test func twoEqualLinksOnOneLineGetDifferentIds() {
+        let docs: [String: [UInt8]] = ["a.md": Array("[x](gone.md) [y](gone.md)".utf8)]
+        let ids = LinkChecker.check(documents: docs, existing: ["a.md"]).diagnostics.map(\.id)
+        #expect(ids.count == 2 && Set(ids).count == 2)
+    }
+
+    @Test func summariesKeepOnlyLinksAndAnchorsAndGiveTheSameResult() {
+        let bytes = Array("# Head\n[a](b.md#head) [c](#nope)\n".utf8)
+        let one = LinkChecker.check(documents: ["a.md": bytes, "b.md": Array("# Head\n".utf8)], existing: ["a.md", "b.md"])
+        let two = LinkChecker.check(summaries: [DocumentLinks(path: "a.md", bytes: bytes), DocumentLinks(path: "b.md", bytes: Array("# Head\n".utf8))],
+                                    existing: ["a.md", "b.md"])
+        #expect(one == two)
+        #expect(one.diagnostics.map(\.destination) == ["#nope"])
+        #expect(DocumentLinks(path: "big.md", bytes: [UInt8](repeating: 0x41, count: LinkScanner.maxBytes + 1)).skipped)
+    }
+
+    @Test func aFiveMegabyteDocumentOfBracketsIsScannedInBoundedTime() {
+        var bytes = [UInt8](repeating: 0x5B, count: LinkScanner.maxBytes)   // every byte looks for a closing bracket
+        let start = ContinuousClock.now
+        _ = LinkScanner.scan(bytes)
+        bytes = [UInt8](repeating: 0x60, count: 2_000_000) + Array(" [a](x.md)".utf8)
+        _ = LinkScanner.scan(bytes)
+        #expect(ContinuousClock.now - start < .seconds(20))
     }
 }

@@ -10,6 +10,7 @@ struct CheckLinksView: View {
     @State private var outcome = LinkCheckOutcome()
     @State private var running = true
     @State private var chosen: LinkDiagnostic.ID?
+    @State private var runTask: Task<LinkCheckOutcome, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,6 +48,7 @@ struct CheckLinksView: View {
         }
         .frame(width: 620, height: 440)
         .onAppear { start() }
+        .onDisappear { runTask?.cancel() }  // closing the sheet stops the run
         .onExitCommand { model.checkLinksShown = false }
     }
 
@@ -54,10 +56,14 @@ struct CheckLinksView: View {
         guard let root = model.root else { return }
         running = true
         let openPath = model.selection?.relativePath, openText = model.text
+        runTask?.cancel()
+        let run = Task.detached(priority: .userInitiated) {
+            WorkspaceLinkCheck.run(root: root, live: { $0 == openPath ? openText : nil })
+        }
+        runTask = run
         Task {
-            let result = await Task.detached(priority: .userInitiated) {
-                WorkspaceLinkCheck.run(root: root, live: { $0 == openPath ? openText : nil })
-            }.value
+            let result = await run.value
+            if run.isCancelled { return }
             outcome = result
             chosen = result.result.diagnostics.first?.id
             running = false

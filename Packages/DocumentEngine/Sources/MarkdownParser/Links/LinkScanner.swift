@@ -26,9 +26,18 @@ public enum LinkScanner {
     /// Link text and code spans longer than this are not matched (keeps the scan linear on hostile input).
     static let maxSpan = 4096
 
+    /// Counts the bytes looked at while matching brackets and code spans. A document gets a fixed amount per byte,
+    /// so hostile text (millions of `[`) ends in linear time; when it is used up, the rest is read as plain text.
+    final class Budget {
+        var remaining: Int
+        init(bytes: Int) { remaining = 16 * bytes + 200_000 }
+        func spend(_ n: Int) -> Bool { remaining -= n; return remaining >= 0 }
+    }
+
     public static func scan(_ source: [UInt8]) -> [LinkReference] {
         guard source.count <= maxBytes else { return [] }
-        let text = mask(source)
+        let budget = Budget(bytes: source.count)
+        let text = mask(source, budget: budget)
         var out: [LinkReference] = []
         var lineStarts = [0]
         for (i, b) in source.enumerated() where b == 0x0A { lineStarts.append(i + 1) }
@@ -53,7 +62,7 @@ public enum LinkScanner {
         while i < text.count {
             let c = text[i]
             if c == 0x5C { i += 2; continue }  // backslash escape
-            if c == 0x5B, let close = matchingBracket(text, open: i), close + 1 < text.count, text[close + 1] == 0x28,
+            if c == 0x5B, let close = matchingBracket(text, open: i, budget: budget), close + 1 < text.count, text[close + 1] == 0x28,
                let dest = destination(text, from: close + 2) {
                 let isImage = i > 0 && text[i - 1] == 0x21 && !(i > 1 && text[i - 2] == 0x5C)
                 out.append(LinkReference(kind: isImage ? .image : .link,
@@ -68,7 +77,8 @@ public enum LinkScanner {
     // MARK: masking
 
     /// A copy of `source` where front matter, fenced code and code spans are spaces (newlines stay), so offsets match.
-    static func mask(_ source: [UInt8], codeSpans: Bool = true) -> [UInt8] {
+    static func mask(_ source: [UInt8], codeSpans: Bool = true, budget: Budget? = nil) -> [UInt8] {
+        let budget = budget ?? Budget(bytes: source.count)
         var m = source
         var lines: [(start: Int, end: Int)] = []
         var s = 0
@@ -127,7 +137,7 @@ public enum LinkScanner {
                 var j = i + n
                 var found: Int?
                 let limit = min(m.count, i + maxSpan)
-                while j < limit {
+                while j < limit, budget.spend(1) {
                     if m[j] == 0x0A, isBlankLine(m, after: j) { break }
                     if m[j] == 0x60 {
                         var k = 0
@@ -154,11 +164,11 @@ public enum LinkScanner {
     // MARK: pieces
 
     /// The `]` that closes the `[` at `open`, in the same paragraph, honouring nesting and escapes.
-    static func matchingBracket(_ t: [UInt8], open: Int) -> Int? {
+    static func matchingBracket(_ t: [UInt8], open: Int, budget: Budget) -> Int? {
         var depth = 0
         var i = open
         let limit = min(t.count, open + maxSpan)
-        while i < limit {
+        while i < limit, budget.spend(1) {
             switch t[i] {
             case 0x5C: i += 1
             case 0x5B: depth += 1

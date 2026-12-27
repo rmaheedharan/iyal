@@ -1,5 +1,6 @@
 // Check Links (FR-DOC-008): lists the links of the workspace's Markdown files that point nowhere. Read only: it
-// lists names, reads documents one at a time and never writes or keeps an index. The checking itself is the pure
+// lists names, reads documents one at a time (only each document's links and heading anchors are kept, not its text)
+// and never writes or keeps an index. The checking itself is the pure
 // `LinkChecker` of the DocumentEngine package; this file only gathers the paths and the text.
 import Foundation
 import MarkdownParser
@@ -24,7 +25,8 @@ enum WorkspaceLinkCheck {
         let deadline = Date().addingTimeInterval(timeLimit)
         let rootPath = PathKey.of(root)
         var existing = Set<String>()
-        var documents: [String: [UInt8]] = [:]
+        var summaries: [DocumentLinks] = []
+        var opaque = Set<String>()
         guard let walker = FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
             options: [.skipsHiddenFiles]) else { out.complete = false; return out }
@@ -34,19 +36,20 @@ enum WorkspaceLinkCheck {
             guard path.hasPrefix(rootPath + "/") else { continue }
             let relative = String(path.dropFirst(rootPath.count + 1))
             let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
-            if values?.isSymbolicLink == true { existing.insert(relative); walker.skipDescendants(); continue }
+            // A link to a folder is not followed (SYMLINK-001), so what lies below it is unknown, not missing.
+            if values?.isSymbolicLink == true { existing.insert(relative); opaque.insert(relative); walker.skipDescendants(); continue }
             existing.insert(relative)
             guard values?.isRegularFile == true,
                   WorkspaceFiles.markdownExtensions.contains(url.pathExtension.lowercased()) else { continue }
-            if documents.count >= maxDocuments || (values?.fileSize ?? 0) > LinkScanner.maxBytes {
+            if summaries.count >= maxDocuments || (values?.fileSize ?? 0) > LinkScanner.maxBytes {
                 out.result.skippedDocuments.append(relative)
                 out.complete = false
                 continue
             }
-            if let text = live(relative) { documents[relative] = Array(text.utf8); continue }
-            if let data = try? Data(contentsOf: url) { documents[relative] = [UInt8](data) } else { out.unreadable += 1 }
+            if let text = live(relative) { summaries.append(DocumentLinks(path: relative, bytes: Array(text.utf8))); continue }
+            if let data = try? Data(contentsOf: url) { summaries.append(DocumentLinks(path: relative, bytes: [UInt8](data))) } else { out.unreadable += 1 }
         }
-        let checked = LinkChecker.check(documents: documents, existing: existing)
+        let checked = LinkChecker.check(summaries: summaries, existing: existing, opaque: opaque)
         out.result.diagnostics = checked.diagnostics
         out.result.checkedLinks = checked.checkedLinks
         return out
