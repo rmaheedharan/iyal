@@ -467,7 +467,11 @@ extension WorkspaceModel {
     /// (so the question about unsaved edits still comes first). A file that is not in the list is ignored.
     func openLinkedFile(_ url: URL) {
         let wanted = PreviewImagePath.realPath(url).path
-        guard let file = files.first(where: { PreviewImagePath.realPath($0.url).path == wanted }) else { return }
+        guard let file = files.first(where: { PreviewImagePath.realPath($0.url).path == wanted }) else {
+            // A folder, a file of another type or a file that is not in the list: say so, do nothing else.
+            showNotice("That link does not go to a Markdown file in this folder.")
+            return
+        }
         select(file)
     }
 }

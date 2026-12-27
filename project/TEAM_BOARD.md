@@ -620,7 +620,7 @@ Follow-ups from Vignesh's review of PREVIEW-5 (non-blocking):
 
 | ID | Item | Owner | Status |
 |---|---|---|---|
-| PREVIEW-5-F1 | A link to a folder or to a file that is not in the Markdown list does nothing and gives no hint; show a short note (for example "This file is not a Markdown file in the list") | Aravind | READY |
+| PREVIEW-5-F1 | A link to a folder or to a file that is not in the Markdown list does nothing and gives no hint; show a short note (for example "This file is not a Markdown file in the list") | Aravind | DONE (branch `m0/visual-2`: a short notice in the title bar) |
 | PREVIEW-5-F2 | Test for a link inside the folder that points to another file inside it (added: `testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed`) | Aravind | DONE |
 
 | PREVIEW-7 | Footnotes in the preview (FR-DOC-005): `[^id]: text` definitions move to a numbered list at the end; `[^id]` shows as a raised number; a reference without a definition stays as typed. The file is not changed | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testFootnotesMoveToTheEndWithNumbers` (Linux) | The number is not a link to the note yet |
@@ -636,3 +636,11 @@ Follow-ups from Vignesh's review of PREVIEW-7 (non-blocking):
 | PREVIEW-7-F4 | Definitions inside quotes or lists, and notes with several paragraphs, are not moved | Aravind | READY |
 
 | PREVIEW-8 | Colours for fenced code in the preview and the PDF: comments, strings, numbers and keywords for Swift, C family, JS/TS, Java/Kotlin/Go/Rust, Python, shell, YAML/TOML and JSON; other languages stay plain. Text is never changed. `CodeHighlighter.swift` (+ view hook) | Aravind; Vignesh | IN REVIEW | branch `m0/visual-2`; `CodeHighlighterTests` (5 tests, Linux) | A scanner, not a parser: raw strings, heredocs and nested comments are approximate. Colours are system colours; contrast not checked on a Mac |
+
+Follow-ups from Vignesh's review of PREVIEW-8 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-8-F1 | Colours are rebuilt on every redraw for big code blocks; cache the styled text by (code, language) | Aravind | READY |
+| PREVIEW-8-F2 | Check contrast of the code colours in dark mode and with Increase Contrast on a Mac (no Mac for a week) | Owner or Aravind | READY |
+
