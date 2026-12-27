@@ -86,6 +86,10 @@ final class TableFormatterTests: XCTestCase {
         XCTAssertEqual(insertRow("| a | b |\n| - | -‸ |\n| 1 | 2 |"), "| a | b |\n| - | - |\n| ‸ |  |\n| 1 | 2 |")
     }
 
+    func testInsertRowUsesTheDelimiterRowsCellCount() {
+        XCTAssertEqual(insertRow("| a |\n| - | - |\n| 1‸ |"), "| a |\n| - | - |\n| 1 |\n| ‸ |  |")
+    }
+
     func testInsertRowAtTheEndOfTheFileAndWithCRLF() {
         XCTAssertEqual(insertRow("| a |\n| - |\n| 1‸ |"), "| a |\n| - |\n| 1 |\n| ‸ |")
         XCTAssertEqual(insertRow("| a |\r\n| - |\r\n| 1‸ |", lineBreak: "\r\n"), "| a |\r\n| - |\r\n| 1 |\r\n| ‸ |")
@@ -95,5 +99,7 @@ final class TableFormatterTests: XCTestCase {
     func testInsertRowNotInATableOrInCode() {
         XCTAssertNil(insertRow("plain‸ text"))
         XCTAssertNil(insertRow("```\n| a |‸\n| - |\n```"))
+        XCTAssertNil(insertRow("| a | b |‸\n| c | d |"))      // pipes, but no delimiter row: not a table
+        XCTAssertNil(insertRow("| a |‸"))
     }
 }
