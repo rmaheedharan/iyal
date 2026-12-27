@@ -66,6 +66,11 @@ final class MarkdownFormatterTests: XCTestCase {
         XCTAssertEqual(run(.italic, "a *‸* b"), "a ‸ b")
     }
 
+    func testSelectedBlanksAreKeptAndGetAnEmptyPairAfterThem() {
+        XCTAssertEqual(run(.bold, "a⟦ ⟧b"), "a **‸**b")
+        XCTAssertEqual(run(.italic, "a⟦  ⟧b"), "a  *‸*b")
+    }
+
     func testASelectionOverSeveralLinesIsNotWrapped() {
         XCTAssertNil(run(.bold, "⟦one\ntwo⟧"))
         XCTAssertNil(run(.italic, "⟦one\r\ntwo⟧"))
