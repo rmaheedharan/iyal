@@ -100,7 +100,8 @@ public enum LinkChecker {
             while parts.count > 1 { parts.removeLast(); let f = parts.joined(separator: "/"); folders.insert(nfc(f)); foldedAll.insert(fold(f)) }
         }
         let opaqueFolded = opaque.map(fold)
-        let byPath = Dictionary(summaries.map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
+        // Keyed by the NFC spelling, built once: a link with a #fragment finds its document without scanning (LINKS-F8).
+        let byPath = Dictionary(summaries.map { (nfc($0.path), $0) }, uniquingKeysWith: { a, _ in a })
         for doc in summaries.sorted(by: { $0.path < $1.path }) {
             if doc.skipped { result.skippedDocuments.append(doc.path); continue }
             for ref in doc.references {
@@ -119,7 +120,7 @@ public enum LinkChecker {
                     let key = nfc(target)
                     if exact.contains(key) || folders.contains(key) {
                         result.checkedLinks += 1
-                        if let f = fragment, !f.isEmpty, let d = lookup(byPath, key), !matches(f, d.anchors), !isLineAnchor(f) {
+                        if let f = fragment, !f.isEmpty, let d = byPath[key], !matches(f, d.anchors), !isLineAnchor(f) {
                             report(.missingAnchor)
                         }
                     } else if isUnjudgeable(target, opaque: opaqueFolded) {
@@ -133,11 +134,6 @@ public enum LinkChecker {
         }
         result.diagnostics.sort { ($0.document, $0.offset) < ($1.document, $1.offset) }
         return result
-    }
-
-    private static func lookup(_ byPath: [String: DocumentLinks], _ key: String) -> DocumentLinks? {
-        if let d = byPath[key] { return d }
-        return byPath.first { nfc($0.key) == key }?.value
     }
 
     /// A path with a hidden part, or below a folder the caller could not list.
