@@ -12,6 +12,7 @@
 //     while a conflict remains, so the person keeps the backup.
 //   - "committed": nothing to repair; the receipt for an undo is returned, so the undo works after a restart too.
 // Only files named `.iyal-tmp-*` and `manifest.json` are ever removed, only in the listed folders and the backup folder.
+// A document that waits under `.iyal-case-*` in the middle of a case-only rename is renamed back, never removed.
 
 import Foundation
 
@@ -37,11 +38,15 @@ extension LinkRewriteWriter {
         var moveList: [Move]
         var temps: [String]
         var folders: [String]
+        /// The names that case-only renames pass through, written before the first rename (nil in a manifest without any).
+        var caseTemps: [String]?
 
         init(state: State, root: String, edits: [Edit], moves: [LinkMove], temps: [String], folders: [String]) {
             self.state = state; self.root = root; self.edits = edits
             self.moveList = moves.map { Move(from: $0.from, to: $0.to) }
             self.temps = temps; self.folders = folders
+            let waiting = moves.filter(LinkRewriteWriter.isCaseOnly).map { LinkRewriteWriter.caseTempPath(root + "/" + $0.from, root + "/" + $0.to) }
+            caseTemps = waiting.isEmpty ? nil : waiting
         }
         var moves: [LinkMove] { moveList.map { LinkMove(from: $0.from, to: $0.to) } }
     }
@@ -90,10 +95,19 @@ extension LinkRewriteWriter {
         guard manifest.root == root else { throw LinkRewriteWriteError.manifestInvalid("another workspace") }
         let workspacePaths = manifest.edits.flatMap { [$0.oldPath, $0.currentPath] } + manifest.moves.flatMap { [$0.from, $0.to] }
         for p in workspacePaths where !validPath(p) { throw LinkRewriteWriteError.manifestInvalid(p) }
-        for e in manifest.edits where !isInside(e.backup, folder: backupDirectory) { throw LinkRewriteWriteError.manifestInvalid(e.backup) }
+        // Every backup is a direct child of the backup folder.
+        for e in manifest.edits where !isInside(e.backup, folder: backupDirectory) || parentOf(e.backup) != backupDirectory { throw LinkRewriteWriteError.manifestInvalid(e.backup) }
         for f in manifest.folders where !(f == root || isInside(f, folder: root)) { throw LinkRewriteWriteError.manifestInvalid(f) }
         for t in manifest.temps where !(isInside(t, folder: root) || isInside(t, folder: backupDirectory)) || !(t.split(separator: "/").last.map { $0.hasPrefix(".iyal-tmp-") } ?? false) {
             throw LinkRewriteWriteError.manifestInvalid(t)
+        }
+        for c in manifest.caseTemps ?? [] where !isInside(c, folder: root) || !(c.split(separator: "/").last.map { $0.hasPrefix(".iyal-case-") } ?? false) {
+            throw LinkRewriteWriteError.manifestInvalid(c)
+        }
+        // Nothing is listed or removed through a symbolic link: every folder and every parent of a temporary file must
+        // be its own real path.
+        for folder in manifest.folders + manifest.temps.map(parentOf) + (manifest.caseTemps ?? []).map(parentOf) {
+            if let real = fs.realPath(folder), real != folder { throw LinkRewriteWriteError.manifestInvalid(folder) }
         }
         try checkParents(workspacePaths, root: root, fs: fs)
 
@@ -118,7 +132,12 @@ extension LinkRewriteWriter {
                 let from = root + "/" + m.from, to = root + "/" + m.to
                 let caseOnly = isCaseOnly(LinkMove(from: m.from, to: m.to))
                 let toExists = fs.info(to).kind != .missing, fromExists = fs.info(from).kind != .missing
-                if caseOnly && toExists && fs.sameItem(from, to) {
+                let waiting = caseOnly ? caseTempPath(from, to) : nil
+                if let waiting, (manifest.caseTemps ?? []).contains(waiting), fs.info(waiting).kind != .missing, !fromExists || !toExists {
+                    // The crash came between the two renames of a case-only rename: the item waits under its temporary
+                    // name. It gets its first name back. (The name is not `.iyal-tmp-*`, so no cleanup touches it.)
+                    do { try fs.renameNoReplace(waiting, from); report.movedBack.append(m.to) } catch { report.conflicts.append(m.to) }
+                } else if caseOnly && toExists && fs.sameItem(from, to) {
                     // One item: it has either name. If the name on disk is the new one, it is moved; look at the folder.
                     let newName = String(m.to.split(separator: "/").last ?? "")
                     if fs.listDirectory(parentOf(to)).contains(newName) {

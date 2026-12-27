@@ -72,6 +72,8 @@ public enum LinkRewriteWriteError: Error, Sendable, Equatable {
     case unsafeBackupFolder(String)
     /// The backup copy of a document is not the file that was saved (changed or damaged).
     case backupDamaged(String)
+    /// The backup folder is not empty: an earlier rewrite stopped there. `LinkRewriteWriter.recover` must run first.
+    case recoverFirst(String)
     /// The manifest in the backup folder is missing parts, belongs to another workspace, or names paths it must not.
     case manifestInvalid(String)
     /// A step failed and everything done before it was undone.
@@ -109,7 +111,7 @@ public enum LinkRewriteWriter {
         let root = try realRoot(givenRoot, fs: fs)
         try checkBackupFolder(backupDirectory, root: root, fs: fs)
         // One folder per rewrite: it holds this rewrite's backups and its manifest, and nothing else.
-        guard fs.listDirectory(backupDirectory).isEmpty else { throw LinkRewriteWriteError.unsafeBackupFolder(backupDirectory) }
+        guard fs.listDirectory(backupDirectory).isEmpty else { throw LinkRewriteWriteError.recoverFirst(backupDirectory) }
 
         func checks() throws {
             // Also in the second round: a folder may have been replaced by a symbolic link while staging.
@@ -128,6 +130,9 @@ public enum LinkRewriteWriter {
                 guard sourceKind != .missing else { throw LinkRewriteWriteError.sourceMissing(m.from) }
                 guard sourceKind == .file || sourceKind == .directory else { throw LinkRewriteWriteError.notAnOrdinaryFile(m.from) }
                 // A rename that only changes the case of a name finds "itself" at the destination on a disk that ignores case.
+                if isCaseOnly(m), fs.info(caseTempPath(root + "/" + m.from, root + "/" + m.to)).kind != .missing {
+                    throw LinkRewriteWriteError.recoverFirst(backupDirectory)
+                }
                 if fs.info(root + "/" + m.to).kind != .missing {
                     guard isCaseOnly(m), fs.sameItem(root + "/" + m.from, root + "/" + m.to) else { throw LinkRewriteWriteError.destinationExists(m.to) }
                 }
@@ -187,9 +192,16 @@ public enum LinkRewriteWriter {
             do { try renameOne(root + "/" + m.from, root + "/" + m.to, caseOnly: isCaseOnly(m), fs: fs); done.append(.moved(m)) }
             catch { throw rollback("move " + m.from, error) }
         }
-        // From here the manifest says "committed": a restart can still offer the undo.
-        try? writeManifest(Manifest(state: .committed, root: root, edits: edits.map(Manifest.Edit.init), moves: moves, temps: [], folders: []),
-                           to: backupDirectory, fs: fs)
+        // The manifest now says "committed": a restart can still offer the undo. If this note cannot be written, a
+        // restart would roll the finished rewrite back by surprise, so the whole rewrite is undone now instead.
+        do {
+            let note = Manifest(state: .committed, root: root, edits: edits.map(Manifest.Edit.init), moves: moves, temps: [], folders: [])
+            var lastError: Error?
+            for _ in 0..<3 {
+                do { try writeManifest(note, to: backupDirectory, fs: fs); lastError = nil; break } catch { lastError = error }
+            }
+            if let lastError { throw lastError }
+        } catch { throw rollback("record", error) }
         return LinkRewriteReceipt(root: root, edits: edits, moves: moves, backupDirectory: backupDirectory)
     }
 
@@ -299,12 +311,19 @@ public enum LinkRewriteWriter {
     /// disk that ignores case sees the new name as the old item and refuses the direct rename.
     static func renameOne(_ from: String, _ to: String, caseOnly: Bool, fs: RewriteFileSystem) throws {
         guard caseOnly else { try fs.renameNoReplace(from, to); return }
-        let temp = parentOf(from) + "/.iyal-tmp-case-" + UUID().uuidString
+        let temp = caseTempPath(from, to)
         try fs.renameNoReplace(from, temp)
         do { try fs.renameNoReplace(temp, to) } catch {
             try? fs.renameNoReplace(temp, from)
             throw error
         }
+    }
+
+    /// The name a case-only rename passes through. It is the same in both directions and it does NOT start with
+    /// `.iyal-tmp-`, so that no cleanup ever deletes a document that is waiting under it: `recover` renames it back.
+    static func caseTempPath(_ from: String, _ to: String) -> String {
+        let hash = Fingerprint(Array(LinkChecker.fold(from).utf8)).hash
+        return parentOf(from) + "/.iyal-case-" + String(hash, radix: 16)
     }
 
     /// `root` or `root/parent`, never with a doubled slash.

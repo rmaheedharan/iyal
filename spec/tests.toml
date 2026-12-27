@@ -2858,6 +2858,9 @@ cases = [
   "LinkRewriteWriterTests.aDamagedOrForeignManifestIsRefusedAndNothingIsDeleted()",
   "LinkRewriteWriterTests.aBackupFolderThatIsNotEmptyIsRefused()",
   "LinkRewriteWriterTests.aRenameThatOnlyChangesTheCaseWorksOnADiskThatIgnoresCaseAndIsUndone()",
+  "LinkRewriteWriterTests.aCrashBetweenTheTwoRenamesOfACaseOnlyRenameLosesNothing()",
+  "LinkRewriteWriterTests.aCommittedNoteThatCannotBeWrittenUndoesTheWholeRewriteAfterRetries()",
+  "LinkRewriteWriterTests.aManifestWithASymbolicLinkFolderOrAnIndirectBackupIsRefused()",
 ]
 fixtures = []
 required = true

@@ -18,7 +18,12 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
     func info(_ path: String) -> RewriteItemInfo { real.info(path) }
     func read(_ path: String) throws -> [UInt8] { try real.read(path) }
     func writeNew(in directory: String, bytes: [UInt8], mode: UInt16) throws -> String { try tick(); return try real.writeNew(in: directory, bytes: bytes, mode: mode) }
-    func replace(_ temp: String, over target: String) throws { try tick(); try real.replace(temp, over: target) }
+    var manifestReplaces = 0
+    var failManifestReplacesFrom: Int?     // fail every replace of the manifest from this one on (1 = the first)
+    func replace(_ temp: String, over target: String) throws {
+        if target.hasSuffix("/manifest.json") { manifestReplaces += 1; if let f = failManifestReplacesFrom, manifestReplaces >= f { try? real.remove(temp); throw Injected() } }
+        try tick(); try real.replace(temp, over: target)
+    }
     func renameNoReplace(_ from: String, _ to: String) throws { try tick(); try real.renameNoReplace(from, to) }
     /// After a "crash" (failForever) nothing is cleaned up either.
     func remove(_ path: String) throws { if failForever, let f = failAt, count >= f { throw Injected() }; try real.remove(path) }
@@ -39,6 +44,10 @@ final class FailingFileSystem: RewriteFileSystem, @unchecked Sendable {
 final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
     let real = PosixRewriteFileSystem()
     struct Exists: Error {}
+    var ops = 0
+    var crashAt: Int?       // from this changing step on, every changing step fails (a crash)
+    struct Crash: Error {}
+    func tick() throws { ops += 1; if let c = crashAt, ops >= c { throw Crash() } }
     func resolve(_ path: String) -> String {
         let folder = (path as NSString).deletingLastPathComponent, name = (path as NSString).lastPathComponent
         let match = real.listDirectory(folder).first { $0.lowercased() == name.lowercased() }
@@ -46,14 +55,15 @@ final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
     }
     func info(_ path: String) -> RewriteItemInfo { real.info(resolve(path)) }
     func read(_ path: String) throws -> [UInt8] { try real.read(resolve(path)) }
-    func writeNew(in directory: String, bytes: [UInt8], mode: UInt16) throws -> String { try real.writeNew(in: directory, bytes: bytes, mode: mode) }
-    func replace(_ temp: String, over target: String) throws { try real.replace(temp, over: resolve(target)) }
+    func writeNew(in directory: String, bytes: [UInt8], mode: UInt16) throws -> String { try tick(); return try real.writeNew(in: directory, bytes: bytes, mode: mode) }
+    func replace(_ temp: String, over target: String) throws { try tick(); try real.replace(temp, over: resolve(target)) }
     func renameNoReplace(_ from: String, _ to: String) throws {
+        try tick()
         if real.info(resolve(to)).kind != .missing { throw Exists() }
         try real.renameNoReplace(resolve(from), to)
     }
-    func remove(_ path: String) throws { try real.remove(path) }
-    func makeDirectory(_ path: String) throws { try real.makeDirectory(path) }
+    func remove(_ path: String) throws { if let c = crashAt, ops >= c { throw Crash() }; try real.remove(path) }
+    func makeDirectory(_ path: String) throws { try tick(); try real.makeDirectory(path) }
     func realPath(_ path: String) -> String? { real.realPath(path) }
     func listDirectory(_ path: String) -> [String] { real.listDirectory(path) }
     func sameItem(_ a: String, _ b: String) -> Bool { real.sameItem(resolve(a), resolve(b)) }
@@ -458,7 +468,7 @@ final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
         try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
         try FileManager.default.createDirectory(atPath: t.backup, withIntermediateDirectories: true)
         try Data("older".utf8).write(to: URL(fileURLWithPath: t.backup + "/older-backup"))
-        #expect(throws: LinkRewriteWriteError.unsafeBackupFolder(t.backup)) { try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }) }
+        #expect(throws: LinkRewriteWriteError.recoverFirst(t.backup)) { try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }) }
     }
 
     @Test func aRenameThatOnlyChangesTheCaseWorksOnADiskThatIgnoresCaseAndIsUndone() throws {
@@ -479,5 +489,73 @@ final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
         #expect(throws: LinkRewriteWriteError.destinationExists("OTHER.txt")) {
             try LinkRewriteWriter.commit(LinkRewriteResult(before: [:], after: [:]), moves: [LinkMove(from: "other.md", to: "OTHER.txt")], root: t.root, backupDirectory: t.base.appendingPathComponent("app-storage/b2").path, isBeingEdited: { _ in false }, fileSystem: fs)
         }
+    }
+
+    @Test func aCrashBetweenTheTwoRenamesOfACaseOnlyRenameLosesNothing() throws {
+        let t = try Tree(); defer { t.clean() }
+        try t.write("readme.md", "# R\n"); try t.write("index.md", "[r](readme.md)\n")
+        let moves = [LinkMove(from: "readme.md", to: "README.md")]
+        let docs = bytes(["index.md": "[r](readme.md)\n"])
+        let result = try LinkRewrite.apply(try LinkRewrite.plan(moves: moves, documents: docs), to: docs)
+        let before = t.snapshot()
+        // Find the second rename: run once to count, then crash exactly there and at every later step.
+        let counting = CaseInsensitiveFileSystem()
+        _ = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.base.appendingPathComponent("app-storage/count").path, isBeingEdited: { _ in false }, fileSystem: counting)
+        let total = counting.ops
+        try? FileManager.default.removeItem(atPath: t.root + "/README.md")
+        try t.write("readme.md", "# R\n"); try t.write("index.md", "[r](readme.md)\n")
+        #expect(t.snapshot() == before)
+        var sawWaitingDocument = false
+        for crash in 1...total {
+            let crashing = CaseInsensitiveFileSystem(); crashing.crashAt = crash
+            let backup = t.base.appendingPathComponent("app-storage/crash-\(crash)").path
+            _ = try? LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: backup, isBeingEdited: { _ in false }, fileSystem: crashing)
+            if t.snapshot().keys.contains(where: { $0.contains(".iyal-case-") }) { sawWaitingDocument = true }
+            _ = try LinkRewriteWriter.recover(backupDirectory: backup, root: t.root, fileSystem: CaseInsensitiveFileSystem())
+            #expect(t.snapshot() == before, "state differs after a crash at step \(crash)")
+        }
+        #expect(sawWaitingDocument, "the test never crashed between the two renames")
+    }
+
+    @Test func aCommittedNoteThatCannotBeWrittenUndoesTheWholeRewriteAfterRetries() throws {
+        let t = try Tree(); defer { t.clean() }
+        let (result, moves) = try scenario(t)
+        try FileManager.default.createDirectory(atPath: t.root + "/manual", withIntermediateDirectories: true)
+        let before = t.snapshot()
+        // The third write of the manifest is the "committed" note; it fails, also on both retries.
+        let fs = FailingFileSystem(); fs.failManifestReplacesFrom = 3
+        do { _ = try LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: fs); Issue.record("expected an error") }
+        catch let e as LinkRewriteWriteError { guard case .failedAndRolledBack(let step, _) = e else { Issue.record("got \(e)"); return }; #expect(step == "record") }
+        #expect(fs.manifestReplaces == 5)    // staging, staged, and the note three times
+        #expect(t.snapshot() == before)
+        // Without a failure the rewrite stands.
+        let t2 = try Tree(); defer { t2.clean() }
+        let (result2, moves2) = try scenario(t2)
+        try FileManager.default.createDirectory(atPath: t2.root + "/manual", withIntermediateDirectories: true)
+        let ok = FailingFileSystem()
+        _ = try LinkRewriteWriter.commit(result2, moves: moves2, root: t2.root, backupDirectory: t2.backup, isBeingEdited: { _ in false }, fileSystem: ok)
+        #expect(t2.read("index.md") == "[a](archive/a.md) [d](manual/docs/x.md)\n")
+    }
+
+    @Test func aManifestWithASymbolicLinkFolderOrAnIndirectBackupIsRefused() throws {
+        let t = try Tree(); defer { t.clean() }
+        let outside = t.base.appendingPathComponent("outside").path
+        try FileManager.default.createDirectory(atPath: outside, withIntermediateDirectories: true)
+        try Data("precious".utf8).write(to: URL(fileURLWithPath: outside + "/.iyal-tmp-precious"))
+        try FileManager.default.createSymbolicLink(atPath: t.root + "/shared", withDestinationPath: outside)
+        try FileManager.default.createDirectory(atPath: t.backup, withIntermediateDirectories: true)
+        func manifest(folders: String, backup: String = "") -> String {
+            """
+            {"version":1,"state":"staging","root":"\(t.root)","edits":[\(backup)],"moveList":[],"temps":[],"folders":[\(folders)]}
+            """
+        }
+        try Data(manifest(folders: "\"\(t.root)/shared\"").utf8).write(to: URL(fileURLWithPath: t.backup + "/manifest.json"))
+        #expect(throws: LinkRewriteWriteError.manifestInvalid(t.root + "/shared")) { try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root) }
+        #expect((try? String(contentsOfFile: outside + "/.iyal-tmp-precious", encoding: .utf8)) == "precious")
+        let deep = """
+        {"oldPath":"a.md","currentPath":"a.md","backup":"\(t.backup)/sub/b","before":{"count":1,"hash":1},"after":{"count":1,"hash":2},"mode":420}
+        """
+        try Data(manifest(folders: "", backup: deep).utf8).write(to: URL(fileURLWithPath: t.backup + "/manifest.json"))
+        #expect(throws: LinkRewriteWriteError.manifestInvalid(t.backup + "/sub/b")) { try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root) }
     }
 }
