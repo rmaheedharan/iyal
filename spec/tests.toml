@@ -2151,7 +2151,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-002", "AC-DOC-009"]
-cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testTypeThenBoldThenUndoKeepsTheTypedText", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testReturnContinuesAListAndOptionReturnDoesNot", "EditorToolsTests.testTabIndentsAListItemAndBacktabTakesItBack", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testTypeThenBoldThenUndoKeepsTheTypedText", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testReturnContinuesAListAndOptionReturnDoesNot", "EditorToolsTests.testTabIndentsAListItemAndBacktabTakesItBack", "EditorToolsTests.testTypingAMarkOverASelectionWrapsAndPasteStaysPlain", "EditorToolsTests.testHeadingJumpMovesTheCaret", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2216,6 +2216,22 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
 cases = ["TableFormatterTests.testAlignsColumnsToTheWidestCell", "TableFormatterTests.testAlreadyAlignedTableChangesNothing", "TableFormatterTests.testAlignmentMarksAreKeptAndUsed", "TableFormatterTests.testRowsWithTooFewCellsGetEmptyCellsAndNothingIsDropped", "TableFormatterTests.testTablesWithoutOuterPipes", "TableFormatterTests.testEscapedPipesAndCodeSpansStayInTheirCell", "TableFormatterTests.testTamilAndWideCharactersCountAsTheyAreSeen", "TableFormatterTests.testCRLFEndingsStay", "TableFormatterTests.testNotATable", "TableFormatterTests.testOnlyTheTableAtTheCaretIsTouched"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): typing over a selection wraps it, paste an address makes a link, heading jumps.
+[[test]]
+test_id = "APP-SMARTTYPE-001"
+name = "SmartTypingTests.swift"
+path = "Apps/macOS/IYALTests/SmartTypingTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["SmartTypingTests.testTypingAMarkOverASelectionWrapsIt", "SmartTypingTests.testOtherKeysAndOddSelectionsTypeAsUsual", "SmartTypingTests.testPastingAnAddressOverTextMakesALink", "SmartTypingTests.testPasteIsNormalWhenItIsNotAnAddressOrNotOverText", "SmartTypingTests.testHeadingJumps"]
 fixtures = []
 required = true
 profiles = ["pr"]

@@ -103,6 +103,18 @@ final class EditorTools {
         return false
     }
 
+    /// Moves the caret to the next or previous heading. Returns false when there is none that way.
+    @discardableResult
+    func goToHeading(next: Bool) -> Bool {
+        guard let textView,
+              let offset = SmartTyping.heading(next: next, from: textView.selectedRange().location, in: textView.string) else {
+            NSSound.beep()
+            return false
+        }
+        textView.moveCaret(to: offset)
+        return true
+    }
+
     /// Moves the caret to `line` (and `column`) and shows it. Returns false when the text has no such line.
     @discardableResult
     func goTo(line: Int, column: Int = 1) -> Bool {
@@ -312,6 +324,10 @@ struct EditorCommands: Commands {
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {
+            Button("Next Heading") { tools?.goToHeading(next: true) }
+                .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Previous Heading") { tools?.goToHeading(next: false) }
+                .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(!enabled)
