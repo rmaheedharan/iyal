@@ -1869,6 +1869,24 @@ evidence = "xcresult"
 timeout_s = 1800
 
 # CORE-T2 (Aravind): terminal panel model in the app (UXC-TERM-01 A01..A07, C01, C02, S07).
+# NEXT-07 (Aravind): terminal launch profiles; model and checks only, never starts a terminal.
+[[test]]
+test_id = "TERM-PROFILE-001"
+name = "TerminalProfileTests.swift"
+path = "Packages/TerminalEngine/Tests/TerminalEngineTests/TerminalProfileTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-008", "AC-TERM-011", "AC-TERM-018"]
+cases = ["TerminalProfileTests.testAValidProfileHasNoIssues", "TerminalProfileTests.testNameChecks", "TerminalProfileTests.testCommandChecks", "TerminalProfileTests.testArgumentChecks", "TerminalProfileTests.testFolderChecks", "TerminalProfileTests.testEnvironmentChecks", "TerminalProfileTests.testPosixQuote", "TerminalProfileTests.testScriptText", "TerminalProfileTests.testTheScriptPassesEveryWordUnchanged", "TerminalProfileTests.testAMissingCommandEndsWith127AndRunsNothingElse", "TerminalProfileTests.testLaunchBuildsTheStartFromTheAllowListPlusTheProfileVariables", "TerminalProfileTests.testStartFolders", "TerminalProfileTests.testLaunchRefusesABadProfileAndAMissingDocumentFolder", "TerminalProfileTests.testANonPosixLoginShellRunsTheProfileThroughZsh", "TerminalProfileTests.testConfirmationShowsTheExactCommandFolderAndEnvironment", "TerminalProfileTests.testTheFingerprintChangesWhenAnythingConfirmedChanges", "TerminalProfileTests.testProfilesSurviveJSON", "TerminalProfileTests.testSHA256KnownAnswers", "TerminalProfileTests.testTheFingerprintIsAHashAndHoldsNoSecretText", "TerminalProfileTests.testDifferentProfilesNeverShareAFingerprint", "TerminalProfileTests.testConfirmationFailsForAnInvalidProfile", "TerminalProfileTests.testTheConfirmationShowsControlAndDirectionCharactersAsText", "TerminalProfileTests.testBackslashesAndInvisibleCharactersAreWrittenOut"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "APP-TERM-001"
 name = "TerminalPanelModelTests.swift"
@@ -2225,7 +2243,23 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["TableFormatterTests.testAlignsColumnsToTheWidestCell", "TableFormatterTests.testAlreadyAlignedTableChangesNothing", "TableFormatterTests.testAlignmentMarksAreKeptAndUsed", "TableFormatterTests.testRowsWithTooFewCellsGetEmptyCellsAndNothingIsDropped", "TableFormatterTests.testTablesWithoutOuterPipes", "TableFormatterTests.testEscapedPipesAndCodeSpansStayInTheirCell", "TableFormatterTests.testTamilAndWideCharactersCountAsTheyAreSeen", "TableFormatterTests.testCRLFEndingsStay", "TableFormatterTests.testNotATable", "TableFormatterTests.testOnlyTheTableAtTheCaretIsTouched"]
+cases = ["TableFormatterTests.testAlignsColumnsToTheWidestCell", "TableFormatterTests.testAlreadyAlignedTableChangesNothing", "TableFormatterTests.testAlignmentMarksAreKeptAndUsed", "TableFormatterTests.testRowsWithTooFewCellsGetEmptyCellsAndNothingIsDropped", "TableFormatterTests.testTablesWithoutOuterPipes", "TableFormatterTests.testEscapedPipesAndCodeSpansStayInTheirCell", "TableFormatterTests.testTamilAndWideCharactersCountAsTheyAreSeen", "TableFormatterTests.testCRLFEndingsStay", "TableFormatterTests.testNotATable", "TableFormatterTests.testOnlyTheTableAtTheCaretIsTouched", "TableFormatterTests.testInsertRowGoesUnderTheCaretsRow", "TableFormatterTests.testInsertRowFromTheHeaderOrDelimiterGoesUnderTheDelimiter", "TableFormatterTests.testInsertRowUsesTheDelimiterRowsCellCount", "TableFormatterTests.testInsertRowAtTheEndOfTheFileAndWithCRLF", "TableFormatterTests.testInsertRowNotInATableOrInCode"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Convert Selection to Table; pure text edit.
+[[test]]
+test_id = "APP-TABLECONV-001"
+name = "TableConverterTests.swift"
+path = "Apps/macOS/IYALTests/TableConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableConverterTests.testCommaSeparatedLinesBecomeATable", "TableConverterTests.testTabsWinOverCommas", "TableConverterTests.testQuotedCellsAndPipes", "TableConverterTests.testShortRowsGetEmptyCellsAndBlankLinesAreSkipped", "TableConverterTests.testLineEndingsAndTheLastBreakStay", "TableConverterTests.testNothingToConvert", "TableConverterTests.testTamilTextIsAligned", "TableConverterTests.testBlanksAfterAClosingQuoteAreDropped"]
 fixtures = []
 required = true
 profiles = ["pr"]
