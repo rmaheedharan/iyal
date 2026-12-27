@@ -227,6 +227,9 @@ struct WorkspaceCommands: Commands {
             Button("Export as PDF\u{2026}") { model?.exportPreviewAsPDF() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
+            // PREVIEW-9 (FR-EXP-003): the same preview as one safe HTML page the user names. Reads only.
+            Button("Export as HTML\u{2026}") { model?.exportPreviewAsHTML() }
+                .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
         }
         CommandGroup(after: .textEditing) {
             // P1 search document text (AC-IO-001): searches every Markdown file of the workspace; reads only.
