@@ -4,6 +4,25 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-26 — Second daily release PR (Aravind)
+
+PR 126 (v0.7.0) merged. Branch `release/2026-12-26` then took Quick Open (#129), Document outline (#130), Find in Workspace (#131) and Open Terminal Here (#133). A second PR into main carries them, label `release:minor`, next version `v0.8.0`. The owner merges it (merge commit). The follow-ups are on the team board (SHIP-13-F3 to F5, FINDWS-F1 to F4, TERM-HERE-F1, F2, OUTLINE-F1 to F3). Owner hand checks: Cmd+P, Opt+Cmd+O, Shift+Cmd+F, Terminal > Open Terminal Here, and the earlier ones (Trash and Put Back, autosave after 2 seconds, quit with unsaved edits).
+
+## 2026-12-26 — Open Terminal Here (Aravind)
+
+Branch `m0/terminal-open-here` into `release/2026-12-26`. Terminal > Open Terminal Here starts a terminal in the open document's folder (AC-TERM-002); refused outside the workspace. Needs Vignesh; the macOS CI is the first compile. Board has the outline follow-up rows (OUTLINE-F1 to F3). The text-search PR 132 was closed as a duplicate of PR 131.
+## 2026-12-26 — Find in Workspace (Aravind)
+
+Branch `m0/find-replace` into `release/2026-12-26`. Shift+Cmd+F opens a sheet that searches all Markdown files for text; choosing a hit opens the file at the match. Read only. Search logic tested on Linux (9 tests); the view needs the macOS CI. Needs Vignesh. AC-IO-001 already covers it. Small hooks in `WorkspaceView.swift` (one sheet) and `IYALApp.swift` (one menu item): merge the release branch if they clash with Quick Open.
+
+
+## 2026-12-26 — Quick Open (Aravind)
+
+Branch `m0/quick-open` into `release/2026-12-26`: File > Open Quickly... (Cmd+P) finds files by name. Matcher checked on Linux; the sheet is written without a Mac build, so the macOS CI result is the first compile. Next: CI, Vignesh review, owner hand check (Cmd+P, type, Return; Tamil name; unsaved edit question). Follow-ups SHIP-13-F1, F2 on the board.
+## 2026-12-26 — Document outline (Aravind)
+
+Branch `m0/document-outline` into `release/2026-12-26`. Toolbar button Outline (Opt+Cmd+O) lists the headings; choosing one moves the caret. Text is only read. Scanner tested on Linux; views need the macOS CI. Needs Vignesh. FR-DOC-006 has no acceptance criterion yet (asked Kaviya). Small hooks in files PR 129 also edits (`WorkspaceView.swift`): merge the release branch if they clash.
+
 ## 2026-12-26 — Daily release PR (Aravind)
 
 Release PR `release/2026-12-26` into main: sidebar file operations (SHIP-12), autosave into the file (M1-24a/24b), typing guard (M1-33), save off the main thread (M1-22-F2). Not merged by us; the owner merges (merge commit, not squash). Decision AC-DOC010-001 reaches main with it. New follow-ups REL-1226-F1 to F5 are on the team board: no time limit when a save hangs at quit or logout; save at sleep (UX contract line); one quit round for a failed save; three Vignesh notes; Yazhini's S05 wording. Next: the owner's hand checks, then M1-24c (Iniya).

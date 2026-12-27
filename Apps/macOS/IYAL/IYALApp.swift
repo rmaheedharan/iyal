@@ -151,6 +151,9 @@ struct TerminalCommands: Commands {
             Button("New Terminal") { panel?.newSession() }
                 .keyboardShortcut("`", modifiers: [.control, .shift])
                 .disabled(panel?.canCreateSession != true)
+            // AC-TERM-002: starts in the folder of the open document.
+            Button("Open Terminal Here") { panel?.newSessionHere() }
+                .disabled(panel?.canOpenHere != true)
             Button("Close Terminal") { panel?.requestClose() }
                 .disabled(panel?.selected == nil || panel?.isVisible != true)
             Divider()
@@ -203,12 +206,21 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)
             OpenRecentMenu(model: model)
+            Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
+                .keyboardShortcut("p", modifiers: .command)
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
         }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.
             Button("Save") { model?.save() }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(model?.isEdited != true)
+        }
+        CommandGroup(after: .textEditing) {
+            // P1 search document text (AC-IO-001): searches every Markdown file of the workspace; reads only.
+            Button("Find in Workspace\u{2026}") { model?.findInWorkspaceShown = true }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
         }
         CommandGroup(after: .undoRedo) {
             // Decision P-1: the text from before a reload from disk stays reachable by a visible command.

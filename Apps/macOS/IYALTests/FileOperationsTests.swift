@@ -477,4 +477,18 @@ final class FileOperationsTests: XCTestCase {
         model.answerFileSheet(0)
         XCTAssertTrue(model.canChange(row: "a.md"))
     }
+
+    /// SHIP-12-F8: undo and redo of a rename use the names as they are: an item whose name breaks the typed-name rules
+    /// (a direction character) can still go back to it. A typed rename still refuses it.
+    func testUndoRenameDoesNotCheckTheOldNameAgain() throws {
+        let odd = "x\u{202E}.md"
+        let dir = try makeDir(["y.md": "y"])
+        let ops = WorkspaceFileOperations()
+        let item = dir.appendingPathComponent("y.md")
+        XCTAssertThrowsError(try ops.rename(item, to: odd, inside: dir))
+        let renamed = try ops.rename(item, to: odd, inside: dir, enforceNameRules: false)
+        XCTAssertEqual(renamed.lastPathComponent, odd)
+        XCTAssertThrowsError(try ops.rename(renamed, to: "a/b.md", inside: dir, enforceNameRules: false))
+        XCTAssertEqual(try ops.rename(renamed, to: "y.md", inside: dir, enforceNameRules: false), item)
+    }
 }
