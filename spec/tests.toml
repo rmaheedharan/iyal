@@ -2566,3 +2566,34 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+# NEXT-02 (Karthik): AI routing policy and tool permissions, decision engine only (FR-AI-005, FR-AI-006).
+[[test]]
+test_id = "ENGINE-AIPOLICY-001"
+name = "RoutingPolicyTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/RoutingPolicyTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-005", "AC-AI-006", "AC-AI-012"]
+cases = [
+  "RoutingPolicyTests.aReadyLocalModelRunsLocallyWhateverTheSettings()",
+  "RoutingPolicyTests.everyLocalFailureEndsInStopOrAskNeverInARemoteRun()",
+  "RoutingPolicyTests.theDefaultsStopAndExplainWithoutSendingAnything()",
+  "RoutingPolicyTests.aConfiguredFallbackOnlyOffersAndTheDisclosureSaysItIsAFallback()",
+  "RoutingPolicyTests.aFallbackToAProviderThatIsNotRemoteOrWithSendingTurnedOffStops()",
+  "RoutingPolicyTests.theDefaultAsksBeforeEverySendToARemoteProvider()",
+  "RoutingPolicyTests.neverMeansNothingIsSentAndTheUserIsTold()",
+  "RoutingPolicyTests.anAllowedProviderUpToAScopeRunsAndStillCarriesTheDisclosure()",
+  "RoutingPolicyTests.aWiderScopeOrAnotherProviderAsksAgain()",
+  "RoutingPolicyTests.theRecordHoldsNoContentOnlyWhoHowMuchAndTheAnswer()",
+  "RoutingPolicyTests.aToolWorksOnlyInsideItsGrantedFolder()",
+  "RoutingPolicyTests.aGrantIsPerToolAndPathsWithDotPartsOrRelativePathsAreRefused()",
+  "RoutingPolicyTests.aDestructiveStepNeedsApprovalOfThatStepEvenInsideAGrantedFolder()",
+  "RoutingPolicyTests.differentSpellingsOfTheSameTamilFolderMatch()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
