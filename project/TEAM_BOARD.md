@@ -531,3 +531,12 @@ Follow-ups from Vignesh's review of PR #139 (non-blocking):
 | PREVIEW-1-F3 | Absolute paths like `/Users/me/a.png` are read as folder-relative; make the note say so | Aravind | READY |
 | PREVIEW-1-F4 | Use `LazyVStack` for long documents; add a pixel limit for decoded images (ImageIO) | Aravind | READY |
 | PREVIEW-1-F5 | Image check and read are two steps (small race if a link is swapped); open once and check the handle | Karthik; Yazhini | READY |
+
+Follow-ups from Vignesh's review of PR #140 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| COMPAT-1-F1 | Cache the regexes (static) and compute the issues once when the popover opens, off the main thread; large files can lag today | Aravind | READY |
+| COMPAT-1-F2 | A line that ends with only CR (no LF) is read as one line | Aravind | READY |
+| COMPAT-1-F3 | `previousBlank` is not updated after a closing fence or front matter, so `: text` after a code block can be flagged as a definition list | Aravind | READY |
+
