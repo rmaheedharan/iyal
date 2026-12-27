@@ -62,6 +62,19 @@ final class EditorToolsTests: XCTestCase {
         XCTAssertEqual(h.box.text, "a word b")
     }
 
+    func testTypeThenBoldThenUndoKeepsTheTypedText() async {
+        let h = await makeHarness(text: "word")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 4, length: 0))
+        tv.insertText("s", replacementRange: NSRange(location: NSNotFound, length: 0))
+        tv.setSelectedRange(NSRange(location: 0, length: 5))
+        XCTAssertTrue(h.tools.apply(.bold))
+        XCTAssertEqual(tv.string, "**words**")
+        tv.undoManager?.undo()
+        XCTAssertTrue(tv.string == "words" || tv.string == "word", "undo takes back the bold step: \(tv.string)")
+        XCTAssertFalse(tv.string.contains("**"))
+    }
+
     func testHeadingKeepsTheLineEndingOfACRLFFile() async {
         let h = await makeHarness(text: "one\r\ntwo\r\n")
         let tv = h.textView

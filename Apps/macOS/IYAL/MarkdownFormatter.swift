@@ -112,7 +112,9 @@ enum MarkdownFormatter {
             return FormatEdit(range: NSRange(location: from - width, length: 2 * width), replacement: "",
                               selection: NSRange(location: from - width, length: 0))
         }
-        return FormatEdit(range: selection, replacement: pair + pair, selection: NSRange(location: from + width, length: 0))
+        // Blanks or marks that were selected stay: the pair goes in after them (Vignesh PR 137, 2).
+        return FormatEdit(range: NSRange(location: at, length: 0), replacement: pair + pair,
+                          selection: NSRange(location: at + width, length: 0))
     }
 
     private static func codeSpan(_ ns: NSString, core: NSRange, left: Int, right: Int) -> FormatEdit? {
