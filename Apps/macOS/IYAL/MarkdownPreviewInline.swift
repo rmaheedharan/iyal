@@ -25,8 +25,9 @@ enum PreviewInline {
             allowsExtendedAttributes: false,
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
             failurePolicy: .returnPartiallyParsedIfPossible)
-        guard var result = try? AttributedString(markdown: markdown, options: options) else {
-            return AttributedString(markdown)
+        let shown = EmojiShortcodes.replacing(in: markdown)  // PREVIEW-10
+        guard var result = try? AttributedString(markdown: shown, options: options) else {
+            return AttributedString(shown)
         }
         for run in result.runs {
             guard let link = run.link else { continue }

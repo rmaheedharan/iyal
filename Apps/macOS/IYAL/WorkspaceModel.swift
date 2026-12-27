@@ -59,6 +59,8 @@ final class WorkspaceModel {
     /// The pinned documents of the open folder (AC-WORK-017); see `WorkspaceModel+Pins.swift`.
     var pinned = PinnedDocuments()
     @ObservationIgnored var pinsSaveWarned = false
+    /// Files whose hard-link warning was shown in this window (HARDLINK-001): once each.
+    @ObservationIgnored var hardLinkWarned = Set<String>()
     /// The task listing the folder; tests await it.
     private(set) var loadTask: Task<Void, Never>?
     private var loadGeneration = 0
@@ -526,6 +528,7 @@ final class WorkspaceModel {
             selection = file
             sidebarSelection = file.relativePath
             load(opened.text, model: opened.model)
+            warnIfHardLinked(file)
         } catch {
             errorTitle = nil
             errorMessage = "Could not open \(file.relativePath): \(error.localizedDescription)"

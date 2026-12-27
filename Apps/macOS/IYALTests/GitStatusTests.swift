@@ -241,4 +241,36 @@ final class GitStatusTests: XCTestCase {
         guard case .failed(let m) = r else { return XCTFail("expected failure, got \(r)") }
         XCTAssertEqual(m, "git gave too much output.")
     }
+
+    /// GIT-F1-N: a program that git started is ended with git when the time limit runs out.
+    func testAProgramGitStartedIsEndedWithGit() throws {
+        let pidFile = try makeDir().appendingPathComponent("child.pid").path
+        let fake = try fakeGit("sleep 300 &\necho $! > '\(pidFile)'\nwait")
+        let r = GitStatus.status(of: try makeDir(), git: fake, timeLimit: 0.5)
+        if case .ok = r { XCTFail("must not be ok") }
+        let text = (try? String(contentsOfFile: pidFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let pid = try XCTUnwrap(Int32(text), "the fake git did not write its child's number")
+        // The child is gone, or only waits to be collected (a zombie).
+        var state = "?"
+        for _ in 0..<50 {
+            state = Self.processState(pid)
+            if state.isEmpty || state.hasPrefix("Z") { break }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        XCTAssertTrue(state.isEmpty || state.hasPrefix("Z"), "the child of git is still running: \(state)")
+        kill(pid, SIGKILL)
+    }
+
+    private static func processState(_ pid: Int32) -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/ps")
+        p.arguments = ["-o", "stat=", "-p", String(pid)]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return "?" }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
