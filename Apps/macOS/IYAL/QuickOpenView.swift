@@ -8,7 +8,10 @@ struct QuickOpenView: View {
     @State private var chosen: WorkspaceFile.ID?
     @FocusState private var fieldFocused: Bool
 
-    private var matches: [QuickOpenMatcher.Match] { QuickOpenMatcher.rank(model.files, query: query) }
+    private var matches: [QuickOpenMatcher.Match] { QuickOpenMatcher.rank(model.files, query: query, pinned: model.pinned.paths) }
+
+    /// Pins whose file is not there, shown only while nothing is typed.
+    private var missing: [String] { query.trimmingCharacters(in: .whitespaces).isEmpty ? model.missingPins : [] }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,19 +24,42 @@ struct QuickOpenView: View {
                 .onKeyPress(.upArrow) { move(-1); return .handled }
                 .accessibilityLabel("Open file by name")
             Divider()
-            if matches.isEmpty {
+            if matches.isEmpty && missing.isEmpty {
                 Text("No matching files").foregroundStyle(.secondary).frame(maxHeight: .infinity)
             } else {
-                List(matches, id: \.file.id, selection: $chosen) { m in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(m.file.url.lastPathComponent)
-                        if m.file.relativePath != m.file.url.lastPathComponent {
-                            Text(m.file.relativePath).font(.caption).foregroundStyle(.secondary)
+                List(selection: $chosen) {
+                    ForEach(matches, id: \.file.id) { m in
+                        HStack(spacing: 6) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(m.file.url.lastPathComponent)
+                                if m.file.relativePath != m.file.url.lastPathComponent {
+                                    Text(m.file.relativePath).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            if model.pinned.contains(m.file.relativePath) {
+                                Image(systemName: "pin.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                            }
                         }
+                        .tag(m.file.id)
+                        .contentShape(Rectangle())
+                        .onTapGesture(count: 2) { open(m.file) }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(model.pinned.contains(m.file.relativePath) ? "\(m.file.url.lastPathComponent), pinned" : m.file.url.lastPathComponent)
                     }
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { open(m.file) }
-                    .accessibilityElement(children: .combine)
+                    // AC-WORK-017: a pin whose file is gone is shown as missing and can be removed; it changes no file.
+                    ForEach(missing, id: \.self) { path in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text((path as NSString).lastPathComponent).foregroundStyle(.secondary)
+                                Text("Missing: \(path)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Button("Remove Pin") { model.removePin(path) }
+                                .accessibilityLabel("Remove pin for \((path as NSString).lastPathComponent)")
+                        }
+                        .accessibilityElement(children: .contain)
+                    }
                 }
             }
         }
