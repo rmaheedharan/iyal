@@ -2347,7 +2347,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-009"]
-cases = ["GitStatusTests.testParsesEveryRecordKind", "GitStatusTests.testDetachedHeadAndUnknownRecordsAreHandledWithoutGuessing", "GitStatusTests.testPrefixKeepsOnlyTheWorkspaceFolder", "GitStatusTests.testTooManyEntriesAreCutAndSaid", "GitStatusTests.testRealRepositoryShowsModifiedStagedAndUntracked", "GitStatusTests.testWorkspaceInsideARepositoryShowsOnlyItsOwnFiles", "GitStatusTests.testAFolderWithoutARepositoryIsSaidSoAndGitMissingIsHandled", "GitStatusTests.testLookingWritesNothing", "GitStatusTests.testARepositorySettingCannotRunAProgram", "GitStatusTests.testAFilterOfTheRepositoryCannotRunAProgram", "GitStatusTests.testFilterOverridesNameEveryFilterOnceAndKeepEqualsSignsInNames", "GitStatusTests.testAFilterNameWithAnEqualsSignCannotRunAProgram", "GitStatusTests.testAnUnreadableConfigRefusesInsteadOfRunningWithoutOverrides", "GitStatusTests.testASubmoduleDirectoryDoesNotMakeStatusFail"]
+cases = ["GitStatusTests.testParsesEveryRecordKind", "GitStatusTests.testDetachedHeadAndUnknownRecordsAreHandledWithoutGuessing", "GitStatusTests.testPrefixKeepsOnlyTheWorkspaceFolder", "GitStatusTests.testTooManyEntriesAreCutAndSaid", "GitStatusTests.testRealRepositoryShowsModifiedStagedAndUntracked", "GitStatusTests.testWorkspaceInsideARepositoryShowsOnlyItsOwnFiles", "GitStatusTests.testAFolderWithoutARepositoryIsSaidSoAndGitMissingIsHandled", "GitStatusTests.testLookingWritesNothing", "GitStatusTests.testARepositorySettingCannotRunAProgram", "GitStatusTests.testAFilterOfTheRepositoryCannotRunAProgram", "GitStatusTests.testFilterOverridesNameEveryFilterOnceAndKeepEqualsSignsInNames", "GitStatusTests.testAFilterNameWithAnEqualsSignCannotRunAProgram", "GitStatusTests.testAnUnreadableConfigRefusesInsteadOfRunningWithoutOverrides", "GitStatusTests.testASubmoduleDirectoryDoesNotMakeStatusFail", "GitStatusTests.testAProgramGitStartedIsEndedWithGit"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2564,6 +2564,42 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-9 (Aravind): HTML export of the preview.
+[[test]]
+test_id = "APP-PREVIEW-006"
+name = "PreviewHTMLExporterTests.swift"
+path = "Apps/macOS/IYALTests/PreviewHTMLExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-10 (Aravind): emoji shortcodes in the preview and exports.
+[[test]]
+test_id = "APP-PREVIEW-007"
+name = "EmojiShortcodesTests.swift"
+path = "Apps/macOS/IYALTests/EmojiShortcodesTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["EmojiShortcodesTests.testKnownShortcodesBecomeEmoji", "EmojiShortcodesTests.testUnknownCodeTimesAndEscapesStayAsTyped", "EmojiShortcodesTests.testLinkAddressesAndAutolinksAreNotChanged", "EmojiShortcodesTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 

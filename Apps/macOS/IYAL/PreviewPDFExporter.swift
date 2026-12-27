@@ -93,9 +93,9 @@ extension WorkspaceModel {
         }
     }
 
-    private func showExportError(_ message: String) {
+    func showExportError(_ message: String, title: String = "Export as PDF") {
         let alert = NSAlert()
-        alert.messageText = "Export as PDF"
+        alert.messageText = title
         alert.informativeText = message
         alert.runModal()
     }
