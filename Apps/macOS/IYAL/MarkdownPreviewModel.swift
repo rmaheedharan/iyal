@@ -256,10 +256,14 @@ enum MarkdownPreviewModel {
     /// for the preview and for the word count, so both agree on what is front matter.
     static func frontMatterEnd(_ lines: [String]) -> Int? {
         guard let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---",
-              let close = lines.dropFirst().firstIndex(where: { isFrontMatterCloser($0) }),
+              let close = lines.dropFirst().prefix(maxFrontMatterLines + 1).firstIndex(where: { isFrontMatterCloser($0) }),
               looksLikeFrontMatter(lines[1..<close]) else { return nil }
         return close
     }
+
+    /// Front matter longer than this many lines is not read as front matter (a `---` rule far below the top of a normal
+    /// document must not hide the text between the two rules, PREVIEW-1-F2).
+    static let maxFrontMatterLines = 200
 
     /// Front matter is key/value text: its first non blank line has a colon, starts a list or is a comment. This keeps a
     /// `---` rule near the top of a normal document from hiding the text below it.

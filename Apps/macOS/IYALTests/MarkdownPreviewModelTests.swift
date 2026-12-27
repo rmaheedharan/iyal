@@ -286,4 +286,42 @@ final class MarkdownPreviewModelTests: XCTestCase {
         guard case .tableOfContents(let e2, _) = MarkdownPreviewModel.document(from: "[TOC]\n\n#\n\n## Real\n").blocks[0] else { return XCTFail("no table of contents") }
         XCTAssertEqual(e2.map(\.title), ["Real"])
     }
+
+    // PREVIEW-1-F1, PREVIEW-1-F2
+
+    func testABulletListRightAfterAParagraphLineEndsTheParagraph() {
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n- a\n- b\n").blocks.map(kind), ["paragraph", "list"])
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n1. a\n2. b\n").blocks.map(kind), ["paragraph", "list"])
+        // A list that starts at another number cannot interrupt a paragraph (CommonMark): it stays text.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n2. a\n").blocks.map(kind), ["paragraph"])
+        // An empty bullet cannot interrupt a paragraph either.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n-\n").blocks.map(kind), ["heading"])   // a lone dash under text is a heading line
+    }
+
+    func testFrontMatterIsOnlyReadWhenItIsShort() {
+        let body = (0..<50).map { "key\($0): value" }.joined(separator: "\n")
+        let short = MarkdownPreviewModel.document(from: "---\n\(body)\n---\n\n# Title\n")
+        XCTAssertEqual(short.blocks.map(kind), ["source", "heading"])
+        let longBody = (0..<300).map { "note \($0): text" }.joined(separator: "\n")
+        let long = MarkdownPreviewModel.document(from: "---\ntitle: x\n\(longBody)\n---\n\n# Title\n")
+        XCTAssertNotEqual(long.blocks.first.map(kind), "source")        // 300 lines between two rules: not front matter
+        XCTAssertTrue(long.blocks.contains { if case .heading(_, "Title") = $0 { return true } else { return false } })
+        // The text between the two rules is still shown.
+        XCTAssertTrue(long.blocks.map(kind).contains("paragraph") || long.blocks.map(kind).contains("heading"))
+        // The limit itself: 200 lines are still front matter, 201 are not.
+        let edge = { (n: Int) in MarkdownPreviewModel.document(from: "---\n" + (0..<n).map { "k\($0): v" }.joined(separator: "\n") + "\n---\n").blocks.first.map(self.kind) }
+        XCTAssertEqual(edge(200), "source")
+        XCTAssertNotEqual(edge(201), "source")
+    }
+
+    private func kind(_ block: PreviewBlock) -> String {
+        switch block {
+        case .heading: return "heading"
+        case .paragraph: return "paragraph"
+        case .list: return "list"
+        case .source: return "source"
+        case .rule: return "rule"
+        default: return "other"
+        }
+    }
 }
