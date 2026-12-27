@@ -67,8 +67,13 @@ enum LineEditor {
             // Two or more whole lines, ordered as the user's language orders text (case and accents ignored at first
             // sight). Each line keeps its position's ending, so the end of the file keeps its own state.
             guard lines.count > 1 else { return nil }
-            let sorted = lines.map { String(decoding: $0.content, as: UTF16.self) }
-                .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            // Lines the language order calls equal ("a" and "A") keep their old order, so the result is the same every time.
+            let sorted = lines.enumerated().map { (index: $0.offset, text: String(decoding: $0.element.content, as: UTF16.self)) }
+                .sorted {
+                    let order = $0.text.localizedStandardCompare($1.text)
+                    return order == .orderedSame ? $0.index < $1.index : order == .orderedAscending
+                }
+                .map(\.text)
             let rebuilt = zip(sorted, lines).map { text in
                 String(decoding: Array(text.0.utf16) + text.1.ending, as: UTF16.self)
             }.joined()
@@ -90,7 +95,9 @@ enum LineEditor {
             var content = joined[0].content
             for line in joined.dropFirst() {
                 while let last = content.last, F.isBlank(last) { content.removeLast() }
+                // A list marker, task box or quote mark in front of the joined line goes away: `- a` and `- b` give `- a b`.
                 var rest = line.content[...]
+                if let prefix = ListEditor.parse(line.content) { rest = line.content[prefix.textStart...] }
                 while let first = rest.first, F.isBlank(first) { rest = rest.dropFirst() }
                 if !content.isEmpty && !rest.isEmpty { content.append(F.space) }
                 content += rest

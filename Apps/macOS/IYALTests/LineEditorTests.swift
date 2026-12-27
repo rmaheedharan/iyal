@@ -103,4 +103,12 @@ final class LineEditorTests: XCTestCase {
         XCTAssertEqual(run(.join, "a‸\r\nb", lineBreak: "\r\n"), "a‸ b")
         XCTAssertNil(run(.join, "last‸"))
     }
+
+    func testJoinDropsTheListMarkerOfTheJoinedLine() {
+        XCTAssertEqual(run(.join, "- a‸\n- b"), "- a‸ b")
+        XCTAssertEqual(run(.join, "1. a‸\n2. b"), "1. a‸ b")
+        XCTAssertEqual(run(.join, "- [ ] a‸\n- [x] b"), "- [ ] a‸ b")
+        XCTAssertEqual(run(.join, "> a‸\n> b"), "> a‸ b")
+        XCTAssertEqual(run(.join, "⟦- a\n- b\n- c⟧"), "- a‸ b c")
+    }
 }
