@@ -311,7 +311,8 @@ private struct PreviewImageView: View {
             content(from: Self.make(PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot)))
         } else {
             content(from: (image, note))
-                .task(id: source) { await load() }
+                // The document and folder are part of the id: the same relative name in another document is another file.
+                .task(id: [source, documentURL?.path ?? "", workspaceRoot?.path ?? ""]) { await load() }
         }
     }
 
@@ -346,6 +347,7 @@ private struct PreviewImageView: View {
 
     private func load() async {
         image = nil
+        note = nil
         let (documentURL, workspaceRoot, source) = (self.documentURL, self.workspaceRoot, self.source)
         // Read the bytes off the main thread; the picture is made here.
         let result = await Task.detached(priority: .userInitiated) {

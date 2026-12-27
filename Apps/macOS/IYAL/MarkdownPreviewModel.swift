@@ -75,19 +75,15 @@ enum MarkdownPreviewModel {
     static func splitLines(_ text: String) -> [String] {
         var result: [String] = []
         var current = ""
-        var previousWasCR = false
         for character in text {
             // `\r\n` is one Character in Swift, so a CRLF line ends here as well.
             if character == "\n" || character == "\r\n" || character == "\r" {
                 result.append(current)
                 current = ""
-                previousWasCR = false
             } else {
                 current.append(character)
-                previousWasCR = false
             }
         }
-        _ = previousWasCR
         result.append(current)
         return result
     }

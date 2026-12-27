@@ -521,3 +521,13 @@ Non-blocking follow-ups (none blocks the release):
 |---|---|---|---|---|---|
 | PREVIEW-1 | Preview pane (toolbar button, Opt+Cmd+P): the open Markdown file as formatted blocks, with tables (AC-DOC-003) and local images (AC-DOC-004, first part). Read only. Remote images are never fetched; paths outside the open folder or through links that point out are refused; SVG waits for its sanitiser decision. Mermaid, HTML and front matter show as source. Files: `MarkdownPreviewModel.swift`, `MarkdownPreviewInline.swift`, `MarkdownPreviewView.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/markdown-preview`; `MarkdownPreviewModelTests` (12 tests, run on Linux with Swift 6.3.1), `MarkdownPreviewInlineTests` (Mac only) | The SwiftUI views and the inline reader first compile on the Mac CI. Not done: View menu item, drawing Mermaid, SVG, click on a preview block to move the editor caret |
 | PREVIEW-2 | File > Export as PDF... (Shift+Cmd+E; FR-EXP-003 first part): the formatted preview, with tables and local images, into a PDF the user names in the save panel. Real text in the PDF. Files: `PreviewPDFExporter.swift`, small edits in `MarkdownPreviewView.swift` and `IYALApp.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export` (stacked on PREVIEW-1, PR #139); `PreviewPDFExporterTests` (Mac CI) | A page break can cut a line of text in half (follow-up PREVIEW-2-F1: break between blocks). Dark mode always exports in light colours. No headers, page numbers or print dialog yet |
+
+Follow-ups from Vignesh's review of PR #139 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-1-F1 | A bullet list right after a paragraph line (no blank line) should end the paragraph (CommonMark) | Aravind | READY |
+| PREVIEW-1-F2 | Front matter: a `---` rule far above another `---` is read as front matter; add a limit or a key/value check | Aravind | READY |
+| PREVIEW-1-F3 | Absolute paths like `/Users/me/a.png` are read as folder-relative; make the note say so | Aravind | READY |
+| PREVIEW-1-F4 | Use `LazyVStack` for long documents; add a pixel limit for decoded images (ImageIO) | Aravind | READY |
+| PREVIEW-1-F5 | Image check and read are two steps (small race if a link is swapped); open once and check the handle | Karthik; Yazhini | READY |
