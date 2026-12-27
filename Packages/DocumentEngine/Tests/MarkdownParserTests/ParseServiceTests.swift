@@ -18,7 +18,15 @@ import Testing
         let end = ContinuousClock.now + .seconds(seconds)
         while !cond() {
             guard ContinuousClock.now < end else { Issue.record("condition not reached"); return }
-            try await Task.sleep(for: .milliseconds(10))
+            await pause(milliseconds: 10)
+        }
+    }
+
+    /// A pause that does not need a free thread of the Swift concurrency pool to start counting (M1-18-F4): a GCD timer
+    /// wakes the caller. `Task.sleep` waits for a pool thread, and on a busy runner it came back seconds late.
+    func pause(milliseconds: Int) async {
+        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(milliseconds)) { cont.resume() }
         }
     }
 
@@ -132,7 +140,7 @@ import Testing
         guard case .tilingOnly(.busy, _) = await service.analyze(model("two\n")) else { Issue.record("expected busy"); return }
         let woke = Mutex(false)
         let waiter = Task { await service.waitUntilIdle(); woke.withLock { $0 = true } }
-        try await Task.sleep(for: .milliseconds(100))
+        await pause(milliseconds: 100)
         #expect(!woke.withLock { $0 })                      // still parsing: the waiter sleeps
         gate.release.signal()
         _ = await first.value
@@ -163,10 +171,17 @@ import Testing
         }
         let caller = Task { await service.analyze(self.model("slow\n")) }
         try await waitUntil { service.isBusy }
-        let start = ContinuousClock.now
+        // The property is "the caller does not wait for the worker", not "the awaiting task gets a thread within N seconds":
+        // on a busy runner a woken task can wait seconds for a pool thread (that failed a Mac run with 6.08 s, M1-18-F4).
+        // So the worker is held until the caller has its outcome. A plain GCD timer frees it after 60 s only so that a
+        // real hang ends the test; if that timer ever fires, the caller waited for the worker and the test fails.
+        let netFired = Mutex(false)
+        let safetyNet = DispatchWorkItem { netFired.withLock { $0 = true }; gate.release.signal() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: safetyNet)
         caller.cancel()
         let outcome = await caller.value
-        #expect(ContinuousClock.now - start < .seconds(5))
+        safetyNet.cancel()
+        #expect(!netFired.withLock { $0 })                   // the worker was still blocked when the caller got its outcome
         guard case .tilingOnly = outcome else { Issue.record("expected tilingOnly, got \(outcome)"); return }
         #expect(service.isBusy)                              // the worker is still inside the call
         gate.release.signal()

@@ -46,8 +46,8 @@ final class PreviewHTMLExporterTests: XCTestCase {
 
     func testBlocksKeepTheirShape() {
         let html = page("# Title\n\n## Title\n\n> [!WARNING]\n> Careful\n\n| A | B |\n|:-:|--:|\n| 1 | 2 |\n\n- [x] done\n- [ ] todo\n\n![logo](a.png)\n\nText[^n]\n\n[^n]: The note.\n")
-        XCTAssertTrue(html.contains("<h1 id=\"title\">Title</h1>"))
-        XCTAssertTrue(html.contains("<h2 id=\"title-1\">Title</h2>"))
+        XCTAssertTrue(html.contains("<h1 id=\"title\">Title<a class=\"anchor\" href=\"#title\" aria-label=\"Link to this section\">#</a></h1>"))
+        XCTAssertTrue(html.contains("<h2 id=\"title-1\">Title<a class=\"anchor\" href=\"#title-1\""))
         XCTAssertTrue(html.contains("class=\"callout warning\""))
         XCTAssertTrue(html.contains("<th style=\"text-align:center\">A</th>"))
         XCTAssertTrue(html.contains("<td style=\"text-align:right\">2</td>"))
@@ -75,5 +75,31 @@ final class PreviewHTMLExporterTests: XCTestCase {
         let html = PreviewHTML.inline(paragraph)
         XCTAssertEqual(html.components(separatedBy: "<strong>bold</strong>").count - 1, 200)
         XCTAssertEqual(html.components(separatedBy: "<a href=").count - 1, 200)
+    }
+
+    func testHeadingLinksAndPrintStylesAreSafe() {
+        let html = page("# \"><b>x</b>\n\n## இயல் எழுது\n")
+        XCTAssertFalse(html.contains("<b>x"))
+        XCTAssertTrue(html.contains("id=\"இயல்-எழுது\""))
+        XCTAssertTrue(html.contains("href=\"#இயல்-எழுது\""))
+        XCTAssertTrue(html.contains("@media print"))
+        // The page still loads nothing from outside and runs no script.
+        XCTAssertTrue(html.contains("default-src 'none'"))
+        XCTAssertFalse(html.contains("<script"))
+        XCTAssertFalse(html.lowercased().contains("url("))
+        XCTAssertFalse(html.contains("@import"))
+    }
+
+    func testEveryHeadingGetsItsOwnAnchor() {
+        let html = page("# x\n\n# x\n\n# x-1\n\n# x\n")
+        let ids = html.components(separatedBy: " id=\"").dropFirst().map { String($0.prefix { $0 != "\"" }) }
+        XCTAssertEqual(ids, ["x", "x-1", "x-1-1", "x-2"])
+        XCTAssertEqual(Set(ids).count, ids.count)
+    }
+
+    func testThePageLanguageFollowsTheScript() {
+        XCTAssertTrue(page("# இயல்\n\nஇது ஒரு தமிழ் ஆவணம். A few English words.\n").contains("<html lang=\"ta\">"))
+        XCTAssertTrue(page("# Title\n\nMostly English with one இயல் word.\n").contains("<html lang=\"en\">"))
+        XCTAssertTrue(page("").contains("<html lang=\"en\">"))
     }
 }

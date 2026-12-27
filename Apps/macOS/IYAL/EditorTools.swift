@@ -101,6 +101,22 @@ final class EditorTools {
         return textView.insertTableRow()
     }
 
+    /// Deletes the table row at the caret (not the header or delimiter row).
+    @discardableResult
+    func deleteTableRow() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.deleteTableRow()
+    }
+
+    /// Makes a GitHub alert (`> [!KIND]`) of the selected lines, or changes the kind of the alert at the caret.
+    @discardableResult
+    func insertCallout(kind: String) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertCallout(kind: kind)
+    }
+
     /// Turns the selected tab or comma separated lines into a Markdown table.
     @discardableResult
     func convertSelectionToTable() -> Bool {
@@ -361,9 +377,16 @@ struct EditorCommands: Commands {
             Button("Convert Selection to Table") { tools?.convertSelectionToTable() }.disabled(!enabled)
             Button("Table Row Below") { tools?.insertTableRow() }
                 .keyboardShortcut(.return, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Delete Table Row") { tools?.deleteTableRow() }
+                .keyboardShortcut(.delete, modifiers: [.option, .command]).disabled(!enabled)
             Button("Align Table") { tools?.alignTable() }
                 .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
+            Menu("Callout") {
+                ForEach(CalloutInserter.kinds, id: \.self) { kind in
+                    Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
+                }
+            }
         }
         CommandGroup(after: .textEditing) {
             Button("Next Heading") { tools?.goToHeading(next: true) }
