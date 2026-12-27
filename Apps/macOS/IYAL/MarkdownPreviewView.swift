@@ -199,7 +199,7 @@ private struct PreviewBlockView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(style.title)
         case .code(let language, let text):
-            PreviewSourceBox(label: language, text: text, accessibility: "Code")
+            PreviewSourceBox(label: language, text: text, accessibility: "Code", highlight: language)
         case .diagram(let source):
             PreviewSourceBox(label: "Diagram (drawn in a later release, text kept as is)", text: source, accessibility: "Diagram source")
         case .source(let label, let text):
@@ -263,7 +263,14 @@ private struct PreviewSourceBox: View {
     let label: String?
     let text: String
     let accessibility: String
+    /// The language name of a fenced code block; colours come from `CodeHighlighter`. nil for plain source.
+    var highlight: String?
     @Environment(\.previewExporting) private var exporting
+
+    private var shown: AttributedString {
+        let value = text.isEmpty ? " " : text
+        return highlight == nil ? AttributedString(value) : CodeHighlighter.attributed(value, language: highlight)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -271,12 +278,12 @@ private struct PreviewSourceBox: View {
                 Text(label).font(.caption).foregroundStyle(.secondary)
             }
             if exporting {
-                Text(text.isEmpty ? " " : text)
+                Text(shown)
                     .font(.system(.body, design: .monospaced))
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 ScrollView(.horizontal) {
-                    Text(text.isEmpty ? " " : text)
+                    Text(shown)
                         .font(.system(.body, design: .monospaced))
                         .textSelection(.enabled)
                         .fixedSize(horizontal: true, vertical: true)
@@ -462,5 +469,32 @@ extension WorkspaceModel {
         let wanted = PreviewImagePath.realPath(url).path
         guard let file = files.first(where: { PreviewImagePath.realPath($0.url).path == wanted }) else { return }
         select(file)
+    }
+}
+
+extension CodeHighlighter {
+    /// The code as styled text: comments grey, strings red, numbers blue, keywords pink. The characters are the same as
+    /// in `code`; only colours are added. Pieces are cut on UTF-16 offsets and joined, so no index conversion is needed.
+    static func attributed(_ code: String, language: String?) -> AttributedString {
+        let tokens = tokens(in: code, language: language)
+        guard !tokens.isEmpty else { return AttributedString(code) }
+        let units = Array(code.utf16)
+        var result = AttributedString()
+        var position = 0
+        func piece(_ from: Int, _ to: Int) -> String { String(decoding: units[from..<to], as: UTF16.self) }
+        for token in tokens where token.location >= position && token.location + token.length <= units.count {
+            if token.location > position { result += AttributedString(piece(position, token.location)) }
+            var styled = AttributedString(piece(token.location, token.location + token.length))
+            switch token.kind {
+            case .keyword: styled.foregroundColor = .pink
+            case .string: styled.foregroundColor = .red
+            case .comment: styled.foregroundColor = .secondary
+            case .number: styled.foregroundColor = .blue
+            }
+            result += styled
+            position = token.location + token.length
+        }
+        if position < units.count { result += AttributedString(piece(position, units.count)) }
+        return result
     }
 }

@@ -634,3 +634,5 @@ Follow-ups from Vignesh's review of PREVIEW-7 (non-blocking):
 | PREVIEW-7-F2 | `[^a]` inside inline code is replaced too; skip code spans | Aravind | DONE (branch `m0/visual-2`) |
 | PREVIEW-7-F3 | A footnote body with a line break shows the break; join lines with a space in the footnote view | Aravind | DONE (branch `m0/visual-2`) |
 | PREVIEW-7-F4 | Definitions inside quotes or lists, and notes with several paragraphs, are not moved | Aravind | READY |
+
+| PREVIEW-8 | Colours for fenced code in the preview and the PDF: comments, strings, numbers and keywords for Swift, C family, JS/TS, Java/Kotlin/Go/Rust, Python, shell, YAML/TOML and JSON; other languages stay plain. Text is never changed. `CodeHighlighter.swift` (+ view hook) | Aravind; Vignesh | IN REVIEW | branch `m0/visual-2`; `CodeHighlighterTests` (5 tests, Linux) | A scanner, not a parser: raw strings, heredocs and nested comments are approximate. Colours are system colours; contrast not checked on a Mac |
