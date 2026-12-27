@@ -81,7 +81,7 @@ struct QuickOpenView: View {
     }
 
     /// The id of a missing-pin row in the list selection: a made-up address that no file can have.
-    static func missingID(_ path: String) -> URL {
+    nonisolated static func missingID(_ path: String) -> URL {
         URL(string: "iyal-missing-pin://pin/" + (path.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "x"))
             ?? URL(fileURLWithPath: "/iyal-missing-pin")
     }
