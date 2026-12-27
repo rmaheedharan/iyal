@@ -69,6 +69,14 @@ final class EditorTools {
         return textView.insert(block)
     }
 
+    /// Moves, duplicates or deletes the lines of the selection. Returns false when it did nothing.
+    @discardableResult
+    func perform(_ command: LineCommand) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.perform(command)
+    }
+
     /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
     @discardableResult
     func indent(outdent: Bool) -> Bool {
@@ -260,6 +268,17 @@ struct EditorCommands: Commands {
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
             Button("Quote") { tools?.apply(.quote) }.disabled(!enabled)
+            Divider()
+            Menu("Lines") {
+                Button("Move Line Up") { tools?.perform(.moveUp) }
+                    .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)
+                Button("Move Line Down") { tools?.perform(.moveDown) }
+                    .keyboardShortcut(.downArrow, modifiers: [.control, .command]).disabled(!enabled)
+                Button("Duplicate Line") { tools?.perform(.duplicate) }
+                    .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
+                Button("Delete Line") { tools?.perform(.delete) }
+                    .keyboardShortcut("k", modifiers: [.control, .shift]).disabled(!enabled)
+            }
             Divider()
             Button("Increase List Indent") { tools?.indent(outdent: false) }
                 .keyboardShortcut("]", modifiers: .command).disabled(!enabled)

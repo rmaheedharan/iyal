@@ -1,0 +1,82 @@
+// covers: AC-DOC-009
+// FR-DOC-002: Move Line Up and Down, Duplicate Line, Delete Line. Pure text edits that keep line endings.
+import XCTest
+@testable import IYAL
+
+final class LineEditorTests: XCTestCase {
+    private func run(_ command: LineCommand, _ marked: String, lineBreak: String = "\n") -> String? {
+        var text = ""
+        var start = 0, end = 0
+        for scalar in marked.unicodeScalars {
+            switch scalar {
+            case "⟦": start = text.utf16.count
+            case "⟧": end = text.utf16.count
+            case "‸": start = text.utf16.count; end = start
+            default: text.unicodeScalars.append(scalar)
+            }
+        }
+        guard let edit = LineEditor.edit(command, in: text as NSString, selection: NSRange(location: start, length: end - start),
+                                         lineBreak: lineBreak) else { return nil }
+        let out = (text as NSString).replacingCharacters(in: edit.range, with: edit.replacement) as NSString
+        XCTAssertLessThanOrEqual(edit.selection.location + edit.selection.length, out.length)
+        let before = out.substring(to: edit.selection.location)
+        let inside = out.substring(with: edit.selection)
+        let after = out.substring(from: edit.selection.location + edit.selection.length)
+        return edit.selection.length == 0 ? before + "‸" + after : before + "⟦" + inside + "⟧" + after
+    }
+
+    func testMoveDownSwapsWithTheNextLineAndKeepsTheCaret() {
+        XCTAssertEqual(run(.moveDown, "a‸a\nbb\ncc"), "bb\na‸a\ncc")
+    }
+
+    func testMoveUpSwapsWithThePreviousLine() {
+        XCTAssertEqual(run(.moveUp, "aa\nb‸b\ncc"), "b‸b\naa\ncc")
+    }
+
+    func testMovingTheFirstLineUpOrTheLastLineDownDoesNothing() {
+        XCTAssertNil(run(.moveUp, "a‸a\nbb"))
+        XCTAssertNil(run(.moveDown, "aa\nb‸b"))
+    }
+
+    func testTheEndOfTheFileKeepsItsOwnState() {
+        // The last line has no ending: it still has none after the move.
+        XCTAssertEqual(run(.moveDown, "a‸a\nbb"), "bb\na‸a")
+        XCTAssertEqual(run(.moveUp, "aa\nb‸b"), "b‸b\naa")
+    }
+
+    func testSeveralLinesMoveTogether() {
+        XCTAssertEqual(run(.moveDown, "⟦a\nb⟧\nc\nd"), "c\n⟦a\nb⟧\nd")
+        XCTAssertEqual(run(.moveUp, "a\n⟦b\nc⟧\nd"), "⟦b\nc⟧\na\nd")
+    }
+
+    func testCRLFLinesKeepTheirEndings() {
+        XCTAssertEqual(run(.moveDown, "a‸a\r\nbb\r\ncc"), "bb\r\na‸a\r\ncc")
+        XCTAssertEqual(run(.duplicate, "a‸a\r\nbb", lineBreak: "\r\n"), "aa\r\na‸a\r\nbb")
+    }
+
+    func testDuplicateCopiesBelowAndMovesTheCaretToTheCopy() {
+        XCTAssertEqual(run(.duplicate, "a‸a\nbb"), "aa\na‸a\nbb")
+        XCTAssertEqual(run(.duplicate, "⟦a\nb⟧\nc"), "a\nb\n⟦a\nb⟧\nc")
+    }
+
+    func testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween() {
+        XCTAssertEqual(run(.duplicate, "aa\nb‸b"), "aa\nbb\nb‸b")
+        XCTAssertEqual(run(.duplicate, "‸"), "\n‸")
+    }
+
+    func testDeleteRemovesTheWholeLines() {
+        XCTAssertEqual(run(.delete, "a\nb‸b\nc"), "a\n‸c")
+        XCTAssertEqual(run(.delete, "⟦a\nb⟧\nc"), "‸c")
+        XCTAssertEqual(run(.delete, "a\nb‸b"), "a‸")      // the last line: the break in front of it goes too
+        XCTAssertEqual(run(.delete, "‸only"), "‸")
+        XCTAssertEqual(run(.delete, "a\r\nb‸b"), "a‸")
+    }
+
+    func testTamilAndEmojiLines() {
+        XCTAssertEqual(run(.moveDown, "த‸மிழ்\n😀\nz"), "😀\nத‸மிழ்\nz")
+    }
+
+    func testBadSelectionDoesNothing() {
+        XCTAssertNil(LineEditor.edit(.delete, in: "ab" as NSString, selection: NSRange(location: 5, length: 0), lineBreak: "\n"))
+    }
+}
