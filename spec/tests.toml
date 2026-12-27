@@ -1976,7 +1976,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007", "AC-WORK-008"]
-cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain"]
+cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain", "FileOperationsTests.testUndoRenameIsRefusedForAnotherItemWithTheSameNameSizeAndTime"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2564,5 +2564,23 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+# SHIP-12-F10 (Karthik): which item it is (device and inode) for undo and redo of file actions.
+[[test]]
+test_id = "APP-ITEMID-001"
+name = "ItemIdentityTests.swift"
+path = "Apps/macOS/IYALTests/ItemIdentityTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["ItemIdentityTests.testTheSameItemKeepsItsIdentityWhenRenamedOrMoved", "ItemIdentityTests.testAnotherItemWithTheOldNameIsNotTheRecordedOne", "ItemIdentityTests.testAFolderAndAFileHaveTheirOwnIdentities", "ItemIdentityTests.testALinkIsIdentifiedAsItselfNotAsItsTarget", "ItemIdentityTests.testNothingRecordedMeansThePathOnlyCheckApplies"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
 evidence = "xcresult"
 timeout_s = 1800

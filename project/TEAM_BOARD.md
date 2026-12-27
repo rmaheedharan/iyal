@@ -366,7 +366,7 @@ PR 115 merged into `release/2026-12-26` (Vignesh and Yazhini approved 2c2e215a).
 | SHIP-12-F7 | Vignesh 1, 2 | `WorkspaceLinks.targetsOf`: a line with only two fence marks, or an indented fence mark, counts as a fence; a `<...>` target with spaces is cut at the space (the sheet would still say complete) | OPEN |
 | SHIP-12-F8 | Yazhini 2, Vignesh 3 | Undo and redo of a rename do not check the typed-name rules again | DONE in this PR |
 | SHIP-12-F9 | Yazhini 3 | Trash uses the path read from the checked folder handle | DONE in this PR |
-| SHIP-12-F10 | Yazhini 1 | Undo and redo of Trash, Move and folder Rename find the item by path only. Record device and inode when trashing or moving and check before restoring | OPEN |
+| SHIP-12-F10 | Yazhini 1 | Undo and redo of Trash, Move and folder Rename find the item by path only. Record device and inode when trashing or moving and check before restoring. DONE on `m0/karthik-undo-identity`: `ItemIdentity` (device and inode) is recorded with every entry and checked before each undo and redo; 5 Linux tests pass, Mac run and Yazhini review needed | IN REVIEW |
 | SHIP-12-F11 | Vignesh 4 | `performMove` uses the current root, not the root at the time of the request | OPEN |
 | SHIP-12-F12 | Vignesh 5 | `restore` renames out of `~/.Trash` by path; check it again if the app is sandboxed | OPEN |
 | SHIP-12-F13 | Yazhini 5 | Edits typed between the Trash sheet answer and the Trash are not in the "will be lost" warning; the undo history is not cleared when another folder opens | OPEN |

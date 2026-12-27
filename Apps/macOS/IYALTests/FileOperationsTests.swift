@@ -334,6 +334,26 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertFalse(model.canUndoFileAction)
     }
 
+    /// SHIP-12-F10: a different item with the same name, size and time is not the one that was renamed: undo is refused.
+    func testUndoRenameIsRefusedForAnotherItemWithTheSameNameSizeAndTime() async throws {
+        let dir = try makeDir(["a.md": "same"])
+        let model = await openModel(dir)
+        model.renameRow("a.md")
+        model.nameDraft = "b.md"
+        model.commitName(fieldHasFocus: true)
+        await settle(model)
+        let b = dir.appendingPathComponent("b.md")
+        let modified = try FileManager.default.attributesOfItem(atPath: b.path)[.modificationDate] as? Date
+        let kept = dir.appendingPathComponent("kept.md")
+        try FileManager.default.moveItem(at: b, to: kept)  // the first item stays alive, so its number cannot be reused
+        try Data("same".utf8).write(to: b)
+        if let modified { try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: b.path) }
+        model.undoFileAction()
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["b.md", "kept.md"])
+        XCTAssertEqual(model.fileHistory.undoTitle, "Can\u{2019}t Undo Rename")
+    }
+
     // MARK: Move
 
     /// V03, V06, L01, L02, V05: Move To... asks first when documents link to the item and names them; the move keeps
