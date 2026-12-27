@@ -2065,7 +2065,17 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-IO-001"]
-cases = ["QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder", "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains", "QuickOpenMatcherTests.testIgnoresCaseAndAccents", "QuickOpenMatcherTests.testLettersInOrderMatchesAndOthersDoNot", "QuickOpenMatcherTests.testTamilNameMatches", "QuickOpenMatcherTests.testResultsAreLimited", "QuickOpenMatcherTests.testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped", "QuickOpenMatcherTests.testAPinnedFileWinsATieButNotABetterMatch", "QuickOpenMatcherTests.testTamilNamesInAnotherUnicodeFormCountAsPinned"]
+cases = [
+  "QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder",
+  "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains",
+  "QuickOpenMatcherTests.testIgnoresCaseAndAccents",
+  "QuickOpenMatcherTests.testLettersInOrderMatchesAndOthersDoNot",
+  "QuickOpenMatcherTests.testTamilNameMatches",
+  "QuickOpenMatcherTests.testResultsAreLimited",
+  "QuickOpenMatcherTests.testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped",
+  "QuickOpenMatcherTests.testAPinnedFileWinsATieButNotABetterMatch",
+  "QuickOpenMatcherTests.testTamilNamesInAnotherUnicodeFormCountAsPinned",
+]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2346,7 +2356,78 @@ expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
 
-# FR-WS-006, AC-WORK-017 (Karthik): the pinned documents list (pure logic) in the DocumentEngine package.
+# PREVIEW-1 (Aravind): read-only preview pane, tables, images, links, footnotes.
+[[test]]
+test_id = "APP-PREVIEW-001"
+name = "MarkdownPreviewModelTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testGitHubAlertsBecomeCallouts", "MarkdownPreviewModelTests.testAListMayInterruptAParagraph", "MarkdownPreviewModelTests.testARuleNearTheTopIsNotFrontMatter", "MarkdownPreviewModelTests.testFootnotesMoveToTheEndNumberedByFirstUse", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testLinkTargets", "MarkdownPreviewModelTests.testHeadingAnchorsFollowGitHub", "MarkdownPreviewModelTests.testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-1 (Aravind): links in the preview.
+[[test]]
+test_id = "APP-PREVIEW-002"
+name = "MarkdownPreviewInlineTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewInlineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewInlineTests.testLinksOnlyKeepSafeSchemes", "MarkdownPreviewInlineTests.testRelativeLinksToFilesInTheFolderBecomeFileLinks", "MarkdownPreviewInlineTests.testSectionLinksCarryTheirSlug", "MarkdownPreviewInlineTests.testSectionLinksMatchTheHeadingAnchors"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-2 (Aravind): Export as PDF.
+[[test]]
+test_id = "APP-PREVIEW-003"
+name = "PreviewPDFExporterTests.swift"
+path = "Apps/macOS/IYALTests/PreviewPDFExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["PreviewPDFExporterTests.testPageCount", "PreviewPDFExporterTests.testShortDocumentGivesOnePageWithItsText", "PreviewPDFExporterTests.testLongDocumentGivesSeveralPages", "PreviewPDFExporterTests.testTooLargeDocumentGivesNoPDF"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-8 (Aravind): colours for fenced code in the preview.
+[[test]]
+test_id = "APP-PREVIEW-005"
+name = "CodeHighlighterTests.swift"
+path = "Apps/macOS/IYALTests/CodeHighlighterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002"]
+cases = ["CodeHighlighterTests.testSwiftKeywordsStringsCommentsNumbers", "CodeHighlighterTests.testPythonAndShellUseHashComments", "CodeHighlighterTests.testJsonAndEscapes", "CodeHighlighterTests.testNumbersInsideWordsAndStringsEndAtLineBreak", "CodeHighlighterTests.testUnknownLanguageAndLimitsAreSafe"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "ENGINE-PIN-001"
 name = "PinnedDocumentsTests.swift"
@@ -2378,6 +2459,7 @@ owner = "iniya"
 expected_runtime_s = 30
 
 # FR-EXP-004, AC-IO-005 (Karthik): the zip writer for DOCX export (TD018-DOCX-001, no new dependency).
+
 [[test]]
 test_id = "ENGINE-ZIP-001"
 name = "ZipWriterTests.swift"
@@ -2400,6 +2482,7 @@ owner = "iniya"
 expected_runtime_s = 30
 
 # HARDLINK-001, M1-24-F1, AC-WORK-013 (Karthik): link count helper for the hard link warning (engine part).
+
 [[test]]
 test_id = "ENGINE-HARDLINK-001"
 name = "HardLinksTests.swift"
@@ -2420,6 +2503,7 @@ owner = "iniya"
 expected_runtime_s = 30
 
 # FR-EXP-004, AC-IO-005 (Karthik): DOCX export at the structure level (TD018-DOCX-001): structure reader, inline reader, file parts.
+
 [[test]]
 test_id = "ENGINE-DOCX-001"
 name = "DocxExportTests.swift"
@@ -2458,17 +2542,6 @@ cases = [
   "DocxExportTests.anAutolinkAtTheStartOfALineIsALinkNotHtml()",
   "DocxExportTests.marksAreWrittenInSchemaOrder()"
 ]
-
-# PREVIEW-1 (Aravind): read-only preview pane, tables, images, links, footnotes.
-[[test]]
-test_id = "APP-PREVIEW-001"
-name = "MarkdownPreviewModelTests.swift"
-path = "Apps/macOS/IYALTests/MarkdownPreviewModelTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-003"]
-cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testGitHubAlertsBecomeCallouts", "MarkdownPreviewModelTests.testAListMayInterruptAParagraph", "MarkdownPreviewModelTests.testARuleNearTheTopIsNotFrontMatter", "MarkdownPreviewModelTests.testFootnotesMoveToTheEndNumberedByFirstUse", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testLinkTargets", "MarkdownPreviewModelTests.testHeadingAnchorsFollowGitHub", "MarkdownPreviewModelTests.testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2476,6 +2549,7 @@ owner = "iniya"
 expected_runtime_s = 60
 
 # FR-WS-006, AC-WORK-017 (Karthik): where pinned documents are kept (app storage, never the workspace).
+
 [[test]]
 test_id = "APP-PINS-001"
 name = "PinnedStoreTests.swift"
@@ -2485,20 +2559,6 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-017"]
 cases = ["PinnedStoreTests.testSaveAndReload", "PinnedStoreTests.testADamagedFileIsNeverWrittenOver", "PinnedStoreTests.testNothingIsWrittenInsideTheWorkspace"]
-
-evidence = "xcresult"
-timeout_s = 1800
-
-# PREVIEW-1 (Aravind): links in the preview.
-[[test]]
-test_id = "APP-PREVIEW-002"
-name = "MarkdownPreviewInlineTests.swift"
-path = "Apps/macOS/IYALTests/MarkdownPreviewInlineTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-003"]
-cases = ["MarkdownPreviewInlineTests.testLinksOnlyKeepSafeSchemes", "MarkdownPreviewInlineTests.testRelativeLinksToFilesInTheFolderBecomeFileLinks", "MarkdownPreviewInlineTests.testSectionLinksCarryTheirSlug", "MarkdownPreviewInlineTests.testSectionLinksMatchTheHeadingAnchors"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2506,41 +2566,3 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
-
-
-# PREVIEW-2 (Aravind): Export as PDF.
-[[test]]
-test_id = "APP-PREVIEW-003"
-name = "PreviewPDFExporterTests.swift"
-path = "Apps/macOS/IYALTests/PreviewPDFExporterTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-003"]
-cases = ["PreviewPDFExporterTests.testPageCount", "PreviewPDFExporterTests.testShortDocumentGivesOnePageWithItsText", "PreviewPDFExporterTests.testLongDocumentGivesSeveralPages", "PreviewPDFExporterTests.testTooLargeDocumentGivesNoPDF"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-evidence = "xcresult"
-timeout_s = 1800
-
-# PREVIEW-8 (Aravind): colours for fenced code in the preview.
-[[test]]
-test_id = "APP-PREVIEW-005"
-name = "CodeHighlighterTests.swift"
-path = "Apps/macOS/IYALTests/CodeHighlighterTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-002"]
-cases = ["CodeHighlighterTests.testSwiftKeywordsStringsCommentsNumbers", "CodeHighlighterTests.testPythonAndShellUseHashComments", "CodeHighlighterTests.testJsonAndEscapes", "CodeHighlighterTests.testNumbersInsideWordsAndStringsEndAtLineBreak", "CodeHighlighterTests.testUnknownLanguageAndLimitsAreSafe"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-evidence = "xcresult"
-timeout_s = 1800
-
