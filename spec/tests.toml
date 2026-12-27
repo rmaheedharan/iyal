@@ -2402,3 +2402,21 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# PREVIEW-10 (Aravind): emoji shortcodes in the preview and exports.
+[[test]]
+test_id = "APP-PREVIEW-007"
+name = "EmojiShortcodesTests.swift"
+path = "Apps/macOS/IYALTests/EmojiShortcodesTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["EmojiShortcodesTests.testKnownShortcodesBecomeEmoji", "EmojiShortcodesTests.testUnknownCodeTimesAndEscapesStayAsTyped", "EmojiShortcodesTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

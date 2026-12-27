@@ -152,7 +152,7 @@ enum PreviewHTML {
         // Work budget: the scans for closing marks can grow with the square of the length, so a very long run of
         // inline text is written as plain escaped text. Nothing is dropped.
         if text.utf16.count > maxInlineUnits { return escape(text) }
-        return render(Array(text), depth: 0)
+        return render(Array(EmojiShortcodes.replacing(in: text)), depth: 0)  // PREVIEW-10
     }
 
     private static func render(_ c: [Character], depth: Int) -> String {
