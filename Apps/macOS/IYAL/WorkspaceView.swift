@@ -277,6 +277,7 @@ struct WorkspaceView: View {
         }
         .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
+        .modifier(MarkdownPreviewHost(model: model))  // PREVIEW-1
         .sheet(isPresented: $model.findInWorkspaceShown) {
             FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }
         }

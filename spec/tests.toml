@@ -2091,3 +2091,39 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# PREVIEW-1 (Aravind): read-only preview pane, tables and images.
+[[test]]
+test_id = "APP-PREVIEW-001"
+name = "MarkdownPreviewModelTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-1 (Aravind): read-only preview pane, tables and images.
+[[test]]
+test_id = "APP-PREVIEW-002"
+name = "MarkdownPreviewInlineTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewInlineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewInlineTests.testLinksOnlyKeepSafeSchemes"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800

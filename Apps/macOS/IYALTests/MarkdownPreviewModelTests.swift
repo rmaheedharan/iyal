@@ -1,0 +1,138 @@
+// covers: AC-DOC-003, AC-DOC-004
+// PREVIEW-1: the preview pane reads text only. Tables and images show; unknown things stay as source; nothing outside
+// the open folder is read; no remote image is fetched; unsafe links lose their link.
+import XCTest
+@testable import IYAL
+
+final class MarkdownPreviewModelTests: XCTestCase {
+    private func blocks(_ text: String) -> [PreviewBlock] { MarkdownPreviewModel.document(from: text).blocks }
+
+    func testHeadingsParagraphsAndSetext() {
+        XCTAssertEqual(blocks("# One\nbody line\nmore\n\n## Two ##\n\nTitle\n=====\nSub\n---"), [
+            .heading(level: 1, text: "One"),
+            .paragraph(text: "body line\nmore"),
+            .heading(level: 2, text: "Two"),
+            .heading(level: 1, text: "Title"),
+            .heading(level: 2, text: "Sub"),
+        ])
+        XCTAssertEqual(blocks("#hashtag"), [.paragraph(text: "#hashtag")])
+    }
+
+    func testFrontMatterIsKeptAsSource() {
+        XCTAssertEqual(blocks("---\ntitle: x\n---\n# A"), [
+            .source(label: "Front matter, kept as is", text: "title: x"),
+            .heading(level: 1, text: "A"),
+        ])
+        // No closer: it is a rule, not front matter.
+        XCTAssertEqual(blocks("---\ntext"), [.rule, .paragraph(text: "text")])
+    }
+
+    func testCodeAndMermaid() {
+        XCTAssertEqual(blocks("```swift\nlet a = 1\n# not heading\n```\n~~~\nplain\n~~~"), [
+            .code(language: "swift", text: "let a = 1\n# not heading"),
+            .code(language: nil, text: "plain"),
+        ])
+        XCTAssertEqual(blocks("```mermaid\nflowchart TD\n A-->B\n```"), [.diagram(source: "flowchart TD\n A-->B")])
+        // An unclosed fence runs to the end and nothing is dropped.
+        XCTAssertEqual(blocks("```\nopen"), [.code(language: nil, text: "open")])
+    }
+
+    func testListsNumbersTasksAndNesting() {
+        let result = blocks("- a\n- [x] done\n- [ ] todo\n  - inner\n- last")
+        guard case .list(let items) = result.first else { return XCTFail("no list") }
+        XCTAssertEqual(items.map(\.text), ["a", "done", "todo", "inner", "last"])
+        XCTAssertEqual(items.map(\.depth), [0, 0, 0, 1, 0])
+        XCTAssertEqual(items.map(\.checked), [nil, true, false, nil, nil])
+        guard case .list(let numbered) = blocks("3. c\n1. d\n1) e").first else { return XCTFail("no list") }
+        XCTAssertEqual(numbered.map(\.marker), ["3.", "4.", "5."])
+        // A continuation line joins the item.
+        guard case .list(let joined) = blocks("- one\n  two").first else { return XCTFail("no list") }
+        XCTAssertEqual(joined.map(\.text), ["one two"])
+        XCTAssertEqual(blocks("* * *"), [.rule])
+    }
+
+    func testQuoteNests() {
+        XCTAssertEqual(blocks("> # T\n> text\n>\n> > deep"), [
+            .quote(blocks: [.heading(level: 1, text: "T"), .paragraph(text: "text"),
+                            .quote(blocks: [.paragraph(text: "deep")])]),
+        ])
+    }
+
+    func testTableWithAlignmentsAndRaggedRows() {
+        let text = "| Name | Qty | Note |\n|:--|--:|:-:|\n| a | 1 |\n| b \\| c | 2 | x | extra |\n\nafter"
+        XCTAssertEqual(blocks(text), [
+            .table(header: ["Name", "Qty", "Note"], alignments: [.leading, .trailing, .center],
+                   rows: [["a", "1", ""], ["b | c", "2", "x"]]),
+            .paragraph(text: "after"),
+        ])
+        // No pipes at the edges, and a delimiter with a different column count is not a table.
+        XCTAssertEqual(blocks("a | b\n--|--\n1 | 2"), [.table(header: ["a", "b"], alignments: [.leading, .leading], rows: [["1", "2"]])])
+        XCTAssertEqual(blocks("a | b\n--|--|--\n1 | 2"), [.paragraph(text: "a | b\n--|--|--\n1 | 2")])
+    }
+
+    func testTamilAndEmojiPassThrough() {
+        XCTAssertEqual(blocks("# தமிழ் 😀\n\nவணக்கம்"), [.heading(level: 1, text: "தமிழ் 😀"), .paragraph(text: "வணக்கம்")])
+    }
+
+    func testHtmlIsSourceNotDrawn() {
+        XCTAssertEqual(blocks("<div onclick=\"x()\">\nhi\n</div>\n\ntext"), [
+            .source(label: "HTML", text: "<div onclick=\"x()\">\nhi\n</div>"), .paragraph(text: "text"),
+        ])
+    }
+
+    func testCRLFAndLimits() {
+        XCTAssertEqual(blocks("# A\r\n\r\ntext\r\n"), [.heading(level: 1, text: "A"), .paragraph(text: "text")])
+        let big = String(repeating: "x", count: MarkdownPreviewModel.maxUnits + 1)
+        let doc = MarkdownPreviewModel.document(from: big)
+        XCTAssertTrue(doc.truncated)
+        XCTAssertTrue(doc.blocks.isEmpty)
+        let many = String(repeating: "# h\n", count: MarkdownPreviewModel.maxBlocks + 10)
+        let capped = MarkdownPreviewModel.document(from: many)
+        XCTAssertTrue(capped.truncated)
+        XCTAssertEqual(capped.blocks.count, MarkdownPreviewModel.maxBlocks)
+    }
+
+    func testStandaloneImage() {
+        XCTAssertEqual(blocks("![A cat](img/cat.png)"), [.image(alt: "A cat", source: "img/cat.png", title: nil)])
+        XCTAssertEqual(blocks("![A](<my pic.png> \"Title\")"), [.image(alt: "A", source: "my pic.png", title: "Title")])
+        // Text around the image keeps it a normal paragraph.
+        XCTAssertEqual(blocks("see ![A](a.png) here"), [.paragraph(text: "see ![A](a.png) here")])
+    }
+
+    // MARK: Image paths
+
+    private func tempFolder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("preview-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: url.appendingPathComponent("docs"), withIntermediateDirectories: true)
+        return url
+    }
+
+    func testImagePathStaysInsideTheWorkspace() throws {
+        let root = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let docs = root.appendingPathComponent("docs")
+        func resolve(_ s: String) -> PreviewImageSource { PreviewImagePath.resolve(s, documentFolder: docs, workspaceRoot: root) }
+        let real = root.resolvingSymlinksInPath()
+        XCTAssertEqual(resolve("a.png"), .file(real.appendingPathComponent("docs/a.png")))
+        XCTAssertEqual(resolve("../pics/b.JPG?x=1#y"), .file(real.appendingPathComponent("pics/b.JPG")))
+        XCTAssertEqual(resolve("/pics/c.png"), .file(real.appendingPathComponent("pics/c.png")))   // root relative
+        XCTAssertEqual(resolve("my%20pic.png"), .file(real.appendingPathComponent("docs/my pic.png")))
+        XCTAssertEqual(resolve("../../outside.png"), .outsideWorkspace)
+        XCTAssertEqual(resolve("%2E%2E/%2E%2E/outside.png"), .outsideWorkspace)
+        XCTAssertEqual(resolve("https://example.com/a.png"), .remote("https://example.com/a.png"))
+        XCTAssertEqual(resolve("//example.com/a.png"), .remote("//example.com/a.png"))
+        XCTAssertEqual(resolve("file:///etc/passwd"), .remote("file:///etc/passwd"))
+        XCTAssertEqual(resolve("data:image/png;base64,AAAA"), .remote("data:image/png;base64,AAAA"))
+        XCTAssertEqual(resolve("logo.svg"), .unsupported("SVG preview comes later"))
+        XCTAssertEqual(resolve("notes.txt"), .unsupported("This image type is not shown yet"))
+    }
+
+    func testALinkThatPointsOutOfTheWorkspaceIsRefused() throws {
+        let root = try tempFolder()
+        let outside = try tempFolder()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: outside) }
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("docs/out"), withDestinationURL: outside)
+        let docs = root.appendingPathComponent("docs")
+        XCTAssertEqual(PreviewImagePath.resolve("out/secret.png", documentFolder: docs, workspaceRoot: root), .outsideWorkspace)
+    }
+}

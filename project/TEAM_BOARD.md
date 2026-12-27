@@ -514,3 +514,9 @@ Non-blocking follow-ups (none blocks the release):
 | TERM-HERE-F1 | Add a test with an odd folder name (spaces, Tamil, quotes, leading dash) | Aravind; Iniya | READY |
 | TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
 | OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |
+
+## Update — Markdown Preview pane (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| PREVIEW-1 | Preview pane (toolbar button, Opt+Cmd+P): the open Markdown file as formatted blocks, with tables (AC-DOC-003) and local images (AC-DOC-004, first part). Read only. Remote images are never fetched; paths outside the open folder or through links that point out are refused; SVG waits for its sanitiser decision. Mermaid, HTML and front matter show as source. Files: `MarkdownPreviewModel.swift`, `MarkdownPreviewInline.swift`, `MarkdownPreviewView.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/markdown-preview`; `MarkdownPreviewModelTests` (12 tests, run on Linux with Swift 6.3.1), `MarkdownPreviewInlineTests` (Mac only) | The SwiftUI views and the inline reader first compile on the Mac CI. Not done: View menu item, drawing Mermaid, SVG, click on a preview block to move the editor caret |

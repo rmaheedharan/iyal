@@ -1,0 +1,523 @@
+// PREVIEW-1 (FR-DOC-005 tables and images, read only; AC-DOC-003, AC-DOC-004 first part): the blocks of the preview pane.
+//
+// Reads the document text only. It never changes a byte and writes nothing. It is a small, safe, line based reader for
+// the preview: the editor and the saved bytes do not depend on it. What it cannot show well (HTML, front matter,
+// Mermaid, footnotes) is shown as source, the safe fallback of UXC-DOC-02 DOC-G04, and is never dropped.
+import Foundation
+
+/// Column alignment of a table (GFM delimiter row `:--`, `:-:`, `--:`).
+enum PreviewAlignment: Equatable, Sendable {
+    case leading, center, trailing
+}
+
+/// One item of a list. Nesting is shown by `depth` (0 is the outer list).
+struct PreviewListItem: Equatable, Sendable {
+    let depth: Int
+    /// "•" for a bullet, "3." for a numbered item (the real number as written, counting up from the first one).
+    let marker: String
+    /// nil for a normal item, true or false for a task item (`[x]` or `[ ]`).
+    let checked: Bool?
+    /// Raw inline Markdown of the item (several lines are joined with a space).
+    let text: String
+}
+
+indirect enum PreviewBlock: Equatable, Sendable {
+    case heading(level: Int, text: String)
+    case paragraph(text: String)
+    /// A paragraph that is only one image: `![alt](source "title")`.
+    case image(alt: String, source: String, title: String?)
+    case list(items: [PreviewListItem])
+    case quote(blocks: [PreviewBlock])
+    case code(language: String?, text: String)
+    /// A Mermaid fence. Drawing it comes with the diagram work; for now the source is shown, kept as is.
+    case diagram(source: String)
+    case rule
+    case table(header: [String], alignments: [PreviewAlignment], rows: [[String]])
+    /// HTML and other things the preview does not draw. `label` names what it is.
+    case source(label: String, text: String)
+}
+
+/// The result of reading a document for the preview.
+struct PreviewDocument: Equatable, Sendable {
+    var blocks: [PreviewBlock]
+    /// True when the document was longer than the limits and the end is not shown.
+    var truncated: Bool
+}
+
+enum MarkdownPreviewModel {
+    /// Above this many UTF-16 units the preview is not built (the same size idea as the outline).
+    static let maxUnits = 2_000_000
+    static let maxBlocks = 5_000
+    static let maxTableColumns = 64
+    static let maxTableRows = 2_000
+    static let maxQuoteDepth = 6
+
+    static func document(from text: String) -> PreviewDocument {
+        if text.utf16.count > maxUnits {
+            return PreviewDocument(blocks: [], truncated: true)
+        }
+        var lines = splitLines(text)
+        var blocks: [PreviewBlock] = []
+        // Front matter: the first line is `---` and a later line is `---` or `...`.
+        if let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---",
+           let close = lines.dropFirst().firstIndex(where: { isFrontMatterCloser($0) }) {
+            let body = lines[1..<close].joined(separator: "\n")
+            blocks.append(.source(label: "Front matter, kept as is", text: body))
+            lines.removeFirst(close + 1)
+        }
+        var truncated = false
+        blocks += parse(lines, depth: 0, truncated: &truncated)
+        return PreviewDocument(blocks: blocks, truncated: truncated)
+    }
+
+    // MARK: Lines
+
+    static func splitLines(_ text: String) -> [String] {
+        var result: [String] = []
+        var current = ""
+        var previousWasCR = false
+        for character in text {
+            // `\r\n` is one Character in Swift, so a CRLF line ends here as well.
+            if character == "\n" || character == "\r\n" || character == "\r" {
+                result.append(current)
+                current = ""
+                previousWasCR = false
+            } else {
+                current.append(character)
+                previousWasCR = false
+            }
+        }
+        _ = previousWasCR
+        result.append(current)
+        return result
+    }
+
+    private static func isFrontMatterCloser(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed == "---" || trimmed == "..."
+    }
+
+    private static func indent(of line: String) -> Int {
+        var count = 0
+        for ch in line {
+            if ch == " " { count += 1 } else if ch == "\t" { count += 4 } else { break }
+        }
+        return count
+    }
+
+    private static func isBlank(_ line: String) -> Bool {
+        line.allSatisfy { $0 == " " || $0 == "\t" }
+    }
+
+    // MARK: Blocks
+
+    private static func parse(_ lines: [String], depth: Int, truncated: inout Bool) -> [PreviewBlock] {
+        var blocks: [PreviewBlock] = []
+        var paragraph: [String] = []
+        var i = 0
+
+        func flushParagraph() {
+            guard !paragraph.isEmpty else { return }
+            let joined = paragraph.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n")
+            paragraph = []
+            if let image = standaloneImage(joined) {
+                blocks.append(.image(alt: image.alt, source: image.source, title: image.title))
+            } else {
+                blocks.append(.paragraph(text: joined))
+            }
+        }
+
+        while i < lines.count {
+            if blocks.count >= maxBlocks { truncated = true; break }
+            let line = lines[i]
+            if isBlank(line) { flushParagraph(); i += 1; continue }
+            let ind = indent(of: line)
+
+            // Fenced code (backticks or tildes). Mermaid fences are diagrams.
+            if ind < 4, let fence = fenceOpening(line) {
+                flushParagraph()
+                var body: [String] = []
+                var j = i + 1
+                while j < lines.count, !closesFence(lines[j], marker: fence.marker, length: fence.length) {
+                    body.append(lines[j]); j += 1
+                }
+                let text = body.joined(separator: "\n")
+                if fence.language?.lowercased() == "mermaid" {
+                    blocks.append(.diagram(source: text))
+                } else {
+                    blocks.append(.code(language: fence.language, text: text))
+                }
+                i = min(j + 1, lines.count)
+                continue
+            }
+
+            // Setext heading: the line before is a paragraph.
+            if !paragraph.isEmpty, ind < 4, let level = setextLevel(line) {
+                let text = paragraph.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
+                paragraph = []
+                blocks.append(.heading(level: level, text: text))
+                i += 1
+                continue
+            }
+
+            if ind < 4, let heading = atxHeading(line) {
+                flushParagraph()
+                blocks.append(.heading(level: heading.level, text: heading.text))
+                i += 1
+                continue
+            }
+
+            if ind < 4, isRule(line) {
+                flushParagraph()
+                blocks.append(.rule)
+                i += 1
+                continue
+            }
+
+            // Quote: the following lines that start with `>`.
+            if ind < 4, line.drop(while: { $0 == " " }).first == ">" {
+                flushParagraph()
+                var inner: [String] = []
+                var j = i
+                while j < lines.count, lines[j].drop(while: { $0 == " " }).first == ">" {
+                    var rest = lines[j].drop(while: { $0 == " " }).dropFirst()
+                    if rest.first == " " { rest = rest.dropFirst() }
+                    inner.append(String(rest)); j += 1
+                }
+                if depth < maxQuoteDepth {
+                    blocks.append(.quote(blocks: parse(inner, depth: depth + 1, truncated: &truncated)))
+                } else {
+                    blocks.append(.source(label: "Markdown source", text: inner.joined(separator: "\n")))
+                }
+                i = j
+                continue
+            }
+
+            // List.
+            if paragraph.isEmpty, listItem(line) != nil {
+                let (items, next) = readList(lines, from: i)
+                blocks.append(.list(items: items))
+                i = next
+                continue
+            }
+
+            // Table: a header row, then a delimiter row with the same number of columns.
+            if paragraph.isEmpty, line.contains("|"), i + 1 < lines.count,
+               let table = readTable(lines, from: i) {
+                blocks.append(table.block)
+                i = table.next
+                continue
+            }
+
+            // HTML block: shown as source (the preview never runs or draws HTML).
+            if paragraph.isEmpty, ind < 4, startsHTMLBlock(line) {
+                var j = i
+                var body: [String] = []
+                while j < lines.count, !isBlank(lines[j]) { body.append(lines[j]); j += 1 }
+                blocks.append(.source(label: "HTML", text: body.joined(separator: "\n")))
+                i = j
+                continue
+            }
+
+            paragraph.append(line)
+            i += 1
+        }
+        flushParagraph()
+        return blocks
+    }
+
+    // MARK: Pieces
+
+    private static func fenceOpening(_ line: String) -> (marker: Character, length: Int, language: String?)? {
+        let rest = line.drop(while: { $0 == " " })
+        guard let marker = rest.first, marker == "`" || marker == "~" else { return nil }
+        let run = rest.prefix(while: { $0 == marker })
+        guard run.count >= 3 else { return nil }
+        let info = rest.dropFirst(run.count).trimmingCharacters(in: .whitespaces)
+        if marker == "`" && info.contains("`") { return nil }
+        let language = info.split(separator: " ").first.map(String.init)
+        return (marker, run.count, language?.isEmpty == true ? nil : language)
+    }
+
+    private static func closesFence(_ line: String, marker: Character, length: Int) -> Bool {
+        let rest = line.drop(while: { $0 == " " })
+        let run = rest.prefix(while: { $0 == marker })
+        guard run.count >= length else { return false }
+        return rest.dropFirst(run.count).allSatisfy { $0 == " " || $0 == "\t" }
+    }
+
+    private static func atxHeading(_ line: String) -> (level: Int, text: String)? {
+        let rest = line.drop(while: { $0 == " " })
+        let hashes = rest.prefix(while: { $0 == "#" })
+        guard (1...6).contains(hashes.count) else { return nil }
+        let after = rest.dropFirst(hashes.count)
+        guard after.isEmpty || after.first == " " || after.first == "\t" else { return nil }
+        var text = after.trimmingCharacters(in: .whitespaces)
+        // Closing run of `#` (only when it is separated by a space).
+        if let lastSpace = text.lastIndex(where: { $0 == " " || $0 == "\t" }),
+           text[text.index(after: lastSpace)...].allSatisfy({ $0 == "#" }) {
+            text = String(text[..<lastSpace]).trimmingCharacters(in: .whitespaces)
+        } else if text.allSatisfy({ $0 == "#" }) {
+            text = ""
+        }
+        return (hashes.count, text)
+    }
+
+    private static func setextLevel(_ line: String) -> Int? {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.allSatisfy({ $0 == "=" }) { return 1 }
+        if trimmed.allSatisfy({ $0 == "-" }) { return 2 }
+        return nil
+    }
+
+    private static func isRule(_ line: String) -> Bool {
+        let compact = line.filter { $0 != " " && $0 != "\t" }
+        guard compact.count >= 3, let first = compact.first, first == "-" || first == "*" || first == "_" else { return false }
+        return compact.allSatisfy { $0 == first }
+    }
+
+    private static func startsHTMLBlock(_ line: String) -> Bool {
+        let rest = line.drop(while: { $0 == " " })
+        guard rest.first == "<" else { return false }
+        let second = rest.dropFirst().first
+        if second == "!" || second == "?" || second == "/" { return true }
+        return second?.isLetter == true
+    }
+
+    // MARK: Lists
+
+    /// `(indent, marker text, ordered number?, rest)` when the line starts a list item.
+    private static func listItem(_ line: String) -> (indent: Int, ordered: Int?, rest: String)? {
+        let ind = indent(of: line)
+        let body = line.drop(while: { $0 == " " || $0 == "\t" })
+        guard let first = body.first else { return nil }
+        if (first == "-" || first == "*" || first == "+") {
+            let after = body.dropFirst()
+            if after.isEmpty { return (ind, nil, "") }
+            if after.first == " " || after.first == "\t" {
+                // `- - -` and `* * *` are rules, not lists.
+                if isRule(line) { return nil }
+                return (ind, nil, after.trimmingCharacters(in: .whitespaces))
+            }
+            return nil
+        }
+        let digits = body.prefix(while: { $0.isASCII && $0.isNumber })
+        guard (1...9).contains(digits.count), let number = Int(digits) else { return nil }
+        let afterDigits = body.dropFirst(digits.count)
+        guard let delimiter = afterDigits.first, delimiter == "." || delimiter == ")" else { return nil }
+        let after = afterDigits.dropFirst()
+        if after.isEmpty { return (ind, number, "") }
+        guard after.first == " " || after.first == "\t" else { return nil }
+        return (ind, number, after.trimmingCharacters(in: .whitespaces))
+    }
+
+    private static func readList(_ lines: [String], from start: Int) -> ([PreviewListItem], Int) {
+        var items: [PreviewListItem] = []
+        var indents: [Int] = []        // open nesting levels
+        var counters: [Int: Int] = [:] // next number for an ordered level
+        var i = start
+        while i < lines.count {
+            let line = lines[i]
+            if isBlank(line) {
+                // A blank line stays inside the list only when the next non blank line is an item or is indented.
+                var j = i + 1
+                while j < lines.count, isBlank(lines[j]) { j += 1 }
+                guard j < lines.count, listItem(lines[j]) != nil || indent(of: lines[j]) >= 2, !items.isEmpty else { break }
+                if listItem(lines[j]) == nil { // an indented paragraph of the last item
+                    i = j
+                    continue
+                }
+                i = j
+                continue
+            }
+            if let item = listItem(line) {
+                while let last = indents.last, item.indent < last { indents.removeLast(); counters[indents.count] = nil }
+                if indents.last == nil || item.indent > indents.last! + 0 && item.indent >= (indents.last ?? 0) + 2 {
+                    indents.append(item.indent)
+                }
+                let level = max(indents.count - 1, 0)
+                let marker: String
+                if let number = item.ordered {
+                    let value = counters[level] ?? number
+                    marker = "\(value)."
+                    counters[level] = value + 1
+                } else {
+                    marker = "\u{2022}"
+                }
+                var text = item.rest
+                var checked: Bool?
+                if text.hasPrefix("[ ]") || text.hasPrefix("[x]") || text.hasPrefix("[X]") {
+                    let after = text.dropFirst(3)
+                    if after.isEmpty || after.first == " " {
+                        checked = !text.hasPrefix("[ ]")
+                        text = after.trimmingCharacters(in: .whitespaces)
+                    }
+                }
+                items.append(PreviewListItem(depth: min(level, 6), marker: marker, checked: checked, text: text))
+                i += 1
+                continue
+            }
+            // Not an item: a continuation line of the last item only when it is indented and not a new block.
+            if indent(of: line) >= 2, !items.isEmpty, fenceOpening(line) == nil, atxHeading(line) == nil {
+                let last = items.removeLast()
+                let more = line.trimmingCharacters(in: .whitespaces)
+                items.append(PreviewListItem(depth: last.depth, marker: last.marker, checked: last.checked,
+                                             text: last.text.isEmpty ? more : last.text + " " + more))
+                i += 1
+                continue
+            }
+            break
+        }
+        return (items, max(i, start + 1))
+    }
+
+    // MARK: Tables
+
+    private static func splitCells(_ line: String) -> [String] {
+        var cells: [String] = []
+        var current = ""
+        var escaped = false
+        for ch in line {
+            if escaped {
+                // `\|` is a literal pipe; other escapes stay for the inline reader.
+                if ch != "|" { current.append("\\") }
+                current.append(ch)
+                escaped = false
+            } else if ch == "\\" {
+                escaped = true
+            } else if ch == "|" {
+                cells.append(current)
+                current = ""
+            } else {
+                current.append(ch)
+            }
+        }
+        if escaped { current.append("\\") }
+        cells.append(current)
+        var trimmed = cells.map { $0.trimmingCharacters(in: .whitespaces) }
+        if line.trimmingCharacters(in: .whitespaces).hasPrefix("|"), trimmed.first == "" { trimmed.removeFirst() }
+        if line.trimmingCharacters(in: .whitespaces).hasSuffix("|"), !line.hasSuffix("\\|"), trimmed.last == "" { trimmed.removeLast() }
+        return trimmed
+    }
+
+    private static func alignments(fromDelimiter line: String) -> [PreviewAlignment]? {
+        guard line.contains("-"), line.allSatisfy({ " \t|:-".contains($0) }) else { return nil }
+        let cells = splitCells(line)
+        guard !cells.isEmpty else { return nil }
+        var result: [PreviewAlignment] = []
+        for cell in cells {
+            let left = cell.hasPrefix(":")
+            let right = cell.hasSuffix(":")
+            let core = cell.trimmingCharacters(in: CharacterSet(charactersIn: ":"))
+            guard !core.isEmpty, core.allSatisfy({ $0 == "-" }) else { return nil }
+            result.append(left && right ? .center : (right ? .trailing : .leading))
+        }
+        return result
+    }
+
+    private static func readTable(_ lines: [String], from start: Int) -> (block: PreviewBlock, next: Int)? {
+        guard let aligns = alignments(fromDelimiter: lines[start + 1]) else { return nil }
+        let header = splitCells(lines[start])
+        guard header.count == aligns.count, header.count <= maxTableColumns else { return nil }
+        var rows: [[String]] = []
+        var i = start + 2
+        while i < lines.count, !isBlank(lines[i]), lines[i].contains("|"), rows.count < maxTableRows {
+            var cells = splitCells(lines[i])
+            // GFM: extra cells are dropped, missing cells are empty.
+            if cells.count > header.count { cells = Array(cells.prefix(header.count)) }
+            while cells.count < header.count { cells.append("") }
+            rows.append(cells)
+            i += 1
+        }
+        return (.table(header: header, alignments: aligns, rows: rows), i)
+    }
+
+    // MARK: Images
+
+    /// `![alt](source "title")` and nothing else in the paragraph.
+    static func standaloneImage(_ paragraph: String) -> (alt: String, source: String, title: String?)? {
+        let text = paragraph.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.hasPrefix("!["), text.hasSuffix(")"), !text.contains("\n") else { return nil }
+        guard let closeAlt = text.range(of: "](") else { return nil }
+        let alt = String(text[text.index(text.startIndex, offsetBy: 2)..<closeAlt.lowerBound])
+        guard !alt.contains("]"), !alt.contains("[") else { return nil }
+        var inside = String(text[closeAlt.upperBound..<text.index(before: text.endIndex)])
+        inside = inside.trimmingCharacters(in: .whitespaces)
+        var title: String?
+        if inside.hasSuffix("\""), let open = inside.dropLast().lastIndex(of: "\""),
+           open > inside.startIndex, inside[inside.index(before: open)] == " " {
+            title = String(inside[inside.index(after: open)..<inside.index(before: inside.endIndex)])
+            inside = String(inside[..<open]).trimmingCharacters(in: .whitespaces)
+        }
+        if inside.hasPrefix("<"), inside.hasSuffix(">"), inside.count >= 2 {
+            inside = String(inside.dropFirst().dropLast())
+        } else if inside.contains(" ") || inside.contains("(") || inside.contains(")") {
+            return nil  // not a simple destination: shown as text so nothing is guessed
+        }
+        guard !inside.isEmpty else { return nil }
+        return (alt, inside, title)
+    }
+}
+
+// MARK: - Image paths
+
+/// Where a preview image comes from. The preview loads local files inside the workspace only (remote data is never
+/// fetched without an explicit user action; nothing outside the open folder is read).
+enum PreviewImageSource: Equatable, Sendable {
+    case file(URL)
+    /// A web address or another scheme: not loaded. Shown as a note.
+    case remote(String)
+    /// The path leads outside the open folder (`../`, absolute, or a link that points out).
+    case outsideWorkspace
+    /// A file type the preview does not draw yet (for example SVG, which waits for its sanitiser decision).
+    case unsupported(String)
+}
+
+enum PreviewImagePath {
+    static let drawable: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "tif", "tiff", "bmp"]
+    /// Larger files are not loaded into the preview.
+    static let maxBytes = 25 * 1024 * 1024
+
+    static func resolve(_ source: String, documentFolder: URL, workspaceRoot: URL) -> PreviewImageSource {
+        var path = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        if path.lowercased().hasPrefix("//") || path.contains("://")
+            || path.lowercased().hasPrefix("data:") || path.lowercased().hasPrefix("file:")
+            || path.lowercased().hasPrefix("javascript:") {
+            return .remote(path)
+        }
+        if let cut = path.firstIndex(where: { $0 == "#" || $0 == "?" }) { path = String(path[..<cut]) }
+        path = path.removingPercentEncoding ?? path
+        guard !path.isEmpty, !path.contains("\0") else { return .outsideWorkspace }
+
+        let ext = (path as NSString).pathExtension.lowercased()
+        let rootResolved = realPath(workspaceRoot)
+        let base: URL = path.hasPrefix("/") ? workspaceRoot : documentFolder
+        let relative = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        // Lexical clean up first (`..`), then every link of the part that exists is resolved. The file that is read
+        // later is exactly this resolved path, so what is checked is what is opened.
+        let lexical = URL(fileURLWithPath: base.path, isDirectory: true).appendingPathComponent(relative).standardizedFileURL
+        let candidate = realPath(lexical)
+        let rootPath = rootResolved.path.hasSuffix("/") ? rootResolved.path : rootResolved.path + "/"
+        guard candidate.path.hasPrefix(rootPath) else { return .outsideWorkspace }
+        if ext == "svg" { return .unsupported("SVG preview comes later") }
+        guard drawable.contains(ext) else { return .unsupported("This image type is not shown yet") }
+        return .file(candidate)
+    }
+}
+
+extension PreviewImagePath {
+    /// Resolves links in the longest part of the path that exists, then adds the rest unchanged. (`resolvingSymlinksInPath`
+    /// alone leaves a path unchanged when its last part is missing, which would hide a link that points out.)
+    static func realPath(_ url: URL) -> URL {
+        var existing = url.standardizedFileURL
+        var rest: [String] = []
+        while !FileManager.default.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
+            rest.insert(existing.lastPathComponent, at: 0)
+            existing = existing.deletingLastPathComponent()
+        }
+        var result = existing.resolvingSymlinksInPath()
+        for part in rest { result = result.appendingPathComponent(part) }
+        return result.standardizedFileURL
+    }
+}

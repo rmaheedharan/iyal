@@ -1,0 +1,306 @@
+// PREVIEW-1 (FR-DOC-005 tables and images, read only): the Preview pane at the trailing side of the window.
+//
+// It shows the open Markdown file as formatted blocks, including tables and local images. It is read only: it reads
+// the window text and image files inside the open folder, and writes nothing. Remote images are never fetched.
+// Mermaid, HTML and front matter are shown as source (UXC-DOC-02 DOC-G04, DOC-U01).
+import AppKit
+import SwiftUI
+
+/// Adds the Preview toolbar button (Opt+Cmd+P) and the trailing pane to the workspace window.
+struct MarkdownPreviewHost: ViewModifier {
+    let model: WorkspaceModel
+    @AppStorage("preview.shown") private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .inspector(isPresented: $shown) {
+                MarkdownPreviewPane(text: model.selectionIsMarkdown ? model.text : nil,
+                                    documentURL: model.selection?.url,
+                                    workspaceRoot: model.root)
+                    .inspectorColumnWidth(min: 280, ideal: 420, max: 900)
+            }
+            .toolbar {
+                ToolbarItem {
+                    Button { shown.toggle() } label: { Label("Preview", systemImage: "sidebar.right") }
+                        .help("Show or hide the formatted preview (\u{2325}\u{2318}P)")
+                        .keyboardShortcut("p", modifiers: [.command, .option])
+                        .accessibilityIdentifier("preview.toggle")
+                }
+            }
+    }
+}
+
+struct MarkdownPreviewPane: View {
+    /// nil when the open item is not a Markdown file.
+    let text: String?
+    let documentURL: URL?
+    let workspaceRoot: URL?
+    @State private var document = PreviewDocument(blocks: [], truncated: false)
+
+    var body: some View {
+        Group {
+            if text == nil {
+                Text("Select a Markdown file to preview it.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if document.truncated && document.blocks.isEmpty {
+                Text("This document is too large to preview.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        PreviewBlocks(blocks: document.blocks, documentURL: documentURL, workspaceRoot: workspaceRoot)
+                        if document.truncated {
+                            Text("The preview stops here because the document is long.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(20)
+                    .frame(maxWidth: 720, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        // Rebuilt shortly after the text stops changing, off the main thread. A newer text cancels the older build.
+        .task(id: text) {
+            guard let source = text else { return }
+            try? await Task.sleep(for: .milliseconds(150))
+            if Task.isCancelled { return }
+            let built = await Task.detached(priority: .userInitiated) { MarkdownPreviewModel.document(from: source) }.value
+            if Task.isCancelled { return }
+            document = built
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Preview")
+        .accessibilityIdentifier("preview.pane")
+    }
+}
+
+private struct PreviewBlocks: View {
+    let blocks: [PreviewBlock]
+    let documentURL: URL?
+    let workspaceRoot: URL?
+
+    var body: some View {
+        ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+            PreviewBlockView(block: block, documentURL: documentURL, workspaceRoot: workspaceRoot)
+        }
+    }
+}
+
+private struct PreviewBlockView: View {
+    let block: PreviewBlock
+    let documentURL: URL?
+    let workspaceRoot: URL?
+
+    var body: some View {
+        switch block {
+        case .heading(let level, let text):
+            Text(PreviewInline.attributed(text))
+                .font(Self.headingFont(level))
+                .fontWeight(.semibold)
+                .padding(.top, level <= 2 ? 6 : 2)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHeading(Self.headingLevel(level))
+                .textSelection(.enabled)
+        case .paragraph(let text):
+            // A single line break inside a paragraph is shown as a space (UXC-DOC-02 DOC-B12).
+            Text(PreviewInline.attributed(text.replacingOccurrences(of: "\n", with: " ")))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        case .image(let alt, let source, let title):
+            PreviewImageView(alt: alt, source: source, title: title, documentURL: documentURL, workspaceRoot: workspaceRoot)
+        case .list(let items):
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if let checked = item.checked {
+                            Image(systemName: checked ? "checkmark.square" : "square")
+                                .accessibilityLabel(checked ? "Done" : "Not done")
+                        } else {
+                            Text(item.marker).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        Text(PreviewInline.attributed(item.text))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.leading, CGFloat(item.depth) * 20)
+                }
+            }
+        case .quote(let blocks):
+            HStack(alignment: .top, spacing: 10) {
+                Rectangle().fill(.secondary.opacity(0.5)).frame(width: 3)
+                VStack(alignment: .leading, spacing: 8) {
+                    PreviewBlocks(blocks: blocks, documentURL: documentURL, workspaceRoot: workspaceRoot)
+                }
+                .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Block quote")
+        case .code(let language, let text):
+            PreviewSourceBox(label: language, text: text, accessibility: "Code")
+        case .diagram(let source):
+            PreviewSourceBox(label: "Diagram (drawn in a later release, text kept as is)", text: source, accessibility: "Diagram source")
+        case .source(let label, let text):
+            PreviewSourceBox(label: label, text: text, accessibility: "Markdown source")
+        case .rule:
+            Divider().padding(.vertical, 6)
+        case .table(let header, let alignments, let rows):
+            PreviewTableView(header: header, alignments: alignments, rows: rows)
+        }
+    }
+
+    private static func headingFont(_ level: Int) -> Font {
+        switch level {
+        case 1: return .title
+        case 2: return .title2
+        case 3: return .title3
+        case 4: return .headline
+        default: return .subheadline
+        }
+    }
+
+    private static func headingLevel(_ level: Int) -> AccessibilityHeadingLevel {
+        switch level {
+        case 1: return .h1
+        case 2: return .h2
+        case 3: return .h3
+        case 4: return .h4
+        case 5: return .h5
+        default: return .h6
+        }
+    }
+}
+
+/// Code and source blocks: monospaced on a fill; long lines scroll sideways (DOC-B10).
+private struct PreviewSourceBox: View {
+    let label: String?
+    let text: String
+    let accessibility: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let label, !label.isEmpty {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal) {
+                Text(text.isEmpty ? " " : text)
+                    .font(.system(.body, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: true)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibility)
+    }
+}
+
+/// AC-DOC-003: header row, aligned columns, rows.
+private struct PreviewTableView: View {
+    let header: [String]
+    let alignments: [PreviewAlignment]
+    let rows: [[String]]
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    ForEach(Array(header.enumerated()), id: \.offset) { column, cell in
+                        cellView(cell, column: column).fontWeight(.semibold)
+                    }
+                }
+                Divider().gridCellColumns(max(header.count, 1))
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
+                            cellView(cell, column: column)
+                        }
+                    }
+                    Divider().gridCellColumns(max(header.count, 1))
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Table, \(rows.count) rows, \(header.count) columns")
+    }
+
+    private func cellView(_ text: String, column: Int) -> some View {
+        let alignment: Alignment
+        switch column < alignments.count ? alignments[column] : .leading {
+        case .leading: alignment = .leading
+        case .center: alignment = .center
+        case .trailing: alignment = .trailing
+        }
+        return Text(PreviewInline.attributed(text))
+            .textSelection(.enabled)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .frame(minWidth: 60, alignment: alignment)
+    }
+}
+
+/// AC-DOC-004 (first part): a local image inside the open folder. Remote and outside images show a note; nothing is fetched.
+private struct PreviewImageView: View {
+    let alt: String
+    let source: String
+    let title: String?
+    let documentURL: URL?
+    let workspaceRoot: URL?
+    @State private var image: NSImage?
+    @State private var note: String?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: image.size.width > 0 ? image.size.width : nil)
+                    .accessibilityLabel(alt.isEmpty ? "Image" : alt)
+                    .help(title ?? alt)
+            } else {
+                Label(note ?? "Loading image\u{2026}", systemImage: "photo")
+                    .foregroundStyle(.secondary)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                    .accessibilityLabel(alt.isEmpty ? (note ?? "Image") : "\(alt). \(note ?? "")")
+            }
+        }
+        .task(id: source) { await load() }
+    }
+
+    private func load() async {
+        image = nil
+        guard let documentURL, let workspaceRoot else { note = "Image not shown."; return }
+        let folder = documentURL.deletingLastPathComponent()
+        switch PreviewImagePath.resolve(source, documentFolder: folder, workspaceRoot: workspaceRoot) {
+        case .remote:
+            note = "Web image not loaded. IYAL does not fetch web images."
+        case .outsideWorkspace:
+            note = "Image is outside the open folder, so it is not shown."
+        case .unsupported(let reason):
+            note = reason + "."
+        case .file(let url):
+            // Read the bytes off the main thread; the picture is made here. Only a regular file under the size limit.
+            let data = await Task.detached(priority: .userInitiated) { () -> Data? in
+                guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+                      values.isRegularFile == true, let size = values.fileSize, size <= PreviewImagePath.maxBytes
+                else { return nil }
+                return try? Data(contentsOf: url, options: .mappedIfSafe)
+            }.value
+            if Task.isCancelled { return }
+            if let data, let loaded = NSImage(data: data) {
+                image = loaded
+            } else {
+                note = "Image not found or not readable: \(url.lastPathComponent)"
+            }
+        }
+    }
+}
