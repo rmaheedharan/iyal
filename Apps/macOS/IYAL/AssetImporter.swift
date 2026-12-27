@@ -187,6 +187,8 @@ enum AssetImporter {
             if linkError == EEXIST { unlink(temp.path); return .nameTaken }
             // Some disks (FAT, exFAT, some network disks) have no hard links. Then the final name is created exclusively
             // and filled from the temporary copy; if that fails, only the file created here is removed.
+            // While both files exist the disk holds the bytes twice, so the free space is checked again for the second copy.
+            guard hasRoom(for: size, in: folder) else { unlink(temp.path); return .failed("There is not enough free space on the disk.") }
             let outcome = copyExclusively(from: temp, to: destination)
             unlink(temp.path)
             if case .done = outcome {} else { return outcome }
@@ -198,6 +200,9 @@ enum AssetImporter {
     }
 
     /// Fallback for disks without hard links: `O_EXCL` create of the final name, then the bytes of the temporary copy.
+    /// Known limit: here the bytes are written at the final name itself, so a crash or power loss in the middle leaves a
+    /// partial file at the final name (the temporary file and the link step cannot protect against that on such disks).
+    /// A failure that the program sees removes the partial file; the user's own files are never touched.
     private static func copyExclusively(from temp: URL, to destination: URL) -> CopyOutcome {
         let input = open(temp.path, O_RDONLY | O_NOFOLLOW)
         guard input >= 0 else { return .failed(describe(errno, "The copy could not be put in place.")) }
