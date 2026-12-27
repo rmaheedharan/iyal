@@ -117,6 +117,14 @@ final class EditorTools {
         return textView.insertCallout(kind: kind)
     }
 
+    /// Wraps the selected lines in a collapsible `<details>` block and selects its title.
+    @discardableResult
+    func insertDetails() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertDetails()
+    }
+
     /// Puts a footnote reference at the caret and its definition at the end of the text.
     @discardableResult
     func insertFootnote() -> Bool {
@@ -391,6 +399,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
             Button("Footnote") { tools?.insertFootnote() }.disabled(!enabled)
+            Button("Collapsible Section") { tools?.insertDetails() }.disabled(!enabled)
             Menu("Callout") {
                 ForEach(CalloutInserter.kinds, id: \.self) { kind in
                     Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
