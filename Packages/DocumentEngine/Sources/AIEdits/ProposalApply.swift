@@ -10,6 +10,8 @@ public enum ApplyError: Error, Equatable, Sendable {
     /// The document changed since the proposal was made. The proposal is not moved to the new text.
     case staleProposal(expected: Int, actual: Int)
     case unknownHunk(Int)
+    /// The bytes are not the ones the proposal was made for (checked by length and checksum, also when the version is the same).
+    case documentChanged
     case editor(EditError)
 }
 
@@ -20,6 +22,7 @@ extension EditProposal {
         for id in ids where !hunks.indices.contains(id) { throw ApplyError.unknownHunk(id) }
         guard !ids.isEmpty else { return nil }
         guard editor.version == baseVersion else { throw ApplyError.staleProposal(expected: baseVersion, actual: editor.version) }
+        guard editor.bytes.count == baseLength, EditProposal.checksum(editor.bytes) == baseChecksum else { throw ApplyError.documentChanged }
         // From the end to the start, so the offsets of the hunks before it stay right (each edit is in the
         // coordinates after the one before it).
         let edits = hunks.filter { ids.contains($0.id) }.sorted { $0.start > $1.start }.map {

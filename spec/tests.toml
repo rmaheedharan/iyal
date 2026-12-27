@@ -2594,6 +2594,13 @@ cases = [
   "EditProposalTests.aHostileDocumentAndFindTextStayFast()",
   "EditProposalTests.aTextPutRightBeforeABlockIsRefusedButOtherReplacementsWork()",
   "EditProposalTests.theEditorCanRefuseAChangeThatBreaksTheStructureAroundIt()",
+  "EditProposalTests.anInsertIsGuardedByTheBytesOfTheDocumentNotOnlyByTheVersion()",
+  "EditProposalTests.aFindThatStartsOrEndsInsideACharacterIsRefused()",
+  "EditProposalTests.aJSONNestedTooDeepIsRefusedBeforeItIsRead()",
+  "EditProposalTests.manyChangesInABigDocumentAreRefusedBeforeAnySearch()",
+  "EditProposalTests.anEmptyNewTextIsRefusedUseDeleteInstead()",
+  "EditProposalTests.controlAndBidirectionalCharactersAreRefusedInTheNewTextAndTheSummary()",
+  "EditProposalTests.aFindWithTheOtherLineEndingStyleIsTriedOnceMore()",
   "EditProposalTests.tamilTextAndEmojiAreFoundAndReplacedByBytes()"
 ]
 fixtures = []

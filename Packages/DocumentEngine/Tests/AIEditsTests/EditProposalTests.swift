@@ -108,7 +108,7 @@ import MarkdownParser
         // the same version number but other bytes, as if the model had seen another text
         let other = DocumentEditor(bytes: Array(doc.replacingOccurrences(of: "Third.", with: "Fourth.").utf8))
         e = other
-        #expect(throws: ApplyError.editor(.expectationFailed)) { try p.applyAll(to: &e) }
+        #expect(throws: ApplyError.documentChanged) { try p.applyAll(to: &e) }
         #expect(String(decoding: e.bytes, as: UTF8.self).contains("Fourth."), "no hunk was applied, not even the first")
         #expect(e.version == 0)
     }
@@ -139,7 +139,7 @@ import MarkdownParser
         #expect(refusal(output(change("replace", "", "x"))) == .emptyFind(change: 0))
         #expect(refusal(output("{\"op\":\"replace\",\"find\":\"Third.\",\"text\":\"x\",\"path\":\"/etc\"}")) == .wrongShape("A change has a key that is not allowed."))
         #expect(refusal(output("{\"op\":\"replace\",\"find\":\"Third.\",\"text\":7}")) == .wrongShape("The new text of a change is not text."))
-        #expect(refusal(output(change("replace", "Third.", "a\u{0}b"))) == .containsNul(change: 0))
+        #expect(refusal(output(change("replace", "Third.", "a\u{0}b"))) == .controlCharacter(change: 0))
     }
 
     @Test func textThatIsMissingOrThereTwiceIsRefused() {
@@ -185,6 +185,67 @@ import MarkdownParser
         var e = DocumentEditor(bytes: Array(md.utf8))
         #expect(throws: ApplyError.editor(.structureChanged)) { try p.applyAll(to: &e) }
         #expect(e.bytes == Array(md.utf8) && e.version == 0)
+    }
+
+    // MARK: review follow-ups (Vignesh, Yazhini)
+
+    @Test func anInsertIsGuardedByTheBytesOfTheDocumentNotOnlyByTheVersion() throws {
+        let p = try proposal(change("insert_after", "# Title\n", "New line\n"))
+        var e = DocumentEditor(bytes: Array(doc.replacingOccurrences(of: "Third.", with: "Fourth.").utf8))  // version 0 too
+        #expect(throws: ApplyError.documentChanged) { try p.applyAll(to: &e) }
+        #expect(e.version == 0 && !e.canUndo)
+    }
+
+    @Test func aFindThatStartsOrEndsInsideACharacterIsRefused() {
+        let tamil = "# \u{0B95}\u{0BCA}\n"   // consonant and vowel sign
+        #expect(refusal(output(change("replace", "\u{0BCA}", "x")), document: tamil) == .insideCharacter(change: 0))
+        #expect(refusal(output(change("replace", "\u{0B95}", "x")), document: tamil) == .insideCharacter(change: 0))
+        #expect(refusal(output(change("replace", "\u{0B95}\u{0BCA}", "x")), document: tamil) == nil)
+        let family = "a \u{1F468}\u{200D}\u{1F469} b"
+        #expect(refusal(output(change("replace", "\u{1F468}", "x")), document: family) == .insideCharacter(change: 0))
+        #expect(refusal(output(change("replace", "\u{1F468}\u{200D}\u{1F469}", "x")), document: family) == nil)
+        #expect(refusal(output(change("replace", "e", "x")), document: "e\u{0301}") == .insideCharacter(change: 0))
+        #expect(refusal(output("{\"op\":\"replace\",\"find\":\"a\\r\",\"text\":\"x\"}"), document: "a\r\nb") == .insideCharacter(change: 0))
+    }
+
+    @Test func aJSONNestedTooDeepIsRefusedBeforeItIsRead() {
+        let start = Date()
+        #expect(refusal(Array(repeating: 0x5B, count: 1_000_000)) == .tooDeep)
+        #expect(refusal(Array("{\"summary\":\"x\",\"changes\":[[[[[[[[[[1]]]]]]]]]]}".utf8)) == .tooDeep)
+        #expect(refusal(Array("{\"summary\":\"[[[[[[[[[[[[\",\"changes\":[]}".utf8)) == .noChanges, "brackets in a string do not count")
+        #expect(Date().timeIntervalSince(start) < 2)
+    }
+
+    @Test func manyChangesInABigDocumentAreRefusedBeforeAnySearch() {
+        let big = String(repeating: "word ", count: 1_000_000)   // 5 MB
+        let many = (0..<14).map { _ in change("delete", "nothing") }.joined(separator: ",")
+        let start = Date()
+        #expect(refusal(output(many), document: big) == .tooMuchWork)
+        #expect(Date().timeIntervalSince(start) < 2)
+    }
+
+    @Test func anEmptyNewTextIsRefusedUseDeleteInstead() {
+        #expect(refusal(output(change("replace", "Third.", ""))) == .emptyText(change: 0))
+        #expect(refusal(output(change("insert_after", "Third.", ""))) == .emptyText(change: 0))
+    }
+
+    @Test func controlAndBidirectionalCharactersAreRefusedInTheNewTextAndTheSummary() {
+        for bad in ["a\u{202E}b", "a\u{2066}b", "a\u{200B}b", "a\u{0007}b", "a\rb", "a\u{FEFF}b", "a\u{2028}b"] {
+            #expect(refusal(output(change("replace", "Third.", bad))) == .controlCharacter(change: 0), "\(bad.unicodeScalars.map(\.value))")
+        }
+        #expect(refusal(output(change("replace", "Third.", "ok"), summary: "Fix \u{202E}evil")) == .controlCharacter(change: nil))
+        #expect(refusal(output(change("replace", "Third.", "line one\n\tline two"))) == nil, "line feed and tab are fine")
+    }
+
+    @Test func aFindWithTheOtherLineEndingStyleIsTriedOnceMore() throws {
+        let crlf = "# T\r\n\r\nOne line.\r\n"
+        let p = try EditProposal.parse(output: output(change("replace", "# T\n\nOne line.", "# U\n\nTwo lines.")), document: Array(crlf.utf8), baseVersion: 0)
+        var e = DocumentEditor(bytes: Array(crlf.utf8))
+        try p.applyAll(to: &e)
+        #expect(String(decoding: e.bytes, as: UTF8.self) == "# U\r\n\r\nTwo lines.\r\n")
+        let lf = "# T\n\nOne.\n"
+        let q = try EditProposal.parse(output: output(change("replace", "# T\r\n\r\nOne.", "x")), document: Array(lf.utf8), baseVersion: 0)
+        #expect(q.hunks[0].oldText == "# T\n\nOne.")
     }
 
     @Test func tamilTextAndEmojiAreFoundAndReplacedByBytes() throws {
