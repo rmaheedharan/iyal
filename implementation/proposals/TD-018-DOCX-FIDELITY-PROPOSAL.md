@@ -1,6 +1,6 @@
 # Proposal: DOCX export fidelity (TD-018, FR-EXP-004, AC-IO-005)
 
-Status: PROPOSED. Owner: Karthik (draft). Not a decision. Nothing is built before the owner decides.
+Status: ACCEPTED by the owner on 2026-12-27 (decision TD018-DOCX-001).
 Scope: DOCX only. PDF (AC-IO-004) is a separate question and stays open in TD-018.
 
 ## Why this is needed

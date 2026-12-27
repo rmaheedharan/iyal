@@ -1,6 +1,6 @@
 # Proposal: acceptance criterion for pinned documents (FR-WS-006)
 
-Status: PROPOSED. Owner: Karthik (draft). Acceptance criteria change only with the owner's approval, so this is a draft text, not an edit of `spec/acceptance.toml`.
+Status: ACCEPTED by the owner on 2026-12-27 (decision PINNED-001); the criterion is AC-WORK-017.
 
 ## Gap
 FR-WS-006 says "Recent and pinned workspaces/documents". Recent workspaces are done (File > Open Recent). Pinned documents have no criterion, no UX contract and no code.
