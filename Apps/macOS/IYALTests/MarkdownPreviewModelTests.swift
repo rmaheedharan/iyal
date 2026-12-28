@@ -430,4 +430,13 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(items.map(\.text), ["A", "a2", "a3", "B", "b5", "b6"])
         XCTAssertEqual(items.map(\.marker), ["1.", "1.", "2.", "2.", "5.", "6."])
     }
+
+    // PREVIEW-7-F8
+
+    func testAChildMovedUpTakesTheNumberOfTheFirstItemThatWentAway() {
+        let text = "Ref[^x].\n\n5. [^x]: gone\n   1. child\n   2. child two\n6. next\n"
+        guard case .list(let items) = MarkdownPreviewModel.document(from: text).blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.map(\.text), ["child", "child two", "next"])
+        XCTAssertEqual(items.map(\.marker), ["5.", "6.", "7."])
+    }
 }
