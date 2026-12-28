@@ -340,6 +340,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Date and Insert > Date and Time: today's date as plain text at the caret (DateInserter), as one typed
+    /// change.
+    @discardableResult
+    func insertDate(style: DateInserter.Style) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = DateInserter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange(),
+                                           date: Date(), style: style, timeZone: .current) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Date")
+        return true
+    }
+
     /// Insert > Math Block: the selected lines between two `$$` lines, or the marks taken away again (MathBlockInserter),
     /// as one typed change.
     @discardableResult
