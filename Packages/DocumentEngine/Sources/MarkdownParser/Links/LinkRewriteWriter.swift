@@ -30,7 +30,9 @@ public struct RewriteItemInfo: Sendable, Equatable {
     public var kind: RewriteItemKind
     public var mode: UInt16
     public var linkCount: Int
-    public init(kind: RewriteItemKind, mode: UInt16 = 0, linkCount: Int = 1) { self.kind = kind; self.mode = mode; self.linkCount = linkCount }
+    /// Size in bytes (files). Zero when not known.
+    public var size: Int64
+    public init(kind: RewriteItemKind, mode: UInt16 = 0, linkCount: Int = 1, size: Int64 = 0) { self.kind = kind; self.mode = mode; self.linkCount = linkCount; self.size = size }
 }
 
 /// The few file operations the writer needs. Paths are absolute. The real one is `PosixRewriteFileSystem`; tests
@@ -48,6 +50,8 @@ public protocol RewriteFileSystem {
     func makeDirectory(_ path: String) throws
     /// The names (not paths) inside a folder; empty when it is missing.
     func listDirectory(_ path: String) -> [String]
+    /// Like `listDirectory`, but a folder that cannot be read throws, so that the caller can say so.
+    func listDirectoryChecked(_ path: String) throws -> [String]
     /// True when both paths are the same item on disk (same device and inode), also through different spellings.
     func sameItem(_ a: String, _ b: String) -> Bool
     /// The real path (symbolic links resolved), or nil when nothing is there.
@@ -55,6 +59,10 @@ public protocol RewriteFileSystem {
     /// Copies extended attributes and access control lists from `source` to `target` (a new temporary file), so that
     /// a rename over the document does not lose them. macOS: `copyfile(COPYFILE_XATTR | COPYFILE_ACL)`.
     func copyMetadata(from source: String, to target: String) throws
+}
+
+extension RewriteFileSystem {
+    public func listDirectoryChecked(_ path: String) throws -> [String] { listDirectory(path) }
 }
 
 public enum LinkRewriteWriteError: Error, Sendable, Equatable {
@@ -362,7 +370,7 @@ public struct PosixRewriteFileSystem: RewriteFileSystem {
         case S_IFLNK: kind = .symlink
         default: kind = .other
         }
-        return RewriteItemInfo(kind: kind, mode: UInt16(st.st_mode & 0o7777), linkCount: Int(st.st_nlink))
+        return RewriteItemInfo(kind: kind, mode: UInt16(st.st_mode & 0o7777), linkCount: Int(st.st_nlink), size: Int64(st.st_size))
     }
 
     public func read(_ path: String) throws -> [UInt8] {
@@ -427,6 +435,11 @@ public struct PosixRewriteFileSystem: RewriteFileSystem {
 
     public func listDirectory(_ path: String) -> [String] {
         (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
+    }
+
+    public func listDirectoryChecked(_ path: String) throws -> [String] {
+        do { return try FileManager.default.contentsOfDirectory(atPath: path) }
+        catch { throw Failure(what: "list folder " + path, code: EACCES) }
     }
 
     public func sameItem(_ a: String, _ b: String) -> Bool {

@@ -76,7 +76,7 @@ import Testing
         let big = String(repeating: "x", count: LinkUpdateSession.maxDocumentBytes + 1)
         try t.write("huge.md", big + "\n[a](notes/a.md)\n")
         let session = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes/a.md", to: "notes/alpha.md")])
-        #expect(session.preview.notRead == ["huge.md"])
+        #expect(session.preview.notChecked == [LinkUpdateNotChecked(path: "huge.md", reason: .fileTooBig)])
         #expect(!session.preview.changedDocuments.contains("huge.md"))
     }
 
@@ -84,5 +84,80 @@ import Testing
         #expect(throws: LinkUpdateError.self) { try LinkUpdateSession.prepare(root: "/no/such/folder/here", moves: []) }
         let t = try setup(); defer { t.clean() }
         #expect(throws: LinkRewriteError.cancelled) { try LinkUpdateSession.prepare(root: t.root, moves: [], isCancelled: { true }) }
+    }
+
+    /// The real disk, except for what a test turns on: a folder that cannot be listed, a file that cannot be read,
+    /// and a count of the files that were read.
+    final class OddDisk: RewriteFileSystem, @unchecked Sendable {
+        let real = PosixRewriteFileSystem()
+        var unlistable: Set<String> = []
+        var unreadable: Set<String> = []
+        var reads: [String] = []
+        func info(_ path: String) -> RewriteItemInfo { real.info(path) }
+        func read(_ path: String) throws -> [UInt8] {
+            reads.append((path as NSString).lastPathComponent)
+            if unreadable.contains((path as NSString).lastPathComponent) { throw CocoaError(.fileReadNoPermission) }
+            return try real.read(path)
+        }
+        func writeNew(in directory: String, bytes: [UInt8], mode: UInt16) throws -> String { try real.writeNew(in: directory, bytes: bytes, mode: mode) }
+        func replace(_ temp: String, over target: String) throws { try real.replace(temp, over: target) }
+        func renameNoReplace(_ from: String, _ to: String) throws { try real.renameNoReplace(from, to) }
+        func remove(_ path: String) throws { try real.remove(path) }
+        func makeDirectory(_ path: String) throws { try real.makeDirectory(path) }
+        func listDirectory(_ path: String) -> [String] { real.listDirectory(path) }
+        func listDirectoryChecked(_ path: String) throws -> [String] {
+            if unlistable.contains((path as NSString).lastPathComponent) { throw CocoaError(.fileReadNoPermission) }
+            return try real.listDirectoryChecked(path)
+        }
+        func sameItem(_ a: String, _ b: String) -> Bool { real.sameItem(a, b) }
+        func realPath(_ path: String) -> String? { real.realPath(path) }
+        func copyMetadata(from source: String, to target: String) throws { try real.copyMetadata(from: source, to: target) }
+    }
+
+    @Test func aFolderThatCannotBeListedIsNamedInThePreview() throws {
+        let t = try setup(); defer { t.clean() }
+        try t.write("locked/x.md", "[a](../notes/a.md)\n")
+        let disk = OddDisk(); disk.unlistable = ["locked"]
+        let session = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes/a.md", to: "notes/alpha.md")], fileSystem: disk)
+        #expect(session.preview.notChecked == [LinkUpdateNotChecked(path: "locked", reason: .folderUnreadable)])
+        #expect(Set(session.preview.changedDocuments) == ["index.md"])
+    }
+
+    @Test func aFileThatCannotBeReadHasItsOwnReasonAndAFolderThatIsTooDeepIsNamed() throws {
+        let t = try setup(); defer { t.clean() }
+        try t.write("secret.md", "[a](notes/a.md)\n")
+        var deep = ""
+        for _ in 0...(LinkUpdateSession.maxDepth + 1) { deep += "d/" }
+        try t.write(deep + "bottom.md", "[a](notes/a.md)\n")
+        let disk = OddDisk(); disk.unreadable = ["secret.md"]
+        let session = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes/a.md", to: "notes/alpha.md")], fileSystem: disk)
+        let reasons = Dictionary(uniqueKeysWithValues: session.preview.notChecked.map { ($0.path, $0.reason) })
+        #expect(reasons["secret.md"] == .fileUnreadable)
+        #expect(reasons.values.contains(.folderTooDeep))
+        #expect(!session.preview.changedDocuments.contains("secret.md"))
+    }
+
+    @Test func aFileOverTheLimitIsNotReadAtAll() throws {
+        let t = try setup(); defer { t.clean() }
+        try t.write("huge.md", String(repeating: "x", count: LinkUpdateSession.maxDocumentBytes + 1))
+        let disk = OddDisk()
+        _ = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes/a.md", to: "notes/alpha.md")], fileSystem: disk)
+        #expect(!disk.reads.contains("huge.md"))
+        #expect(disk.reads.contains("index.md"))
+    }
+
+    @Test func aFolderMoveIsBusyWhenADocumentInsideItIsOpen() throws {
+        let t = try setup(); defer { t.clean() }
+        let session = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes", to: "papers")])
+        let before = t.snapshot()
+        #expect(throws: LinkRewriteWriteError.editInProgress("notes")) { try session.commit(backupDirectory: t.backup, isBeingEdited: { $0 == "notes/b.md" }) }
+        #expect(t.snapshot() == before)
+    }
+
+    @Test func theSessionCanBePassedBetweenThreads() async throws {
+        let t = try setup(); defer { t.clean() }
+        let session = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes/a.md", to: "notes/alpha.md")])
+        let count = await Task.detached { session.preview.changes.count }.value
+        #expect(count == session.preview.changes.count)
     }
 }

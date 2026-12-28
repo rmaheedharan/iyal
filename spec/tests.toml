@@ -2989,6 +2989,11 @@ cases = [
   "LinkUpdateSessionTests.aDocumentOpenForEditingStopsTheCommit()",
   "LinkUpdateSessionTests.aBigDocumentIsNamedAndNotChanged()",
   "LinkUpdateSessionTests.aMissingWorkspaceAndACancelAreReported()",
+  "LinkUpdateSessionTests.aFolderThatCannotBeListedIsNamedInThePreview()",
+  "LinkUpdateSessionTests.aFileThatCannotBeReadHasItsOwnReasonAndAFolderThatIsTooDeepIsNamed()",
+  "LinkUpdateSessionTests.aFileOverTheLimitIsNotReadAtAll()",
+  "LinkUpdateSessionTests.aFolderMoveIsBusyWhenADocumentInsideItIsOpen()",
+  "LinkUpdateSessionTests.theSessionCanBePassedBetweenThreads()",
 ]
 fixtures = []
 required = true
