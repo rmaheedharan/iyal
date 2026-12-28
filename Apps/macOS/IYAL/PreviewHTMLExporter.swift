@@ -88,6 +88,13 @@ enum PreviewHTML {
             return out + "</ol>\n</section>\n"
         case .table(let header, let alignments, let rows):
             return renderTable(header: header, alignments: alignments, rows: rows)
+        case .tableOfContents(let entries, let more):
+            var out = "<nav class=\"toc\" aria-label=\"Table of contents\">\n<ul>\n"
+            for entry in entries {
+                out += "<li class=\"toc-\(entry.depth)\"><a href=\"#\(escape(entry.anchor))\">\(escape(entry.title))</a></li>\n"
+            }
+            if more > 0 { out += "<li class=\"toc-more\">and \(more) more</li>\n" }
+            return out + "</ul>\n</nav>\n"
         case .source(let label, let text):
             return "<pre class=\"source\" title=\"\(escape(label))\"><code>\(escape(text))</code></pre>\n"
         }
@@ -377,6 +384,10 @@ enum PreviewHTML {
     .list .item { margin: 0.2em 0; } .marker { display: inline-block; min-width: 1.4em; }
     .image, .note { font-style: italic; opacity: 0.75; }
     .footnotes { font-size: 0.9em; }
+    nav.toc li.toc-more { opacity: 0.7; font-style: italic; }
+    nav.toc ul { list-style: none; padding-left: 0; margin: 1em 0; }
+    nav.toc li.toc-1 { margin-left: 1.2em; } nav.toc li.toc-2 { margin-left: 2.4em; } nav.toc li.toc-3 { margin-left: 3.6em; }
+    nav.toc li.toc-4 { margin-left: 4.8em; } nav.toc li.toc-5 { margin-left: 6em; }
     figure.diagram { margin: 1em 0; } figure.diagram figcaption { font-size: 0.85em; opacity: 0.75; }
     a.anchor { margin-left: 0.4em; text-decoration: none; opacity: 0; font-weight: normal; }
     h1:hover a.anchor, h2:hover a.anchor, h3:hover a.anchor, h4:hover a.anchor, h5:hover a.anchor, h6:hover a.anchor,

@@ -49,8 +49,19 @@ indirect enum PreviewBlock: Equatable, Sendable {
     /// The footnotes of the document, in the order they are defined, shown at the end (FR-DOC-005, footnotes).
     case footnotes(items: [PreviewFootnote])
     case table(header: [String], alignments: [PreviewAlignment], rows: [[String]])
+    /// A paragraph that is only `[TOC]` (or `[[toc]]`) shown as the list of the document's headings, each a link to its
+    /// heading (PREVIEW-14). `more` counts the headings left out when the list was cut. The source text is not changed; other tools show the same marker as a contents list.
+    case tableOfContents(entries: [PreviewTOCEntry], more: Int)
     /// HTML and other things the preview does not draw. `label` names what it is.
     case source(label: String, text: String)
+}
+
+/// One line of a table of contents: how deep it sits (0 is the shallowest heading level used), its plain title and the
+/// anchor of its heading (the same anchor the preview and the HTML export use).
+struct PreviewTOCEntry: Equatable, Sendable {
+    let depth: Int
+    let title: String
+    let anchor: String
 }
 
 /// The result of reading a document for the preview.
@@ -83,7 +94,40 @@ enum MarkdownPreviewModel {
         var truncated = false
         blocks += parse(lines, depth: 0, truncated: &truncated)
         blocks = applyFootnotes(blocks)
+        blocks = applyTableOfContents(blocks)
         return PreviewDocument(blocks: blocks, truncated: truncated)
+    }
+
+    // MARK: Table of contents
+
+    static let maxTOCEntries = 300
+
+    /// True for a paragraph that is only the marker `[TOC]` or `[[toc]]` (any case, spaces around are ignored).
+    static func isTOCMarker(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return t == "[toc]" || t == "[[toc]]"
+    }
+
+    /// Replaces each top level `[TOC]` paragraph with the list of the top level headings. Without any heading the
+    /// paragraph stays as typed. The list is cut at `maxTOCEntries`.
+    static func applyTableOfContents(_ blocks: [PreviewBlock]) -> [PreviewBlock] {
+        guard blocks.contains(where: { if case .paragraph(let t) = $0 { return isTOCMarker(t) } else { return false } }) else { return blocks }
+        var keys: [Int: String] = [:]
+        for (key, index) in PreviewAnchors.index(of: blocks) { keys[index] = key }
+        var raw: [(level: Int, title: String, anchor: String)] = []
+        var more = 0
+        for (i, block) in blocks.enumerated() {
+            guard case .heading(let level, let text) = block, let key = keys[i], !key.isEmpty else { continue }
+            let title = PreviewAnchors.stripInlineMarks(text).trimmingCharacters(in: .whitespacesAndNewlines)
+            if title.isEmpty { continue }
+            if raw.count < maxTOCEntries { raw.append((level, title, key)) } else { more += 1 }
+        }
+        guard let shallowest = raw.map(\.level).min() else { return blocks }
+        let entries = raw.map { PreviewTOCEntry(depth: min(max($0.level - shallowest, 0), 5), title: $0.title, anchor: $0.anchor) }
+        return blocks.map { block in
+            if case .paragraph(let t) = block, isTOCMarker(t) { return .tableOfContents(entries: entries, more: more) }
+            return block
+        }
     }
 
     // MARK: Footnotes
@@ -212,10 +256,14 @@ enum MarkdownPreviewModel {
     /// for the preview and for the word count, so both agree on what is front matter.
     static func frontMatterEnd(_ lines: [String]) -> Int? {
         guard let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---",
-              let close = lines.dropFirst().firstIndex(where: { isFrontMatterCloser($0) }),
+              let close = lines.dropFirst().prefix(maxFrontMatterLines + 1).firstIndex(where: { isFrontMatterCloser($0) }),
               looksLikeFrontMatter(lines[1..<close]) else { return nil }
         return close
     }
+
+    /// Front matter longer than this many lines is not read as front matter (a `---` rule far below the top of a normal
+    /// document must not hide the text between the two rules, PREVIEW-1-F2).
+    static let maxFrontMatterLines = 200
 
     /// Front matter is key/value text: its first non blank line has a colon, starts a list or is a comment. This keeps a
     /// `---` rule near the top of a normal document from hiding the text below it.

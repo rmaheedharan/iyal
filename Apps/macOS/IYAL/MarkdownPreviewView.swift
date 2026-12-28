@@ -223,7 +223,29 @@ private struct PreviewBlockView: View {
             .accessibilityLabel("Footnotes")
         case .table(let header, let alignments, let rows):
             PreviewTableView(header: header, alignments: alignments, rows: rows)
+        case .tableOfContents(let entries, let more):
+            // Each line is a link to its heading (the same `#section` links as in the text).
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                    Text(PreviewInline.attributed("[\(Self.escapedLabel(entry.title))](#\(entry.anchor))", links: links))
+                        .padding(.leading, CGFloat(entry.depth) * 16)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if more > 0 { Text("and \(more) more").foregroundStyle(.secondary) }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Table of contents")
         }
+    }
+
+    /// A heading title as the text of a Markdown link: the characters that mean something in a link label are escaped.
+    private static func escapedLabel(_ title: String) -> String {
+        var out = ""
+        for ch in title {
+            if "\\[]*_`~<>!".contains(ch) { out.append("\\") }
+            out.append(ch)
+        }
+        return out
     }
 
     private static func calloutStyle(_ kind: PreviewCalloutKind) -> (title: String, symbol: String, color: Color) {
