@@ -4,6 +4,14 @@ import Foundation
 import Testing
 @testable import MarkdownParser
 
+/// Time that the calling thread spent working. The test thread does all the work itself, so this does not grow when
+/// other tests share the machine (a loaded runner), and a real slowdown of the code still shows.
+private func threadCPUTime() -> Duration {
+    var t = timespec()
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)
+    return .seconds(Int64(t.tv_sec)) + .nanoseconds(Int64(t.tv_nsec))
+}
+
 @Suite struct LinkRewriteTests {
     func docs(_ d: [String: String]) -> [String: [UInt8]] { d.mapValues { Array($0.utf8) } }
     func text(_ b: [UInt8]?) -> String { String(decoding: b ?? [], as: UTF8.self) }
@@ -157,12 +165,12 @@ import Testing
         var text = String(repeating: "[a](a.md) ", count: 90_000)
         text += String(repeating: "x", count: LinkScanner.maxBytes - text.utf8.count - 10)
         let documents = ["big.md": Array(text.utf8)]
-        let start = ContinuousClock.now
+        let start = threadCPUTime()
         let plan = try LinkRewrite.plan(moves: [LinkMove(from: "a.md", to: "z.md")], documents: documents)
         let result = try LinkRewrite.apply(plan, to: documents)
         #expect(plan.editCount == 90_000)
         #expect(result.after["big.md"]?.count == documents["big.md"]!.count)
-        #expect(ContinuousClock.now - start < .seconds(10))
+        #expect(threadCPUTime() - start < .seconds(10))
     }
 
     @Test func tooManyMovesAreRefused() {
@@ -267,10 +275,10 @@ import Testing
             let body = (0..<n).map { "[a](f\($0).md) " }.joined()
             let moves = [LinkMove(from: "f0.md", to: "g0.md")]
             let documents = ["i.md": Array(body.utf8)]
-            let start = ContinuousClock.now
+            let start = threadCPUTime()
             let plan = try LinkRewrite.plan(moves: moves, documents: documents)
             _ = try LinkRewrite.apply(plan, to: documents)
-            return ContinuousClock.now - start
+            return threadCPUTime() - start
         }
         _ = try run(2_000)
         let small = try run(20_000), large = try run(40_000)

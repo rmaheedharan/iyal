@@ -574,7 +574,8 @@ final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
         _ = try? LinkRewriteWriter.commit(result, moves: moves, root: t.root, backupDirectory: t.backup, isBeingEdited: { _ in false }, fileSystem: crashing)
         let waiting = try #require(PosixRewriteFileSystem().listDirectory(t.root).first { $0.hasPrefix(".iyal-case-") })
         // Meanwhile the person (or a program) made a new file with the old name.
-        try t.write("readme.md", "new file\n"); try t.write("README.md", "other\n")
+        // (On a disk that ignores case both names are one file; the order keeps the test true on both kinds of disk.)
+        try t.write("README.md", "other\n"); try t.write("readme.md", "new file\n")
         let report = try #require(try LinkRewriteWriter.recover(backupDirectory: t.backup, root: t.root, fileSystem: PosixRewriteFileSystem()))
         #expect(report.conflicts.contains(t.root + "/" + waiting))
         #expect(t.exists(waiting) && t.read("readme.md") == "new file\n")
