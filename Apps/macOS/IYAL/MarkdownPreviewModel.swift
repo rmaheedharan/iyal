@@ -751,6 +751,20 @@ enum PreviewImagePath {
 }
 
 extension PreviewImagePath {
+    /// Folders that a path starting with `/` usually means on the disk, not in the open folder.
+    static let systemRoots = ["users", "home", "volumes", "private", "tmp", "var", "etc", "system", "library", "opt", "usr", "mnt", "root"]
+
+    /// The note for a picture that was not found. A path that starts with `/` is read from the open folder (as on GitHub),
+    /// not from the disk, so `/Users/me/a.png` does not mean that file: the note says so (PREVIEW-1-F3).
+    static func notFoundNote(source: String, name: String) -> String {
+        let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("/"), !trimmed.hasPrefix("//"),
+           let first = trimmed.dropFirst().split(separator: "/").first, systemRoots.contains(first.lowercased()) {
+            return "Image not found: \(name). A path that starts with / is read from the open folder, not from the disk. Use a path relative to this file."
+        }
+        return "Image not found or not readable: \(name)"
+    }
+
     /// The resolved file URL of a relative (or root relative `/x`) path when it stays inside the open folder, else nil.
     /// The path is already free of `#`, `?` and percent codes.
     static func insideWorkspace(_ path: String, documentFolder: URL, workspaceRoot: URL) -> URL? {
