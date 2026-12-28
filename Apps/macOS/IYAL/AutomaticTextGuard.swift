@@ -64,6 +64,16 @@ enum AutomaticTextGuard {
         return inInlineConstruct(line, column: column)
     }
 
+    /// True when an empty last line (the caret at the very end of the text, after a final line break) lies inside an
+    /// unclosed fence or front matter. `blockGuardedLineStarts` does not list a line with no text, so a character is
+    /// added for the check. Also true when the text is too long to scan. False when `start` is not the end of the text.
+    static func isEmptyFinalLineGuarded(_ text: NSString, at start: Int) -> Bool {
+        guard start == text.length else { return false }
+        let probe = (text as String + "x") as NSString
+        guard let guarded = blockGuardedLineStarts(probe, in: NSRange(location: 0, length: probe.length)) else { return true }
+        return guarded.contains(start)
+    }
+
     /// The start offsets of the lines in `range` (whole lines) that are in front matter or in a fenced block, fence and
     /// front matter marks included. One pass from the top of the text for all the lines, where `isGuarded` would scan the
     /// top again for every line (HeadingShifter, Vignesh 325a468). nil when the text is over `maxScanUnits`: the caller
