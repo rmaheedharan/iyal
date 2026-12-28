@@ -2319,6 +2319,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-DOC-002 (Aravind): Insert > Date and Date and Time.
+[[test]]
+test_id = "APP-DATE-001"
+name = "DateInserterTests.swift"
+path = "Apps/macOS/IYALTests/DateInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DateInserterTests.testDateAndDateTimeUseFixedDigits", "DateInserterTests.testTheTimeZoneDecidesTheDay", "DateInserterTests.testTheCaretGetsTheDateAndKeepsGoing", "DateInserterTests.testASelectionIsReplaced", "DateInserterTests.testABadSelectionDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Insert > Math Block.
 [[test]]
 test_id = "APP-MATHBLOCK-001"

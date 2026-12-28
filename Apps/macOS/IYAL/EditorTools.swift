@@ -117,6 +117,14 @@ final class EditorTools {
         return textView.insertCallout(kind: kind)
     }
 
+    /// Puts today's date (or date and time) at the caret as plain text.
+    @discardableResult
+    func insertDate(style: DateInserter.Style) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertDate(style: style)
+    }
+
     /// Puts the selected lines between two `$$` lines (or takes the marks away again).
     @discardableResult
     func insertMathBlock() -> Bool {
@@ -409,6 +417,8 @@ struct EditorCommands: Commands {
             Button("Footnote") { tools?.insertFootnote() }.disabled(!enabled)
             Button("Collapsible Section") { tools?.insertDetails() }.disabled(!enabled)
             Button("Math Block") { tools?.insertMathBlock() }.disabled(!enabled)
+            Button("Date") { tools?.insertDate(style: .date) }.disabled(!enabled)
+            Button("Date and Time") { tools?.insertDate(style: .dateTime) }.disabled(!enabled)
             Menu("Callout") {
                 ForEach(CalloutInserter.kinds, id: \.self) { kind in
                     Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
