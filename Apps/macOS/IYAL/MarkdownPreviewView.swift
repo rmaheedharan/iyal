@@ -392,7 +392,7 @@ enum PreviewImageLoader {
             guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
                   values.isRegularFile == true, let size = values.fileSize, size <= PreviewImagePath.maxBytes,
                   let data = try? Data(contentsOf: url, options: .mappedIfSafe)
-            else { return .note("Image not found or not readable: \(url.lastPathComponent)") }
+            else { return .note(PreviewImagePath.notFoundNote(source: source, name: url.lastPathComponent)) }
             return .data(data)
         }
     }

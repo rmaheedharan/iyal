@@ -15,6 +15,7 @@ enum MathBlockInserter {
               selection.location + selection.length <= ns.length else { return nil }
         let selected = F.selectedLines(ns, selection)
         guard let blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: selected.range) else { return nil }
+        if AutomaticTextGuard.isEmptyFinalLineGuarded(ns, at: selected.range.location) { return nil }
         var lineStart = selected.range.location
         for line in selected.lines {
             if blocks.contains(lineStart) { return nil }
@@ -46,18 +47,33 @@ enum MathBlockInserter {
                               selection: NSRange(location: selected.range.location, length: selectedLength))
         }
         if !fences.isEmpty { return nil }
+        // A blank line between the lines ends the math for GitHub, so the block would not show.
+        if let first = filled.first, let last = filled.last,
+           (first...last).contains(where: { F.isEmptyOrBlank(lines[$0].content) }) { return nil }
 
         let mark = "$$"
-        let allBlank = filled.isEmpty
-        let text = ns.substring(with: selected.range)
-        let core = String(decoding: Array(text.utf16).dropLast(lastEnding.count), as: UTF16.self)
+        if filled.isEmpty {
+            let open = mark + lineBreak
+            return FormatEdit(range: selected.range,
+                              replacement: open + lineBreak + mark + String(decoding: lastEnding, as: UTF16.self),
+                              selection: NSRange(location: selected.range.location + open.utf16.count, length: 0))
+        }
+        // Blank lines at the top or bottom of the selection stay outside the marks (a blank line inside ends the math).
+        let firstIndex = filled[0], lastIndex = filled[filled.count - 1]
+        func text(_ range: Range<Int>) -> String {
+            String(decoding: range.flatMap { lines[$0].content + lines[$0].ending }, as: UTF16.self)
+        }
+        let before = text(0..<firstIndex)
+        let after = text((lastIndex + 1)..<lines.count)
+        let lastEnd = after.isEmpty ? String(decoding: lastEnding, as: UTF16.self) : ""
+        let coreUnits = lines[firstIndex...lastIndex].flatMap { $0.content + $0.ending }
+        let core = String(decoding: coreUnits.dropLast(lines[lastIndex].ending.count), as: UTF16.self)
+        let blockEnding = String(decoding: lines[lastIndex].ending, as: UTF16.self)
         let open = mark + lineBreak
-        let replacement = allBlank
-            ? open + lineBreak + mark + String(decoding: lastEnding, as: UTF16.self)
-            : open + core + lineBreak + mark + String(decoding: lastEnding, as: UTF16.self)
-        let contentLength = allBlank ? 0 : core.utf16.count
+        let replacement = before + open + core + lineBreak + mark + (after.isEmpty ? lastEnd : blockEnding) + after
         return FormatEdit(range: selected.range, replacement: replacement,
-                          selection: NSRange(location: selected.range.location + open.utf16.count, length: contentLength))
+                          selection: NSRange(location: selected.range.location + before.utf16.count + open.utf16.count,
+                                             length: core.utf16.count))
     }
 
     private static func isFence(_ line: [UInt16]) -> Bool {
@@ -66,24 +82,31 @@ enum MathBlockInserter {
         return body == [0x24, 0x24]
     }
 
-    /// True when an odd number of `$$` lines (outside code and front matter) come before `position`. Also true when the
-    /// text is too long to scan, so that nothing happens.
+    /// True when a `$$` line before `position` (outside code and front matter) opened a block that no line has closed
+    /// yet. A block opened by a line of `$$` alone is also closed by a line that ends in `$$` (`x = 1$$`). Also true when
+    /// the text is too long to scan, so that nothing happens.
     private static func isInsideOpenMathBlock(_ ns: NSString, before position: Int) -> Bool {
         guard position > 0 else { return false }
         guard let skipped = AutomaticTextGuard.blockGuardedLineStarts(ns, in: NSRange(location: 0, length: position)) else { return true }
-        var count = 0
+        var inside = false
         var lineStart = 0
         while lineStart < position {
             var end = 0
             var contentsEnd = 0
             ns.getLineStart(nil, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: lineStart, length: 0))
-            if !skipped.contains(lineStart),
-               isFence(Array(ns.substring(with: NSRange(location: lineStart, length: contentsEnd - lineStart)).utf16)) {
-                count += 1
+            if !skipped.contains(lineStart) {
+                let line = Array(ns.substring(with: NSRange(location: lineStart, length: contentsEnd - lineStart)).utf16)
+                if isFence(line) { inside.toggle() } else if inside, endsWithMark(line) { inside = false }
             }
             if end <= lineStart { break }
             lineStart = end
         }
-        return count % 2 == 1
+        return inside
+    }
+
+    private static func endsWithMark(_ line: [UInt16]) -> Bool {
+        var body = line
+        while let last = body.last, F.isBlank(last) { body.removeLast() }
+        return body.count >= 2 && Array(body.suffix(2)) == [0x24, 0x24]
     }
 }

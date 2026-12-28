@@ -51,4 +51,8 @@ final class DetailsInserterTests: XCTestCase {
         XCTAssertNil(run("⟦a\n> b⟧"))
         XCTAssertNil(run("| a | b |\n|---|---|\n| 1 | 2‸ |"))
     }
+
+    func testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone() {
+        XCTAssertNil(run("```\ncode\n‸"))
+    }
 }

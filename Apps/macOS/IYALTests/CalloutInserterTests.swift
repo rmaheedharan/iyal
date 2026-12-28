@@ -66,4 +66,8 @@ final class CalloutInserterTests: XCTestCase {
     func testLineEndingsAndTamilText() {
         XCTAssertEqual(run("TIP", "⟦தமிழ்\r\nb⟧", lineBreak: "\r\n"), "⟦> [!TIP]\r\n> தமிழ்\r\n> b⟧")
     }
+
+    func testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone() {
+        XCTAssertNil(run("NOTE", "```\ncode\n‸"))
+    }
 }

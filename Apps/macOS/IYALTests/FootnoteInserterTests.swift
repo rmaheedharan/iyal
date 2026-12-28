@@ -64,4 +64,8 @@ final class FootnoteInserterTests: XCTestCase {
         XCTAssertNil(run("note‸\n```\ncode"))
         XCTAssertEqual(run("note‸\n```\ncode\n```"), "note[^1]\n```\ncode\n```\n\n[^1]: ‸")
     }
+
+    func testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone() {
+        XCTAssertNil(run("```\ncode\n‸"))
+    }
 }
