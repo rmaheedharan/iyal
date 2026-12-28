@@ -181,14 +181,14 @@ enum MarkdownPreviewModel {
                         continue
                     }
                     if let d = removedDepth, item.depth > d {
-                        // A child of a taken out item stays, at the level of the item that went away.
-                        keptItems.append(PreviewListItem(depth: d, marker: item.marker, checked: item.checked, text: item.text))
+                        // The subtree of a taken out item stays, one level up (a child takes the level of the item that went away).
+                        keptItems.append(PreviewListItem(depth: item.depth - 1, marker: item.marker, checked: item.checked, text: item.text))
                     } else {
                         removedDepth = nil
                         keptItems.append(item)
                     }
                 }
-                if !keptItems.isEmpty { result.append(.list(items: removedAny ? renumbered(keptItems) : keptItems)) }
+                if !keptItems.isEmpty { result.append(.list(items: removedAny ? renumbered(keptItems, firstNumber: items.first.flatMap { number(of: $0.marker) }) : keptItems)) }
             default:
                 result.append(block)
             }
@@ -196,18 +196,24 @@ enum MarkdownPreviewModel {
         return result
     }
 
-    /// After items were taken out of a numbered list: the numbers of each level count up again without a gap, from the
-    /// number the first item of that level had.
-    private static func renumbered(_ items: [PreviewListItem]) -> [PreviewListItem] {
+    /// After items were taken out of a numbered list: the numbers of each level count up again without a gap. The first
+    /// level starts at the number the first item of the whole list had (also when that item was taken out). A new
+    /// sub-list starts again when its parent changes: an item forgets the counters of all deeper levels.
+    private static func renumbered(_ items: [PreviewListItem], firstNumber: Int?) -> [PreviewListItem] {
         var next: [Int: Int] = [:]            // depth -> the number the next numbered item of that depth gets
+        if let first = items.first, let start = firstNumber { next[first.depth] = start }
         return items.map { item in
-            guard item.marker.hasSuffix("."), let number = Int(item.marker.dropLast()) else {
-                return item
-            }
+            for depth in Array(next.keys) where depth > item.depth { next[depth] = nil }
+            guard let number = number(of: item.marker) else { return item }
             let n = next[item.depth] ?? number
             next[item.depth] = n + 1
             return PreviewListItem(depth: item.depth, marker: "\(n).", checked: item.checked, text: item.text)
         }
+    }
+
+    /// The number of a marker like "3." (nil for a bullet).
+    private static func number(of marker: String) -> Int? {
+        marker.hasSuffix(".") ? Int(marker.dropLast()) : nil
     }
 
     private static func referenceIDs(in text: String, defined: [String: String]) -> [String] {
