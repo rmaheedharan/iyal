@@ -688,3 +688,19 @@ WRITE-F5 and WRITE-F6 done (Toggle Comment: any line of the selection in code or
 | PIN-F3 | Keyboard way to remove a missing pin in Open Quickly: Command-Delete on the chosen missing row; arrow keys also reach missing rows; Return on a missing row opens nothing | Karthik; Vignesh | IN REVIEW | branch `m0/karthik-pins-f3` (stacked on PR 148); Mac run needed (SwiftUI) |
 | PREVIEW-11 | Bare web addresses (`https://...`, `www....`) become links in the preview and the HTML export, as on GitHub. Display only; code spans, existing links, link addresses, autolinks, mid-word text and `\` escapes stay as typed; trailing `.`, `,` and an unbalanced `)` are not part of the address. Files: `AutolinkLiterals.swift` (Linux tested), one line each in `MarkdownPreviewInline.swift` and `PreviewHTMLExporter.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/visual-4`; `AutolinkLiteralsTests` (4 tests, Linux) | Only http and https; no bare email addresses yet. Mac look not checked |
 | PREVIEW-11-F1 | Vignesh: autolink pass limited to 20,000 characters; brackets counted once; `www.` addresses use the `<https://...>` form so no mark in the address can open a link; trailing `]` is cut when no `[` | Aravind | DONE (branch `m0/visual-4`) |
+
+## Update — AI edits, AI policy and link updates on rename (Karthik, 2026-12-27 and 2026-12-28)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| NEXT-01 | AI edit proposals (`AIEdits`): strict JSON, the find text must occur once, no overlap, no hidden or bidi characters, no cut inside a character; applied as one editor step | Karthik; Vignesh, Yazhini | DONE | PR 158, merged 847e321; Linux tests in EditProposalTests |
+| NEXT-02 | AI routing and tool permissions (`AIPolicy`): a send ticket bound to provider, endpoint, scope, size and turn; local never falls back to remote; tool grants, one-use approvals, sensitive folders; 33 tests | Karthik; Yazhini | DONE | PR 158 |
+| LINKS-REWRITE | Link rewrite engine (FILEOPS-LINKS-002): plan, apply, undo; code, front matter and escapes left alone; caps on moves, edits and bytes; 29 tests | Karthik; Vignesh | DONE | PR 158 |
+| LINKS-WRITE | Safe writer for link updates: backups outside the workspace, one atomic step, rollback, crash recovery, case-only rename, one undo; 28 tests | Karthik; Yazhini, Vignesh | DONE | PR 158; Mac run needed fixes in tests only (realpath of the temp folder, CPU-time limits, case-blind order) |
+| LINKS-UPDATE | `LinkUpdateSession`: prepare, preview, commit, undo; names every folder and file that was not checked; size and total limits before reading; folder move busy check; 12 tests | Karthik; Vignesh, Yazhini | DONE | PR 171, PR 173 |
+| FILEOPS-LINKS-002 | Owner decision: ask first, preview, then update links; one undo | Karthik | DONE | PR 164 |
+| SHIP-12-F10 | Undo identity (device and inode) | Karthik | DONE | PR 152 |
+| LINKS-UI | The preview sheet and the rename and move flow that uses `LinkUpdateSession` (UX contract first) | Nila, then Aravind | READY | UXC-FILEOPS-01 section 8 says Nila writes the new sheet |
+| LINKS-UI-F1 | For the wiring: a folder move must treat any open file inside as busy, also files that were not read; undo must ask about open files inside a moved item | Aravind | READY | Vignesh and Yazhini notes on PR 173 |
+| LINKS-F10 | Writer: atomic swap rename, backup retention, other deferred review points | Karthik | LATER | |
+| TEST-TIME-1 | Wall-time limits in tests fail on a loaded runner: the big-document tests now count thread CPU time (same limits) | Karthik | DONE | PR 158; other timing tests (ParseServiceTests) were fixed in PRs 156 and 160 |
