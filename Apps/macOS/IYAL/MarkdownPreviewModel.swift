@@ -189,7 +189,7 @@ enum MarkdownPreviewModel {
                     // level of the item that went away).
                     keptItems.append(PreviewListItem(depth: item.depth - removedStack.count, marker: item.marker,
                                                      checked: item.checked, text: item.text))
-                    starts.append(groupNumber[item.depth] ?? nil)
+                    starts.append(groupNumber[item.depth - removedStack.count] ?? groupNumber[item.depth] ?? nil)
                 }
                 if !keptItems.isEmpty { result.append(.list(items: removedAny ? renumbered(keptItems, starts: starts) : keptItems)) }
             default:
