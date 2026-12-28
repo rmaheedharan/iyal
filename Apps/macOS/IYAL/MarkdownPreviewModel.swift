@@ -170,16 +170,44 @@ enum MarkdownPreviewModel {
                 if inner.isEmpty || !kept.isEmpty { result.append(.callout(kind: kind, blocks: kept)) }
             case .list(let items):
                 var keptItems: [PreviewListItem] = []
+                var removedDepth: Int?          // the depth of the definition item that was just taken out
+                var removedAny = false
                 for item in items {
-                    if let note = footnoteDefinition(item.text, number: 0), definitions[note.id] == nil { definitions[note.id] = note.text }
-                    else { keptItems.append(item) }
+                    // A task item (with a box) is never taken for a definition.
+                    if item.checked == nil, let note = footnoteDefinition(item.text, number: 0), definitions[note.id] == nil {
+                        definitions[note.id] = note.text
+                        removedDepth = item.depth
+                        removedAny = true
+                        continue
+                    }
+                    if let d = removedDepth, item.depth > d {
+                        // A child of a taken out item stays, at the level of the item that went away.
+                        keptItems.append(PreviewListItem(depth: d, marker: item.marker, checked: item.checked, text: item.text))
+                    } else {
+                        removedDepth = nil
+                        keptItems.append(item)
+                    }
                 }
-                if !keptItems.isEmpty { result.append(.list(items: keptItems)) }
+                if !keptItems.isEmpty { result.append(.list(items: removedAny ? renumbered(keptItems) : keptItems)) }
             default:
                 result.append(block)
             }
         }
         return result
+    }
+
+    /// After items were taken out of a numbered list: the numbers of each level count up again without a gap, from the
+    /// number the first item of that level had.
+    private static func renumbered(_ items: [PreviewListItem]) -> [PreviewListItem] {
+        var next: [Int: Int] = [:]            // depth -> the number the next numbered item of that depth gets
+        return items.map { item in
+            guard item.marker.hasSuffix("."), let number = Int(item.marker.dropLast()) else {
+                return item
+            }
+            let n = next[item.depth] ?? number
+            next[item.depth] = n + 1
+            return PreviewListItem(depth: item.depth, marker: "\(n).", checked: item.checked, text: item.text)
+        }
     }
 
     private static func referenceIDs(in text: String, defined: [String: String]) -> [String] {

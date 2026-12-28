@@ -352,4 +352,28 @@ final class MarkdownPreviewModelTests: XCTestCase {
         // A quote or alert without any definition is not touched, an empty quote stays.
         XCTAssertEqual(MarkdownPreviewModel.document(from: "> hello\n").blocks, [.quote(blocks: [.paragraph(text: "hello")])])
     }
+
+    // PREVIEW-7-F6
+
+    func testTakingADefinitionOutOfANumberedListKeepsTheNumbersAndTheChildren() {
+        let text = "Ref[^x].\n\n1. one\n2. [^x]: the note\n   - child of the note\n3. three\n4. four\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .list(let items) = blocks[1] else { return XCTFail("expected the list: \(blocks)") }
+        XCTAssertEqual(items.map(\.marker), ["1.", "\u{2022}", "2.", "3."])
+        XCTAssertEqual(items.map(\.text), ["one", "child of the note", "three", "four"])
+        XCTAssertEqual(items.map(\.depth), [0, 0, 0, 0])               // the child stands at the level of the item that went
+        guard case .footnotes(let notes)? = blocks.last else { return XCTFail("no footnotes") }
+        XCTAssertEqual(notes.map(\.text), ["the note"])
+    }
+
+    func testATaskItemIsNeverTakenForADefinitionAndAListWithoutDefinitionsIsNotRenumbered() {
+        let text = "Ref[^x].\n\n- [ ] [^x]: not a note\n- plain\n\n[^x]: real note\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .list(let items) = blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items[0].checked, false)
+        let numbers = MarkdownPreviewModel.document(from: "3. a\n5. b\n").blocks
+        guard case .list(let kept) = numbers[0] else { return XCTFail("expected the list") }
+        XCTAssertEqual(kept.map(\.marker), ["3.", "4."])                // as written: counting up from the first (unchanged behaviour)
+    }
 }
