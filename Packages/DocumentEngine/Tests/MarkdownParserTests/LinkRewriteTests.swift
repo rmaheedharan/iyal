@@ -6,7 +6,7 @@ import Testing
 
 /// Time that the calling thread spent working. The test thread does all the work itself, so this does not grow when
 /// other tests share the machine (a loaded runner), and a real slowdown of the code still shows.
-private func threadCPUTime() -> Duration {
+func threadCPUTime() -> Duration {
     var t = timespec()
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)
     return .seconds(Int64(t.tv_sec)) + .nanoseconds(Int64(t.tv_nsec))
@@ -155,9 +155,9 @@ private func threadCPUTime() -> Duration {
         let body = String(repeating: "[a](a.md) ", count: 20_000)
         var d: [String: [UInt8]] = [:]
         for n in 0..<50 { d["d\(n).md"] = Array(body.utf8) }
-        let start = ContinuousClock.now
+        let start = threadCPUTime()
         #expect(throws: LinkRewriteError.tooManyEdits(LinkRewrite.maxEdits)) { try LinkRewrite.plan(moves: [LinkMove(from: "a.md", to: "z.md")], documents: d) }
-        #expect(ContinuousClock.now - start < .seconds(30))
+        #expect(threadCPUTime() - start < .seconds(30))
     }
 
     @Test func aFiveMegabyteDocumentWithManyLinksIsPlannedAndAppliedInAFewSeconds() throws {
