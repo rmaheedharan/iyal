@@ -324,4 +324,32 @@ final class MarkdownPreviewModelTests: XCTestCase {
         default: return "other"
         }
     }
+
+    // PREVIEW-7-F4
+
+    func testFootnoteDefinitionsInsideQuotesAlertsAndListsMoveToTheEnd() {
+        let text = "Text with a note[^a] and another[^b] and a third[^c].\n\n> [^a]: In a quote.\n\n> [!NOTE]\n> [^b]: In an alert.\n\n- [^c]: In a list.\n- real item\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .footnotes(let notes)? = blocks.last else { return XCTFail("no footnotes at the end: \(blocks)") }
+        XCTAssertEqual(notes.map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(notes.map(\.text), ["In a quote.", "In an alert.", "In a list."])
+        // The quote and the alert held only a definition, so they are gone; the list keeps its real item.
+        XCTAssertEqual(blocks.count, 3)
+        guard case .list(let items) = blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.map(\.text), ["real item"])
+        guard case .paragraph(let p) = blocks[0] else { return XCTFail("expected the paragraph") }
+        XCTAssertEqual(p, "Text with a note\u{00B9} and another\u{00B2} and a third\u{00B3}.")
+    }
+
+    func testAQuoteWithOtherTextKeepsItAndADuplicateDefinitionStaysAsTyped() {
+        let text = "See[^a].\n\n> Quoted words.\n>\n> [^a]: Note in a quote.\n\n[^a]: Second definition.\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .quote(let inner) = blocks[1] else { return XCTFail("expected the quote") }
+        XCTAssertEqual(inner, [.paragraph(text: "Quoted words.")])
+        guard case .footnotes(let notes)? = blocks.last else { return XCTFail("no footnotes") }
+        XCTAssertEqual(notes.map(\.text), ["Note in a quote."])             // the first definition wins
+        XCTAssertTrue(blocks.contains(.paragraph(text: "\u{00B9}: Second definition.")))   // a later definition of the same id is plain text
+        // A quote or alert without any definition is not touched, an empty quote stays.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "> hello\n").blocks, [.quote(blocks: [.paragraph(text: "hello")])])
+    }
 }

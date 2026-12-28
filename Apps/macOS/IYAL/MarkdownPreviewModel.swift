@@ -136,14 +136,7 @@ enum MarkdownPreviewModel {
     /// of the text becomes its number as a raised digit. A reference with no definition stays as typed.
     static func applyFootnotes(_ blocks: [PreviewBlock]) -> [PreviewBlock] {
         var definitions: [String: String] = [:]   // id -> raw note text
-        var rest: [PreviewBlock] = []
-        for block in blocks {
-            if case .paragraph(let text) = block, let note = footnoteDefinition(text, number: 0), definitions[note.id] == nil {
-                definitions[note.id] = note.text
-            } else {
-                rest.append(block)
-            }
-        }
+        let rest = removingDefinitions(from: blocks, into: &definitions)
         guard !definitions.isEmpty else { return blocks }
         // Numbers follow the order of first use in the text, as on GitHub. A note that is never used goes last.
         var order: [String] = []
@@ -156,6 +149,36 @@ enum MarkdownPreviewModel {
                             text: replacingReferences(definitions[id] ?? "", numbers: numbers).replacingOccurrences(of: "\n", with: " "))
         }
         result.append(.footnotes(items: items))
+        return result
+    }
+
+    /// The blocks without footnote definitions. A definition may stand at the top, inside a quote or an alert, or as an
+    /// item of a list (PREVIEW-7-F4); a quote, alert or list that held only definitions disappears. The first definition
+    /// of an id wins; a later one with the same id stays where it is, as typed.
+    private static func removingDefinitions(from blocks: [PreviewBlock], into definitions: inout [String: String]) -> [PreviewBlock] {
+        var result: [PreviewBlock] = []
+        for block in blocks {
+            switch block {
+            case .paragraph(let text):
+                if let note = footnoteDefinition(text, number: 0), definitions[note.id] == nil { definitions[note.id] = note.text }
+                else { result.append(block) }
+            case .quote(let inner):
+                let kept = removingDefinitions(from: inner, into: &definitions)
+                if inner.isEmpty { result.append(block) } else if !kept.isEmpty { result.append(.quote(blocks: kept)) }
+            case .callout(let kind, let inner):
+                let kept = removingDefinitions(from: inner, into: &definitions)
+                if inner.isEmpty || !kept.isEmpty { result.append(.callout(kind: kind, blocks: kept)) }
+            case .list(let items):
+                var keptItems: [PreviewListItem] = []
+                for item in items {
+                    if let note = footnoteDefinition(item.text, number: 0), definitions[note.id] == nil { definitions[note.id] = note.text }
+                    else { keptItems.append(item) }
+                }
+                if !keptItems.isEmpty { result.append(.list(items: keptItems)) }
+            default:
+                result.append(block)
+            }
+        }
         return result
     }
 
