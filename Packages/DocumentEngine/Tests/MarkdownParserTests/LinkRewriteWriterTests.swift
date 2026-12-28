@@ -77,7 +77,9 @@ final class CaseInsensitiveFileSystem: RewriteFileSystem, @unchecked Sendable {
         let base: URL
         init() throws {
             // On a Mac the temporary folder is a symbolic link (/var -> /private/var); the writer works on real paths, so the tests do too.
-            let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            // `resolvingSymlinksInPath` turns /private/var back into /var, so the C call is used.
+            let tempPath = FileManager.default.temporaryDirectory.path
+            let temp = URL(fileURLWithPath: PosixRewriteFileSystem().realPath(tempPath) ?? tempPath)
             base = temp.appendingPathComponent("iyal-writer-\(UUID().uuidString)")
             root = base.appendingPathComponent("ws").path
             backup = base.appendingPathComponent("app-storage/backup-1").path
