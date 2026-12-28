@@ -55,4 +55,22 @@ final class MathBlockInserterTests: XCTestCase {
     func testLineEndingsAndTamilText() {
         XCTAssertEqual(run("வணக்கம்‸\r\nb", lineBreak: "\r\n"), "$$\r\n⟦வணக்கம்⟧\r\n$$\r\nb")
     }
+
+    func testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone() {
+        XCTAssertNil(run("```\ncode\n‸"))
+        XCTAssertEqual(run("```\ncode\n```\n‸"), "```\ncode\n```\n$$\n‸\n$$")
+    }
+
+    func testABlockClosedByALineEndingInDollarsIsClosed() {
+        XCTAssertEqual(run("$$\nx = 1$$\ny‸"), "$$\nx = 1$$\n$$\n⟦y⟧\n$$")
+        XCTAssertNil(run("$$\nx = 1\ny‸"))
+    }
+
+    func testABlankLineBetweenSelectedLinesBlocksIt() {
+        XCTAssertNil(run("⟦a\n\nb⟧"))
+        XCTAssertEqual(run("⟦a\nb\n⟧"), "$$\n⟦a\nb⟧\n$$\n")
+        // Blank lines at the edges of the selection stay outside the marks.
+        XCTAssertEqual(run("⟦\na\n\n⟧"), "\n$$\n⟦a⟧\n$$\n\n")
+        XCTAssertEqual(run("⟦a\n\n⟧"), "$$\n⟦a⟧\n$$\n\n")
+    }
 }

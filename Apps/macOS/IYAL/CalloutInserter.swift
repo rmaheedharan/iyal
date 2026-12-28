@@ -21,6 +21,7 @@ enum CalloutInserter {
               selection.location + selection.length <= ns.length else { return nil }
         let selected = F.selectedLines(ns, selection)
         guard let blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: selected.range) else { return nil }
+        if AutomaticTextGuard.isEmptyFinalLineGuarded(ns, at: selected.range.location) { return nil }
         var lineStart = selected.range.location
         for line in selected.lines {
             if blocks.contains(lineStart) { return nil }
