@@ -352,4 +352,51 @@ final class MarkdownPreviewModelTests: XCTestCase {
         // A quote or alert without any definition is not touched, an empty quote stays.
         XCTAssertEqual(MarkdownPreviewModel.document(from: "> hello\n").blocks, [.quote(blocks: [.paragraph(text: "hello")])])
     }
+
+    // PREVIEW-7-F6
+
+    func testTakingADefinitionOutOfANumberedListKeepsTheNumbersAndTheChildren() {
+        let text = "Ref[^x].\n\n1. one\n2. [^x]: the note\n   - child of the note\n3. three\n4. four\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .list(let items) = blocks[1] else { return XCTFail("expected the list: \(blocks)") }
+        XCTAssertEqual(items.map(\.marker), ["1.", "\u{2022}", "2.", "3."])
+        XCTAssertEqual(items.map(\.text), ["one", "child of the note", "three", "four"])
+        XCTAssertEqual(items.map(\.depth), [0, 0, 0, 0])               // the child stands at the level of the item that went
+        guard case .footnotes(let notes)? = blocks.last else { return XCTFail("no footnotes") }
+        XCTAssertEqual(notes.map(\.text), ["the note"])
+    }
+
+    func testATaskItemIsNeverTakenForADefinitionAndAListWithoutDefinitionsIsNotRenumbered() {
+        let text = "Ref[^x].\n\n- [ ] [^x]: not a note\n- plain\n\n[^x]: real note\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .list(let items) = blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items[0].checked, false)
+        let numbers = MarkdownPreviewModel.document(from: "3. a\n5. b\n").blocks
+        guard case .list(let kept) = numbers[0] else { return XCTFail("expected the list") }
+        XCTAssertEqual(kept.map(\.marker), ["3.", "4."])                // as written: counting up from the first (unchanged behaviour)
+    }
+
+    func testNumbersRestartInASubListUnderALaterParentAndStartAtTheFirstItem() {
+        // Vignesh: a new sub-list under a later parent starts again.
+        let nested = "Ref[^x].\n\n1. A\n   1. a1\n2. B\n   1. b1\n3. [^x]: n\n4. D\n"
+        guard case .list(let items) = MarkdownPreviewModel.document(from: nested).blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.map(\.text), ["A", "a1", "B", "b1", "D"])
+        XCTAssertEqual(items.map(\.marker), ["1.", "1.", "2.", "1.", "3."])
+        // The first item of the list was the definition: the numbers still start at its number.
+        let first = "Ref[^x].\n\n1. [^x]: n\n2. two\n3. three\n"
+        guard case .list(let rest) = MarkdownPreviewModel.document(from: first).blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(rest.map(\.marker), ["1.", "2."])
+        // A list that starts at 5 keeps 5 as its start.
+        let five = "Ref[^x].\n\n5. a\n6. [^x]: n\n7. c\n"
+        guard case .list(let fives) = MarkdownPreviewModel.document(from: five).blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(fives.map(\.marker), ["5.", "6."])
+    }
+
+    func testAWholeSubtreeOfATakenOutItemMovesOneLevelUp() {
+        let text = "Ref[^x].\n\n- keep\n- [^x]: note\n  - child\n    - grandchild\n- last\n"
+        guard case .list(let items) = MarkdownPreviewModel.document(from: text).blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.map(\.text), ["keep", "child", "grandchild", "last"])
+        XCTAssertEqual(items.map(\.depth), [0, 0, 1, 0])              // the child and the grandchild keep their shape
+    }
 }
