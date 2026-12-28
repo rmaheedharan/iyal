@@ -69,5 +69,8 @@ final class MathBlockInserterTests: XCTestCase {
     func testABlankLineBetweenSelectedLinesBlocksIt() {
         XCTAssertNil(run("⟦a\n\nb⟧"))
         XCTAssertEqual(run("⟦a\nb\n⟧"), "$$\n⟦a\nb⟧\n$$\n")
+        // Blank lines at the edges of the selection stay outside the marks.
+        XCTAssertEqual(run("⟦\na\n\n⟧"), "\n$$\n⟦a⟧\n$$\n\n")
+        XCTAssertEqual(run("⟦a\n\n⟧"), "$$\n⟦a⟧\n$$\n\n")
     }
 }

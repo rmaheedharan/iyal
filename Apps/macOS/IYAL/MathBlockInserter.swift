@@ -52,16 +52,28 @@ enum MathBlockInserter {
            (first...last).contains(where: { F.isEmptyOrBlank(lines[$0].content) }) { return nil }
 
         let mark = "$$"
-        let allBlank = filled.isEmpty
-        let text = ns.substring(with: selected.range)
-        let core = String(decoding: Array(text.utf16).dropLast(lastEnding.count), as: UTF16.self)
+        if filled.isEmpty {
+            let open = mark + lineBreak
+            return FormatEdit(range: selected.range,
+                              replacement: open + lineBreak + mark + String(decoding: lastEnding, as: UTF16.self),
+                              selection: NSRange(location: selected.range.location + open.utf16.count, length: 0))
+        }
+        // Blank lines at the top or bottom of the selection stay outside the marks (a blank line inside ends the math).
+        let firstIndex = filled[0], lastIndex = filled[filled.count - 1]
+        func text(_ range: Range<Int>) -> String {
+            String(decoding: range.flatMap { lines[$0].content + lines[$0].ending }, as: UTF16.self)
+        }
+        let before = text(0..<firstIndex)
+        let after = text((lastIndex + 1)..<lines.count)
+        let lastEnd = after.isEmpty ? String(decoding: lastEnding, as: UTF16.self) : ""
+        let coreUnits = lines[firstIndex...lastIndex].flatMap { $0.content + $0.ending }
+        let core = String(decoding: coreUnits.dropLast(lines[lastIndex].ending.count), as: UTF16.self)
+        let blockEnding = String(decoding: lines[lastIndex].ending, as: UTF16.self)
         let open = mark + lineBreak
-        let replacement = allBlank
-            ? open + lineBreak + mark + String(decoding: lastEnding, as: UTF16.self)
-            : open + core + lineBreak + mark + String(decoding: lastEnding, as: UTF16.self)
-        let contentLength = allBlank ? 0 : core.utf16.count
+        let replacement = before + open + core + lineBreak + mark + (after.isEmpty ? lastEnd : blockEnding) + after
         return FormatEdit(range: selected.range, replacement: replacement,
-                          selection: NSRange(location: selected.range.location + open.utf16.count, length: contentLength))
+                          selection: NSRange(location: selected.range.location + before.utf16.count + open.utf16.count,
+                                             length: core.utf16.count))
     }
 
     private static func isFence(_ line: [UInt16]) -> Bool {
