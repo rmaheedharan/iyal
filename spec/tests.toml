@@ -2319,6 +2319,38 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-DOC-002 (Aravind): Insert > Math Block.
+[[test]]
+test_id = "APP-MATHBLOCK-001"
+name = "MathBlockInserterTests.swift"
+path = "Apps/macOS/IYALTests/MathBlockInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["MathBlockInserterTests.testAnEmptyLineGetsAnEmptyBlock", "MathBlockInserterTests.testSelectedLinesGoBetweenTheMarks", "MathBlockInserterTests.testAWholeBlockIsUnwrapped", "MathBlockInserterTests.testOddSelectionsAndInsideABlockAreLeftAlone", "MathBlockInserterTests.testCodeFrontMatterQuotesAndTablesAreLeftAlone", "MathBlockInserterTests.testLineEndingsAndTamilText"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Collapsible Section.
+[[test]]
+test_id = "APP-DETAILS-001"
+name = "DetailsInserterTests.swift"
+path = "Apps/macOS/IYALTests/DetailsInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DetailsInserterTests.testAnEmptyLineGetsAnEmptyBlock", "DetailsInserterTests.testSelectedLinesGoInsideTheBlock", "DetailsInserterTests.testTheLineEndingOfTheLastLineIsKept", "DetailsInserterTests.testCodeAndFrontMatterAreLeftAlone", "DetailsInserterTests.testLineEndingsAndTamilText", "DetailsInserterTests.testQuotesAndTablesAreLeftAlone"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Insert > Footnote.
 [[test]]
 test_id = "APP-FOOTNOTE-001"
@@ -2436,7 +2468,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-003"]
-cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testGitHubAlertsBecomeCallouts", "MarkdownPreviewModelTests.testAListMayInterruptAParagraph", "MarkdownPreviewModelTests.testARuleNearTheTopIsNotFrontMatter", "MarkdownPreviewModelTests.testFootnotesMoveToTheEndNumberedByFirstUse", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testLinkTargets", "MarkdownPreviewModelTests.testHeadingAnchorsFollowGitHub", "MarkdownPreviewModelTests.testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused"]
+cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testGitHubAlertsBecomeCallouts", "MarkdownPreviewModelTests.testAListMayInterruptAParagraph", "MarkdownPreviewModelTests.testARuleNearTheTopIsNotFrontMatter", "MarkdownPreviewModelTests.testFootnotesMoveToTheEndNumberedByFirstUse", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testLinkTargets", "MarkdownPreviewModelTests.testHeadingAnchorsFollowGitHub", "MarkdownPreviewModelTests.testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused", "MarkdownPreviewModelTests.testATableOfContentsMarkerListsTheHeadingsWithTheirAnchors", "MarkdownPreviewModelTests.testTheMarkerIsRecognisedOnlyAsAWholeTopLevelParagraph", "MarkdownPreviewModelTests.testTheListStartsAtTheShallowestLevelAndIsCut", "MarkdownPreviewModelTests.testABulletListRightAfterAParagraphLineEndsTheParagraph", "MarkdownPreviewModelTests.testFrontMatterIsOnlyReadWhenItIsShort", "MarkdownPreviewModelTests.testFootnoteDefinitionsInsideQuotesAlertsAndListsMoveToTheEnd", "MarkdownPreviewModelTests.testAQuoteWithOtherTextKeepsItAndADuplicateDefinitionStaysAsTyped"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2654,7 +2686,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-003"]
-cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks", "PreviewHTMLExporterTests.testHeadingLinksAndPrintStylesAreSafe", "PreviewHTMLExporterTests.testEveryHeadingGetsItsOwnAnchor", "PreviewHTMLExporterTests.testThePageLanguageFollowsTheScript", "PreviewHTMLExporterTests.testAMermaidFenceIsKeptAsTextWithANote"]
+cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks", "PreviewHTMLExporterTests.testHeadingLinksAndPrintStylesAreSafe", "PreviewHTMLExporterTests.testEveryHeadingGetsItsOwnAnchor", "PreviewHTMLExporterTests.testThePageLanguageFollowsTheScript", "PreviewHTMLExporterTests.testAMermaidFenceIsKeptAsTextWithANote", "PreviewHTMLExporterTests.testATableOfContentsBecomesANavListOfLinksToTheHeadings", "PreviewHTMLExporterTests.testALongTableOfContentsEndsWithAndMore"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2726,7 +2758,25 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-004"]
-cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused", "AssetImporterTests.testAPipeIsRefusedAndNeverRead", "AssetImporterTests.testNoTemporaryFileStaysAndTheFolderNameIsReported", "AssetImporterTests.testReasonsAreShown", "AssetImporterTests.testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites", "AssetImporterTests.testOldTemporaryFilesAreRemovedByExactNameOnly"]
+cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused", "AssetImporterTests.testAPipeIsRefusedAndNeverRead", "AssetImporterTests.testNoTemporaryFileStaysAndTheFolderNameIsReported", "AssetImporterTests.testReasonsAreShown", "AssetImporterTests.testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites", "AssetImporterTests.testAFinalNameThatIsNotTheCopiedFileIsNotReportedAsSaved", "AssetImporterTests.testAFolderSwappedForALinkAfterTheChecksCannotSendFilesOutside", "AssetImporterTests.testOldTemporaryFilesAreRemovedByExactNameOnly"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-03 (Aravind): the context that is sent to a model: scope, size budget, exact list, untrusted-data markers.
+[[test]]
+test_id = "APP-AICONTEXT-001"
+name = "AIContextBuilderTests.swift"
+path = "Apps/macOS/IYALTests/AIContextBuilderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-AI-003", "AC-AI-013"]
+cases = ["AIContextBuilderTests.testSelectionScopeIsExactlyTheSelectionWithTamilAndEmoji", "AIContextBuilderTests.testBadSelectionsAreRefused", "AIContextBuilderTests.testBlockScopeTakesTheParagraphAndKeepsAFencedBlockWhole", "AIContextBuilderTests.testTheBudgetIsKeptAndTextIsCutOnlyBetweenCharacters", "AIContextBuilderTests.testABigDocumentIsCutInAWindowAroundTheSelection", "AIContextBuilderTests.testProjectScopeOrdersFilesAndLeavesOutSecretsAndTooBigFiles", "AIContextBuilderTests.testNamesAreCheckedBeforeReadingAndLinksAndFalseSizesAreRefused", "AIContextBuilderTests.testTextWithKeysAndTokensIsLeftOutAndTheUserCanApproveAFileByName", "AIContextBuilderTests.testMoreTokenShapesAndTheConfigFolderAreRecognised", "AIContextBuilderTests.testSafeReadOpensWithoutFollowingLinksAndRefusesNonFilesAndBinary", "AIContextBuilderTests.testTheCurrentFileIsKeptButTheUserIsWarned", "AIContextBuilderTests.testPayloadBytesIsTheExactSizeOfWhatWouldBeSent", "AIContextBuilderTests.testTheListShownToTheUserMatchesTheBytesInThePrompt", "AIContextBuilderTests.testTextInTheFilesIsMarkedAsDataAndCannotCloseItsOwnBlock", "AIContextBuilderTests.testABigDocumentIsHandledFast"]
 fixtures = []
 required = true
 profiles = ["pr"]

@@ -340,6 +340,37 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Math Block: the selected lines between two `$$` lines, or the marks taken away again (MathBlockInserter),
+    /// as one typed change.
+    @discardableResult
+    func insertMathBlock() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = MathBlockInserter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                                selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Math Block")
+        return true
+    }
+
+    /// Insert > Collapsible Section: the selected lines inside a `<details>` block (DetailsInserter), as one typed change.
+    @discardableResult
+    func insertDetails() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = DetailsInserter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                              selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Collapsible Section")
+        return true
+    }
+
     /// Insert > Footnote: `[^n]` at the caret and a definition line at the end (FootnoteInserter), as one typed change.
     @discardableResult
     func insertFootnote() -> Bool {

@@ -237,4 +237,119 @@ final class MarkdownPreviewModelTests: XCTestCase {
         let docs = root.appendingPathComponent("docs")
         XCTAssertEqual(PreviewImagePath.resolve("out/secret.png", documentFolder: docs, workspaceRoot: root), .outsideWorkspace)
     }
+
+    // PREVIEW-14: [TOC]
+
+    func testATableOfContentsMarkerListsTheHeadingsWithTheirAnchors() {
+        let text = "# Guide\n\n[TOC]\n\n## Setup\n\ntext\n\n### Install *now*\n\n## Setup\n\n## தமிழ் பகுதி\n"
+        let doc = MarkdownPreviewModel.document(from: text)
+        guard case .tableOfContents(let entries, let more) = doc.blocks[1] else { return XCTFail("expected a table of contents, got \(doc.blocks[1])") }
+        XCTAssertEqual(entries, [
+            PreviewTOCEntry(depth: 0, title: "Guide", anchor: "guide"),
+            PreviewTOCEntry(depth: 1, title: "Setup", anchor: "setup"),
+            PreviewTOCEntry(depth: 2, title: "Install now", anchor: "install-now"),
+            PreviewTOCEntry(depth: 1, title: "Setup", anchor: "setup-1"),
+            PreviewTOCEntry(depth: 1, title: "தமிழ் பகுதி", anchor: PreviewAnchors.slug("தமிழ் பகுதி")),
+        ])
+        XCTAssertEqual(more, 0)
+        // Every line points at a real heading: the anchors are the ones of the blocks.
+        let anchors = PreviewAnchors.index(of: doc.blocks)
+        for entry in entries { XCTAssertNotNil(anchors[entry.anchor], entry.anchor) }
+        XCTAssertEqual(doc.blocks.count, 7)                      // the marker took the place of one paragraph
+    }
+
+    func testTheMarkerIsRecognisedOnlyAsAWholeTopLevelParagraph() {
+        for marker in ["[TOC]", "[toc]", "[[TOC]]", "  [Toc]  "] {
+            let doc = MarkdownPreviewModel.document(from: "# A\n\n\(marker)\n")
+            guard case .tableOfContents = doc.blocks[1] else { return XCTFail("\(marker) was not a table of contents") }
+        }
+        let notMarkers = ["see [TOC] below", "[TOC] and more", "[TOC](https://example.org)", "[ TOC ]"]
+        for text in notMarkers {
+            XCTAssertEqual(MarkdownPreviewModel.document(from: "# A\n\n\(text)\n").blocks[1], .paragraph(text: text))
+        }
+        // In code, a quote or a list the marker stays as typed.
+        let nested = MarkdownPreviewModel.document(from: "# A\n\n```\n[TOC]\n```\n\n> [TOC]\n\n- [TOC]\n")
+        XCTAssertFalse(nested.blocks.contains { if case .tableOfContents = $0 { return true } else { return false } })
+        // With no heading there is nothing to list: the paragraph stays.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "[TOC]\n\ntext\n").blocks.first, .paragraph(text: "[TOC]"))
+    }
+
+    func testTheListStartsAtTheShallowestLevelAndIsCut() {
+        let doc = MarkdownPreviewModel.document(from: "[TOC]\n\n## One\n\n#### Deep\n\n### Mid\n")
+        guard case .tableOfContents(let entries, _) = doc.blocks[0] else { return XCTFail("no table of contents") }
+        XCTAssertEqual(entries.map(\.depth), [0, 2, 1])
+        let many = "[TOC]\n\n" + (0..<400).map { "## Heading \($0)\n\n" }.joined()
+        guard case .tableOfContents(let cut, let more) = MarkdownPreviewModel.document(from: many).blocks[0] else { return XCTFail("no table of contents") }
+        XCTAssertEqual(cut.count, MarkdownPreviewModel.maxTOCEntries)
+        XCTAssertEqual(more, 100)                                // 400 headings, 300 shown
+        // Headings without text are skipped.
+        guard case .tableOfContents(let e2, _) = MarkdownPreviewModel.document(from: "[TOC]\n\n#\n\n## Real\n").blocks[0] else { return XCTFail("no table of contents") }
+        XCTAssertEqual(e2.map(\.title), ["Real"])
+    }
+
+    // PREVIEW-1-F1, PREVIEW-1-F2
+
+    func testABulletListRightAfterAParagraphLineEndsTheParagraph() {
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n- a\n- b\n").blocks.map(kind), ["paragraph", "list"])
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n1. a\n2. b\n").blocks.map(kind), ["paragraph", "list"])
+        // A list that starts at another number cannot interrupt a paragraph (CommonMark): it stays text.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n2. a\n").blocks.map(kind), ["paragraph"])
+        // An empty bullet cannot interrupt a paragraph either.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "text line\n-\n").blocks.map(kind), ["heading"])   // a lone dash under text is a heading line
+    }
+
+    func testFrontMatterIsOnlyReadWhenItIsShort() {
+        let body = (0..<50).map { "key\($0): value" }.joined(separator: "\n")
+        let short = MarkdownPreviewModel.document(from: "---\n\(body)\n---\n\n# Title\n")
+        XCTAssertEqual(short.blocks.map(kind), ["source", "heading"])
+        let longBody = (0..<300).map { "note \($0): text" }.joined(separator: "\n")
+        let long = MarkdownPreviewModel.document(from: "---\ntitle: x\n\(longBody)\n---\n\n# Title\n")
+        XCTAssertNotEqual(long.blocks.first.map(kind), "source")        // 300 lines between two rules: not front matter
+        XCTAssertTrue(long.blocks.contains { if case .heading(_, "Title") = $0 { return true } else { return false } })
+        // The text between the two rules is still shown.
+        XCTAssertTrue(long.blocks.map(kind).contains("paragraph") || long.blocks.map(kind).contains("heading"))
+        // The limit itself: 200 lines are still front matter, 201 are not.
+        let edge = { (n: Int) in MarkdownPreviewModel.document(from: "---\n" + (0..<n).map { "k\($0): v" }.joined(separator: "\n") + "\n---\n").blocks.first.map(self.kind) }
+        XCTAssertEqual(edge(200), "source")
+        XCTAssertNotEqual(edge(201), "source")
+    }
+
+    private func kind(_ block: PreviewBlock) -> String {
+        switch block {
+        case .heading: return "heading"
+        case .paragraph: return "paragraph"
+        case .list: return "list"
+        case .source: return "source"
+        case .rule: return "rule"
+        default: return "other"
+        }
+    }
+
+    // PREVIEW-7-F4
+
+    func testFootnoteDefinitionsInsideQuotesAlertsAndListsMoveToTheEnd() {
+        let text = "Text with a note[^a] and another[^b] and a third[^c].\n\n> [^a]: In a quote.\n\n> [!NOTE]\n> [^b]: In an alert.\n\n- [^c]: In a list.\n- real item\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .footnotes(let notes)? = blocks.last else { return XCTFail("no footnotes at the end: \(blocks)") }
+        XCTAssertEqual(notes.map(\.id), ["a", "b", "c"])
+        XCTAssertEqual(notes.map(\.text), ["In a quote.", "In an alert.", "In a list."])
+        // The quote and the alert held only a definition, so they are gone; the list keeps its real item.
+        XCTAssertEqual(blocks.count, 3)
+        guard case .list(let items) = blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.map(\.text), ["real item"])
+        guard case .paragraph(let p) = blocks[0] else { return XCTFail("expected the paragraph") }
+        XCTAssertEqual(p, "Text with a note\u{00B9} and another\u{00B2} and a third\u{00B3}.")
+    }
+
+    func testAQuoteWithOtherTextKeepsItAndADuplicateDefinitionStaysAsTyped() {
+        let text = "See[^a].\n\n> Quoted words.\n>\n> [^a]: Note in a quote.\n\n[^a]: Second definition.\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        guard case .quote(let inner) = blocks[1] else { return XCTFail("expected the quote") }
+        XCTAssertEqual(inner, [.paragraph(text: "Quoted words.")])
+        guard case .footnotes(let notes)? = blocks.last else { return XCTFail("no footnotes") }
+        XCTAssertEqual(notes.map(\.text), ["Note in a quote."])             // the first definition wins
+        XCTAssertTrue(blocks.contains(.paragraph(text: "\u{00B9}: Second definition.")))   // a later definition of the same id is plain text
+        // A quote or alert without any definition is not touched, an empty quote stays.
+        XCTAssertEqual(MarkdownPreviewModel.document(from: "> hello\n").blocks, [.quote(blocks: [.paragraph(text: "hello")])])
+    }
 }
