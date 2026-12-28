@@ -399,4 +399,20 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(items.map(\.text), ["keep", "child", "grandchild", "last"])
         XCTAssertEqual(items.map(\.depth), [0, 0, 1, 0])              // the child and the grandchild keep their shape
     }
+
+    // PREVIEW-7-F7
+
+    func testALaterSiblingOfATakenOutChildIsStillMovedUp() {
+        let text = "Ref[^x] and[^y].\n\n- keep\n- [^x]: parent note\n  - [^y]: child note\n  - sibling\n    - grandchild\n- last\n"
+        guard case .list(let items) = MarkdownPreviewModel.document(from: text).blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.map(\.text), ["keep", "sibling", "grandchild", "last"])
+        XCTAssertEqual(items.map(\.depth), [0, 0, 1, 0])
+    }
+
+    func testASubListStartsAtItsFirstNumberWhenThatItemWasTakenOut() {
+        let text = "Ref[^x].\n\n1. A\n   1. [^x]: gone\n   2. a2\n   3. a3\n2. B\n   5. b5\n   6. b6\n"
+        guard case .list(let items) = MarkdownPreviewModel.document(from: text).blocks[1] else { return XCTFail("expected the list") }
+        XCTAssertEqual(items.map(\.text), ["A", "a2", "a3", "B", "b5", "b6"])
+        XCTAssertEqual(items.map(\.marker), ["1.", "1.", "2.", "2.", "5.", "6."])
+    }
 }

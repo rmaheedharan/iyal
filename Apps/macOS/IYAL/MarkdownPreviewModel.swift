@@ -170,25 +170,28 @@ enum MarkdownPreviewModel {
                 if inner.isEmpty || !kept.isEmpty { result.append(.callout(kind: kind, blocks: kept)) }
             case .list(let items):
                 var keptItems: [PreviewListItem] = []
-                var removedDepth: Int?          // the depth of the definition item that was just taken out
+                var starts: [Int?] = []              // for each kept item: the number its group (same parent, same level) started at
+                var removedStack: [Int] = []         // depths of taken out items whose subtree we are still in
                 var removedAny = false
+                var groupNumber: [Int: Int?] = [:]   // original depth -> the number the first item of the group had
                 for item in items {
+                    while let d = removedStack.last, item.depth <= d { removedStack.removeLast() }
+                    for depth in Array(groupNumber.keys) where depth > item.depth { groupNumber[depth] = nil }
+                    if groupNumber[item.depth] == nil { groupNumber[item.depth] = .some(number(of: item.marker)) }
                     // A task item (with a box) is never taken for a definition.
                     if item.checked == nil, let note = footnoteDefinition(item.text, number: 0), definitions[note.id] == nil {
                         definitions[note.id] = note.text
-                        removedDepth = item.depth
+                        removedStack.append(item.depth)
                         removedAny = true
                         continue
                     }
-                    if let d = removedDepth, item.depth > d {
-                        // The subtree of a taken out item stays, one level up (a child takes the level of the item that went away).
-                        keptItems.append(PreviewListItem(depth: item.depth - 1, marker: item.marker, checked: item.checked, text: item.text))
-                    } else {
-                        removedDepth = nil
-                        keptItems.append(item)
-                    }
+                    // The subtree of a taken out item stays, one level up for each taken out parent (a child takes the
+                    // level of the item that went away).
+                    keptItems.append(PreviewListItem(depth: item.depth - removedStack.count, marker: item.marker,
+                                                     checked: item.checked, text: item.text))
+                    starts.append(groupNumber[item.depth] ?? nil)
                 }
-                if !keptItems.isEmpty { result.append(.list(items: removedAny ? renumbered(keptItems, firstNumber: items.first.flatMap { number(of: $0.marker) }) : keptItems)) }
+                if !keptItems.isEmpty { result.append(.list(items: removedAny ? renumbered(keptItems, starts: starts) : keptItems)) }
             default:
                 result.append(block)
             }
@@ -196,16 +199,15 @@ enum MarkdownPreviewModel {
         return result
     }
 
-    /// After items were taken out of a numbered list: the numbers of each level count up again without a gap. The first
-    /// level starts at the number the first item of the whole list had (also when that item was taken out). A new
-    /// sub-list starts again when its parent changes: an item forgets the counters of all deeper levels.
-    private static func renumbered(_ items: [PreviewListItem], firstNumber: Int?) -> [PreviewListItem] {
+    /// After items were taken out of a numbered list: the numbers of each level count up again without a gap. Every group
+    /// (items of one level under one parent) starts at the number its first item had, also when that item was taken
+    /// out. A new sub-list starts again when its parent changes: an item forgets the counters of all deeper levels.
+    private static func renumbered(_ items: [PreviewListItem], starts: [Int?]) -> [PreviewListItem] {
         var next: [Int: Int] = [:]            // depth -> the number the next numbered item of that depth gets
-        if let first = items.first, let start = firstNumber { next[first.depth] = start }
-        return items.map { item in
+        return items.enumerated().map { index, item in
             for depth in Array(next.keys) where depth > item.depth { next[depth] = nil }
             guard let number = number(of: item.marker) else { return item }
-            let n = next[item.depth] ?? number
+            let n = next[item.depth] ?? starts[index] ?? number
             next[item.depth] = n + 1
             return PreviewListItem(depth: item.depth, marker: "\(n).", checked: item.checked, text: item.text)
         }
