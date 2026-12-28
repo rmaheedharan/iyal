@@ -352,4 +352,19 @@ final class MarkdownPreviewModelTests: XCTestCase {
         // A quote or alert without any definition is not touched, an empty quote stays.
         XCTAssertEqual(MarkdownPreviewModel.document(from: "> hello\n").blocks, [.quote(blocks: [.paragraph(text: "hello")])])
     }
+
+    // PREVIEW-1-F3
+
+    func testAnAbsoluteDiskPathGetsANoteThatSaysItIsReadFromTheOpenFolder() {
+        let note = PreviewImagePath.notFoundNote(source: "/Users/me/pic.png", name: "pic.png")
+        XCTAssertTrue(note.contains("starts with / is read from the open folder, not from the disk"))
+        XCTAssertTrue(note.contains("pic.png"))
+        for source in ["/home/me/a.png", "/Volumes/Disk/a.png", " /tmp/a.png", "/USERS/x.png", "/private/var/a.png"] {
+            XCTAssertTrue(PreviewImagePath.notFoundNote(source: source, name: "a.png").contains("not from the disk"), source)
+        }
+        // A root relative path that is not a disk folder, a relative path and a missing file keep the short note.
+        for source in ["/images/a.png", "images/a.png", "../a.png", "//host/a.png", "/"] {
+            XCTAssertEqual(PreviewImagePath.notFoundNote(source: source, name: "a.png"), "Image not found or not readable: a.png", source)
+        }
+    }
 }
