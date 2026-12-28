@@ -178,11 +178,11 @@ import Testing
 
     @Test func aFiveMegabyteDocumentOfBracketsIsScannedInBoundedTime() {
         var bytes = [UInt8](repeating: 0x5B, count: LinkScanner.maxBytes)   // every byte looks for a closing bracket
-        let start = ContinuousClock.now
+        let start = threadCPUTime()
         _ = LinkScanner.scan(bytes)
         bytes = [UInt8](repeating: 0x60, count: 2_000_000) + Array(" [a](x.md)".utf8)
         _ = LinkScanner.scan(bytes)
-        #expect(ContinuousClock.now - start < .seconds(20))
+        #expect(threadCPUTime() - start < .seconds(20))
     }
 }
 

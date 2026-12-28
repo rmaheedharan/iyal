@@ -2801,3 +2801,174 @@ owner = "iniya"
 expected_runtime_s = 10
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-AIEDIT-001"
+name = "EditProposalTests.swift"
+path = "Packages/DocumentEngine/Tests/AIEditsTests/EditProposalTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-007", "AC-AI-008", "AC-AI-009", "AC-AI-010", "AC-AI-011"]
+cases = [
+  "EditProposalTests.aProposalIsAListOfHunksWithLineOldTextAndNewText()",
+  "EditProposalTests.hunksAreInDocumentOrderWhateverTheOrderOfTheModel()",
+  "EditProposalTests.insertAfterAndBeforeUseTheNamedText()",
+  "EditProposalTests.rejectingEverythingChangesNothingNotEvenTheVersion()",
+  "EditProposalTests.acceptingSomeHunksAppliesOnlyThoseAndOneUndoRestoresTheExactBytes()",
+  "EditProposalTests.undoKeepsABomAndCrlfLineEndingsExactly()",
+  "EditProposalTests.aProposalForAnOlderVersionIsRefusedAndNothingChanges()",
+  "EditProposalTests.aHunkWhoseTextChangedMeanwhileIsRefusedAsAWhole()",
+  "EditProposalTests.anUnknownHunkNumberIsRefused()",
+  "EditProposalTests.outputThatIsNotTheShapeIsRefused()",
+  "EditProposalTests.aBadChangeRefusesTheWholeProposal()",
+  "EditProposalTests.textThatIsMissingOrThereTwiceIsRefused()",
+  "EditProposalTests.changesThatTouchTheSameBytesAreRefused()",
+  "EditProposalTests.tooManyChangesOrTooMuchTextAreRefused()",
+  "EditProposalTests.aHostileDocumentAndFindTextStayFast()",
+  "EditProposalTests.aTextPutRightBeforeABlockIsRefusedButOtherReplacementsWork()",
+  "EditProposalTests.theEditorCanRefuseAChangeThatBreaksTheStructureAroundIt()",
+  "EditProposalTests.anInsertIsGuardedByTheBytesOfTheDocumentNotOnlyByTheVersion()",
+  "EditProposalTests.aFindThatStartsOrEndsInsideACharacterIsRefused()",
+  "EditProposalTests.aJSONNestedTooDeepIsRefusedBeforeItIsRead()",
+  "EditProposalTests.manyChangesInABigDocumentAreRefusedBeforeAnySearch()",
+  "EditProposalTests.anEmptyNewTextIsRefusedUseDeleteInstead()",
+  "EditProposalTests.controlAndBidirectionalCharactersAreRefusedInTheNewTextAndTheSummary()",
+  "EditProposalTests.aFindWithTheOtherLineEndingStyleIsTriedOnceMore()",
+  "EditProposalTests.tamilTextAndEmojiAreFoundAndReplacedByBytes()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 15
+
+[[test]]
+test_id = "ENGINE-AIPOLICY-001"
+name = "RoutingPolicyTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/RoutingPolicyTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-005", "AC-AI-006", "AC-AI-012"]
+cases = [
+  "RoutingPolicyTests.onlyOnDeviceSocketFilesAndLoopbackAddressesAreLocal()",
+  "RoutingPolicyTests.aProviderNameWithControlOrDirectionCharactersIsCleanedForDisplay()",
+  "RoutingPolicyTests.aTicketAuthorizesOneSendOfTheDisclosedThingOnce()",
+  "RoutingPolicyTests.aTicketCannotBeSpentOnALocalProvider()",
+  "RoutingPolicyTests.aNewTurnNeedsANewDecisionAndTicket()",
+  "RoutingPolicyTests.aReadyLocalModelRunsLocallyWhateverTheSettings()",
+  "RoutingPolicyTests.everyLocalFailureEndsInStopOrAskNeverInARemoteRun()",
+  "RoutingPolicyTests.theDefaultsStopAndExplainWithoutSendingAnything()",
+  "RoutingPolicyTests.aConfiguredFallbackOnlyOffersAndTheDisclosureSaysItIsAFallback()",
+  "RoutingPolicyTests.aFallbackToAProviderThatIsNotRemoteOrWithSendingTurnedOffStops()",
+  "RoutingPolicyTests.theDefaultAsksBeforeEverySendToARemoteProvider()",
+  "RoutingPolicyTests.neverMeansNothingIsSentAndTheUserIsTold()",
+  "RoutingPolicyTests.anAllowedProviderUpToAScopeRunsAndStillCarriesTheDisclosure()",
+  "RoutingPolicyTests.aWiderScopeOrAnotherProviderAsksAgain()",
+  "RoutingPolicyTests.theRecordHoldsNoContentOnlyWhoHowMuchAndTheAnswer()",
+  "RoutingPolicyTests.aPathMustBeAbsoluteCleanAndResolved()",
+  "RoutingPolicyTests.aToolWorksOnlyInsideItsGrantedFolderAndPerTool()",
+  "RoutingPolicyTests.aBroadGrantNeedsApprovalOfTheGrantItself()",
+  "RoutingPolicyTests.aDestructiveStepNeedsApprovalOfThatExactStep()",
+  "RoutingPolicyTests.theDestructiveFlagComesFromTheToolDefinitionNotTheRequest()",
+  "RoutingPolicyTests.differentSpellingsOfTheSameTamilFolderMatch()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
+
+[[test]]
+test_id = "ENGINE-LINKREWRITE-001"
+name = "LinkRewriteTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkRewriteTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkRewriteTests.aRenamedFileIsUpdatedInLinksImagesAndDefinitionsWithFragmentAndQuery()",
+  "LinkRewriteTests.aPlanChangesNothingAndTheApplyTouchesOnlyDestinationBytes()",
+  "LinkRewriteTests.codeMermaidFrontMatterAndSpansAreNeverChanged()",
+  "LinkRewriteTests.aFolderMoveUpdatesEveryLinkIntoItAndLinksFromInsideItStayWhole()",
+  "LinkRewriteTests.aFolderMovedToAnotherDepthFixesTheLinksThatLeaveIt()",
+  "LinkRewriteTests.aMovedDocumentKeepsItsOwnRelativeLinksPointingAtTheSameFiles()",
+  "LinkRewriteTests.twoFilesSwappedDoNotConfuseTheirLinks()",
+  "LinkRewriteTests.namesWithSpacesAndColonsAreWrittenSafely()",
+  "LinkRewriteTests.caseOnlyRenameAndUnicodeFormsAreFound()",
+  "LinkRewriteTests.linksThatNeedNoChangeProduceNoEditAndOutsideAndExternalLinksAreLeftAlone()",
+  "LinkRewriteTests.badMovesAreRefused()",
+  "LinkRewriteTests.aDocumentThatChangedAfterThePlanStopsTheWholeApply()",
+  "LinkRewriteTests.undoRestoresTheExactOldBytesOnlyWhenNothingElseChanged()",
+  "LinkRewriteTests.aDocumentOverTheLimitIsReportedNotChanged()",
+  "LinkRewriteTests.tooManyEditsAreRefusedWithAClearError()",
+  "LinkRewriteTests.aFiveMegabyteDocumentWithManyLinksIsPlannedAndAppliedInAFewSeconds()",
+  "LinkRewriteTests.tooManyMovesAreRefused()",
+  "LinkRewriteTests.manyMovesAreIndexedAndPlannedFast()",
+  "LinkRewriteTests.backslashEscapedNamesAreReadAndTheEscapeIsGone()",
+  "LinkRewriteTests.aBackslashBeforeAHashIsListedAndNotChanged()",
+  "LinkRewriteTests.linksOnIndentedLinesAreListedAndNotChanged()",
+  "LinkRewriteTests.htmlLinksAreCountedAsNotChecked()",
+  "LinkRewriteTests.aTrailingSlashOfAFolderLinkStaysAndAPipeIsEncoded()",
+  "LinkRewriteTests.destinationBytesAreKeptExactlyEvenWhenNotValidUtf8()",
+  "LinkRewriteTests.documentsWithoutEditsAreNotFingerprintedAndExternalLinksStayUntouched()",
+  "LinkRewriteTests.nestedListItemsAndContentsListsAreChangedButIndentedTextIsNot()",
+  "LinkRewriteTests.ampersandsAndInvisibleCharactersInNamesAreEncodedButTamilJoinersStay()",
+  "LinkRewriteTests.aPlanCanBeCancelledAndTooMuchDataIsRefused()",
+  "LinkRewriteTests.manyDistinctLinksInOneBigDocumentScaleInStraightLines()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-LINKWRITE-001"
+name = "LinkRewriteWriterTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkRewriteWriterTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkRewriteWriterTests.editsAndMovesAreWrittenTogetherAndNoTemporaryFileStays()",
+  "LinkRewriteWriterTests.permissionsAreKept()",
+  "LinkRewriteWriterTests.aFailureAtAnyStepLeavesTheWorkspaceExactlyAsItWas()",
+  "LinkRewriteWriterTests.whenTheRollbackFailsToo_theErrorNamesTheBackupWhichHoldsTheOldBytes()",
+  "LinkRewriteWriterTests.nothingChangesWhenTheChecksFail()",
+  "LinkRewriteWriterTests.existingDestinationMissingSourceAndMissingFolderAreRefused()",
+  "LinkRewriteWriterTests.symbolicLinksAndHardLinkedFilesAreNotWritten()",
+  "LinkRewriteWriterTests.unsafePathsAreRefused()",
+  "LinkRewriteWriterTests.undoPutsEveryByteAndNameBackAndRefusesAfterALaterEdit()",
+  "LinkRewriteWriterTests.attributesAreCopiedToEveryNewFileAndEveryRestoredFile()",
+  "LinkRewriteWriterTests.aSymbolicLinkInAParentFolderIsRefusedAndNothingOutsideIsTouched()",
+  "LinkRewriteWriterTests.aWorkspaceThatIsItselfAThroughALinkIsUsedByItsRealPath()",
+  "LinkRewriteWriterTests.aBackupFolderInsideTheWorkspaceOrAsASymbolicLinkIsRefused()",
+  "LinkRewriteWriterTests.aDocumentThePersonChangedIsNeverOverwrittenByARollbackOrAnUndo()",
+  "LinkRewriteWriterTests.aDamagedBackupIsNotWrittenBack()",
+  "LinkRewriteWriterTests.newFilesNeverCarrySpecialModeBits()",
+  "LinkRewriteWriterTests.aFolderTurnedIntoASymbolicLinkWhileStagingStopsTheCommit()",
+  "LinkRewriteWriterTests.theManifestSaysCommittedAndLetsAnUndoWorkAfterARestart()",
+  "LinkRewriteWriterTests.aCrashAtAnyStepIsRepairedByRecover()",
+  "LinkRewriteWriterTests.oldTemporaryFilesAreRemovedOnlyInTheListedFoldersAndOnlyWithTheirPrefix()",
+  "LinkRewriteWriterTests.aDocumentChangedAfterACrashIsALeftAloneConflictAndTheBackupStays()",
+  "LinkRewriteWriterTests.aDamagedOrForeignManifestIsRefusedAndNothingIsDeleted()",
+  "LinkRewriteWriterTests.aBackupFolderThatIsNotEmptyIsRefused()",
+  "LinkRewriteWriterTests.aRenameThatOnlyChangesTheCaseWorksOnADiskThatIgnoresCaseAndIsUndone()",
+  "LinkRewriteWriterTests.aCrashBetweenTheTwoRenamesOfACaseOnlyRenameLosesNothing()",
+  "LinkRewriteWriterTests.aCommittedNoteThatCannotBeWrittenUndoesTheWholeRewriteAfterRetries()",
+  "LinkRewriteWriterTests.aManifestWithASymbolicLinkFolderOrAnIndirectBackupIsRefused()",
+  "LinkRewriteWriterTests.aDocumentThatCannotBePutBackFromItsWaitingNameIsReportedWithItsPlace()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
