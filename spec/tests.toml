@@ -2922,3 +2922,28 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-LINKUPDATE-001"
+name = "LinkUpdateSessionTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkUpdateSessionTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkUpdateSessionTests.theWholeStepRenamesTheFileAndFixesTheLinksAndOneUndoPutsBackEverything()",
+  "LinkUpdateSessionTests.hiddenFoldersSymbolicLinksAndOtherFilesAreNotRead()",
+  "LinkUpdateSessionTests.aMoveWithNoLinksGivesAnEmptyPreviewAndStillMoves()",
+  "LinkUpdateSessionTests.aDocumentEditedAfterThePreviewStopsTheCommitAndNothingChanges()",
+  "LinkUpdateSessionTests.aDocumentOpenForEditingStopsTheCommit()",
+  "LinkUpdateSessionTests.aBigDocumentIsNamedAndNotChanged()",
+  "LinkUpdateSessionTests.aMissingWorkspaceAndACancelAreReported()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
