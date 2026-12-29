@@ -29,9 +29,11 @@ struct OutlineButton: View {
 struct OutlineList: View {
     let text: String
     let onChoose: (OutlineItem) -> Void
+    /// The headings are scanned again only when the text changed, not on every redraw (OUTLINE-F2).
+    @State private var cache = OutlineCache()
 
     var body: some View {
-        let items = DocumentOutline.items(in: text)
+        let items = cache.items(for: text)
         Group {
             if items.isEmpty {
                 Text("No headings in this document.")

@@ -55,4 +55,17 @@ final class DocumentOutlineTests: XCTestCase {
         let many = String(repeating: "# h\ntext\n", count: 50_000)
         XCTAssertEqual(DocumentOutline.items(in: many).count, 50_000)
     }
+
+    // OUTLINE-F2: the same text is scanned once, a changed text again.
+    func testTheCacheScansOnlyWhenTheTextChanges() {
+        let cache = OutlineCache()
+        XCTAssertEqual(cache.items(for: "# a\ntext").map(\.title), ["a"])
+        XCTAssertEqual(cache.items(for: "# a\ntext").map(\.title), ["a"])
+        XCTAssertEqual(cache.scans, 1)
+        XCTAssertEqual(cache.items(for: "# a\n## b").map(\.title), ["a", "b"])
+        XCTAssertEqual(cache.scans, 2)
+        XCTAssertEqual(cache.items(for: "").count, 0)
+        XCTAssertEqual(cache.items(for: "").count, 0)
+        XCTAssertEqual(cache.scans, 3)
+    }
 }
