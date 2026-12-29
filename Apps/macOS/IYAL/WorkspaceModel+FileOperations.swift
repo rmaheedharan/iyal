@@ -308,17 +308,15 @@ extension WorkspaceModel {
         commitPendingEdit?()
         isChangingFiles = true
         fileTask = Task { [weak self] in
-            let plan = await Task.detached(priority: .userInitiated) { () -> (clash: Bool, links: WorkspaceLinks.Result) in
-                let clash = (try? WorkspaceFileOperations().clashingNames(of: [node.url], in: folder, inside: root)) ?? []
-                return (!clash.isEmpty, WorkspaceLinks.documents(linkingTo: [node.url], inside: root))
+            let clash = await Task.detached(priority: .userInitiated) { () -> Bool in
+                !((try? WorkspaceFileOperations().clashingNames(of: [node.url], in: folder, inside: root)) ?? []).isEmpty
             }.value
             self?.changeEnded()
-            self?.continueMove(node, to: folder, clash: plan.clash, links: plan.links, keepBoth: false)
+            self?.continueMove(node, to: folder, clash: clash, keepBoth: false)
         }
     }
 
-    private func continueMove(_ node: WorkspaceNode, to folder: URL, clash: Bool, links: WorkspaceLinks.Result,
-                              keepBoth: Bool) {
+    private func continueMove(_ node: WorkspaceNode, to folder: URL, clash: Bool, keepBoth: Bool) {
         let place = root.map({ PathKey.of(folder) == PathKey.of($0) }) == true
             ? (root?.lastPathComponent ?? "") : folder.lastPathComponent
         if clash && !keepBoth {
@@ -327,16 +325,7 @@ extension WorkspaceModel {
                 title: "An item named \u{201C}\(node.name)\u{201D} already exists in \u{201C}\(place)\u{201D}.",
                 text: "IYAL does not replace items. You can keep both.",
                 buttons: [.init(title: "Cancel"), .init(title: "Keep Both")], cancelIndex: 0) { [weak self] index in
-                    if index == 1 { self?.continueMove(node, to: folder, clash: clash, links: links, keepBoth: true) }
-            }
-            return
-        }
-        if let summary = WorkspaceLinks.summary(links) {
-            presentFileSheet(
-                title: "Move \u{201C}\(node.name)\u{201D} to \u{201C}\(place)\u{201D}?",
-                text: summary + "\nIYAL does not change the links. You will need to update them.",
-                buttons: [.init(title: "Move"), .init(title: "Cancel")], cancelIndex: 1) { [weak self] index in
-                    if index == 0 { self?.performMove(node, to: folder, keepBoth: keepBoth) }
+                    if index == 1 { self?.continueMove(node, to: folder, clash: clash, keepBoth: true) }
             }
             return
         }
@@ -348,6 +337,29 @@ extension WorkspaceModel {
         isChangingFiles = true
         fileTask = Task { [weak self] in
             await self?.waitForRunningSave()  // a save must not write to a path that is moving away (M1-22-F2, M1-24a)
+            if !keepBoth, let self {
+                // LINKS-UI: links to the item may be updated in the same step (UXC-FILEOPS-01 section 8). With Keep
+                // Both the item gets another name, so links to the old name are left alone.
+                let target = folder.appendingPathComponent(node.url.lastPathComponent)
+                let moves = [LinkMove(from: self.relativePath(of: node.url), to: self.relativePath(of: target))]
+                switch await self.linkUpdateStep(moves: moves, itemName: node.name, itemCount: 1, root: root) {
+                case .cancel:
+                    self.changeEnded()
+                    return
+                case .reported:
+                    self.refresh()
+                    self.changeEnded()
+                    return
+                case .failed(let error):
+                    await self.finishMove(node, folder: folder, .failure(error), root: root)
+                    return
+                case .committed(let receipt):
+                    await self.finishMove(node, folder: folder, .success(target), root: root, receipt: receipt)
+                    return
+                case .plain:
+                    break
+                }
+            }
             let result = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.run(item: node.name) {
                     try WorkspaceFileOperations().move(node.url, into: folder, inside: root,
@@ -359,7 +371,7 @@ extension WorkspaceModel {
     }
 
     private func finishMove(_ node: WorkspaceNode, folder: URL, _ result: Result<URL, FileOperationError>,
-                            root: URL) async {
+                            root: URL, receipt: LinkRewriteReceipt? = nil) async {
         defer { changeEnded() }
         guard root == self.root else { return }
         refresh()
@@ -370,7 +382,7 @@ extension WorkspaceModel {
             guard PathKey.of(moved) != PathKey.of(node.url) else { return }
             retarget(from: node.url, to: moved)
             fileHistory.record(FileEntry(kind: .moved, before: node.url, after: moved, isFolder: node.kind == .folder,
-                                            identity: ItemIdentity.of(moved)))
+                                            identity: ItemIdentity.of(moved), receipt: receipt))
             var path = relativePath(of: folder)  // V06: the new parent is open and the moved row stays selected
             while !path.isEmpty {
                 expandedFolders.insert(path)
@@ -379,6 +391,7 @@ extension WorkspaceModel {
             sidebarSelection = relativePath(of: moved)
             let place = relativePath(of: folder).isEmpty ? root.lastPathComponent : folder.lastPathComponent
             announceNow("Moved \(moved.lastPathComponent) to \(place).")
+            if receipt != nil { checkOpenDocument() }  // L15
         }
     }
 

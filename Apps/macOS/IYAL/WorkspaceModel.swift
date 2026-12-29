@@ -191,6 +191,8 @@ final class WorkspaceModel {
     @ObservationIgnored var linkCancel: LinkCancelFlag?
     @ObservationIgnored var linkUpdateContinuation: CheckedContinuation<LinkUpdateAnswer, Never>?
     @ObservationIgnored var linkSheetCount = 0
+    /// Where the backup copies of a link update go. Nil means the app's own storage; tests set a folder of their own.
+    @ObservationIgnored var linkBackupBase: URL?
     /// SHIP-12: the file actions that can be undone (UXC-FILEOPS-01-M06, U01). Kept for this window's session only.
     var fileHistory = FileHistory()
     private var scopedRoot: URL?
@@ -422,6 +424,7 @@ final class WorkspaceModel {
             Task { @MainActor in self?.folderChangedOnDisk(folder) }
         }
         reload()
+        Task { [weak self] in await self?.recoverEarlierLinkUpdates(root: folder) }  // L18c
     }
 
     /// The watcher saw a change below `folder` (SHIP-08). Ignored if another folder was opened since.
@@ -1301,6 +1304,11 @@ extension WorkspaceModel {
                     return
                 case .committed(let receipt):
                     self.finishRename(naming, .success(target), fieldHasFocus: fieldHasFocus, receipt: receipt)
+                    return
+                case .reported:
+                    self.endNaming()
+                    self.refresh()
+                    self.changeEnded()
                     return
                 case .plain:
                     break

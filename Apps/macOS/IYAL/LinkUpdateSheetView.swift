@@ -45,6 +45,10 @@ struct LinkUpdateSheetView: View {
                 if state.busyDocument != nil {
                     Button("Don\u{2019}t Update") { answer(.dontUpdate) }
                     Button("OK") { answer(.cancel) }.keyboardShortcut(.defaultAction)
+                } else if content.changeCount == 0 {
+                    // L02: nothing to update, but something was not checked: Continue does the plain rename or move.
+                    Button("Cancel") { answer(.cancel) }.keyboardShortcut(.cancelAction)
+                    Button("Continue") { answer(.dontUpdate) }.keyboardShortcut(.defaultAction)
                 } else {
                     Button("Cancel") { answer(.cancel) }.keyboardShortcut(.cancelAction)
                     Button("Don\u{2019}t Update") { answer(.dontUpdate) }
