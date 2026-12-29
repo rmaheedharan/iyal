@@ -571,6 +571,8 @@ final class WorkspaceModel {
             return
         }
         if let savingText {
+            // REL-1226-F4b: the write that runs keeps its own rules (an autosave never puts a deleted file back). Cmd+S
+            // that joins it only changes how the result is shown, so `onlyIfExists` must not be set from `savingKind`.
             savingKind = max(savingKind, kind)
             if text != savingText { saveAgain = max(kind, saveAgain ?? kind) }
             return

@@ -409,6 +409,23 @@ final class AutosaveTests: XCTestCase {
         }
     }
 
+    /// REL-1226-F4b: Cmd+S that joins a running autosave is the same write, so it keeps `onlyIfExists`: a file that was
+    /// deleted meanwhile is not put back.
+    func testSaveThatJoinsARunningAutosaveDoesNotPutADeletedFileBack() async throws {
+        let remove: @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        let f = try await makeFixture()
+        let file = f.file
+        f.model.makeSafeSave = { SafeSave(beforeSwap: { _ in try remove(file) }) }
+        f.model.text = "AB"
+        f.time.advance(2)
+        XCTAssertTrue(f.model.isSaving)
+        f.model.save()  // joins the autosave that runs
+        await f.model.waitForSaves()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: f.dir.path), [])
+        XCTAssertEqual(f.model.externalChange, .deleted)
+        XCTAssertTrue(f.model.isEdited)
+    }
+
     // MARK: Failed writes (B05, B08, AC-NFR-004, S13, S14)
 
     func testAFailedWriteIsTriedAfterTenSecondsThenEveryThirty() async throws {
