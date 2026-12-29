@@ -72,4 +72,27 @@ final class TerminalOpenHereTests: XCTestCase {
         XCTAssertFalse(panel.canOpenHere)                       // same rule as New Terminal
         panel.closeAll()
     }
+
+    // TERM-HERE-F1: folder names with blanks, Tamil letters, quotes, a leading dash or a shell mark are used as they are.
+    @MainActor func testOddFolderNamesAreUsedAsTheyAre() throws {
+        let names = ["My Notes", "\u{0BA4}\u{0BAE}\u{0BBF}\u{0BB4}\u{0BCD}", "it's \"quoted\"", "-dash", "a;b $HOME `x`", "tab\tname"]
+        for name in names {
+            let folder = root.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let found = TerminalPanelModel.folder(containing: folder.appendingPathComponent("a.md"), inside: root)
+            XCTAssertEqual(found?.path, folder.path, name)
+            let panel = TerminalPanelModel()
+            var started: [String] = []
+            panel.makeLaunch = { folder in
+                started.append(folder)
+                return ShellLaunch(executable: "/bin/sh", arguments: ["sh", "-c", "exit 0"],
+                                   environment: ["PATH": "/usr/bin:/bin", "TERM": "xterm-256color"], workingDirectory: folder)
+            }
+            panel.workspaceRoot = root
+            panel.activeDocument = folder.appendingPathComponent("a.md")
+            XCTAssertNotNil(panel.newSessionHere(), name)
+            XCTAssertEqual(started, [folder.path], name)
+            panel.closeAll()
+        }
+    }
 }
