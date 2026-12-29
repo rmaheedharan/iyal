@@ -4,6 +4,7 @@
 // UNVERIFIED until a Mac run: how SwiftUI creates the window that `newWindowForTab` asks for (see `openInNewTab`).
 import AppKit
 import Foundation
+import MarkdownParser
 
 @MainActor
 enum WindowTabs {
@@ -20,6 +21,11 @@ enum WindowTabs {
     /// A request older than this (seconds) is dropped, so a window made for another reason never takes it.
     static let requestLifetime: TimeInterval = 3
     weak static var registry: WindowRegistry?
+
+    private static var restoredKeys = Set<String>()
+    private static var restoring = false
+    private static var terminating = false
+    private static var observing = false
 
     /// T01: all windows of one workspace folder share this identifier, so the system merges them; other folders never do.
     static func identifier(for folder: URL) -> String {
@@ -44,6 +50,79 @@ enum WindowTabs {
             window.tabbingMode = .preferred
             let id = identifier(for: root)
             if window.tabbingIdentifier != id { window.tabbingIdentifier = id }
+            if restoredKeys.insert(id).inserted { Task { @MainActor in await restoreTabs(model: model, root: root) } }
+            saveTabs(model)
+        }
+        observe()
+    }
+
+    // MARK: restore after restart (R01)
+
+    /// Keeps the tabs of the model's folder for the next start. Not while tabs are being restored or the app quits.
+    static func saveTabs(_ model: WorkspaceModel) {
+        guard !restoring, !terminating, let root = model.root else { return }
+        OpenTabsStore.shared?.save(snapshot(of: root), for: root)
+    }
+
+    /// A window closed: its tab leaves the list (unless the whole app is quitting).
+    static func tabsChanged(afterClosing model: WorkspaceModel) { saveTabs(model) }
+
+    /// The tabs of `root` now: files in the order of the tab bar, and the selected one. nil when no window shows a file.
+    static func snapshot(of root: URL) -> OpenTabsRecord? {
+        let key = identifier(for: root)
+        let same = (registry?.open ?? []).filter { c in
+            guard let r = c.model.root else { return false }
+            return identifier(for: r) == key && c.model.selection != nil && c.window != nil
+        }
+        guard let any = same.first?.window else { return nil }
+        let ordered = any.tabGroup?.windows ?? [any]
+        let paths = ordered.compactMap { w in same.first { $0.window === w }?.model.selection?.relativePath }
+        guard !paths.isEmpty else { return nil }
+        let selectedWindow = any.tabGroup?.selectedWindow ?? any
+        return OpenTabsRecord(tabs: paths, selected: same.first { $0.window === selectedWindow }?.model.selection?.relativePath)
+    }
+
+    /// Opens the tabs that were open at the last quit: this window shows the first one, the others open as new tabs in order,
+    /// and the one that was selected is selected again. A file that is gone is skipped without a message. Unsaved edits are
+    /// not restored here (UXC-AUTOSAVE-01 decides that).
+    private static func restoreTabs(model: WorkspaceModel, root: URL) async {
+        var waited = 0
+        while model.isLoading || model.files.isEmpty, waited < 100 { try? await Task.sleep(for: .milliseconds(50)); waited += 1 }
+        guard model.selection == nil, !restoring, let record = OpenTabsStore.shared?.record(for: root) else { return }
+        let present = Set(model.files.map(\.relativePath))
+        let set = TabSet(restoring: TabSet.Record(tabs: record.tabs, selected: record.selected), exists: { present.contains($0) })
+        guard let first = set.tabs.first, let firstFile = model.files.first(where: { $0.relativePath == first }) else { return }
+        restoring = true
+        defer { restoring = false; saveTabs(model) }
+        model.select(firstFile)
+        var parent = registry?.open.first(where: { $0.model === model })?.window
+        for id in set.tabs.dropFirst() {
+            guard let parentWindow = parent else { break }
+            pending = Request(folder: root, path: id, parent: parentWindow, made: Date())
+            NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil)
+            var n = 0
+            while window(showing: id, in: root) == nil, n < 100 { try? await Task.sleep(for: .milliseconds(50)); n += 1 }
+            parent = window(showing: id, in: root) ?? parent
+        }
+        if let selected = set.selected, let w = window(showing: selected, in: root) {
+            w.tabGroup?.selectedWindow = w
+            w.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    /// Once: the quit flag, and a save when another tab becomes the selected one.
+    private static func observe() {
+        guard !observing else { return }
+        observing = true
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { terminating = true }
+        }
+        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeMainNotification, object: nil, queue: .main) { note in
+            MainActor.assumeIsolated {
+                guard let window = note.object as? NSWindow,
+                      let c = registry?.open.first(where: { $0.window === window }) else { return }
+                saveTabs(c.model)
+            }
         }
     }
 

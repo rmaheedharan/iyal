@@ -193,6 +193,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         terminal?.closeAll()  // hang-up to every session of this window
         registry?.remove(self)
+        WindowTabs.tabsChanged(afterClosing: model)  // TABS-1 R01
         (forwardee as? NSWindowDelegate)?.windowWillClose?(notification)
     }
 
