@@ -3036,3 +3036,36 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-FLOWCHART-001"
+name = "FlowchartTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FlowchartTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-003", "AC-DIAG-005", "AC-DIAG-006"]
+cases = [
+  "FlowchartTests.nodesEdgesAndDirectionAreRead()",
+  "FlowchartTests.everySupportedShapeAndLinkIsRead()",
+  "FlowchartTests.aChainGivesOneEdgePerLinkAndALaterShapeNamesTheNode()",
+  "FlowchartTests.quotedTextCanHoldMarksAndTamilText()",
+  "FlowchartTests.aBlockThatWasOnlyReadIsWrittenBackByteForByte()",
+  "FlowchartTests.linesThatAreNotUnderstoodStayWhereTheyWereAndAreNeverApproximated()",
+  "FlowchartTests.canonicalTextIsStableAndKeepsTheGraph()",
+  "FlowchartTests.canonicalTextHasOnlyStandardMermaid()",
+  "FlowchartTests.aChangedStatementIsWrittenFromTheModelAndTheRestKeepsItsBytes()",
+  "FlowchartTests.textThatNeedsQuotesGetsThem()",
+  "FlowchartTests.textThatIsNotAFlowchartIsRefused()",
+  "FlowchartTests.hugeInputIsRefusedQuicklyAndLimitsAreKept()",
+  "FlowchartTests.aVeryLongLineIsKeptAsItIsAndNotRead()",
+  "FlowchartTests.aBigDiagramIsReadInStraightLines()",
+  "FlowchartTests.theWorkCanBeStopped()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
