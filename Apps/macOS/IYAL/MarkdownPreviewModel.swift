@@ -359,7 +359,14 @@ enum MarkdownPreviewModel {
         func flushParagraph() {
             guard !paragraph.isEmpty else { return }
             let joined = paragraph.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n")
+            let indented = indent(of: paragraph[0]) >= 4
             paragraph = []
+            // A paragraph indented by 4 spaces (or a tab) right after a footnote definition belongs to that note.
+            if indented, standaloneImage(joined) == nil, case .paragraph(let note)? = blocks.last,
+               footnoteDefinition(note, number: 0) != nil {
+                blocks[blocks.count - 1] = .paragraph(text: note + "\n" + joined)
+                return
+            }
             if let image = standaloneImage(joined) {
                 blocks.append(.image(alt: image.alt, source: image.source, title: image.title))
             } else {
