@@ -71,7 +71,12 @@ enum WindowTabs {
     }
 
     /// A window closed: its tab leaves the list (unless the whole app is quitting).
-    static func tabsChanged(afterClosing model: WorkspaceModel) { saveTabs(model) }
+    /// When it was the last tab and the app is not quitting, the list is cleared: the user closed everything on purpose,
+    /// so nothing comes back at the next start (UXC-TABS-01-R01 restores the tabs that were open).
+    static func tabsChanged(afterClosing model: WorkspaceModel) {
+        guard !restoring, !terminating, let root = model.root, restoreEnded.contains(identifier(for: root)) else { return }
+        if snapshot(of: root) == nil { OpenTabsStore.shared?.save(nil, for: root) } else { saveTabs(model) }
+    }
 
     /// The tabs of `root` now: files in the order of the tab bar, and the selected one. nil when no window shows a file.
     static func snapshot(of root: URL) -> OpenTabsRecord? {
