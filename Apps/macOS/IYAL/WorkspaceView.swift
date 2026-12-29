@@ -307,6 +307,9 @@ struct WorkspaceView: View {
         .onChange(of: model.root, initial: true) { _, root in terminal.workspaceRoot = root }  // CORE-T2 (A01)
         .onChange(of: model.missingFolder != nil, initial: true) { _, missing in terminal.workspaceMissing = missing }
         .onChange(of: model.selection?.url, initial: true) { _, url in terminal.activeDocument = url }  // AC-TERM-002
+        .onChange(of: model.selection) { _, file in  // QOPEN-2: every opened document counts as recent
+            if let file, let root = model.root { RecentFilesStore.shared?.noteOpened(file.relativePath, in: root) }
+        }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
         }
