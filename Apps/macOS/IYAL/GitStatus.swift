@@ -120,14 +120,29 @@ enum GitStatus {
          "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "HOME": NSHomeDirectory()]
     }
 
-    /// Looks at the repository that holds `folder`. Blocking: call it off the main actor.
-    static func status(of folder: URL, git: URL? = nil, timeLimit: TimeInterval = timeLimit) -> GitStatusOutcome {
+    /// `GIT_CEILING_DIRECTORIES` for a run: git does not climb into the home folder (or above it) to look for a
+    /// repository. A workspace without a repository of its own then says "not a repository" instead of showing the
+    /// home folder's dotfiles repository (GIT-F2, Yazhini N5). The folder that git starts in is never excluded, so a
+    /// workspace that is the home folder, or a repository below it, works as before. Both spellings of the path are
+    /// listed (`/var` and `/private/var`), because git compares paths as text.
+    static func ceilingEnvironment(home: String) -> [String: String] {
+        var paths = [home]
+        if let real = realpath(home, nil) { paths.append(String(cString: real)); free(real) }
+        var seen = Set<String>()
+        let list = paths.filter { $0.hasPrefix("/") && !$0.contains(":") && seen.insert($0).inserted }
+        return list.isEmpty ? [:] : ["GIT_CEILING_DIRECTORIES": list.joined(separator: ":")]
+    }
+
+    /// Looks at the repository that holds `folder`. Blocking: call it off the main actor. `home` is the folder that
+    /// git does not climb into (see `ceilingEnvironment`).
+    static func status(of folder: URL, git: URL? = nil, timeLimit: TimeInterval = timeLimit, home: String = NSHomeDirectory()) -> GitStatusOutcome {
         guard let exe = git ?? findGit() else { return .gitMissing }
         // One deadline for the whole look, however many git runs it takes (Yazhini: soft timeout).
         let deadline = Date().addingTimeInterval(timeLimit)
         func left() -> TimeInterval { max(0.5, deadline.timeIntervalSinceNow) }
         let base = ["-C", folder.path] + safeArguments
-        let top = run(exe, base + ["rev-parse", "--show-prefix"], timeLimit: left())
+        let ceiling = ceilingEnvironment(home: home)
+        let top = run(exe, base + ["rev-parse", "--show-prefix"], extraEnvironment: ceiling, timeLimit: left())
         switch top {
         case .failure(let f): return f.notARepository ? .notARepository : .failed(f.message)
         case .success(let out):
@@ -138,13 +153,13 @@ enum GitStatus {
             // Exit 1 means "no such setting": nothing to switch off. Any other failure (a timeout, a broken config
             // file) means the settings are unknown, so git is not run at all (Yazhini N6).
             var filterEnvironment: [String: String] = [:]
-            switch run(exe, base + ["config", "--null", "--name-only", "--get-regexp", #"^filter\..*\.(clean|smudge|process)$"#], timeLimit: left()) {
+            switch run(exe, base + ["config", "--null", "--name-only", "--get-regexp", #"^filter\..*\.(clean|smudge|process)$"#], extraEnvironment: ceiling, timeLimit: left()) {
             case .success(let names): filterEnvironment = filterOverrides(String(decoding: names, as: UTF8.self))
             case .failure(let f):
                 if f.exitCode != 1 { return .failed("This repository's settings could not be checked.") }
             }
             let result = run(exe, base + ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignore-submodules=all"],
-                             extraEnvironment: filterEnvironment, timeLimit: left())
+                             extraEnvironment: filterEnvironment.merging(ceiling) { a, _ in a }, timeLimit: left())
             switch result {
             case .failure(let f): return .failed(f.message)
             case .success(let data):
