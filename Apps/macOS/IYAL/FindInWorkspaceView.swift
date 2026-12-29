@@ -3,6 +3,25 @@
 // Opening goes through `WorkspaceModel.select`, so unsaved-edit questions work as for a click in the sidebar.
 import SwiftUI
 
+/// Hands the folder chosen in the sidebar ("Find in Folder...") to the sheet. The sheet takes it once when it opens, so
+/// Edit > Find in Workspace always searches everything (FINDWS-3). Nothing is saved.
+@MainActor enum FindScope {
+    private static var pendingFolder: String?
+
+    static func open(folder: String, in model: WorkspaceModel) {
+        pendingFolder = folder
+        model.findInWorkspaceShown = true
+    }
+
+    static func take() -> String? {
+        defer { pendingFolder = nil }
+        return pendingFolder
+    }
+
+    /// "Notes/Ideas" for the sheet's prompt.
+    static func title(_ folder: String) -> String { folder.split(separator: "/").joined(separator: "/") }
+}
+
 struct FindInWorkspaceView: View {
     @Bindable var model: WorkspaceModel
     /// Moves the editor's caret to a UTF-16 offset of the open document.
@@ -11,13 +30,15 @@ struct FindInWorkspaceView: View {
     @State private var outcome = SearchOutcome()
     @State private var searching = false
     @State private var options = SearchOptions()
+    /// The folder to search in, relative to the workspace root; nil searches the whole workspace.
+    @State private var scope: String? = FindScope.take()
     @State private var chosen: SearchHit.ID?
     @State private var searchTask: Task<Void, Never>?
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Find in workspace", text: $query)
+            TextField(scope.map { "Find in \(FindScope.title($0))" } ?? "Find in workspace", text: $query)
                 .textFieldStyle(.roundedBorder)
                 .focused($fieldFocused)
                 .padding(12)
@@ -29,6 +50,9 @@ struct FindInWorkspaceView: View {
                 Toggle("Match Case", isOn: $options.matchCase)
                 Toggle("Whole Word", isOn: $options.wholeWord)
                 Spacer()
+                if scope != nil {
+                    Button("Search Whole Workspace") { scope = nil }.buttonStyle(.link).controlSize(.small)
+                }
             }
             .toggleStyle(.checkbox).controlSize(.small)
             .padding(.horizontal, 12).padding(.bottom, 8)
@@ -46,6 +70,7 @@ struct FindInWorkspaceView: View {
         .onAppear { fieldFocused = true }
         .onChange(of: query) { _, _ in restartSearch() }
         .onChange(of: options) { _, _ in restartSearch() }
+        .onChange(of: scope) { _, _ in restartSearch() }
         .onDisappear { searchTask?.cancel() }
         .onExitCommand { model.findInWorkspaceShown = false }
     }
@@ -105,7 +130,7 @@ struct FindInWorkspaceView: View {
         searchTask?.cancel()
         let needle = query
         let options = options
-        let files = model.files
+        let files = WorkspaceSearch.scoped(model.files, toFolder: scope)
         let openFile = model.selection, openText = model.text  // unsaved typing counts
         guard !needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             outcome = SearchOutcome(); searching = false; chosen = nil

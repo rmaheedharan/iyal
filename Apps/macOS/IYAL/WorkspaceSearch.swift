@@ -91,6 +91,24 @@ enum WorkspaceSearch {
         return out
     }
 
+    /// The files inside `folder` (a path relative to the workspace root, such as "Notes/Ideas"), for Find in Folder
+    /// (FINDWS-3). A blank folder means the whole workspace. A path with `..` or `.` parts matches nothing. A file
+    /// whose real place (after links) is outside the folder is left out, so a link cannot lead the search out of it.
+    static func scoped(_ files: [WorkspaceFile], toFolder folder: String?) -> [WorkspaceFile] {
+        guard let folder, !folder.isEmpty else { return files }
+        let parts = folder.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        guard !parts.isEmpty, !parts.contains(".."), !parts.contains(".") else { return [] }
+        let prefix = parts.joined(separator: "/") + "/"
+        var realFolder: String?
+        return files.filter { file in
+            guard file.relativePath.hasPrefix(prefix) else { return false }
+            let folderURL = parts.reduce(file.root) { $0.appendingPathComponent($1, isDirectory: true) }
+            if realFolder == nil { realFolder = folderURL.resolvingSymlinksInPath().path }
+            guard let real = realFolder else { return false }
+            return file.url.resolvingSymlinksInPath().path.hasPrefix(real + "/")
+        }
+    }
+
     /// The size of the file in bytes, as the file system reports it (the final target of a link), or nil when unknown.
     /// Only a cheap first check: the safe read still decides what may be opened.
     static func byteSize(_ file: WorkspaceFile) -> Int? {

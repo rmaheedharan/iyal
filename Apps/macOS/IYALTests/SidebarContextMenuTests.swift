@@ -24,8 +24,8 @@ final class SidebarContextMenuTests: XCTestCase {
         let folder = WorkspaceNode(kind: .folder, name: "notes", relativePath: "notes",
                                    url: root.appendingPathComponent("notes"), children: [])
         XCTAssertEqual(SidebarMenuItem.items(for: folder, hasWorkspace: true),
-                       [.newMarkdownFile, .newFolder, .rename, .moveTo, .revealInFinder, .copyPath, .copyRelativePath,
-                        .moveToTrash])
+                       [.newMarkdownFile, .newFolder, .rename, .moveTo, .findInFolder, .revealInFinder, .copyPath,
+                        .copyRelativePath, .moveToTrash])
     }
 
     func testBlankAreaShowsNewAndRevealWorkspace() {

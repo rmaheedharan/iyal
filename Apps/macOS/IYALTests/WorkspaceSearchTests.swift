@@ -150,4 +150,42 @@ final class WorkspaceSearchTests: XCTestCase {
         XCTAssertEqual(o.hits.count, 5)
         XCTAssertEqual(o.fileCount, 2)
     }
+
+    // FINDWS-3: Find in Folder limits the search to one folder; a link cannot lead out of it.
+    func testScopeKeepsOnlyFilesInsideTheFolder() {
+        let files = ["Notes/Ideas/a.md", "Notes/Ideas/deep/b.md", "Notes/Ideas2/c.md", "Notes/d.md", "e.md"].map(f)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/Ideas").map(\.relativePath), ["Notes/Ideas/a.md", "Notes/Ideas/deep/b.md"])
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: nil).count, 5)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "").count, 5)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/Ideas/").count, 2)
+    }
+
+    func testScopeWithDotsOrAMissingFolderMatchesNothing() {
+        let files = ["Notes/a.md"].map(f)
+        XCTAssertTrue(WorkspaceSearch.scoped(files, toFolder: "Notes/../Notes").isEmpty)
+        XCTAssertTrue(WorkspaceSearch.scoped(files, toFolder: "./Notes").isEmpty)
+        XCTAssertTrue(WorkspaceSearch.scoped(files, toFolder: "Other").isEmpty)
+    }
+
+    func testScopeWorksWithTamilFolderNames() {
+        let dir = "\u{0BA4}\u{0BAE}\u{0BBF}\u{0BB4}\u{0BCD}"
+        let files = [dir + "/a.md", "x/b.md"].map(f)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: dir).map(\.relativePath), [dir + "/a.md"])
+    }
+
+    func testScopeLeavesOutALinkThatLeadsOutsideTheFolder() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("scope-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: base) }
+        let inside = base.appendingPathComponent("Notes/in"), outside = base.appendingPathComponent("Notes/out")
+        try fm.createDirectory(at: inside, withIntermediateDirectories: true)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        try "x".write(to: inside.appendingPathComponent("a.md"), atomically: true, encoding: .utf8)
+        try "x".write(to: outside.appendingPathComponent("b.md"), atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(at: inside.appendingPathComponent("link.md"), withDestinationURL: outside.appendingPathComponent("b.md"))
+        try fm.createSymbolicLink(at: inside.appendingPathComponent("dir"), withDestinationURL: outside)
+        func file(_ rel: String) -> WorkspaceFile { WorkspaceFile(relativePath: rel, url: base.appendingPathComponent(rel)) }
+        let files = ["Notes/in/a.md", "Notes/in/link.md", "Notes/in/dir/b.md"].map(file)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/in").map(\.relativePath), ["Notes/in/a.md"])
+    }
 }
