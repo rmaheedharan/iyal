@@ -3069,3 +3069,35 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-FLOWCHART-EDITS-001"
+name = "FlowchartEditsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FlowchartEditsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-002", "AC-DIAG-007"]
+cases = [
+  "FlowchartEditsTests.addNodeAddsOneLineAndLeavesTheRestAlone()",
+  "FlowchartEditsTests.addNodeWhenTheLastLineHasNoEnding()",
+  "FlowchartEditsTests.renameChangesEveryUseAndOnlyThoseLines()",
+  "FlowchartEditsTests.aNameThatIsUsedIsRefusedAndNothingChanges()",
+  "FlowchartEditsTests.badIdsAndMissingNodesAreRefused()",
+  "FlowchartEditsTests.changeShapeAndText()",
+  "FlowchartEditsTests.connectAndLabelAnEdge()",
+  "FlowchartEditsTests.deleteTakesTheEdgesAndKeepsTheOthers()",
+  "FlowchartEditsTests.deleteInTheMiddleOfAChainSplitsIt()",
+  "FlowchartEditsTests.deleteKeepsTheTextOfOtherNodesInTheSameLine()",
+  "FlowchartEditsTests.deleteTellsAboutUnderstoodLinesThatStillMentionTheNode()",
+  "FlowchartEditsTests.directionChangesOnlyTheHeader()",
+  "FlowchartEditsTests.everyEditHasAnExactUndo()",
+  "FlowchartEditsTests.editsKeepCRLFAndTheLimitsHold()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
