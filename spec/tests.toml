@@ -2319,6 +2319,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-WS-006 (Aravind): Open Quickly shows recently opened documents when the box is empty (QOPEN-2).
+[[test]]
+test_id = "APP-RECENT-001"
+name = "RecentFilesTests.swift"
+path = "Apps/macOS/IYALTests/RecentFilesTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-010", "AC-WORK-017"]
+cases = ["RecentFilesTests.testOpenedMovesAFileToTheTopWithoutACopy", "RecentFilesTests.testTheListKeepsTheNewestTen", "RecentFilesTests.testPresentLeavesOutMissingFiles", "RecentFilesTests.testTamilNamesAreTheSameInEitherSpelling", "RecentFilesTests.testRenameAndFolderMoveFollowTheList", "RecentFilesTests.testTheFileFormatRoundTripsAndANewerFileIsNotUsed", "RecentFilesTests.testEmptyQueryShowsPinsThenRecentThenTheRest", "RecentFilesTests.testRecentListIsIgnoredWhenSomethingIsTyped", "RecentFilesTests.testRecentFilesThatAreNotInTheListingAreSkipped", "RecentFilesTests.testAtMostTenRecentFilesAreMovedUp"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Format > Transformations (upper case, lower case, capitalize words).
 [[test]]
 test_id = "APP-TRANSFORM-001"
