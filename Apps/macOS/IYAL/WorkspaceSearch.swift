@@ -43,6 +43,7 @@ enum WorkspaceSearch {
     /// nothing. `live` gives the text the window holds for the open file. Order: the order of `files`, then position in the file. Stops early when the task is cancelled.
     static func search(_ files: [WorkspaceFile], query: String,
                        live: (WorkspaceFile) -> String? = { _ in nil },
+                       size: (WorkspaceFile) -> Int? = { WorkspaceSearch.byteSize($0) },
                        read: (WorkspaceFile) throws -> String = { try WorkspaceFiles.read($0) }) -> SearchOutcome {
         var out = SearchOutcome()
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,9 +51,12 @@ enum WorkspaceSearch {
         for file in files {
             if Task.isCancelled { out.cancelled = true; break }
             let text: String
+            let typed = live(file)
+            // A file that is too big is skipped before it is read (FINDWS-F2), not after the whole file is in memory.
+            if typed == nil, let bytes = size(file), bytes > maxFileBytes { out.skippedFiles += 1; continue }
             do {
                 // The open file is searched as typed (unsaved text), not as the bytes on disk.
-                text = try live(file) ?? read(file)
+                text = try typed ?? read(file)
             } catch {
                 out.skippedFiles += 1
                 continue
@@ -65,6 +69,13 @@ enum WorkspaceSearch {
             if out.hits.count >= maxHits { break }
         }
         return out
+    }
+
+    /// The size of the file in bytes, as the file system reports it (the final target of a link), or nil when unknown.
+    /// Only a cheap first check: the safe read still decides what may be opened.
+    static func byteSize(_ file: WorkspaceFile) -> Int? {
+        let target = file.url.resolvingSymlinksInPath()
+        return (try? target.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
     }
 
     /// The matches of `needle` in one text. `more` is true when the limit stopped the scan.
