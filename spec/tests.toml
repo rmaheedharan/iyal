@@ -3101,3 +3101,24 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-FILEFORMAT-001"
+name = "FileFormatLabelTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FileFormatLabelTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-007", "AC-IO-003"]
+cases = [
+  "FileFormatLabelTests.eachCaseHasItsWords()",
+  "FileFormatLabelTests.aFileThatIsNotUTF8IsReadOnly()",
+  "FileFormatLabelTests.theLabelDoesNotChangeTheBytes()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
