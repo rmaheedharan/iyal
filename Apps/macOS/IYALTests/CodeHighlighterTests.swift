@@ -45,4 +45,56 @@ final class CodeHighlighterTests: XCTestCase {
         XCTAssertEqual(parts("let s = \"வணக்கம் 😀\" // தமிழ்", "swift"), ["k:let", "s:\"வணக்கம் 😀\"", "c:// தமிழ்"])
         XCTAssertEqual(parts("", "swift"), [])
     }
+
+    // PREVIEW-8-F1
+
+    func testTheCacheGivesTheSameTokensAndScansACodeBlockOnlyOnce() {
+        let cache = CodeTokenCache()
+        let code = "let x = 42 // note\nprint(\"hi\")\n"
+        let first = cache.tokens(in: code, language: "swift")
+        let second = cache.tokens(in: code, language: "Swift")
+        XCTAssertEqual(first, CodeHighlighter.tokens(in: code, language: "swift"))
+        XCTAssertEqual(second, first)
+        XCTAssertEqual(cache.misses, 1)
+        XCTAssertEqual(cache.hits, 1)
+        XCTAssertEqual(cache.count, 1)
+    }
+
+    func testTheCacheForgetsTheOldestWhenFullAndSkipsHugeCode() {
+        let cache = CodeTokenCache(maxEntries: 2, maxUnits: 50)
+        _ = cache.tokens(in: "a = 1", language: "python")
+        _ = cache.tokens(in: "b = 2", language: "python")
+        _ = cache.tokens(in: "c = 3", language: "python")
+        XCTAssertEqual(cache.count, 2)
+        _ = cache.tokens(in: "a = 1", language: "python")        // was forgotten: a new scan
+        XCTAssertEqual(cache.misses, 4)
+        let huge = String(repeating: "x = 1\n", count: 20)
+        _ = cache.tokens(in: huge, language: "python")
+        _ = cache.tokens(in: huge, language: "python")
+        XCTAssertEqual(cache.misses, 6)                          // too big to keep: scanned each time
+        XCTAssertLessThanOrEqual(cache.count, 2)
+    }
+
+    func testTwoSpellingsOfTheSameLetterAreNotTheSameCacheKey() {
+        // Tamil o: one unit (U+0BCA) or two units (U+0BC6 U+0BBE). Swift `==` says the strings are equal, the offsets differ.
+        let one = "// \u{0B95}\u{0BCA}\n\"\u{1F600}\"\n"
+        let two = "// \u{0B95}\u{0BC6}\u{0BBE}\n\"\u{1F600}\"\n"
+        XCTAssertEqual(one, two)                                   // equal as Swift strings
+        XCTAssertNotEqual(Array(one.utf16), Array(two.utf16))
+        let cache = CodeTokenCache()
+        let first = cache.tokens(in: one, language: "swift")
+        let second = cache.tokens(in: two, language: "swift")
+        XCTAssertEqual(first, CodeHighlighter.tokens(in: one, language: "swift"))
+        XCTAssertEqual(second, CodeHighlighter.tokens(in: two, language: "swift"))
+        XCTAssertNotEqual(first, second)
+        XCTAssertEqual(cache.misses, 2)
+        XCTAssertEqual(cache.count, 2)
+    }
+
+    func testCodeTooLongToBeColouredIsNotStored() {
+        let cache = CodeTokenCache()
+        let long = String(repeating: "a", count: CodeHighlighter.maxUnits + 1)
+        XCTAssertEqual(cache.tokens(in: long, language: "swift"), [])
+        XCTAssertEqual(cache.count, 0)
+    }
 }
