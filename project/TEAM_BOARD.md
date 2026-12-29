@@ -700,7 +700,7 @@ WRITE-F5 and WRITE-F6 done (Toggle Comment: any line of the selection in code or
 | LINKS-UPDATE | `LinkUpdateSession`: prepare, preview, commit, undo; names every folder and file that was not checked; size and total limits before reading; folder move busy check; 12 tests | Karthik; Vignesh, Yazhini | DONE | PR 171, PR 173 |
 | FILEOPS-LINKS-002 | Owner decision: ask first, preview, then update links; one undo | Karthik | DONE | PR 164 |
 | SHIP-12-F10 | Undo identity (device and inode) | Karthik | DONE | PR 152 |
-| LINKS-UI | The preview sheet and the rename and move flow that uses `LinkUpdateSession` (UX contract first) | Nila, then Aravind | READY | UXC-FILEOPS-01 section 8 says Nila writes the new sheet |
+| LINKS-UI | The preview sheet and the rename and move flow that uses `LinkUpdateSession` | Nila, then Aravind | CONTRACT DONE; build READY | Contract: UXC-FILEOPS-01 section 8 (L01 to L21, branch `m0/ux-links-ui`). Aravind builds from it |
 | LINKS-UI-F1 | For the wiring: a folder move must treat any open file inside as busy, also files that were not read; undo must ask about open files inside a moved item | Aravind | READY | Vignesh and Yazhini notes on PR 173 |
 | LINKS-F10 | Writer: atomic swap rename, backup retention, other deferred review points | Karthik | LATER | |
 | TEST-TIME-1 | Wall-time limits in tests fail on a loaded runner: the big-document tests now count thread CPU time (same limits) | Karthik | DONE | PR 158; other timing tests (ParseServiceTests) were fixed in PRs 156 and 160 |

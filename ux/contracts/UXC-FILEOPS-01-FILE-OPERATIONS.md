@@ -151,17 +151,59 @@ All errors name the item and give the reason in plain words. They show as a **sh
 
 ## 8. Links and references (AC-WORK-007) `[Q3]`
 
-Replaced by FILEOPS-LINKS-002 (2026-12-27); Nila writes the new sheet.
+**Replaced 2026-12-29 (Nila) under FILEOPS-LINKS-002.** The old text ("IYAL does not change the links", "identify only") no longer applies. The old L01 to L05 are replaced by the rows below. Builds on `LinkUpdateSession` (prepare, preview, commit, undo). Words are the UI text; copy review may change words, not meaning.
 
-AC-WORK-007 asks that rename, move and delete "preserve referential integrity or clearly identify affected references". This contract uses **identify** (Q3 choice A).
+AC-WORK-007 is met by **preserving** links: IYAL asks first, shows a preview, and after the person agrees it updates the links in one reversible step.
+
+### 8.1 When the sheet shows
 
 | ID | Statement | Test | Refs |
 |---|---|---|---|
-| UXC-FILEOPS-01-L01 | Before **Move** and **Move to Trash** of a file or a folder, and before a **Rename that changes the path of other items**, IYAL looks through the Markdown documents in the workspace for links and images that point at the item (or at anything inside a folder). If it finds any, the confirmation sheet shows "N documents link to this." and a list of up to 5 document names with "and N more". For Rename the sheet is shown **only if links exist**; otherwise the rename runs with no extra step. | UNIT (fixture with known links), UI | AC-WORK-007 |
-| UXC-FILEOPS-01-L02 | The sheet for a Rename or Move with links. **Rename:** Title `Rename "<name>"?` Text "N documents link to this file. IYAL does not change the links. You will need to update them." Buttons **Rename** (default) and **Cancel**. **Move:** Title `Move "<name>" to "<folder>"?` (many: `Move N items to "<folder>"?`) Text "N documents link to this. IYAL does not change the links. You will need to update them." Buttons **Move** (default) and **Cancel**. (For Trash the same text goes inside the D02 sheet, and the default stays Cancel.) | UI | |
-| UXC-FILEOPS-01-L03 | The scan only reads. It follows SYMLINK-001, does not follow links out of the workspace, and has a time limit: if it is not done after 2 seconds the sheet says "IYAL could not check every document for links." (honest) and still lets the user continue. A rename or move is never blocked by the scan. | UNIT | SYMLINK-001 |
-| UXC-FILEOPS-01-L04 | **Done rule for SHIP-12:** SHIP-12 cannot be called done for AC-WORK-007 unless L01 works for Markdown links and images with relative paths. If the scan cannot be built in SHIP-12, the task is split and AC-WORK-007 stays open; the UI must not show the sheet text "no links found" when it did not check. | Process | AC-WORK-007 |
-| UXC-FILEOPS-01-L05 | Link parsing for the scan uses the same Markdown profile as the editor (ADR-007, parser conditions), so a link inside a code block is not counted. Before the parser is in the product (M1-17), SHIP-12 may use a documented simple pattern and says so in its notes. | UNIT | ADR-007 |
+| UXC-FILEOPS-01-L01 | The flow starts for **Rename** (after R01 to R08 pass), **Move** (menu, Move To..., drag) and **Move to Trash** of a file or folder. IYAL calls `prepare` with the moves, off the main thread, with a cancel flag. Nothing is written by `prepare`. | UNIT, UI | AC-WORK-007 |
+| UXC-FILEOPS-01-L02 | If the preview has **no changes** and nothing was left unchecked (`isEmpty` and `notChecked`, `notRead` empty), **no sheet shows**: the rename or move runs at once. If it has no changes but something was not checked, the sheet shows with only the warning of L11. | UNIT, UI | |
+| UXC-FILEOPS-01-L03 | While `prepare` runs for more than 0.5 s, the window shows a small progress sheet "Checking links..." with **Cancel** (Esc). Cancel stops the check and **does nothing else**: no rename, no move. If it finishes in under 0.5 s no progress sheet shows. | UI | |
+| UXC-FILEOPS-01-L04 | **Trash does not change links.** For Move to Trash the D02 sheet only lists the documents that link to the item (D03: "N documents link to this." and up to 5 names, "and N more"). Links stay as they are and may break. This follows FILEOPS-LINKS-002, which covers rename and move. | UI | D02, D03 |
+
+### 8.2 The preview sheet (rename and move)
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-L05 | The sheet is a **sheet on the window**, with a fixed width (about 560 pt) and a list that scrolls. **Title:** `Update links to "<name>"?` (move of many: `Update links to N items?`). **Text:** "N links in M documents point to this. IYAL can update them now. You can undo this with one Undo." (one: "1 link in 1 document points to this.") | UI | AC-WORK-007 |
+| UXC-FILEOPS-01-L06 | **Buttons:** **Update Links** (default, Return, prominent), **Don't Update** (second), **Cancel** (Esc). Update Links = rename or move and update links. Don't Update = rename or move, and **change no document** (same as FILEOPS-LINKS-001 before). Cancel = nothing happens, the old name stays, nothing moved. A move by drag that is cancelled puts the row back. | UI | FILEOPS-LINKS-002 |
+| UXC-FILEOPS-01-L07 | **The list** is grouped by document (the path inside the workspace, folder part dimmed). Each document is a disclosure row, **collapsed when there are more than 5 documents, open otherwise**. Under it each change is one row: "Line <n>", the **old link** and the **new link** (monospace, two lines, old with a "was" label, new with "now"). Long links are cut in the middle and show in full as a tooltip and in the accessibility value. The list is read only. | UI | |
+| UXC-FILEOPS-01-L08 | Up to **200 rows** show. After that: "and N more changes in M documents." The count in the text of L05 is always the true count. No row can be unticked in this slice (all or none). | UNIT, UI | |
+| UXC-FILEOPS-01-L09 | **Not changed** links show in a short second block "N links will stay as they are." with a disclosure that lists them (document, line, link) and the reason in plain words: indented line = "It is in an indented block." ; odd escape = "It uses a special character form." Links in fenced code (Mermaid too), front matter and code spans are never changed and are **not listed**. | UI | FILEOPS-LINKS-002 |
+| UXC-FILEOPS-01-L10 | **Undo line** on the sheet is part of L05. The sheet never says "safe" or "backed up". | UI | |
+
+### 8.3 Honest warnings (nothing hidden)
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-L11 | When `notChecked` or `notRead` is not empty the sheet shows a yellow block (with the warning symbol) "IYAL could not check N items. Some links may not be updated." and a disclosure that lists each path and the reason: folder unreadable = "The folder can't be read."; too deep = "The folder is nested too deeply."; file unreadable = "The file can't be read."; file too big = "The file is too big to check." The sheet and the buttons still work. The text "no links found" is **never** shown when something was not checked. | UNIT, UI | |
+| UXC-FILEOPS-01-L12 | When `unseenLinkCount` is above 0 the sheet adds one grey line "N links written as HTML are not checked." (same symbol rule as A07). | UI | |
+| UXC-FILEOPS-01-L13 | If `prepare` fails: `tooManyDocuments`, `tooMuchData`, `tooManyEdits`, `tooManyMoves` = alert "IYAL can't update the links for this many items." Text "Move or rename fewer items at a time. Or choose Don't Update to continue without changing links." Buttons **Don't Update**, **Cancel** (default). `workspaceUnreadable` = E01 style error. `overlappingMoves`, `collidingDestinations`, `invalidPath` = E07 ("Something went wrong." with Details). | UNIT, UI | |
+
+### 8.4 After the person agrees
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-L14 | **Open files.** Before `commit`, the app tells the core which paths are being edited (`isBeingEdited`). A document **with unsaved edits** is never rewritten. A folder move counts any open file inside as busy (LINKS-UI-F1), also files that were not read. If a busy file is hit, the sheet text of L05 gets the line "<name> has unsaved changes. Save it first, then try again." and the only buttons are **OK** and **Don't Update**. Nothing is written. | UNIT, UI | LINKS-UI-F1, UXC-EDIT-01 |
+| UXC-FILEOPS-01-L15 | **Open clean files** that are rewritten reload from disk after the commit, keep the caret and scroll, and show no "changed outside IYAL" banner (this is IYAL's own action, same rule as R05). | UI | UXC-SHELL-01-X05 |
+| UXC-FILEOPS-01-L16 | **During the commit** the window is blocked by a short sheet "Updating links..." (no Cancel; the step is one atomic step). Done: the sheet closes, the moved rows stay selected (V06 and R05 apply), focus goes to the row (A03). VoiceOver: "Renamed <name>. Updated N links in M documents." | UI, MAN | A05 |
+| UXC-FILEOPS-01-L17 | **One Undo.** The Edit menu says "Undo Rename and Update Links" or "Undo Move and Update Links". One Undo puts back the names **and** every document. Redo is not offered in this slice. If the file changed after the commit (`documentChanged`) or a related file is open with unsaved edits, undo is **not done** and a sheet says "Undo is not possible." with the reason ("<name> was changed after the links were updated." or "<name> has unsaved changes. Save it first.") and **OK**. Undo of a folder move asks the same about any open file inside it (LINKS-UI-F1). | UNIT, UI | LINKS-UI-F1 |
+| UXC-FILEOPS-01-L18 | **Commit errors** (`LinkRewriteWriteError`) show as an E-sheet and the disk is left as before (the writer rolls back): `editInProgress` = L14 text; `documentChanged` = "<doc> was changed while IYAL was working. Nothing was changed. Try again."; `sourceMissing` = E03; `destinationExists` = R03 or V04 text; `destinationFolderMissing` = E04; `notAnOrdinaryFile`, `unsafeFolder` = E05; `hardLinked` = "<doc> has more than one name on disk, so IYAL did not change it." (Nothing is changed.); `unsafeBackupFolder`, `backupDamaged`, anything else = E07 with Details. After any of these the sidebar matches the disk (E intro). | UNIT, UI | |
+
+### 8.5 Access, keyboard, test
+
+| ID | Statement | Test | Refs |
+|---|---|---|---|
+| UXC-FILEOPS-01-L19 | **Keyboard:** Return = Update Links, Esc = Cancel, Tab reaches the list, the disclosures, and all 3 buttons (A08). Space or Right/Left Arrow opens and closes a disclosure. **Cmd+Delete is not used** on this sheet. | UI | A08 |
+| UXC-FILEOPS-01-L20 | **VoiceOver:** the sheet title and text are read when it opens. Each change row reads "Line 12. Was ../a.md. Now ../b/a.md." The warning block (L11) is read before the buttons. Increase Contrast and Reduce Motion follow A07. | MAN | A05, A07 |
+| UXC-FILEOPS-01-L21 | **Test support (Iniya):** a fixture workspace with links in a sibling, a child folder, a parent folder, an image, a fenced block, front matter, an indented line, an unreadable file and an HTML link covers L02, L05 to L13. An app test double for `isBeingEdited` covers L14 and L17. UI items need a Mac run on the GitHub runner. | UNIT, UI | AC-WORK-007 |
+
+### 8.6 Where it is built
+
+Aravind builds this as LINKS-UI (the sheet view, the call to `LinkUpdateSession.prepare` off the main thread, `commit` with the backup folder in application storage, and the undo entry). The core API is in `Packages/DocumentEngine/Sources/MarkdownParser/Links/`. Not in this slice: per-link ticking, Redo, link updates for Trash, and updates of links in files outside the workspace.
 
 ## 9. Symbolic links (SYMLINK-001)
 
