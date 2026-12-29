@@ -166,23 +166,6 @@ enum DocumentOutline {
     }
 }
 
-/// Keeps the headings of the last text it was asked about (OUTLINE-F2). The outline list asks on every redraw while
-/// it is open; only a changed text starts a new scan. Used from the view only, one thread at a time.
-final class OutlineCache {
-    private var text: String?
-    private var cached: [OutlineItem] = []
-    /// How many scans were made (for the tests).
-    private(set) var scans = 0
-
-    func items(for text: String) -> [OutlineItem] {
-        if let known = self.text, known == text { return cached }
-        cached = DocumentOutline.items(in: text)
-        self.text = text
-        scans += 1
-        return cached
-    }
-}
-
 /// Lets the outline ask the editor to move to a place. The editor sets `reveal` when its view is made.
 @MainActor
 final class OutlineController {
