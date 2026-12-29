@@ -45,4 +45,33 @@ final class CodeHighlighterTests: XCTestCase {
         XCTAssertEqual(parts("let s = \"வணக்கம் 😀\" // தமிழ்", "swift"), ["k:let", "s:\"வணக்கம் 😀\"", "c:// தமிழ்"])
         XCTAssertEqual(parts("", "swift"), [])
     }
+
+    // PREVIEW-8-F1
+
+    func testTheCacheGivesTheSameTokensAndScansACodeBlockOnlyOnce() {
+        let cache = CodeTokenCache()
+        let code = "let x = 42 // note\nprint(\"hi\")\n"
+        let first = cache.tokens(in: code, language: "swift")
+        let second = cache.tokens(in: code, language: "Swift")
+        XCTAssertEqual(first, CodeHighlighter.tokens(in: code, language: "swift"))
+        XCTAssertEqual(second, first)
+        XCTAssertEqual(cache.misses, 1)
+        XCTAssertEqual(cache.hits, 1)
+        XCTAssertEqual(cache.count, 1)
+    }
+
+    func testTheCacheForgetsTheOldestWhenFullAndSkipsHugeCode() {
+        let cache = CodeTokenCache(maxEntries: 2, maxUnits: 50)
+        _ = cache.tokens(in: "a = 1", language: "python")
+        _ = cache.tokens(in: "b = 2", language: "python")
+        _ = cache.tokens(in: "c = 3", language: "python")
+        XCTAssertEqual(cache.count, 2)
+        _ = cache.tokens(in: "a = 1", language: "python")        // was forgotten: a new scan
+        XCTAssertEqual(cache.misses, 4)
+        let huge = String(repeating: "x = 1\n", count: 20)
+        _ = cache.tokens(in: huge, language: "python")
+        _ = cache.tokens(in: huge, language: "python")
+        XCTAssertEqual(cache.misses, 6)                          // too big to keep: scanned each time
+        XCTAssertLessThanOrEqual(cache.count, 2)
+    }
 }

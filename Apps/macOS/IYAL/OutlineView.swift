@@ -25,15 +25,21 @@ struct OutlineButton: View {
     }
 }
 
-/// The headings, indented by level. Return or a click on a row goes to it. The list is rebuilt while it is open.
+/// The headings, indented by level. Return or a click on a row goes to it. The headings are read in a background task
+/// once per text version (OUTLINE-F2), so typing in a big file does not scan it again on every redraw.
 struct OutlineList: View {
     let text: String
     let onChoose: (OutlineItem) -> Void
+    @State private var found: [OutlineItem]?
 
     var body: some View {
-        let items = DocumentOutline.items(in: text)
+        let items = found ?? []
         Group {
-            if items.isEmpty {
+            if found == nil {
+                Text("Checking\u{2026}")
+                    .foregroundStyle(.secondary)
+                    .padding(16)
+            } else if items.isEmpty {
                 Text("No headings in this document.")
                     .foregroundStyle(.secondary)
                     .padding(16)
@@ -56,5 +62,10 @@ struct OutlineList: View {
             }
         }
         .frame(width: 320, height: min(CGFloat(max(items.count, 1)) * 26 + 16, 420))
+        .task(id: text) {
+            let snapshot = text
+            let result = await Task.detached(priority: .userInitiated) { DocumentOutline.items(in: snapshot) }.value
+            if !Task.isCancelled { found = result }
+        }
     }
 }
