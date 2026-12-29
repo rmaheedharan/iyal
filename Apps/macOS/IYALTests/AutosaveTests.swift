@@ -114,6 +114,19 @@ final class AutosaveTests: XCTestCase {
         try FileManager.default.attributesOfItem(atPath: f.file.path)[.modificationDate] as? Date
     }
 
+    /// REL-1226-F4c: a second look at the disk cancels the first one.
+    func testASecondLookAtTheDiskCancelsTheFirst() async throws {
+        let f = try await makeFixture()
+        f.model.autosaveProblem = .failed(reason: "test")
+        f.model.recheckAutosaveProblem()
+        let first = try XCTUnwrap(f.model.autosaveCheckTask)
+        f.model.recheckAutosaveProblem()
+        XCTAssertTrue(first.isCancelled)
+        let second = try XCTUnwrap(f.model.autosaveCheckTask)
+        XCTAssertFalse(second.isCancelled)
+        await second.value
+    }
+
     // MARK: When it runs (T01, S01, S02)
 
     func testOneWriteTwoSecondsAfterTheLastEdit() async throws {
