@@ -446,26 +446,47 @@ private struct PreviewImageView: View {
     @Environment(\.previewExporting) private var exporting
     @State private var image: NSImage?
     @State private var note: String?
+    /// SVG-2: set when parts of an SVG were left out.
+    @State private var caption: String?
 
     var body: some View {
         if exporting {
             // The PDF renderer draws one frame, so the file is read here, not in a task.
-            content(from: Self.make(PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot)))
+            content(from: Self.make(PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot), source: source))
         } else {
-            content(from: (image, note))
+            content(from: (image, note, caption))
                 // The document and folder are part of the id: the same relative name in another document is another file.
                 .task(id: [source, documentURL?.path ?? "", workspaceRoot?.path ?? ""]) { await load() }
         }
     }
 
-    private static func make(_ result: PreviewImageResult) -> (NSImage?, String?) {
+    private static func make(_ result: PreviewImageResult, source: String) -> (NSImage?, String?, String?) {
         switch result {
         case .data(let data):
-            if let picture = downsampled(data) { return (picture, nil) }
-            return (nil, "Image not readable.")
+            if isSVG(source) { return svgPicture(data) }
+            if let picture = downsampled(data) { return (picture, nil, nil) }
+            return (nil, "Image not readable.", nil)
         case .note(let text):
-            return (nil, text)
+            return (nil, text, nil)
         }
+    }
+
+    private static func isSVG(_ source: String) -> Bool {
+        let path = source.split(whereSeparator: { $0 == "#" || $0 == "?" }).first.map(String.init) ?? source
+        return (path as NSString).pathExtension.lowercased() == "svg"
+    }
+
+    /// SVG-1, SVG-2 (SVG-ALLOW-001): the picture is drawn from the safe copy only; the file on disk is never changed.
+    private static func svgPicture(_ data: Data) -> (NSImage?, String?, String?) {
+        guard let text = String(data: data, encoding: .utf8) else { return (nil, "This SVG can\u{2019}t be read.", nil) }
+        let result = SvgSanitizer.sanitize(text)
+        guard let safe = result.svg else {
+            return (nil, SvgSanitizer.refusalText(result.refusal ?? .notSVG), nil)
+        }
+        guard let picture = NSImage(data: Data(safe.utf8)), picture.size.width > 0, picture.size.height > 0 else {
+            return (nil, "This SVG can\u{2019}t be shown.", nil)
+        }
+        return (picture, nil, SvgSanitizer.caption(for: result))
     }
 
     /// Decodes at most `maxPixels` on the long side, so a huge picture cannot use all memory (the file size limit alone
@@ -491,14 +512,19 @@ private struct PreviewImageView: View {
     }
 
     @ViewBuilder
-    private func content(from state: (NSImage?, String?)) -> some View {
+    private func content(from state: (NSImage?, String?, String?)) -> some View {
         if let image = state.0 {
-            Image(nsImage: image)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: image.size.width > 0 ? image.size.width : nil)
-                .accessibilityLabel(alt.isEmpty ? "Image" : alt)
-                .help(title ?? alt)
+            VStack(alignment: .leading, spacing: 4) {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: image.size.width > 0 ? image.size.width : nil)
+                    .accessibilityLabel(alt.isEmpty ? "Image" : alt)
+                    .help(title ?? alt)
+                if let caption = state.2 {
+                    Text(caption).font(.caption).foregroundStyle(.secondary)
+                }
+            }
         } else {
             Label(state.1 ?? "Loading image\u{2026}", systemImage: "photo")
                 .foregroundStyle(.secondary)
@@ -518,7 +544,7 @@ private struct PreviewImageView: View {
             PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot)
         }.value
         if Task.isCancelled { return }
-        (image, note) = Self.make(result)
+        (image, note, caption) = Self.make(result, source: source)
     }
 }
 

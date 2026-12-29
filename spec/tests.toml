@@ -3050,3 +3050,21 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+# SVG-1, SVG-2 (Aravind): the safe allow-list for SVG preview (SVG-ALLOW-001).
+[[test]]
+test_id = "APP-SVG-ALLOW-001"
+name = "SvgSanitizerTests.swift"
+path = "Apps/macOS/IYALTests/SvgSanitizerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-SVG-001", "AC-SVG-002"]
+cases = ["SvgSanitizerTests.testPlainShapesAndTextPass", "SvgSanitizerTests.testScriptsAndEventHandlersAreLeftOut", "SvgSanitizerTests.testLinksPicturesStylesheetsAndForeignContentAreLeftOutWithTheirChildren", "SvgSanitizerTests.testAttributesWithOtherPlacesAreDropped", "SvgSanitizerTests.testEscapedTricksAreSeenAsTheyAre", "SvgSanitizerTests.testStyleAttributeKeepsOnlyTheShortListOfLooks", "SvgSanitizerTests.testDoctypeAndEntityDeclarationsAreNeverRead", "SvgSanitizerTests.testNotAnSVGOrBrokenTextShowsNothing", "SvgSanitizerTests.testLimits", "SvgSanitizerTests.testTamilTextAndCDATAAreKept", "SvgSanitizerTests.testGradientsAreKeptWithLocalReferencesOnly", "SvgSanitizerTests.testReportCapsTheNames", "SvgSanitizerTests.testCaptionOnlyWhenSomethingWasLeftOut"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
