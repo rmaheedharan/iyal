@@ -366,7 +366,7 @@ PR 115 merged into `release/2026-12-26` (Vignesh and Yazhini approved 2c2e215a).
 | SHIP-12-F7 | Vignesh 1, 2 | `WorkspaceLinks.targetsOf`: a line with only two fence marks, or an indented fence mark, counts as a fence; a `<...>` target with spaces is cut at the space (the sheet would still say complete) | OPEN |
 | SHIP-12-F8 | Yazhini 2, Vignesh 3 | Undo and redo of a rename do not check the typed-name rules again | DONE in this PR |
 | SHIP-12-F9 | Yazhini 3 | Trash uses the path read from the checked folder handle | DONE in this PR |
-| SHIP-12-F10 | Yazhini 1 | Undo and redo of Trash, Move and folder Rename find the item by path only. Record device and inode when trashing or moving and check before restoring | OPEN |
+| SHIP-12-F10 | Yazhini 1 | Undo and redo of Trash, Move and folder Rename find the item by path only. Record device and inode when trashing or moving and check before restoring. DONE on `m0/karthik-undo-identity`: `ItemIdentity` (device and inode) is recorded with every entry and checked before each undo and redo; 5 Linux tests pass; Yazhini round 1 folded in: identity read again after each step, unreadable identity blocks (fails closed), check-then-act limit written in `ItemIdentity.swift`, swap tests for Move and Trash; Mac run and Yazhini re-check needed | DONE (PR 152, merged e6f56ce) |
 | SHIP-12-F11 | Vignesh 4 | `performMove` uses the current root, not the root at the time of the request | OPEN |
 | SHIP-12-F12 | Vignesh 5 | `restore` renames out of `~/.Trash` by path; check it again if the app is sandboxed | OPEN |
 | SHIP-12-F13 | Yazhini 5 | Edits typed between the Trash sheet answer and the Trash are not in the "will be lost" warning; the undo history is not cleared when another folder opens | OPEN |
@@ -428,7 +428,7 @@ Owner hand check added: open a 300 KB Markdown file, type and hold a key in the 
 | M1-36-F6 | E04: undo to the disk text while a save runs | Nila | DONE | PR #121 | App now: the save ends, the mark stays on, and one more autosave writes the undone text. |
 | M1-24a / 24b | Autosave engine and model (Karthik) with the window part and Settings (Aravind scope), one feature in one PR | Karthik; Vignesh, Yazhini | IN REVIEW | branch `m0/autosave`; `AutosaveTests`, `AutosaveQuitTests` | For G1 to G3 of M1-31. AC-DOC-010, AC-NFR-004, FR-WS-005. |
 | M1-24c | Autosave acceptance tests, with the kill-the-app tests (S17, S19) and UI checks | Iniya; Vignesh | BLOCKED | none yet | Waits for the M1-24a / 24b PR. |
-| M1-24-F1 | A file with more than one hard link is split by the safe-save swap, and autosave makes that happen sooner: warn or refuse (M1-31 section 4) | Karthik | READY | none yet | Known limit of `SafeSave`, not new. |
+| M1-24-F1 | A file with more than one hard link is split by the safe-save swap, and autosave makes that happen sooner: warn or refuse (M1-31 section 4). Owner decided WARN (HARDLINK-001). Done: `HardLinks` helper (engine, 3 tests, PR 146). Done on `m0/karthik-hardlink-hook`: the warning alert when such a file is opened, once per file per window (`WorkspaceModel+HardLinks.swift`); SafeSave itself is not changed, saving still works. Needs Vignesh and a Mac run (UI check M1-24-F1-UI: open a file that has a second hard link) | Karthik | IN REVIEW | none yet | Known limit of `SafeSave`, not new. |
 | M1-24-F2 | With autosave on, two texts of file operations need a look: the Trash sheet can say "It has unsaved changes. They will be lost." although autosave saves them a moment later; and Undo Rename is refused after an autosave, because the file changed on disk since the rename (U01) | Nila | READY | none yet | Both are safe (nothing is lost). Seen when PR #115 and M1-24a met. |
 ## Update — M1-33 guard and editor typing through the engine (Karthik with Aravind, 2026-12-26)
 
@@ -489,6 +489,12 @@ Follow-up rows from the outline (PR #130):
 | FINDWS-1 | Edit > Find in Workspace... (Shift+Cmd+F): a sheet searches the text of every Markdown file in the workspace (case and accents ignored, plain text). Each hit shows the line, file and line number; Return or double-click opens the file with the caret on the match. Read only: no index file, nothing written. `WorkspaceSearch.swift`, `FindInWorkspaceView.swift`; small hooks in `WorkspaceModel`, `WorkspaceView`, `IYALApp` | Aravind; Vignesh | IN REVIEW | branch `m0/find-replace`; `WorkspaceSearchTests` (APP-SEARCH-002, 9 tests, run on Linux) | Covers AC-IO-001 (no new criterion). The macOS CI on the head commit is the first compile of the view. Not done on purpose: replace, regex, whole-word, other file types, index for big workspaces, highlight of all hits in the open file |
 
 
+## Update — GitHub compatibility notice (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| COMPAT-1 | Toolbar button "GitHub Compatibility" (Opt+Cmd+G; profile section 7 point 3, FR-EXP-005): a popover lists, with line numbers, what GitHub shows differently (wiki links, `%%` comments, `==mark==`, `:::` containers, definition lists, heading attributes, inline footnotes, script/iframe/style/form HTML). Choosing a row moves the caret. Text is never changed. Files: `CompatibilityScanner.swift`, `CompatibilityView.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/compat-notice`; `CompatibilityScannerTests` (6 tests, run on Linux with Swift 6.3.1) | Not done: a count badge on the button, a View menu item, other findings (for example a link to a missing file) |
+
 ## Update — Daily release PR 2026-12-26, second PR (Aravind, 2026-12-26)
 
 PR 126 (v0.7.0) merged at 11:03 UTC. The same branch `release/2026-12-26` then took four more features, so a second daily PR goes to main. Label `release:minor`, so the next version is `v0.8.0`. Only the owner merges it (merge commit, not squash).
@@ -514,3 +520,187 @@ Non-blocking follow-ups (none blocks the release):
 | TERM-HERE-F1 | Add a test with an odd folder name (spaces, Tamil, quotes, leading dash) | Aravind; Iniya | READY |
 | TERM-HERE-F2 | A folder can change between the check and the chdir; check again at start or use the checked handle | Karthik; Yazhini | READY |
 | OUTLINE-F1, F2, F3 | See the rows above. F1 (FR-DOC-006 acceptance criterion) needs the owner's approval; F2 list caching; F3 owner hand check Opt+Cmd+O | Kaviya; Aravind; owner | READY |
+
+## Update — Markdown Preview pane (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| PREVIEW-1 | Preview pane (toolbar button, Opt+Cmd+P): the open Markdown file as formatted blocks, with tables (AC-DOC-003) and local images (AC-DOC-004, first part). Read only. Remote images are never fetched; paths outside the open folder or through links that point out are refused; SVG waits for its sanitiser decision. Mermaid, HTML and front matter show as source. Files: `MarkdownPreviewModel.swift`, `MarkdownPreviewInline.swift`, `MarkdownPreviewView.swift`, one line in `WorkspaceView.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/markdown-preview`; `MarkdownPreviewModelTests` (12 tests, run on Linux with Swift 6.3.1), `MarkdownPreviewInlineTests` (Mac only) | The SwiftUI views and the inline reader first compile on the Mac CI. Not done: View menu item, drawing Mermaid, SVG, click on a preview block to move the editor caret |
+| PREVIEW-2 | File > Export as PDF... (Shift+Cmd+E; FR-EXP-003 first part): the formatted preview, with tables and local images, into a PDF the user names in the save panel. Real text in the PDF. Files: `PreviewPDFExporter.swift`, small edits in `MarkdownPreviewView.swift` and `IYALApp.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export` (stacked on PREVIEW-1, PR #139); `PreviewPDFExporterTests` (Mac CI) | A page break can cut a line of text in half (follow-up PREVIEW-2-F1: break between blocks). Dark mode always exports in light colours. No headers, page numbers or print dialog yet |
+
+Follow-ups from Vignesh's review of PR #139 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-1-F1 | A bullet list right after a paragraph line (no blank line) should end the paragraph (CommonMark) | Aravind | READY |
+| PREVIEW-1-F2 | Front matter: a `---` rule far above another `---` is read as front matter; add a limit or a key/value check | Aravind | READY |
+| PREVIEW-1-F3 | Absolute paths like `/Users/me/a.png` are read as folder-relative; make the note say so | Aravind | READY |
+| PREVIEW-1-F4 | Use `LazyVStack` for long documents; add a pixel limit for decoded images (ImageIO) | Aravind | READY |
+| PREVIEW-1-F5 | Image check and read are two steps (small race if a link is swapped); open once and check the handle | Karthik; Yazhini | READY |
+
+Follow-ups from Vignesh's review of PR #140 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| COMPAT-1-F1 | Cache the regexes (static) and compute the issues once when the popover opens, off the main thread; large files can lag today | Aravind | PART DONE: regexes compiled once (branch `m0/visual-2`); the popover still scans on the main thread |
+| COMPAT-1-F2 | A line that ends with only CR (no LF) is read as one line | Aravind | DONE (branch `m0/visual-2`) |
+| COMPAT-1-F3 | `previousBlank` is not updated after a closing fence or front matter, so `: text` after a code block can be flagged as a definition list | Aravind | DONE (branch `m0/visual-2`) |
+
+| PREVIEW-3 | GitHub alerts (`> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION) show as callouts in the preview and the PDF (FR-DOC-005 callouts). Also closes PREVIEW-1-F1 (a list can start right after a paragraph line) and PREVIEW-1-F2 (a `---` pair is front matter only when its first line is key/value text) | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export` (integration branch for the day); 3 new model tests (15 on Linux) | Callout colours are named system colours; Mac look not checked |
+| PREVIEW-1-F4 (done) | The preview builds blocks lazily (`LazyVStack`) and decodes images at 3,000 pixels at most (ImageIO), so a long document or a huge picture stays light. Small pictures keep their size (not enlarged) | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; Mac CI only (no Linux test) | Small pictures are not enlarged, large ones scale down to the pane width |
+## Update — Link integrity (Karthik, 2026-12-27)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| LINKS-1 | Edit > Check Links... (Shift+Cmd+L): a sheet lists links that point nowhere (missing file, missing heading, capital letters differ, leaves the workspace); choosing one opens the file at that line. Read only: no index, nothing written. Engine in `Packages/DocumentEngine/Sources/MarkdownParser/Links/` (`LinkScanner`, `LinkResolver` with GitHub heading anchors, `LinkChecker`). The "N documents link to this" scan of file operations (UXC-FILEOPS-01-L01, L05) now uses the same scanner, so links in code spans and front matter are no longer counted | Karthik; Vignesh | IN REVIEW | branch `m0/link-integrity`; `LinkCheckerTests` (ENGINE-LINK-001, 14 tests, run on Linux with Swift 6.2.1, warnings as errors), `WorkspaceLinkCheckTests` (APP-LINKS-001; the run logic was also run on Linux with stubs) | Covers AC-WORK-007 and FR-DOC-008 (no new criterion). Owner decision FILEOPS-LINKS-001 kept: links are listed, never rewritten. Not done on purpose: indented code blocks, bare URLs, HTML `href`, rewriting links. The sheet views are compiled first on the Mac CI |
+
+## Update — Link check hardening (Karthik, 2026-12-27; follow-ups of PR 136, Vignesh)
+
+| ID | Item | Status |
+|---|---|---|
+| LINKS-F1 | Only each document's links and heading anchors are kept, not its text (`DocumentLinks`) | DONE in this PR |
+| LINKS-F2 | A work budget inside the scanner (16 steps per byte): 5 MB of `[` is scanned in bounded time; test added | DONE in this PR |
+| LINKS-F3 | Links into hidden folders (`.github/...`) and into folders reached through a symbolic link are not called broken | DONE in this PR |
+| LINKS-F4 | Heading anchors: underlined titles (`===`, `---`), headings in quotes and lists, `_emphasis_` marks dropped | DONE in this PR |
+| LINKS-F5 | Names in another Unicode form (NFC or NFD, Tamil vowel signs) match as on APFS; test added | DONE in this PR |
+| LINKS-F6 | Two equal links on one line have different list ids (byte offset in the id) | DONE in this PR |
+| LINKS-F7 | The run stops when the sheet closes; unused variable removed. Not done: the 100 ms wait before the caret moves (same as FINDWS-F4, needs an editor event) | PARTLY DONE |
+## Update — Git Changes (Karthik, 2026-12-27)
+
+| ID | Item | Owner | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| GIT-1 | Edit > Git Changes... (Option+Shift+Cmd+G): a sheet shows the branch and the files Git sees as changed (M, A, D, R, ??, conflicts) for the open workspace, also when the workspace is a folder inside a bigger repository. Choosing a Markdown file opens it. Read only, FR-WS-008 first part. `git status --porcelain=v2 -z --no-optional-locks`, with the repository's own `core.fsmonitor` and hooks switched off and a clean environment, 10 s limit, 16 MB output limit. Files: `GitStatus.swift`, `GitChangesView.swift`, 3 small hooks | Karthik; Vignesh, Yazhini (runs an outside program) | IN REVIEW | branch `m0/git-changes`; `GitStatusTests` (APP-GIT-001, 9 tests run on Linux with real git 2.43) | No acceptance criterion exists for FR-WS-008 (M7): Kaviya to write one, owner to approve. Not done on purpose: stage, commit, diff view, badges in the sidebar (hot file), ignored files, submodules. Needs a UX contract by Nila. Mac CI is the first compile of the sheet |
+
+| LINKS-2 | Edit > Linked From... (Option+Cmd+L): lists the documents that link to the open file, with line and link text; Return opens the document at the link. Same engine (`LinkChecker.backlinks`), read only. Files: `LinkedFromView.swift`, `WorkspaceLinkCheck.swift` (shared walk), 3 hook lines | Karthik; Vignesh | ON integration branch `m0/karthik-integration` | `BacklinkTests` (2), `WorkspaceLinkCheckTests` | Not done: a count in the sidebar, folders as targets in the UI (the engine handles them) |
+## Update — Release 2026-12-27, editor writing tools (Aravind, 2026-12-27)
+
+| ID | Item | Owner; review | Status | Evidence | Notes |
+|---|---|---|---|---|---|
+| WRITE-1 | Format menu (AC-DOC-002, AC-DOC-009): Bold Cmd+B, Italic Cmd+I, Strikethrough Shift+Cmd+X, Code Opt+Cmd+E, Link Shift+Cmd+K, Heading 1 to 3 Opt+Cmd+1..3, Body Text Opt+Cmd+0, Bulleted list, Numbered list, Quote. Each is a toggle and one typed edit with its own undo step; line endings stay. `MarkdownFormatter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-writing-tools`; `MarkdownFormatterTests` (28, run on Linux) | Not done on purpose: bold or italic over several lines (beeps), word selection at a bare caret, fence check |
+| WRITE-2 | Status bar under the editor: line and column, words and characters, selected words; View > Hide Status Bar (app setting). Counts run off the main thread after 150 ms. `DocumentStatistics.swift`, `EditorTools.swift` | Aravind; Vignesh | IN REVIEW | `DocumentStatisticsTests` (11, Linux), `EditorToolsTests` (Mac) | Files over 5 million units show no counts |
+| WRITE-3 | Edit > Go to Line... (Cmd+L; also a click on the position in the status bar): `12` or `12:5` | Aravind; Vignesh | IN REVIEW | same tests | |
+| SHIP-13-F3 | Quick Open stays Cmd+P | Arul; owner | DONE | `spec/decisions.toml`, `project/DECISION_LOG.md` | |
+| OUTLINE-F1 | AC-DOC-011 for FR-DOC-006 (owner-approved); baseline entry for FR-DOC-006 removed | Kaviya; owner | DONE | `acceptance/ACCEPTANCE_SPECIFICATION.md` section N, `spec/acceptance.toml` | Outline tests now also cover AC-DOC-011 |
+
+Owner hand check: open a file, select a word, Cmd+B, Cmd+Z; Opt+Cmd+2 on a line; Cmd+L, type 3; look at the status bar with a Tamil word.
+| PREVIEW-4 (dropped) | A word count under the preview was dropped: the editor writing tools already show words, characters and lines in the status bar (`DocumentStatistics.swift`, FR-DOC-002) | Aravind | DROPPED | — | The shared front matter check `MarkdownPreviewModel.frontMatterEnd` stays for the preview |
+
+Follow-ups from Vignesh's early review of the preview branch (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-1-F6 | Pictures within 3,000 pixels now go through `NSImage(data:)` and keep their own size and scale; only larger ones are scaled down. Check a small and a 2x picture on the Mac | Aravind | IN REVIEW (code done, Mac check open) |
+| PREVIEW-1-F7 | Animated GIFs show the first frame only | Aravind | READY |
+
+
+| LINKS-3 | Edit > Insert Link to File... (Option+Cmd+K): pick a file by name (same ranking as Quick Open); a Markdown link with a relative, portable path is typed at the caret (selected text becomes the link text; Undo takes it back). Engine `LinkBuilder` (relative path, encoding only where Markdown needs it; test reads each built link back to the same file). Files: `InsertLinkView.swift`, 3 hook lines | Karthik; Vignesh | ON integration branch | `LinkBuilderTests` (3, Linux) | Brackets in the label are dropped (line breaks become a space). Not done: link to a heading, images and other assets in the picker (the picker lists Markdown files only), Tamil file-name ranking by transliteration |
+
+Follow-ups from the reviews of the integration branch (none blocks):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| GIT-F1 | On timeout git is stopped with SIGTERM only: use kill after a short wait and wait for exit; count the output cap over both pipes together; stop splitting all 16 MB into strings before the 5,000 cap (Yazhini N4) | Karthik; Yazhini | DONE on `m0/karthik-integration-2` (SIGKILL after 1 s, one cap over both pipes, parse stops at the cut; 2 new tests, 16 pass on Linux with real git); needs Yazhini review |
+| GIT-F1-N | Yazhini, non-blocking: git's own child processes are not killed on timeout. DONE on `m0/karthik-git-group`: git starts in its own process group and a stop ends the whole group; test added (17 tests pass on Linux; Mac run needed) | Karthik | IN REVIEW |
+| GIT-F2 | `GIT_CEILING_DIRECTORIES`: a workspace without its own repository can show a parent repository such as one in the home folder (shows only own-folder entries; Yazhini N5) | Karthik | READY |
+| LINKS-F8 | (lookup scan: DONE on `m0/karthik-integration-2`, documents are keyed by NFC spelling once) two-line setext titles; move the FR-WS-008 comment; replace the 100 ms wait before the caret moves in the sheets with an editor event (Vignesh, non-blocking) | Karthik | READY |
+| LINKS-F9 | FR-DOC-008 and FR-WS-008 have no acceptance criterion and no UX contract (Check Links, Linked From, Insert Link, Git Changes): Kaviya to write criteria for the owner's approval, Nila the contracts | Kaviya; Nila | READY |
+| WRITE-4 | Smart lists (AC-DOC-009): Return continues a bullet, number, task box or quote; Return on an empty item ends the list; Tab and Shift+Tab (also Cmd+] and Cmd+[) indent and outdent list items. Opt+Return is a plain break. `ListEditor.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/smart-lists` (stacked on PR 137); `ListEditorTests` (16, Linux) | Later numbers are not renumbered; no change in front matter or fenced code |
+| WRITE-5 | Insert menu (AC-DOC-009): Code Block, Mermaid Diagram, Table, Horizontal Rule at the caret with blank lines around; selected lines go inside a fence. Plain Markdown only. `MarkdownInserter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/insert-menu` (stacked on `m0/smart-lists`); `MarkdownInserterTests` (11, Linux) | No shortcuts yet; no check for the caret inside code |
+
+Follow-ups from Vignesh on PR 137 (non-blocking): WRITE-F1 italic around a `*` that is part of the text (`2*3*4`) counts as already italic; WRITE-F2 a heading on a line indented 4 or more spaces drops the indent; WRITE-F3 cache the status-bar setting and avoid the full string copy every 150 ms if big files feel slow. Items 1 (owner words), 2 (blank selection) and 5 (type, Bold, undo test) are done in the smart-lists and Insert menu PR.
+| WRITE-6 | Format > Lines (AC-DOC-009): Move Line Up/Down (Ctrl+Cmd+Up/Down), Duplicate Line (Shift+Cmd+D), Delete Line (Ctrl+Shift+K). Keeps line endings; the end of the file keeps its own state. `LineEditor.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/insert-menu` (combined PR); `LineEditorTests` (11, Linux) | |
+| WRITE-7 | Format > Toggle Task (Opt+Cmd+X): task boxes of list items; open boxes get checked, all checked get cleared, plain items get a box. In `ListEditor.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/insert-menu`; 4 more `ListEditorTests` | |
+
+Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` treats `* * *` (a rule) as a bullet. WRITE-F1 to F3 as above. Blocking items 1 and 2 (CRLF cut by Characters instead of UTF-16 units) are fixed with CRLF tests; item 3 (outdent of a quoted item) is fixed too.
+
+Follow-ups from Vignesh on PR 141 (non-blocking): WRITE-F4 `ListEditor.parse` treats `* * *` (a rule) as a bullet. Blocking items 1 and 2 (CRLF cut by Characters instead of UTF-16 units) are fixed with CRLF tests, and item 3 (outdent of a quoted item) too.
+
+## Update — DOCX export, engine (Karthik, 2026-12-27)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| DOCX-1 | DOCX export at structure level F1 (TD018-DOCX-001), engine only: `ZipWriter`, `MarkdownStructure` + `MarkdownInlines` (small reader; Arul chose it over a cmark shim change; can be replaced later), `DocxExport` (headings, lists, tasks, quotes, code, tables, web links, local PNG/JPEG/GIF, Tamil text), `ExportReport` | Karthik; Vignesh | IN REVIEW | branch `m0/karthik-integration-2`. 24 + 5 Linux tests; the file opens in pandoc and LibreOffice (checked by hand once). No menu item yet. |
+| DOCX-F1 | File > Export > Word Document...: save panel, image loader that stays inside the workspace, report sheet, UX contract from Nila | Aravind; Nila | READY | needs the engine PR first |
+| DOCX-F2 | Open the sample file in Word on a Mac (Tamil font, lists, table) | owner or Iniya | READY | not possible on Linux |
+| DOCX-F4 | DOCX: reference-style links and images (`[text][id]`, `[id]`, picture form) with `[id]: address "title"` lines, taken out of the text; first definition wins; not in code fences or after a paragraph line; bounded. Branch `m0/karthik-docx-refs`; 6 new Linux tests (177 pass) | Karthik | IN REVIEW | needs Vignesh (parser files) |
+| DOCX-F3 | Replace the small reader by one that walks the cmark tree when the shim reports levels, links and cells | Karthik | LATER | parser files need both reviewers |
+
+## Update — pinned documents, first UI (Karthik, 2026-12-27)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| PIN-1 | Pinned documents (PINNED-001, AC-WORK-017): `PinnedDocuments` and `PinnedLibrary` (engine, 13 tests), `PinnedStore` (app storage file, never in the workspace, never written over when unreadable), File > Pin Document / Unpin Document (Ctrl+Cmd+P; Opt+Cmd+P is the preview toggle), Open Quickly lists pins first with a pin mark, missing pins shown with Remove Pin, pins follow app renames and moves (`retarget`) | Karthik; Vignesh | IN REVIEW | branch `m0/karthik-integration-2`. Linux: engine tests, matcher tests and store tests run in a harness. The SwiftUI parts (QuickOpenView, menu item, model hooks) compile only on the Mac run. |
+| PIN-F1 | Mac UI check: Open Quickly with pins and a missing pin; Pin Document menu text; rename of a pinned file keeps the pin | Iniya | READY | needs the Mac run |
+| PIN-F2 | Pins in the sidebar (a section at the top) | Aravind with Nila contract | LATER | Quick Open is the first UI (owner proposal) |
+
+
+| PREVIEW-5 | Links in the preview (FR-DOC-008, internal document links): a relative link to a Markdown file in the open folder opens that file (through the normal select, so unsaved edits still get the question); web links open in the browser; `#section`, other schemes and paths outside the folder stay plain text | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testLinkTargets` (Linux), `testRelativeLinksToFilesInTheFolderBecomeFileLinks` (Mac CI) | `#section` jumps and links to non-Markdown files are not followed yet |
+| PREVIEW-6 | `[text](#section)` links in the preview scroll to the heading (GitHub style anchors, repeated titles get `-1`, `-2`; Tamil titles work). Part of FR-DOC-008 | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testHeadingAnchorsFollowGitHub` (Linux), `testSectionLinksCarryTheirSlug` (Mac CI) | Only top level headings; headings inside quotes are not targets |
+
+Follow-ups from Vignesh's review of PREVIEW-5 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-5-F1 | A link to a folder or to a file that is not in the Markdown list does nothing and gives no hint; show a short note (for example "This file is not a Markdown file in the list") | Aravind | DONE (branch `m0/visual-2`: a short notice in the title bar) |
+| PREVIEW-5-F2 | Test for a link inside the folder that points to another file inside it (added: `testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed`) | Aravind | DONE |
+
+| PREVIEW-7 | Footnotes in the preview (FR-DOC-005): `[^id]: text` definitions move to a numbered list at the end; `[^id]` shows as a raised number; a reference without a definition stays as typed. The file is not changed | Aravind; Vignesh | IN REVIEW | branch `m0/preview-pdf-export`; `testFootnotesMoveToTheEndWithNumbers` (Linux) | The number is not a link to the note yet |
+| PREVIEW-6-F1 | Check on the Mac that scrolling far down in a long document works with `#section` links (lazy blocks) | Owner or Aravind | READY (no Mac for a week; CI cannot see it) |
+
+Follow-ups from Vignesh's review of PREVIEW-7 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-7-F1 | Number notes in the order they are first used (as GitHub does), not the order they are defined | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F2 | `[^a]` inside inline code is replaced too; skip code spans | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F3 | A footnote body with a line break shows the break; join lines with a space in the footnote view | Aravind | DONE (branch `m0/visual-2`) |
+| PREVIEW-7-F4 | Definitions inside quotes or lists, and notes with several paragraphs, are not moved | Aravind | READY |
+
+| PREVIEW-8 | Colours for fenced code in the preview and the PDF: comments, strings, numbers and keywords for Swift, C family, JS/TS, Java/Kotlin/Go/Rust, Python, shell, YAML/TOML and JSON; other languages stay plain. Text is never changed. `CodeHighlighter.swift` (+ view hook) | Aravind; Vignesh | IN REVIEW | branch `m0/visual-2`; `CodeHighlighterTests` (5 tests, Linux) | A scanner, not a parser: raw strings, heredocs and nested comments are approximate. Colours are system colours; contrast not checked on a Mac |
+
+Follow-ups from Vignesh's review of PREVIEW-8 (non-blocking):
+
+| ID | Item | Owner | Status |
+|---|---|---|---|
+| PREVIEW-8-F1 | Colours are rebuilt on every redraw for big code blocks; cache the styled text by (code, language) | Aravind | READY |
+| PREVIEW-8-F2 | Check contrast of the code colours in dark mode and with Increase Contrast on a Mac (no Mac for a week) | Owner or Aravind | READY |
+
+| WRITE-8 | Insert > Align Table (Ctrl+Opt+Cmd+A): lines up the columns of the pipe table at the caret; keeps alignment marks, escaped pipes, code spans and line endings; Tamil and wide characters counted as seen. `TableFormatter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; `TableFormatterTests` (10, Linux) | Waits for a free Mac slot |
+| WRITE-9 | Typing `*`, `_`, backtick, `~`, `[`, `(` over a one-line selection wraps it; pasting one web address over selected text makes `[text](address)` (never fetched); Edit > Next/Previous Heading (Opt+Cmd+Down/Up). `SmartTyping.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; `SmartTypingTests` (5, Linux) | |
+| WRITE-10 | Format > Lines > Sort Lines and Join Lines (Ctrl+J). In `LineEditor.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/editor-next`; 3 more `LineEditorTests` | Sort uses the system's language order |
+Vignesh e30d2e6 follow-ups done: no wrap or paste-link inside code, Mermaid or front matter; paste link skips text with brackets and bare schemes. Previous Heading from inside a heading line goes to the start of that heading (kept, tested).
+| PREVIEW-9 | File > Export as HTML... (FR-EXP-003): the formatted preview as one self contained HTML page. All text escaped; no script, no remote file; a Content-Security-Policy tag blocks everything but inline style. Only web, mail and `#section` links are kept; pictures become their alt text; headings get GitHub style anchors; dark mode follows the reader's setting. Files: `PreviewHTMLExporter.swift` (Linux tested), `PreviewHTMLExport+Mac.swift`, small menu line in `IYALApp.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/visual-3`; `PreviewHTMLExporterTests` (5 tests, Linux) | Links to other files and picture data are not exported yet. Page look not checked in a browser by a person |
+| PREVIEW-9-F1 | Vignesh: inline scans can grow with the square of the text; a work budget was added (text over 3,000 characters in one block is written plain, escaped) | Aravind | DONE (branch `m0/visual-3`) |
+| PREVIEW-10 | Emoji shortcodes (`:tada:`, `:+1:`, about 100 names) show as emoji in the preview and the HTML export. Display only; code spans, unknown names, times like 10:30:45 and `\:` stay as typed. Files: `EmojiShortcodes.swift` (Linux tested), one line each in `MarkdownPreviewInline.swift` and `PreviewHTMLExporter.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/visual-3`; `EmojiShortcodesTests` (3 tests, Linux) | Not in the PDF look check on a Mac; shortcodes inside link addresses are also replaced |
+| PREVIEW-9-F2 | Vignesh: the 3,000 character cap was too small; replaced by a step counter (400,000 steps per text, normal paragraphs never reach it) and a 2,000 character window for the `<...>` autolink search | Aravind | DONE (branch `m0/visual-3`) |
+| PREVIEW-10-F1 | Vignesh: emoji replacement no longer touches link addresses `](...)` or autolinks `<...>` | Aravind | DONE (branch `m0/visual-3`) |
+| PREVIEW-9-F3 | Vignesh: the real length of each `<` scan is charged to the work budget | Aravind | DONE (branch `m0/visual-3`) |
+
+WRITE-F1 to F4 (branch `m0/editor-polish`): F4 done (`* * *` is a rule, not a bullet). F2 done (a heading mark leaves a line indented 4+ columns alone, because it is a code line). F1 closed as not a bug: `2*3*4` is italic in CommonMark, so Italic takes it off; stars with blanks around them are plain text (test added). F3 (cache the status-bar setting) is next.
+Also on `m0/editor-polish`: Join Lines drops the list marker, task box or quote mark of the joined line (`- a` + `- b` gives `- a b`); Sort Lines keeps a stable order for lines the language order calls equal. WRITE-F3 stays open (status-bar setting cache and string copy): it needs profiling on a Mac, so it waits for a Mac slot.
+| WRITE-11 | Edit > Toggle Comment (Cmd+/): wraps each selected non-blank line in `<!-- -->` or takes the marks away; not in code, Mermaid or front matter; lines with `--` or `-->` are refused. `CommentToggler.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-polish`; 7 `CommentTogglerTests` | Join fix from Vignesh (80103ba) also here |
+| WRITE-12 | Format > Promote Heading (Ctrl+Cmd+Left) and Demote Heading (Ctrl+Cmd+Right): every heading line in the selection moves one level (1 to 6); other lines, code and front matter are not touched. `HeadingShifter.swift` (pure) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-polish`; 5 `HeadingShifterTests` | |
+WRITE-12 fix (Vignesh 325a468, blocking): HeadingShifter finds code and front matter in one pass (`AutomaticTextGuard.blockGuardedLineStarts`), not one guard scan per line; a 30,000-heading test covers it. Follow-ups from Vignesh on WRITE-11 and WRITE-12 (non-blocking): WRITE-F5 Toggle Comment checks the fence guard on the first line only (a fence that opens inside the selection is not seen); WRITE-F6 trailing blanks (a hard break of two spaces) are dropped when a line is commented; WRITE-F7 `-->` inside a multi-line comment is not seen.
+WRITE-F5 and WRITE-F6 done (Toggle Comment: any line of the selection in code or front matter blocks it; trailing blanks stay after the comment). WRITE-F7 (`-->` inside a multi-line comment) stays open.
+| WRITE-13 | Insert > Convert Selection to Table: selected tab or comma separated lines (spreadsheet paste, CSV) become an aligned pipe table; quoted cells, pipes escaped, blank lines skipped, not in code or front matter. `TableConverter.swift` (pure, reuses `TableFormatter`) | Aravind; Vignesh | IN REVIEW | branch `m0/editor-more` (from `m0/editor-polish`); 7 `TableConverterTests` | |
+| WRITE-14 | Insert > Table Row Below (Opt+Cmd+Return): an empty row with the table's number of cells under the caret's row (under the delimiter row from the header); caret in its first cell; Align Table tidies the widths. In `TableFormatter.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/editor-more`; 4 more `TableFormatterTests` | Convert to Table follow-up (blanks after a closing quote) done in 783379b |
+| PIN-F3 | Keyboard way to remove a missing pin in Open Quickly (the Remove Pin button is mouse and VoiceOver only) | Karthik; Nila | READY | Vignesh, later |
+| PIN-F3 | Keyboard way to remove a missing pin in Open Quickly: Command-Delete on the chosen missing row; arrow keys also reach missing rows; Return on a missing row opens nothing | Karthik; Vignesh | IN REVIEW | branch `m0/karthik-pins-f3` (stacked on PR 148); Mac run needed (SwiftUI) |
+| PREVIEW-11 | Bare web addresses (`https://...`, `www....`) become links in the preview and the HTML export, as on GitHub. Display only; code spans, existing links, link addresses, autolinks, mid-word text and `\` escapes stay as typed; trailing `.`, `,` and an unbalanced `)` are not part of the address. Files: `AutolinkLiterals.swift` (Linux tested), one line each in `MarkdownPreviewInline.swift` and `PreviewHTMLExporter.swift` | Aravind; Vignesh | IN REVIEW | branch `m0/visual-4`; `AutolinkLiteralsTests` (4 tests, Linux) | Only http and https; no bare email addresses yet. Mac look not checked |
+| PREVIEW-11-F1 | Vignesh: autolink pass limited to 20,000 characters; brackets counted once; `www.` addresses use the `<https://...>` form so no mark in the address can open a link; trailing `]` is cut when no `[` | Aravind | DONE (branch `m0/visual-4`) |
+
+## Update — AI edits, AI policy and link updates on rename (Karthik, 2026-12-27 and 2026-12-28)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| NEXT-01 | AI edit proposals (`AIEdits`): strict JSON, the find text must occur once, no overlap, no hidden or bidi characters, no cut inside a character; applied as one editor step | Karthik; Vignesh, Yazhini | DONE | PR 158, merged 847e321; Linux tests in EditProposalTests |
+| NEXT-02 | AI routing and tool permissions (`AIPolicy`): a send ticket bound to provider, endpoint, scope, size and turn; local never falls back to remote; tool grants, one-use approvals, sensitive folders; 33 tests | Karthik; Yazhini | DONE | PR 158 |
+| LINKS-REWRITE | Link rewrite engine (FILEOPS-LINKS-002): plan, apply, undo; code, front matter and escapes left alone; caps on moves, edits and bytes; 29 tests | Karthik; Vignesh | DONE | PR 158 |
+| LINKS-WRITE | Safe writer for link updates: backups outside the workspace, one atomic step, rollback, crash recovery, case-only rename, one undo; 28 tests | Karthik; Yazhini, Vignesh | DONE | PR 158; Mac run needed fixes in tests only (realpath of the temp folder, CPU-time limits, case-blind order) |
+| LINKS-UPDATE | `LinkUpdateSession`: prepare, preview, commit, undo; names every folder and file that was not checked; size and total limits before reading; folder move busy check; 12 tests | Karthik; Vignesh, Yazhini | DONE | PR 171, PR 173 |
+| FILEOPS-LINKS-002 | Owner decision: ask first, preview, then update links; one undo | Karthik | DONE | PR 164 |
+| SHIP-12-F10 | Undo identity (device and inode) | Karthik | DONE | PR 152 |
+| LINKS-UI | The preview sheet and the rename and move flow that uses `LinkUpdateSession` (UX contract first) | Nila, then Aravind | READY | UXC-FILEOPS-01 section 8 says Nila writes the new sheet |
+| LINKS-UI-F1 | For the wiring: a folder move must treat any open file inside as busy, also files that were not read; undo must ask about open files inside a moved item | Aravind | READY | Vignesh and Yazhini notes on PR 173 |
+| LINKS-F10 | Writer: atomic swap rename, backup retention, other deferred review points | Karthik | LATER | |
+| TEST-TIME-1 | Wall-time limits in tests fail on a loaded runner: the big-document tests now count thread CPU time (same limits) | Karthik | DONE | PR 158; other timing tests (ParseServiceTests) were fixed in PRs 156 and 160 |

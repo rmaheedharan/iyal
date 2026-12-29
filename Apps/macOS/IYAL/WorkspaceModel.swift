@@ -56,6 +56,11 @@ final class WorkspaceModel {
     }
     /// File shown in the content area. Selecting a folder does not change it (UXC-SHELL-01-S22).
     var selection: WorkspaceFile?
+    /// The pinned documents of the open folder (AC-WORK-017); see `WorkspaceModel+Pins.swift`.
+    var pinned = PinnedDocuments()
+    @ObservationIgnored var pinsSaveWarned = false
+    /// Files whose hard-link warning was shown in this window (HARDLINK-001): once each.
+    @ObservationIgnored var hardLinkWarned = Set<String>()
     /// The task listing the folder; tests await it.
     private(set) var loadTask: Task<Void, Never>?
     private var loadGeneration = 0
@@ -166,6 +171,14 @@ final class WorkspaceModel {
     private(set) var documentFocusRequest = 0
     /// Find in Workspace (P1, search document text): the search sheet is showing.
     var findInWorkspaceShown = false
+    /// Check Links (FR-DOC-008): the sheet that lists links pointing nowhere is showing.
+    var checkLinksShown = false
+    /// Git Changes (FR-WS-008, status): the sheet that lists the files Git sees as changed is showing.
+    var gitChangesShown = false
+    /// Linked From (FR-DOC-008): the sheet that lists the documents linking to the open file is showing.
+    var linkedFromShown = false
+    /// Insert Link to File (FR-DOC-008): the file picker for a Markdown link is showing.
+    var insertLinkShown = false
     /// Quick Open (P1, search filenames): the file finder sheet is showing.
     var quickOpenShown = false
     /// SHIP-12: a sheet of a file operation (extension change, name clash, links, Trash) waits for an answer.
@@ -390,6 +403,7 @@ final class WorkspaceModel {
         previousAccessGranted = folder.startAccessingSecurityScopedResource()
         scopedRoot = folder
         root = folder
+        loadPins()
         missingFolder = nil
         folderToRemember = folder
         selection = nil
@@ -514,6 +528,7 @@ final class WorkspaceModel {
             selection = file
             sidebarSelection = file.relativePath
             load(opened.text, model: opened.model)
+            warnIfHardLinked(file)
         } catch {
             errorTitle = nil
             errorMessage = "Could not open \(file.relativePath): \(error.localizedDescription)"
@@ -968,7 +983,7 @@ extension WorkspaceModel {
 
     // MARK: Notice and announcement
 
-    private func showNotice(_ notice: String) {
+    func showNotice(_ notice: String) {  // PREVIEW-5-F1: the preview uses it for links it cannot open
         statusNotice = notice
         noticeTask?.cancel()
         noticeTask = Task { [weak self] in
@@ -1202,7 +1217,7 @@ extension WorkspaceModel {
         }
         select(WorkspaceFile(relativePath: id, url: url))  // S20: the empty document opens (step 4)
         guard selection?.url == url else { return }  // could not open it; the error says why
-        fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: false))  // N06
+        fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: false, identity: ItemIdentity.of(url)))  // N06
         naming = NewFileNaming(id: id, url: url)
         nameDraft = url.lastPathComponent
         nameCommitError = nil
@@ -1295,7 +1310,8 @@ extension WorkspaceModel {
             case .renameFile, .renameFolder:
                 fileHistory.record(FileEntry(kind: .renamed, before: named.url, after: newURL,
                                              isFolder: named.kind == .renameFolder,
-                                             stamp: named.kind == .renameFile ? FileStamp.of(newURL) : nil))
+                                             stamp: named.kind == .renameFile ? FileStamp.of(newURL) : nil,
+                                             identity: ItemIdentity.of(newURL)))
             }
             endNaming()
             refresh()

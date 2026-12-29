@@ -175,6 +175,7 @@ struct TerminalCommands: Commands {
 /// File menu commands act on the focused window's model (one model per window, PR #6 item 6).
 struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspaceModel) private var model
+    @FocusedValue(\.editorTools) private var editorTools  // NEXT-06
     @FocusedValue(\.sidebarFocused) private var sidebarFocused
 
     var body: some Commands {
@@ -209,18 +210,49 @@ struct WorkspaceCommands: Commands {
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
+            // AC-WORK-017: pinned documents come first in Open Quickly.
+            Button(model?.selectionIsPinned == true ? "Unpin Document" : "Pin Document") { model?.togglePin() }
+                .keyboardShortcut("p", modifiers: [.control, .command])   // Opt+Cmd+P is the preview toggle (Vignesh)
+                .disabled(model?.canTogglePin != true)
+            // FR-DOC-008: lists links that point nowhere; reads only.
+            Button("Check Links\u{2026}") { model?.checkLinksShown = true }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
         }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.
             Button("Save") { model?.save() }
                 .keyboardShortcut("s", modifiers: .command)
                 .disabled(model?.isEdited != true)
+            // PREVIEW-2 (FR-EXP-003): draws the formatted preview into a PDF the user names. Reads only; the document is not changed.
+            Button("Export as PDF\u{2026}") { model?.exportPreviewAsPDF() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
+            // PREVIEW-9 (FR-EXP-003): the same preview as one safe HTML page the user names. Reads only.
+            Button("Export as HTML\u{2026}") { model?.exportPreviewAsHTML() }
+                .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
         }
         CommandGroup(after: .textEditing) {
             // P1 search document text (AC-IO-001): searches every Markdown file of the workspace; reads only.
             Button("Find in Workspace\u{2026}") { model?.findInWorkspaceShown = true }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
+            // FR-WS-008 (status only): lists the files Git sees as changed; reads only.
+            // FR-DOC-008: the documents that link to the open file; reads only.
+            // FR-DOC-008: a Markdown link to another file of the workspace, typed at the caret.
+            Button("Insert Link to File\u{2026}") { model?.insertLinkShown = true }
+                .keyboardShortcut("k", modifiers: [.command, .option])
+                .disabled(model?.selectionIsMarkdown != true)
+            // NEXT-06 (FR-DOC-007, AC-DOC-004): copies chosen files into the assets folder (never overwriting) and types their Markdown.
+            Button("Insert Image or File\u{2026}") { if let editorTools { model?.insertAssets(using: editorTools) } }
+                .keyboardShortcut("i", modifiers: [.command, .option, .shift])
+                .disabled(model?.selectionIsMarkdown != true || editorTools?.hasEditor != true)
+            Button("Linked From\u{2026}") { model?.linkedFromShown = true }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .disabled(model?.selection == nil)
+            Button("Git Changes\u{2026}") { model?.gitChangesShown = true }
+                .keyboardShortcut("g", modifiers: [.command, .shift, .option])
+                .disabled(model?.root == nil)
         }
         CommandGroup(after: .undoRedo) {
             // Decision P-1: the text from before a reload from disk stays reachable by a visible command.
@@ -268,6 +300,7 @@ struct IYALApp: App {
         }
         .commands {
             WorkspaceCommands()
+            EditorCommands()
             TerminalCommands()
         }
         // UXC-AUTOSAVE-01-O01: IYAL > Settings (Cmd+,).

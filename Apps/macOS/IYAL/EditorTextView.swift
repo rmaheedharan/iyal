@@ -125,13 +125,22 @@ final class SourceTextView: NSTextView {
         if hadMarkedText { onCommit?() }
     }
 
-    private func insertLineBreak() {
+    private func insertLineBreak(smart: Bool = false) {
         if hasMarkedText() { unmarkText() }   // commit the composition first; the key is not lost
+        // FR-DOC-002: Return in a list or quote continues it; on an empty item it ends the list (ListEditor).
+        if smart, isEditable, selectedRange().length == 0,
+           let edit = ListEditor.returnEdit(in: textStorage?.mutableString ?? string as NSString,
+                                            caret: selectedRange().location, lineBreak: lineBreak.returnText) {
+            insertText(edit.replacement, replacementRange: edit.range)
+            setSelectedRange(edit.selection)
+            return
+        }
         insertText(lineBreak.returnText, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
     // Return, Ctrl-Return (U+2028 by default) and the other break commands all give the file's own ending (N1).
-    override func insertNewline(_ sender: Any?) { insertLineBreak() }
+    // Only plain Return is smart: Opt+Return and the others always give a plain line break.
+    override func insertNewline(_ sender: Any?) { insertLineBreak(smart: true) }
     override func insertLineBreak(_ sender: Any?) { insertLineBreak() }
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { insertLineBreak() }
     override func insertParagraphSeparator(_ sender: Any?) { insertLineBreak() }
@@ -141,7 +150,7 @@ final class SourceTextView: NSTextView {
         guard type == .string, isEditable, let text = pboard.string(forType: .string) else {
             return super.readSelection(from: pboard, type: type)
         }
-        insertText(lineBreak.normalize(text), replacementRange: selectedRange())
+        plainInsert(lineBreak.normalize(text), at: selectedRange())
         return true
     }
 
@@ -151,10 +160,323 @@ final class SourceTextView: NSTextView {
             super.paste(sender)
             return
         }
-        insertText(lineBreak.normalize(text), replacementRange: NSRange(location: NSNotFound, length: 0))
+        // One web address over selected text makes a link (SmartTyping); the address is never fetched.
+        if let edit = SmartTyping.pasteLink(text, in: textStorage?.mutableString ?? string as NSString,
+                                            selection: selectedRange()) {
+            insertText(edit.replacement, replacementRange: edit.range)
+            setSelectedRange(edit.selection)
+            undoManager?.setActionName("Paste as Link")
+            return
+        }
+        plainInsert(lineBreak.normalize(text), at: NSRange(location: NSNotFound, length: 0))
     }
 
     override func pasteAsPlainText(_ sender: Any?) { paste(sender) }
+
+    /// True while the editor inserts text that must replace the selection as it is (paste, drop): no wrapping.
+    private var insertsPlain = false
+
+    private func plainInsert(_ text: String, at range: NSRange) {
+        insertsPlain = true
+        defer { insertsPlain = false }
+        insertText(text, replacementRange: range)
+    }
+
+    /// Typing `*`, `_`, a backtick, `~`, `[` or `(` over a selected piece of one line wraps it (SmartTyping).
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        if replacementRange.location == NSNotFound, !insertsPlain, isEditable, !hasMarkedText(),
+           selectedRange().length > 0,
+           let typed = (string as? String) ?? (string as? NSAttributedString)?.string, typed.utf16.count == 1,
+           let edit = SmartTyping.surround(typed, in: textStorage?.mutableString ?? self.string as NSString,
+                                           selection: selectedRange()) {
+            super.insertText(edit.replacement, replacementRange: edit.range)
+            setSelectedRange(edit.selection)
+            undoManager?.setActionName("Wrap Selection")
+            return
+        }
+        super.insertText(string, replacementRange: replacementRange)
+    }
+
+    /// Format menu (FR-DOC-002): the command's edit goes in as one ordinary typed change, so the model, autosave and
+    /// undo see it like typing. Not while an input method composes. Returns false (and beeps) when nothing was done.
+    @discardableResult
+    func apply(_ format: MarkdownFormat) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = MarkdownFormatter.edit(format, in: string, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        if edit.replacement.isEmpty && edit.range.length == 0 {
+            setSelectedRange(edit.selection)
+            return true
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(format.undoTitle)
+        return true
+    }
+
+    /// Insert menu (FR-DOC-002): a Markdown block at the caret, as one ordinary typed change.
+    @discardableResult
+    func insert(_ block: MarkdownInsert) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = MarkdownInserter.edit(block, in: textStorage?.mutableString ?? string as NSString,
+                                               selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        scrollRangeToVisible(edit.selection)
+        undoManager?.setActionName(block.undoTitle)
+        return true
+    }
+
+    /// Format > Lines: move, duplicate or delete the lines of the selection, as one ordinary typed change.
+    @discardableResult
+    func perform(_ command: LineCommand) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = LineEditor.edit(command, in: textStorage?.mutableString ?? string as NSString,
+                                         selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        scrollRangeToVisible(edit.selection)
+        undoManager?.setActionName(command.undoTitle)
+        return true
+    }
+
+    /// Tab and Shift+Tab on list items indent and outdent them (ListEditor). Anywhere else the normal Tab runs.
+    override func insertTab(_ sender: Any?) { if !indentList(outdent: false) { super.insertTab(sender) } }
+    override func insertBacktab(_ sender: Any?) { if !indentList(outdent: true) { super.insertBacktab(sender) } }
+
+    /// Returns true when it changed the text. Not while an input method composes.
+    @discardableResult
+    func indentList(outdent: Bool) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = ListEditor.indentEdit(in: textStorage?.mutableString ?? string as NSString,
+                                               selection: selectedRange(), outdent: outdent) else { return false }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(outdent ? "Decrease Indent" : "Increase Indent")
+        return true
+    }
+
+    /// Format > Toggle Task: task boxes of the list items in the selection (ListEditor). True when it changed the text.
+    @discardableResult
+    func toggleTasks() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = ListEditor.taskEdit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Toggle Task")
+        return true
+    }
+
+    /// Format > Align Table: lines up the columns of the table at the caret (TableFormatter), as one typed change.
+    @discardableResult
+    func alignTable() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0,
+              let edit = TableFormatter.alignEdit(in: textStorage?.mutableString ?? string as NSString,
+                                                  caret: selectedRange().location) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Align Table")
+        return true
+    }
+
+    /// Insert > Table Row Below: an empty row under the caret's table row (TableFormatter), as one typed change.
+    @discardableResult
+    func insertTableRow() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0,
+              let edit = TableFormatter.insertRowEdit(in: textStorage?.mutableString ?? string as NSString,
+                                                      caret: selectedRange().location, lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Table Row")
+        return true
+    }
+
+    /// Insert > Delete Table Row: takes away the caret's body row (TableFormatter), as one typed change.
+    @discardableResult
+    func deleteTableRow() -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0,
+              let edit = TableFormatter.deleteRowEdit(in: textStorage?.mutableString ?? string as NSString,
+                                                      caret: selectedRange().location) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Delete Table Row")
+        return true
+    }
+
+    /// Insert > Callout: a GitHub alert (`> [!NOTE]` and so on) around the selection (CalloutInserter), as one typed
+    /// change.
+    @discardableResult
+    func insertCallout(kind: String) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = CalloutInserter.edit(kind: kind, in: textStorage?.mutableString ?? string as NSString,
+                                              selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Callout")
+        return true
+    }
+
+    /// Insert > Date and Insert > Date and Time: today's date as plain text at the caret (DateInserter), as one typed
+    /// change.
+    @discardableResult
+    func insertDate(style: DateInserter.Style) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = DateInserter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange(),
+                                           date: Date(), style: style, timeZone: .current) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Date")
+        return true
+    }
+
+    /// Insert > Math Block: the selected lines between two `$$` lines, or the marks taken away again (MathBlockInserter),
+    /// as one typed change.
+    @discardableResult
+    func insertMathBlock() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = MathBlockInserter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                                selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Math Block")
+        return true
+    }
+
+    /// Insert > Collapsible Section: the selected lines inside a `<details>` block (DetailsInserter), as one typed change.
+    @discardableResult
+    func insertDetails() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = DetailsInserter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                              selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Collapsible Section")
+        return true
+    }
+
+    /// Insert > Footnote: `[^n]` at the caret and a definition line at the end (FootnoteInserter), as one typed change.
+    @discardableResult
+    func insertFootnote() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = FootnoteInserter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                               selection: selectedRange(), lineBreak: lineBreak.returnText) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        scrollRangeToVisible(edit.selection)
+        undoManager?.setActionName("Insert Footnote")
+        return true
+    }
+
+    /// Insert > Convert Selection to Table: tab or comma separated lines become a pipe table (TableConverter), as one
+    /// typed change.
+    @discardableResult
+    func convertSelectionToTable() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TableConverter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Convert to Table")
+        return true
+    }
+
+    /// Format > Promote / Demote Heading: moves the heading lines in the selection one level (HeadingShifter), as one
+    /// typed change.
+    @discardableResult
+    func shiftHeadings(promote: Bool) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = HeadingShifter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange(), promote: promote) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(promote ? "Promote Heading" : "Demote Heading")
+        return true
+    }
+
+    /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
+    /// one typed change.
+    @discardableResult
+    func toggleComment() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = CommentToggler.edit(in: textStorage?.mutableString ?? string as NSString,
+                                             selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Toggle Comment")
+        return true
+    }
+
+    /// Go to Line: puts the caret at the offset, shows it and gives the editor the keyboard focus. Changes no text.
+    func moveCaret(to offset: Int) {
+        let length = (string as NSString).length
+        let range = NSRange(location: min(max(offset, 0), length), length: 0)
+        window?.makeFirstResponder(self)
+        setSelectedRange(range)
+        scrollRangeToVisible(range)
+    }
+}
+
+extension MarkdownFormat {
+    /// The name in Edit > Undo and Redo.
+    var undoTitle: String {
+        switch self {
+        case .bold: return "Bold"
+        case .italic: return "Italic"
+        case .strikethrough: return "Strikethrough"
+        case .code: return "Code"
+        case .link: return "Link"
+        case .heading(let level): return "Heading \(level)"
+        case .bodyText: return "Body Text"
+        case .bulletList: return "Bulleted List"
+        case .numberedList: return "Numbered List"
+        case .quote: return "Quote"
+        }
+    }
 }
 
 /// The editor in the window. `text` is the document text held by `WorkspaceModel`.
@@ -167,6 +489,8 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
+    var tools: EditorTools?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -218,6 +542,7 @@ struct EditorTextView: NSViewRepresentable {
             textView.scrollRangeToVisible(range)
         }
         context.coordinator.observeTextKitSwitch(of: textView)
+        tools?.attach(textView)
 
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
@@ -228,6 +553,10 @@ struct EditorTextView: NSViewRepresentable {
         context.coordinator.textView = textView
         context.coordinator.load(text, into: textView)
         return scroll
+    }
+
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        if let view = scroll.documentView as? SourceTextView { coordinator.parent.tools?.detach(view) }
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
@@ -353,6 +682,7 @@ struct EditorTextView: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let textView = notification.object as? SourceTextView else { return }
             refreshTextChangePolicy(of: textView)
+            parent.tools?.refresh()   // status bar: line, column, selection counts
         }
 
         func observeTextKitSwitch(of textView: NSTextView) {
@@ -387,6 +717,7 @@ struct EditorTextView: NSViewRepresentable {
             refreshTextChangePolicy(of: textView)
             lastSyncedText = text
             parent.structure.textChanged(text)
+            parent.tools?.refresh()
         }
 
         /// The edit hook. Marked text (an input method's provisional text, for example while a Tamil syllable is
@@ -399,6 +730,7 @@ struct EditorTextView: NSViewRepresentable {
             lastSyncedText = text
             parent.text = text
             parent.structure.textChanged(text)
+            parent.tools?.refresh()
             return true
         }
 

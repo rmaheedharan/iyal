@@ -4,6 +4,16 @@
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
 
+## 2026-12-28 — AI edits, AI policy and link updates on rename (Karthik)
+
+Merged into `release/2026-12-27`: PR 152 (undo identity), PR 153 (DOCX references), PR 158 (AI edits, AI policy, link rewrite engine, safe writer), PR 164 (decision FILEOPS-LINKS-002: ask first, preview, then update links), PR 171 and PR 173 (`LinkUpdateSession` and the review fixes). Evidence: Mac build and quality-gate green on the exact heads (158: 3146234, 171: 512bf89, 173: fa26a6e); 305 Linux tests pass. Mac failures along the way were test-only: temp folder path (/var is a link), wall-time limits on a loaded runner, case-insensitive disk order.
+
+Not done: the preview sheet and the rename flow in the app (needs Nila's contract, then Aravind). Notes for that wiring are LINKS-UI-F1 on the board. Next: LINKS-UI, then LINKS-F10.
+
+## 2026-12-27 — Editor writing tools (Aravind)
+
+Branch `m0/editor-writing-tools` into `release/2026-12-27`. Format menu (bold, italic, strike, code, link, headings, lists, quote), a status bar (line, column, words, characters) and Go to Line (Cmd+L). All text edits are ordinary typed changes. Pure logic checked on Linux with Swift 6.1 (39 tests); the views need the macOS CI. Also in this PR: decisions SHIP-13-F3 (Cmd+P stays) and OUTLINE-F1 (new AC-DOC-011). Files: `MarkdownFormatter.swift`, `DocumentStatistics.swift`, `EditorTools.swift`; small hooks in `EditorTextView.swift`, `WorkspaceView.swift`, `IYALApp.swift`.
+
 ## 2026-12-26 — Second daily release PR (Aravind)
 
 PR 126 (v0.7.0) merged. Branch `release/2026-12-26` then took Quick Open (#129), Document outline (#130), Find in Workspace (#131) and Open Terminal Here (#133). A second PR into main carries them, label `release:minor`, next version `v0.8.0`. The owner merges it (merge commit). The follow-ups are on the team board (SHIP-13-F3 to F5, FINDWS-F1 to F4, TERM-HERE-F1, F2, OUTLINE-F1 to F3). Owner hand checks: Cmd+P, Opt+Cmd+O, Shift+Cmd+F, Terminal > Open Terminal Here, and the earlier ones (Trash and Put Back, autosave after 2 seconds, quit with unsaved edits).

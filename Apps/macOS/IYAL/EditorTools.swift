@@ -1,0 +1,446 @@
+// FR-DOC-002, AC-DOC-002, AC-DOC-009: writing tools around the source editor.
+//   - Format menu: Bold, Italic, Strikethrough, Code, Link, Heading 1 to 3, Body Text, lists and quote
+//     (`MarkdownFormatter` makes the edit; the editor applies it as an ordinary typed change with its own undo step).
+//   - Status bar at the bottom of the editor: line and column, words and characters (`DocumentStatistics`).
+//   - Edit > Go to Line... (Cmd+L).
+// Nothing here writes a file. The status bar choice is an app setting (UserDefaults), never kept in the workspace.
+import AppKit
+import SwiftUI
+
+/// One per window. The editor attaches its text view; the menu commands, the status bar and Go to Line use it.
+@MainActor
+@Observable
+final class EditorTools {
+    /// The app setting that shows or hides the status bar.
+    nonisolated static let statusBarKey = "IYAL.showEditorStatusBar"
+
+    @ObservationIgnored private(set) weak var textView: SourceTextView?
+    /// True while an editor is attached (a Markdown file is open).
+    private(set) var hasEditor = false
+    /// Go to Line sheet.
+    var goToLineShown = false
+
+    // Status bar values. Nil until the first count has finished.
+    private(set) var line = 1
+    private(set) var column = 1
+    private(set) var statistics: DocumentStatistics?
+    /// Words in the selection, when something is selected.
+    private(set) var selectedWords: Int?
+    private(set) var selectedCharacters: Int?
+
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+    /// How long the status bar waits after the last change before it counts again.
+    @ObservationIgnored var delay: Duration = .milliseconds(150)
+
+    func attach(_ view: SourceTextView) {
+        textView = view
+        hasEditor = true
+        refresh()
+    }
+
+    func detach(_ view: SourceTextView) {
+        guard textView === view else { return }
+        pending?.cancel()
+        textView = nil
+        hasEditor = false
+        statistics = nil
+        selectedWords = nil
+        selectedCharacters = nil
+        line = 1
+        column = 1
+    }
+
+    // MARK: Commands
+
+    /// Applies a Format command to the editor. Returns false when it did nothing (and the editor beeped).
+    @discardableResult
+    func apply(_ format: MarkdownFormat) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.apply(format)
+    }
+
+    /// Puts a Markdown block (code, Mermaid, table, rule) at the caret. Returns false when it did nothing.
+    @discardableResult
+    func insert(_ block: MarkdownInsert) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insert(block)
+    }
+
+    /// Moves, duplicates or deletes the lines of the selection. Returns false when it did nothing.
+    @discardableResult
+    func perform(_ command: LineCommand) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.perform(command)
+    }
+
+    /// Checks or clears the task boxes of the list items in the selection.
+    @discardableResult
+    func toggleTasks() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.toggleTasks()
+    }
+
+    /// Lines up the columns of the table at the caret.
+    @discardableResult
+    func alignTable() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.alignTable()
+    }
+
+    /// Puts an empty row under the table row at the caret.
+    @discardableResult
+    func insertTableRow() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertTableRow()
+    }
+
+    /// Deletes the table row at the caret (not the header or delimiter row).
+    @discardableResult
+    func deleteTableRow() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.deleteTableRow()
+    }
+
+    /// Makes a GitHub alert (`> [!KIND]`) of the selected lines, or changes the kind of the alert at the caret.
+    @discardableResult
+    func insertCallout(kind: String) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertCallout(kind: kind)
+    }
+
+    /// Puts today's date (or date and time) at the caret as plain text.
+    @discardableResult
+    func insertDate(style: DateInserter.Style) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertDate(style: style)
+    }
+
+    /// Puts the selected lines between two `$$` lines (or takes the marks away again).
+    @discardableResult
+    func insertMathBlock() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertMathBlock()
+    }
+
+    /// Wraps the selected lines in a collapsible `<details>` block and selects its title.
+    @discardableResult
+    func insertDetails() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertDetails()
+    }
+
+    /// Puts a footnote reference at the caret and its definition at the end of the text.
+    @discardableResult
+    func insertFootnote() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertFootnote()
+    }
+
+    /// Turns the selected tab or comma separated lines into a Markdown table.
+    @discardableResult
+    func convertSelectionToTable() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertSelectionToTable()
+    }
+
+    /// Moves the heading lines in the selection one level up (`promote`) or down.
+    @discardableResult
+    func shiftHeadings(promote: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.shiftHeadings(promote: promote)
+    }
+
+    /// Wraps the selected lines in HTML comments, or takes the comment marks away.
+    @discardableResult
+    func toggleComment() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.toggleComment()
+    }
+
+    /// Indents or outdents the list items in the selection. Returns false when no list item was changed.
+    @discardableResult
+    func indent(outdent: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        if textView.indentList(outdent: outdent) { return true }
+        NSSound.beep()
+        return false
+    }
+
+    /// Moves the caret to the next or previous heading. Returns false when there is none that way.
+    @discardableResult
+    func goToHeading(next: Bool) -> Bool {
+        guard let textView,
+              let offset = SmartTyping.heading(next: next, from: textView.selectedRange().location, in: textView.string) else {
+            NSSound.beep()
+            return false
+        }
+        textView.moveCaret(to: offset)
+        return true
+    }
+
+    /// Moves the caret to `line` (and `column`) and shows it. Returns false when the text has no such line.
+    @discardableResult
+    func goTo(line: Int, column: Int = 1) -> Bool {
+        guard let textView, let offset = LineLocator.offset(line: line, column: column, in: textView.string as NSString) else {
+            return false
+        }
+        textView.moveCaret(to: offset)
+        return true
+    }
+
+    /// The number of lines now in the editor (what Go to Line accepts at most).
+    var lineCount: Int { DocumentStatistics.lineCount(textView?.string ?? "") }
+
+    // MARK: Status bar
+
+    /// Called by the editor after its text or selection changed. Counting waits `delay` and runs off the main thread;
+    /// an older answer that arrives late is dropped (newest wins). Nothing is counted while the bar is hidden.
+    func refresh() {
+        guard UserDefaults.standard.object(forKey: Self.statusBarKey) as? Bool ?? true, textView != nil else { return }
+        generation += 1
+        let mine = generation
+        pending?.cancel()
+        let delay = self.delay
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self, mine == self.generation, let view = self.textView else { return }
+            let text = view.string
+            let selection = view.selectedRange()
+            let work = Task.detached(priority: .utility) { Self.measure(text, selection: selection) }
+            let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+            guard !Task.isCancelled, mine == self.generation else { return }
+            self.line = result.line
+            self.column = result.column
+            self.statistics = result.statistics
+            self.selectedWords = result.selectedWords
+            self.selectedCharacters = result.selectedCharacters
+        }
+    }
+
+    struct Measurement: Equatable, Sendable {
+        var line = 1
+        var column = 1
+        var statistics: DocumentStatistics?
+        var selectedWords: Int?
+        var selectedCharacters: Int?
+    }
+
+    /// Selections longer than this are not counted word by word.
+    nonisolated static let maxSelectionUnits = 1_000_000
+
+    nonisolated static func measure(_ text: String, selection: NSRange) -> Measurement {
+        var result = Measurement()
+        let ns = text as NSString
+        let place = LineLocator.position(of: selection.location, in: ns)
+        result.line = place.line
+        result.column = place.column
+        result.statistics = DocumentStatistics.count(text)
+        if selection.length > 0, selection.length <= maxSelectionUnits,
+           selection.location + selection.length <= ns.length {
+            let selected = ns.substring(with: selection)
+            result.selectedWords = DocumentStatistics.wordCount(selected)
+            result.selectedCharacters = selected.count
+        }
+        return result
+    }
+
+    var positionText: String { "Line \(line), Column \(column)" }
+
+    var countsText: String {
+        guard let statistics else { return "" }
+        let words = statistics.words == 1 ? "1 word" : "\(statistics.words.formatted()) words"
+        let characters = statistics.characters == 1 ? "1 character" : "\(statistics.characters.formatted()) characters"
+        if let selectedWords, let selectedCharacters {
+            return "\(selectedWords.formatted()) of \(words) selected, \(selectedCharacters.formatted()) of \(characters)"
+        }
+        return "\(words), \(characters)"
+    }
+}
+
+extension FocusedValues {
+    @Entry var editorTools: EditorTools?
+}
+
+/// The bar under the editor. The position is a button: it opens Go to Line.
+struct EditorStatusBar: View {
+    let tools: EditorTools
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 12) {
+                Button { tools.goToLineShown = true } label: { Text(tools.positionText) }
+                    .buttonStyle(.plain)
+                    .help("Go to Line\u{2026} (\u{2318}L)")
+                    .accessibilityLabel("\(tools.positionText). Go to line")
+                Spacer()
+                Text(tools.countsText)
+                    .accessibilityLabel(tools.countsText)
+            }
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 3)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Document status")
+        }
+    }
+}
+
+/// Edit > Go to Line... Accepts `12` or `12:5` (line, then column).
+struct GoToLineView: View {
+    let tools: EditorTools
+    @State private var entry = ""
+    @State private var problem: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Go to Line").font(.headline)
+            TextField("Line or line:column", text: $entry)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+                .onSubmit(go)
+                .accessibilityLabel("Line number")
+            if let problem {
+                Text(problem).font(.callout).foregroundStyle(.red).accessibilityLabel("Problem: \(problem)")
+            } else {
+                Text("This document has \(tools.lineCount.formatted()) lines.").font(.callout).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { tools.goToLineShown = false }.keyboardShortcut(.cancelAction)
+                Button("Go", action: go).keyboardShortcut(.defaultAction).disabled(entry.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(16)
+        .frame(width: 320)
+        .onAppear { focused = true }
+        .onChange(of: entry) { _, _ in problem = nil }
+    }
+
+    private func go() {
+        switch LineLocator.parse(entry) {
+        case nil:
+            problem = "Type a line number, for example 12 or 12:5."
+        case let place?:
+            if tools.goTo(line: place.line, column: place.column) {
+                tools.goToLineShown = false
+            } else {
+                problem = "There is no line \(place.line). The last line is \(tools.lineCount.formatted())."
+            }
+        }
+    }
+}
+
+/// Format menu, View > Status Bar and Edit > Go to Line. They act on the focused window's editor.
+struct EditorCommands: Commands {
+    @FocusedValue(\.editorTools) private var tools
+    @FocusedValue(\.workspaceModel) private var model
+    @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
+
+    private var enabled: Bool { tools?.hasEditor == true && model?.selectionIsMarkdown == true }
+
+    var body: some Commands {
+        CommandMenu("Format") {
+            Button("Bold") { tools?.apply(.bold) }.keyboardShortcut("b", modifiers: .command).disabled(!enabled)
+            Button("Italic") { tools?.apply(.italic) }.keyboardShortcut("i", modifiers: .command).disabled(!enabled)
+            Button("Strikethrough") { tools?.apply(.strikethrough) }
+                .keyboardShortcut("x", modifiers: [.command, .shift]).disabled(!enabled)
+            Button("Code") { tools?.apply(.code) }.keyboardShortcut("e", modifiers: [.command, .option]).disabled(!enabled)
+            Button("Link") { tools?.apply(.link) }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(!enabled)
+            Divider()
+            Button("Heading 1") { tools?.apply(.heading(1)) }.keyboardShortcut("1", modifiers: [.command, .option]).disabled(!enabled)
+            Button("Heading 2") { tools?.apply(.heading(2)) }.keyboardShortcut("2", modifiers: [.command, .option]).disabled(!enabled)
+            Button("Heading 3") { tools?.apply(.heading(3)) }.keyboardShortcut("3", modifiers: [.command, .option]).disabled(!enabled)
+            Button("Body Text") { tools?.apply(.bodyText) }.keyboardShortcut("0", modifiers: [.command, .option]).disabled(!enabled)
+            Button("Promote Heading") { tools?.shiftHeadings(promote: true) }
+                .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
+                .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Divider()
+            Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
+            Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
+            Button("Quote") { tools?.apply(.quote) }.disabled(!enabled)
+            Button("Toggle Task") { tools?.toggleTasks() }
+                .keyboardShortcut("x", modifiers: [.command, .option]).disabled(!enabled)
+            Divider()
+            Menu("Lines") {
+                Button("Move Line Up") { tools?.perform(.moveUp) }
+                    .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)
+                Button("Move Line Down") { tools?.perform(.moveDown) }
+                    .keyboardShortcut(.downArrow, modifiers: [.control, .command]).disabled(!enabled)
+                Button("Duplicate Line") { tools?.perform(.duplicate) }
+                    .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
+                Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Join Lines") { tools?.perform(.join) }
+                    .keyboardShortcut("j", modifiers: .control).disabled(!enabled)
+                Button("Delete Line") { tools?.perform(.delete) }
+                    .keyboardShortcut("k", modifiers: [.control, .shift]).disabled(!enabled)
+            }
+            Divider()
+            Button("Increase List Indent") { tools?.indent(outdent: false) }
+                .keyboardShortcut("]", modifiers: .command).disabled(!enabled)
+            Button("Decrease List Indent") { tools?.indent(outdent: true) }
+                .keyboardShortcut("[", modifiers: .command).disabled(!enabled)
+        }
+        CommandMenu("Insert") {
+            Button("Code Block") { tools?.insert(.codeBlock) }.disabled(!enabled)
+            Button("Mermaid Diagram") { tools?.insert(.mermaid) }.disabled(!enabled)
+            Button("Table") { tools?.insert(.table) }.disabled(!enabled)
+            Button("Convert Selection to Table") { tools?.convertSelectionToTable() }.disabled(!enabled)
+            Button("Table Row Below") { tools?.insertTableRow() }
+                .keyboardShortcut(.return, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Delete Table Row") { tools?.deleteTableRow() }
+                .keyboardShortcut(.delete, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Align Table") { tools?.alignTable() }
+                .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
+            Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
+            Button("Footnote") { tools?.insertFootnote() }.disabled(!enabled)
+            Button("Collapsible Section") { tools?.insertDetails() }.disabled(!enabled)
+            Button("Math Block") { tools?.insertMathBlock() }.disabled(!enabled)
+            Button("Date") { tools?.insertDate(style: .date) }.disabled(!enabled)
+            Button("Date and Time") { tools?.insertDate(style: .dateTime) }.disabled(!enabled)
+            Menu("Callout") {
+                ForEach(CalloutInserter.kinds, id: \.self) { kind in
+                    Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
+                }
+            }
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Next Heading") { tools?.goToHeading(next: true) }
+                .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Previous Heading") { tools?.goToHeading(next: false) }
+                .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Toggle Comment") { tools?.toggleComment() }
+                .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
+            Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
+                .keyboardShortcut("l", modifiers: .command)
+                .disabled(!enabled)
+        }
+        CommandGroup(after: .toolbar) {
+            Button(showStatusBar ? "Hide Status Bar" : "Show Status Bar") {
+                showStatusBar.toggle()
+                tools?.refresh()
+            }
+        }
+    }
+}

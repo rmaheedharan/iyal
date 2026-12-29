@@ -50,6 +50,21 @@ struct FileEntry: Equatable, Sendable {
     var after: URL
     var isFolder = false
     var stamp: FileStamp?
+    /// Which item it is (device and inode), recorded when the action was done. Undo and redo are blocked when the item
+    /// at the place is another one (SHIP-12-F10).
+    var identity: ItemIdentity?
+
+    /// Where the item is right now, before this undo or redo step: the place the step works on.
+    func itemURL(undo: Bool) -> URL {
+        switch kind {
+        case .created: return undo ? before : after
+        case .trashed: return undo ? after : before
+        case .renamed, .moved: return undo ? after : before
+        }
+    }
+
+    /// False when the item at `itemURL(undo:)` is not the one this entry recorded (or none was recorded).
+    func identityHolds(undo: Bool) -> Bool { ItemIdentity.holds(identity, at: itemURL(undo: undo)) }
 
     /// The words after "Undo " and "Redo " (M06).
     var actionName: String {
@@ -202,6 +217,7 @@ extension WorkspaceModel {
             return nil
         }
         expandedFolders = Set(expandedFolders.map { mapped($0) ?? $0 })
+        followPins(from: old, to: new)
         if let current = selection {
             let path = PathKey.of(current.url), from = PathKey.of(old)
             if PathKey.isInside(path, from) {
@@ -261,7 +277,7 @@ extension WorkspaceModel {
         naming = NewFileNaming(id: id, url: url, kind: .newFolder)
         nameDraft = url.lastPathComponent
         nameCommitError = nil
-        fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: true))
+        fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: true, identity: ItemIdentity.of(url)))
         let place = folderPath.isEmpty ? root.lastPathComponent : folder.lastPathComponent
         announceNow("New folder \(url.lastPathComponent) created in \(place). Editing name.")  // N08
     }
@@ -343,7 +359,8 @@ extension WorkspaceModel {
         case .success(let moved):
             guard PathKey.of(moved) != PathKey.of(node.url) else { return }
             retarget(from: node.url, to: moved)
-            fileHistory.record(FileEntry(kind: .moved, before: node.url, after: moved, isFolder: node.kind == .folder))
+            fileHistory.record(FileEntry(kind: .moved, before: node.url, after: moved, isFolder: node.kind == .folder,
+                                            identity: ItemIdentity.of(moved)))
             var path = relativePath(of: folder)  // V06: the new parent is open and the moved row stays selected
             while !path.isEmpty {
                 expandedFolders.insert(path)
@@ -420,7 +437,8 @@ extension WorkspaceModel {
             showFileError(error)
         case .success(let trashed):
             if openDocument(isIn: node) { closeDocument() }  // D04: a clean document closes; edits were confirmed lost
-            fileHistory.record(FileEntry(kind: .trashed, before: node.url, after: trashed, isFolder: node.kind == .folder))
+            fileHistory.record(FileEntry(kind: .trashed, before: node.url, after: trashed, isFolder: node.kind == .folder,
+                                            identity: ItemIdentity.of(trashed)))
             refresh()
             if let nearest { selectRow(nearest) }  // D05
             announceNow("Moved \(node.name) to the Trash.")
@@ -511,6 +529,8 @@ extension WorkspaceModel {
     nonisolated static func step(_ entry: FileEntry, undo: Bool, root: URL) -> FileHistoryOutcome {
         let ops = WorkspaceFileOperations()
         var updated = entry
+        // SHIP-12-F10: the item at the place must be the one that was recorded, not another with the same name.
+        guard entry.identityHolds(undo: undo) else { return .blocked }
         do {
             switch (entry.kind, undo) {
             case (.created, true):
@@ -533,6 +553,9 @@ extension WorkspaceModel {
                 _ = try ops.move(entry.before, into: entry.after.deletingLastPathComponent(), inside: root,
                                  onClash: .refuse, finalName: entry.after.lastPathComponent)
             }
+            // The item is now where the opposite step will look; read its identity again (it changes when a copy
+            // across disks made a new item). When it cannot be read, the entry stays unverifiable and is blocked.
+            updated.identity = ItemIdentity.of(updated.itemURL(undo: !undo))
             return .done(updated)
         } catch let error as FileOperationError {
             switch error {

@@ -53,12 +53,6 @@ decision_ref = "BASELINE-001"
 
 [[known]]
 code = "V-REQ-001"
-ref = "FR-WS-006"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: write the AC before M1 starts."
-decision_ref = "BASELINE-001"
-
-[[known]]
-code = "V-REQ-001"
 ref = "FR-WS-008"
 reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: deferred to M7; write the AC at M7 planning."
 decision_ref = "BASELINE-001"
@@ -67,12 +61,6 @@ decision_ref = "BASELINE-001"
 code = "V-REQ-001"
 ref = "FR-WS-009"
 reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: P2 deferred, not on the roadmap; no AC until scheduled."
-decision_ref = "BASELINE-001"
-
-[[known]]
-code = "V-REQ-001"
-ref = "FR-DOC-006"
-reason = "Requirement has no acceptance criterion; adding an AC or a deferral is a human decision (charter §3). Listed in M0-14 (Kaviya). REQGAP-002: write the AC before M2 starts (after the editor decision TD-003/TD-004)."
 decision_ref = "BASELINE-001"
 
 [[known]]

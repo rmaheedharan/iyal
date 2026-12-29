@@ -15,16 +15,27 @@ struct QuickOpenMatcher: Sendable {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
 
-    /// Files that match `query`, best first. An empty query lists the files in their given order.
-    static func rank(_ files: [WorkspaceFile], query: String) -> [Match] {
+    /// Files that match `query`, best first. An empty query lists pinned files first (in the user's order, AC-WORK-017),
+    /// then the rest in their given order. With a query, a pinned file comes before an unpinned file of the same score.
+    /// `pinned`: workspace-relative paths, in the user's order.
+    static func rank(_ files: [WorkspaceFile], query: String, pinned: [String] = []) -> [Match] {
         let q = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        if q.isEmpty { return files.prefix(maxResults).map { Match(file: $0, score: 0) } }
+        var pinIndex: [String: Int] = [:]
+        for (i, p) in pinned.enumerated() where pinIndex[p.precomposedStringWithCanonicalMapping] == nil { pinIndex[p.precomposedStringWithCanonicalMapping] = i }
+        func pin(_ f: WorkspaceFile) -> Int { pinIndex[f.relativePath.precomposedStringWithCanonicalMapping] ?? Int.max }
+        if q.isEmpty {
+            if pinIndex.isEmpty { return files.prefix(maxResults).map { Match(file: $0, score: 0) } }
+            let first = files.filter { pin($0) != Int.max }.sorted { pin($0) < pin($1) }
+            let rest = files.filter { pin($0) == Int.max }
+            return (first + rest).prefix(maxResults).map { Match(file: $0, score: 0) }
+        }
         var out: [Match] = []
         for file in files {
             if let s = score(file, query: q) { out.append(Match(file: file, score: s)) }
         }
         out.sort {
             if $0.score != $1.score { return $0.score > $1.score }
+            if pin($0.file) != pin($1.file) { return pin($0.file) < pin($1.file) }
             if $0.file.relativePath.count != $1.file.relativePath.count {
                 return $0.file.relativePath.count < $1.file.relativePath.count
             }

@@ -64,6 +64,51 @@ enum AutomaticTextGuard {
         return inInlineConstruct(line, column: column)
     }
 
+    /// True when an empty last line (the caret at the very end of the text, after a final line break) lies inside an
+    /// unclosed fence or front matter. `blockGuardedLineStarts` does not list a line with no text, so a character is
+    /// added for the check. Also true when the text is too long to scan. False when `start` is not the end of the text.
+    static func isEmptyFinalLineGuarded(_ text: NSString, at start: Int) -> Bool {
+        guard start == text.length else { return false }
+        let probe = (text as String + "x") as NSString
+        guard let guarded = blockGuardedLineStarts(probe, in: NSRange(location: 0, length: probe.length)) else { return true }
+        return guarded.contains(start)
+    }
+
+    /// The start offsets of the lines in `range` (whole lines) that are in front matter or in a fenced block, fence and
+    /// front matter marks included. One pass from the top of the text for all the lines, where `isGuarded` would scan the
+    /// top again for every line (HeadingShifter, Vignesh 325a468). nil when the text is over `maxScanUnits`: the caller
+    /// treats every line as guarded, as `isGuarded` does.
+    static func blockGuardedLineStarts(_ text: NSString, in range: NSRange) -> Set<Int>? {
+        let length = text.length
+        if length > maxScanUnits { return nil }
+        let end = min(range.location + range.length, length)
+        let units = [UInt16](unsafeUninitializedCapacity: end) { buffer, count in
+            if let base = buffer.baseAddress, end > 0 { text.getCharacters(base, range: NSRange(location: 0, length: end)) }
+            count = end
+        }
+        var guarded = Set<Int>()
+        var state = BlockState()
+        var position = 0
+        var lineNumber = 0
+        while position < end {
+            var lineEnd = position
+            while lineEnd < end, !isBreak(units[lineEnd]) { lineEnd += 1 }
+            let line = Array(units[position..<lineEnd])
+            let isMark = (lineNumber == 0 && isFrontMatterMark(line)) || fenceMark(line) != nil
+            if position >= range.location, state.inFrontMatter || state.fence != nil || isMark { guarded.insert(position) }
+            var first = 0
+            while first < line.count, line[first] == 0x20 { first += 1 }
+            let maybeFence = first < line.count && (line[first] == 0x60 || line[first] == 0x7E)
+            if lineNumber == 0 || state.inFrontMatter || maybeFence { state.feed(line, lineNumber: lineNumber) }
+            if lineEnd < end {
+                lineEnd += (units[lineEnd] == 0x0D && lineEnd + 1 < end && units[lineEnd + 1] == 0x0A) ? 2 : 1
+            }
+            position = lineEnd
+            lineNumber += 1
+        }
+        return guarded
+    }
+
     /// A cheap first look: the first character that is not a space is a backtick or a tilde.
     private static func mayBeFence(_ units: UnsafeBufferPointer<UInt16>, _ start: Int, _ end: Int) -> Bool {
         var i = start

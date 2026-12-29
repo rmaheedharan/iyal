@@ -1732,6 +1732,7 @@ cases = [
   "ParseServiceTests.aCancelledCallerReturnsAtOnceWithTilingOnly()",
   "ParseServiceTests.theResidentMemoryPeakIsRecordedForMonitoring()",
   "ParseServiceTests.refusedInputAndReadOnlyDocumentsFallBackToTiling()",
+  "ParseServiceTests.theWatchdogFiresEvenWhenEveryConcurrencyThreadIsBusy()",
 ]
 fixtures = []
 required = true
@@ -1869,6 +1870,24 @@ evidence = "xcresult"
 timeout_s = 1800
 
 # CORE-T2 (Aravind): terminal panel model in the app (UXC-TERM-01 A01..A07, C01, C02, S07).
+# NEXT-07 (Aravind): terminal launch profiles; model and checks only, never starts a terminal.
+[[test]]
+test_id = "TERM-PROFILE-001"
+name = "TerminalProfileTests.swift"
+path = "Packages/TerminalEngine/Tests/TerminalEngineTests/TerminalProfileTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-TERM-008", "AC-TERM-011", "AC-TERM-018"]
+cases = ["TerminalProfileTests.testAValidProfileHasNoIssues", "TerminalProfileTests.testNameChecks", "TerminalProfileTests.testCommandChecks", "TerminalProfileTests.testArgumentChecks", "TerminalProfileTests.testFolderChecks", "TerminalProfileTests.testEnvironmentChecks", "TerminalProfileTests.testPosixQuote", "TerminalProfileTests.testScriptText", "TerminalProfileTests.testTheScriptPassesEveryWordUnchanged", "TerminalProfileTests.testAMissingCommandEndsWith127AndRunsNothingElse", "TerminalProfileTests.testLaunchBuildsTheStartFromTheAllowListPlusTheProfileVariables", "TerminalProfileTests.testStartFolders", "TerminalProfileTests.testLaunchRefusesABadProfileAndAMissingDocumentFolder", "TerminalProfileTests.testANonPosixLoginShellRunsTheProfileThroughZsh", "TerminalProfileTests.testConfirmationShowsTheExactCommandFolderAndEnvironment", "TerminalProfileTests.testTheFingerprintChangesWhenAnythingConfirmedChanges", "TerminalProfileTests.testProfilesSurviveJSON", "TerminalProfileTests.testSHA256KnownAnswers", "TerminalProfileTests.testTheFingerprintIsAHashAndHoldsNoSecretText", "TerminalProfileTests.testDifferentProfilesNeverShareAFingerprint", "TerminalProfileTests.testConfirmationFailsForAnInvalidProfile", "TerminalProfileTests.testTheConfirmationShowsControlAndDirectionCharactersAsText", "TerminalProfileTests.testBackslashesAndInvisibleCharactersAreWrittenOut"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "APP-TERM-001"
 name = "TerminalPanelModelTests.swift"
@@ -1976,7 +1995,11 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007", "AC-WORK-008"]
-cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain"]
+cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain",
+  "FileOperationsTests.testUndoRenameIsRefusedForAnotherItemWithTheSameNameSizeAndTime",
+  "FileOperationsTests.testUndoMoveIsRefusedForAnotherItemWithTheSameNameSizeAndTime",
+  "FileOperationsTests.testUndoTrashIsRefusedForAnotherItemAndRedoWorksForTheSameOne",
+]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -1993,8 +2016,26 @@ path = "Apps/macOS/IYALTests/DocumentOutlineTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-DOC-009"]
+covers = ["AC-DOC-009", "AC-DOC-011"]
 cases = ["DocumentOutlineTests.testListsAtxHeadingsWithLevelsLinesAndOffsets", "DocumentOutlineTests.testAMarkWithoutASpaceIsNotAHeading", "DocumentOutlineTests.testIndentAndClosingMarks", "DocumentOutlineTests.testFencedCodeAndMermaidAreSkipped", "DocumentOutlineTests.testFrontMatterIsSkippedOnlyWhenItCloses", "DocumentOutlineTests.testLineBreaksAndOffsetsInUTF16", "DocumentOutlineTests.testEmptyAndHugeTextGiveNoCrash"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# FR-EXP-005 (Aravind): GitHub compatibility notice.
+[[test]]
+test_id = "APP-COMPAT-001"
+name = "CompatibilityScannerTests.swift"
+path = "Apps/macOS/IYALTests/CompatibilityScannerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-007"]
+cases = ["CompatibilityScannerTests.testFindsEachConstructWithLineAndOffset", "CompatibilityScannerTests.testDefinitionListNeedsALineBefore", "CompatibilityScannerTests.testCodeFrontMatterAndInlineCodeAreSkipped", "CompatibilityScannerTests.testUnsafeHtmlAndPlainHtml", "CompatibilityScannerTests.testNormalMarkdownGivesNothing", "CompatibilityScannerTests.testCRLFTamilAndLimits", "CompatibilityScannerTests.testCROnlyLinesAndAfterACodeBlock"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2047,7 +2088,17 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-IO-001"]
-cases = ["QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder", "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains", "QuickOpenMatcherTests.testIgnoresCaseAndAccents", "QuickOpenMatcherTests.testLettersInOrderMatchesAndOthersDoNot", "QuickOpenMatcherTests.testTamilNameMatches", "QuickOpenMatcherTests.testResultsAreLimited"]
+cases = [
+  "QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder",
+  "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains",
+  "QuickOpenMatcherTests.testIgnoresCaseAndAccents",
+  "QuickOpenMatcherTests.testLettersInOrderMatchesAndOthersDoNot",
+  "QuickOpenMatcherTests.testTamilNameMatches",
+  "QuickOpenMatcherTests.testResultsAreLimited",
+  "QuickOpenMatcherTests.testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped",
+  "QuickOpenMatcherTests.testAPinnedFileWinsATieButNotABetterMatch",
+  "QuickOpenMatcherTests.testTamilNamesInAnotherUnicodeFormCountAsPinned",
+]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2091,3 +2142,879 @@ owner = "iniya"
 expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-DOC-002 (Aravind): Format menu edits (bold, italic, strikethrough, code, link, headings, lists, quote); pure text edits.
+[[test]]
+test_id = "APP-FORMAT-001"
+name = "MarkdownFormatterTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownFormatterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["MarkdownFormatterTests.testBoldWrapsTheSelectionAndKeepsItSelected", "MarkdownFormatterTests.testBoldTwiceGivesTheFirstTextBack", "MarkdownFormatterTests.testBlanksAtTheEndsOfTheSelectionStayOutside", "MarkdownFormatterTests.testItalicAndBoldTellApartByTheRunOfStars", "MarkdownFormatterTests.testStrikethroughUsesTwoTildes", "MarkdownFormatterTests.testCaretGetsAnEmptyPairAndTheSecondPressTakesItAway", "MarkdownFormatterTests.testSelectedBlanksAreKeptAndGetAnEmptyPairAfterThem", "MarkdownFormatterTests.testASelectionOverSeveralLinesIsNotWrapped", "MarkdownFormatterTests.testTamilTextAndEmojiAreWrappedWithoutSplittingCharacters", "MarkdownFormatterTests.testCodeWrapsAndUnwraps", "MarkdownFormatterTests.testCodeWithBackticksInsideUsesALongerFence", "MarkdownFormatterTests.testLinkPutsTheCaretWhereTheAddressGoes", "MarkdownFormatterTests.testASelectedWebAddressBecomesTheLinkTarget", "MarkdownFormatterTests.testHeadingAddsRemovesAndChangesTheLevel", "MarkdownFormatterTests.testHeadingLeavesAnIndentedCodeLineAlone", "MarkdownFormatterTests.testItalicAroundStarsFollowsCommonMark", "MarkdownFormatterTests.testHeadingKeepsTheLineEndingAndOtherLines", "MarkdownFormatterTests.testHashWithoutBlankIsNotAHeadingMark", "MarkdownFormatterTests.testHeadingOnAnEmptyLineStartsOne", "MarkdownFormatterTests.testHeadingOverSeveralLinesSkipsBlankLines", "MarkdownFormatterTests.testInvalidLevelDoesNothing", "MarkdownFormatterTests.testBulletedListToggles", "MarkdownFormatterTests.testNumberedListNumbersFromOneAndReplacesBullets", "MarkdownFormatterTests.testListKeepsTheIndent", "MarkdownFormatterTests.testQuoteAddsAndRemoves", "MarkdownFormatterTests.testSelectionThatEndsAfterALineBreakDoesNotTouchTheNextLine", "MarkdownFormatterTests.testCRLFSelectionKeepsEveryLineEnding", "MarkdownFormatterTests.testTheEditCoversOnlyWhatChanges", "MarkdownFormatterTests.testBadSelectionsDoNothing", "MarkdownFormatterTests.testEveryCommandOnEmptyTextDoesNotCrash", "MarkdownFormatterTests.testTwiceIsTheSameAsOnceForAllToggles"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): status bar counts, line and column, and the place of a line for Go to Line.
+[[test]]
+test_id = "APP-STATS-001"
+name = "DocumentStatisticsTests.swift"
+path = "Apps/macOS/IYALTests/DocumentStatisticsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentStatisticsTests.testCountsWordsCharactersAndLines", "DocumentStatisticsTests.testMarksAndRulesAreNotWords", "DocumentStatisticsTests.testTamilWordsAndCharacters", "DocumentStatisticsTests.testLineEndingsCountOnce", "DocumentStatisticsTests.testTooLongTextIsNotCounted", "DocumentStatisticsTests.testPosition", "DocumentStatisticsTests.testColumnCountsCharactersTheUserSees", "DocumentStatisticsTests.testOffsetOfALine", "DocumentStatisticsTests.testOffsetWithColumnIsClampedToTheLine", "DocumentStatisticsTests.testTheLastLineAfterATrailingBreakExists", "DocumentStatisticsTests.testParsingWhatTheUserTypes"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format commands, status bar and Go to Line in the real editor view.
+[[test]]
+test_id = "APP-EDITORTOOLS-001"
+name = "EditorToolsTests.swift"
+path = "Apps/macOS/IYALTests/EditorToolsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002", "AC-DOC-009"]
+cases = ["EditorToolsTests.testBoldIsOneTypedEditAndOneUndoStep", "EditorToolsTests.testTypeThenBoldThenUndoKeepsTheTypedText", "EditorToolsTests.testHeadingKeepsTheLineEndingOfACRLFFile", "EditorToolsTests.testCommandThatDoesNothingLeavesTheTextAlone", "EditorToolsTests.testReturnContinuesAListAndOptionReturnDoesNot", "EditorToolsTests.testTabIndentsAListItemAndBacktabTakesItBack", "EditorToolsTests.testTypingAMarkOverASelectionWrapsAndPasteStaysPlain", "EditorToolsTests.testHeadingJumpMovesTheCaret", "EditorToolsTests.testGoToLineMovesTheCaretAndNeverChangesText", "EditorToolsTests.testStatusBarFollowsTextAndSelection", "EditorToolsTests.testMeasureIsPureAndCountsWhatTheUserSees", "EditorToolsTests.testToolsKnowWhenNoEditorIsAttached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Return continues lists and quotes, Tab indents list items; pure text edits.
+[[test]]
+test_id = "APP-LISTEDIT-001"
+name = "ListEditorTests.swift"
+path = "Apps/macOS/IYALTests/ListEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ListEditorTests.testReturnContinuesABullet", "ListEditorTests.testReturnInTheMiddleMovesTheRestToTheNewItem", "ListEditorTests.testReturnCountsUpNumbers", "ListEditorTests.testReturnMakesANewEmptyTaskBox", "ListEditorTests.testReturnOnAnEmptyItemEndsTheList", "ListEditorTests.testQuoteContinues", "ListEditorTests.testReturnUsesTheFilesLineEnding", "ListEditorTests.testPlainLinesAndOddPlacesGetThePlainBreak", "ListEditorTests.testItemEndingInACodeSpanOrLinkStillContinues", "ListEditorTests.testTamilTextInAnItem", "ListEditorTests.testTabIndentsByTheMarkerWidth", "ListEditorTests.testOutdentOfAQuotedItemKeepsTheBlankAfterTheQuoteMark", "ListEditorTests.testShiftTabOutdents", "ListEditorTests.testTabOverSeveralItemsMovesThemAll", "ListEditorTests.testTabOnAPlainLineIsLeftToTheEditor", "ListEditorTests.testTabKeepsCRLF", "ListEditorTests.testParseSeesTasksAndWidths", "ListEditorTests.testARuleIsNotAListItem", "ListEditorTests.testTaskToggleChecksAndClears", "ListEditorTests.testTaskToggleGivesAPlainItemABox", "ListEditorTests.testTaskToggleOverSeveralItemsAgrees", "ListEditorTests.testTaskToggleOnPlainTextDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert menu blocks (code, Mermaid, table, rule); pure text edits.
+[[test]]
+test_id = "APP-INSERT-001"
+name = "MarkdownInserterTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["MarkdownInserterTests.testCodeBlockInAnEmptyDocument", "MarkdownInserterTests.testBlockAfterATextLineGetsABlankLineBefore", "MarkdownInserterTests.testBlockOnABlankLineBetweenParagraphsKeepsOneBlankOnEachSide", "MarkdownInserterTests.testMermaidSelectsTheStarterDiagram", "MarkdownInserterTests.testTableSelectsTheFirstHeaderCell", "MarkdownInserterTests.testRuleIsSeparatedAndNeverReadsAsASetextHeading", "MarkdownInserterTests.testSelectedLinesGoInsideAFence", "MarkdownInserterTests.testFenceIsLongerThanBackticksInsideTheSelection", "MarkdownInserterTests.testLineEndingsFollowTheFile", "MarkdownInserterTests.testTamilTextBeforeTheBlock", "MarkdownInserterTests.testCRLFSelectedLinesKeepEveryCharacterInsideTheFence", "MarkdownInserterTests.testBadSelectionDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format > Lines (move, duplicate, delete); pure text edits.
+[[test]]
+test_id = "APP-LINEEDIT-001"
+name = "LineEditorTests.swift"
+path = "Apps/macOS/IYALTests/LineEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Align Table; pure text edit.
+[[test]]
+test_id = "APP-TABLEALIGN-001"
+name = "TableFormatterTests.swift"
+path = "Apps/macOS/IYALTests/TableFormatterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableFormatterTests.testAlignsColumnsToTheWidestCell", "TableFormatterTests.testAlreadyAlignedTableChangesNothing", "TableFormatterTests.testAlignmentMarksAreKeptAndUsed", "TableFormatterTests.testRowsWithTooFewCellsGetEmptyCellsAndNothingIsDropped", "TableFormatterTests.testTablesWithoutOuterPipes", "TableFormatterTests.testEscapedPipesAndCodeSpansStayInTheirCell", "TableFormatterTests.testTamilAndWideCharactersCountAsTheyAreSeen", "TableFormatterTests.testCRLFEndingsStay", "TableFormatterTests.testNotATable", "TableFormatterTests.testOnlyTheTableAtTheCaretIsTouched", "TableFormatterTests.testInsertRowGoesUnderTheCaretsRow", "TableFormatterTests.testInsertRowFromTheHeaderOrDelimiterGoesUnderTheDelimiter", "TableFormatterTests.testInsertRowUsesTheDelimiterRowsCellCount", "TableFormatterTests.testInsertRowAtTheEndOfTheFileAndWithCRLF", "TableFormatterTests.testInsertRowNotInATableOrInCode", "TableFormatterTests.testDeleteRowTakesTheBodyRowAway", "TableFormatterTests.testDeleteTheLastRowTakesItsBreakToo", "TableFormatterTests.testDeleteRowKeepsTheHeaderAndDelimiterRows"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Convert Selection to Table; pure text edit.
+[[test]]
+test_id = "APP-TABLECONV-001"
+name = "TableConverterTests.swift"
+path = "Apps/macOS/IYALTests/TableConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableConverterTests.testCommaSeparatedLinesBecomeATable", "TableConverterTests.testTabsWinOverCommas", "TableConverterTests.testQuotedCellsAndPipes", "TableConverterTests.testShortRowsGetEmptyCellsAndBlankLinesAreSkipped", "TableConverterTests.testLineEndingsAndTheLastBreakStay", "TableConverterTests.testNothingToConvert", "TableConverterTests.testTamilTextIsAligned", "TableConverterTests.testBlanksAfterAClosingQuoteAreDropped"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Format > Promote Heading and Demote Heading; pure text edit.
+[[test]]
+test_id = "APP-HEADSHIFT-001"
+name = "HeadingShifterTests.swift"
+path = "Apps/macOS/IYALTests/HeadingShifterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["HeadingShifterTests.testDemoteAndPromoteOneHeading", "HeadingShifterTests.testLevelsStayBetweenOneAndSix", "HeadingShifterTests.testOnlyHeadingLinesMove", "HeadingShifterTests.testEmptyHeadingAndLineEndings", "HeadingShifterTests.testCodeAndFrontMatterAreLeftAlone", "HeadingShifterTests.testAHugeDocumentIsOnePass", "HeadingShifterTests.testBlockGuardedLineStartsMatchTheGuard"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
+[[test]]
+test_id = "APP-CALLOUT-001"
+name = "CalloutInserterTests.swift"
+path = "Apps/macOS/IYALTests/CalloutInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["CalloutInserterTests.testEmptyLineStartsAnAlert", "CalloutInserterTests.testSelectedLinesAreQuotedUnderAHeader", "CalloutInserterTests.testQuotedLinesKeepTheirMarksAndIndentStays", "CalloutInserterTests.testAnAlertOnlyChangesItsKind", "CalloutInserterTests.testInsideTheBodyOfAnAlertTheHeaderChanges", "CalloutInserterTests.testCodeFrontMatterAndBadKinds", "CalloutInserterTests.testLineEndingsAndTamilText", "CalloutInserterTests.testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Edit > Toggle Comment; pure text edit.
+[[test]]
+test_id = "APP-COMMENT-001"
+name = "CommentTogglerTests.swift"
+path = "Apps/macOS/IYALTests/CommentTogglerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["CommentTogglerTests.testCommentsAndUncommentsOneLine", "CommentTogglerTests.testIndentIsKept", "CommentTogglerTests.testSeveralLinesSkipBlankOnes", "CommentTogglerTests.testMixedLinesAreAllCommented", "CommentTogglerTests.testLinesThatCannotHoldAComment", "CommentTogglerTests.testCodeAndFrontMatterAreLeftAlone", "CommentTogglerTests.testLineEndingsAndTamilText", "CommentTogglerTests.testTrailingBlanksStayAfterTheComment", "CommentTogglerTests.testAFenceThatOpensInsideTheSelectionBlocksIt", "CommentTogglerTests.testInsideAMultiLineCommentNothingHappens"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Date and Date and Time.
+[[test]]
+test_id = "APP-DATE-001"
+name = "DateInserterTests.swift"
+path = "Apps/macOS/IYALTests/DateInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DateInserterTests.testDateAndDateTimeUseFixedDigits", "DateInserterTests.testTheTimeZoneDecidesTheDay", "DateInserterTests.testTheCaretGetsTheDateAndKeepsGoing", "DateInserterTests.testASelectionIsReplaced", "DateInserterTests.testABadSelectionDoesNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Math Block.
+[[test]]
+test_id = "APP-MATHBLOCK-001"
+name = "MathBlockInserterTests.swift"
+path = "Apps/macOS/IYALTests/MathBlockInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["MathBlockInserterTests.testAnEmptyLineGetsAnEmptyBlock", "MathBlockInserterTests.testSelectedLinesGoBetweenTheMarks", "MathBlockInserterTests.testAWholeBlockIsUnwrapped", "MathBlockInserterTests.testOddSelectionsAndInsideABlockAreLeftAlone", "MathBlockInserterTests.testCodeFrontMatterQuotesAndTablesAreLeftAlone", "MathBlockInserterTests.testLineEndingsAndTamilText", "MathBlockInserterTests.testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone", "MathBlockInserterTests.testABlockClosedByALineEndingInDollarsIsClosed", "MathBlockInserterTests.testABlankLineBetweenSelectedLinesBlocksIt"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Collapsible Section.
+[[test]]
+test_id = "APP-DETAILS-001"
+name = "DetailsInserterTests.swift"
+path = "Apps/macOS/IYALTests/DetailsInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DetailsInserterTests.testAnEmptyLineGetsAnEmptyBlock", "DetailsInserterTests.testSelectedLinesGoInsideTheBlock", "DetailsInserterTests.testTheLineEndingOfTheLastLineIsKept", "DetailsInserterTests.testCodeAndFrontMatterAreLeftAlone", "DetailsInserterTests.testLineEndingsAndTamilText", "DetailsInserterTests.testQuotesAndTablesAreLeftAlone", "DetailsInserterTests.testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): Insert > Footnote.
+[[test]]
+test_id = "APP-FOOTNOTE-001"
+name = "FootnoteInserterTests.swift"
+path = "Apps/macOS/IYALTests/FootnoteInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["FootnoteInserterTests.testFirstFootnote", "FootnoteInserterTests.testReferenceGoesAfterTheSelection", "FootnoteInserterTests.testNumberFollowsTheLargestOne", "FootnoteInserterTests.testDefinitionsAreKeptTogether", "FootnoteInserterTests.testCodeAndFrontMatterAreLeftAlone", "FootnoteInserterTests.testLineEndingsAndTamilText", "FootnoteInserterTests.testEmptyText", "FootnoteInserterTests.testATripleClickSelectionKeepsTheReferenceOnItsLine", "FootnoteInserterTests.testATextThatEndsInsideAFenceIsLeftAlone", "FootnoteInserterTests.testAnEmptyLastLineInsideAnOpenFenceIsLeftAlone"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-002 (Aravind): typing over a selection wraps it, paste an address makes a link, heading jumps.
+[[test]]
+test_id = "APP-SMARTTYPE-001"
+name = "SmartTypingTests.swift"
+path = "Apps/macOS/IYALTests/SmartTypingTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["SmartTypingTests.testTypingAMarkOverASelectionWrapsIt", "SmartTypingTests.testOtherKeysAndOddSelectionsTypeAsUsual", "SmartTypingTests.testPastingAnAddressOverTextMakesALink", "SmartTypingTests.testPasteIsNormalWhenItIsNotAnAddressOrNotOverText", "SmartTypingTests.testNothingWrapsInsideCodeOrFrontMatter", "SmartTypingTests.testPasteLinkSkipsTextWithBracketsAndBareSchemes", "SmartTypingTests.testHeadingJumps"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-DOC-008, AC-WORK-007 (Karthik): link scanner, resolver, heading anchors and link checker in the DocumentEngine package.
+[[test]]
+test_id = "ENGINE-LINK-001"
+name = "LinkCheckerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkCheckerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkCheckerTests.findsInlineLinksImagesAndDefinitionsWithByteRanges()",
+  "LinkCheckerTests.codeFrontMatterAndCodeSpansAreNotLinks()",
+  "LinkCheckerTests.aLongerFenceStaysOpenUntilItsOwnClose()",
+  "LinkCheckerTests.tamilAndPercentEncodedNamesKeepTheirBytes()",
+  "LinkCheckerTests.nestedImageInsideALinkAndBalancedParentheses()",
+  "LinkCheckerTests.linkTextMayWrapOverLinesButNotAcrossParagraphs()",
+  "LinkCheckerTests.footnoteAndPlainBracketsAreIgnored()",
+  "LinkCheckerTests.crlfAndBomDocumentsAreScanned()",
+  "LinkCheckerTests.resolvesRelativeRootAnchorAndExternalDestinations()",
+  "LinkCheckerTests.headingAnchorsFollowGitHub()",
+  "LinkCheckerTests.checkerReportsMissingTargetsAnchorsCaseAndEscapes()",
+  "LinkCheckerTests.linkLinesToSourceFilesAreNotHeadings()",
+  "LinkCheckerTests.documentsLinkingToAFileOrFolderAreFoundAndOwnLinksIgnored()",
+  "LinkCheckerTests.scanNeverChangesTheSourceAndHandlesHugeAndHostileInput()",
+  "LinkCheckerTests.headingsInQuotesListsAndUnderlinedTitlesAreAnchors()",
+  "LinkCheckerTests.tamilNamesInAnotherUnicodeFormStillMatchAsOnApfs()",
+  "LinkCheckerTests.hiddenAndUnlistedFoldersAreNotJudged()",
+  "LinkCheckerTests.twoEqualLinksOnOneLineGetDifferentIds()",
+  "LinkCheckerTests.summariesKeepOnlyLinksAndAnchorsAndGiveTheSameResult()",
+  "LinkCheckerTests.aFiveMegabyteDocumentOfBracketsIsScannedInBoundedTime()",
+  "LinkCheckerTests.aFragmentFindsADocumentStoredInAnotherUnicodeForm()",
+  "LinkCheckerTests.aSkippedTargetDocumentIsNotJudgedForItsAnchors()",
+  "BacklinkTests.listsEveryLinkToAFileWithLineAndSkipsItsOwnLinks()",
+  "BacklinkTests.aFolderTargetCountsEverythingInsideAndCaseIsFolded()",
+  "LinkBuilderTests.relativePathsGoUpAndDown()",
+  "LinkBuilderTests.linksAreEncodedOnlyWhereMarkdownNeedsIt()",
+  "LinkBuilderTests.labelsAndOddNamesCannotBreakTheLink()",
+  "LinkBuilderTests.aBuiltLinkIsReadBackToTheSameFile()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+# FR-DOC-008 (Karthik): Check Links run over a real folder.
+[[test]]
+test_id = "APP-LINKS-001"
+name = "WorkspaceLinkCheckTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceLinkCheckTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["WorkspaceLinkCheckTests.testFindsBrokenLinksAndAnchorsAcrossFolders", "WorkspaceLinkCheckTests.testTheOpenFileIsCheckedAsTypedNotAsOnDisk", "WorkspaceLinkCheckTests.testRunWritesNothingAndATimeLimitSaysIncomplete", "WorkspaceLinkCheckTests.testLineOffsetsCountUTF16AndStopAtTheEnd", "WorkspaceLinkCheckTests.testHiddenFoldersAndLinkedFoldersAreNotJudged", "WorkspaceLinkCheckTests.testLinkedFromListsLinksToAFileIncludingUnsavedText"]
+
+# FR-WS-008 first part (Karthik): Git status, read only; the parser, real repositories, and "looking writes nothing".
+[[test]]
+test_id = "APP-GIT-001"
+name = "GitStatusTests.swift"
+path = "Apps/macOS/IYALTests/GitStatusTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["GitStatusTests.testParsesEveryRecordKind", "GitStatusTests.testDetachedHeadAndUnknownRecordsAreHandledWithoutGuessing", "GitStatusTests.testPrefixKeepsOnlyTheWorkspaceFolder", "GitStatusTests.testTooManyEntriesAreCutAndSaid", "GitStatusTests.testRealRepositoryShowsModifiedStagedAndUntracked", "GitStatusTests.testWorkspaceInsideARepositoryShowsOnlyItsOwnFiles", "GitStatusTests.testAFolderWithoutARepositoryIsSaidSoAndGitMissingIsHandled", "GitStatusTests.testLookingWritesNothing", "GitStatusTests.testARepositorySettingCannotRunAProgram", "GitStatusTests.testAFilterOfTheRepositoryCannotRunAProgram", "GitStatusTests.testFilterOverridesNameEveryFilterOnceAndKeepEqualsSignsInNames", "GitStatusTests.testAFilterNameWithAnEqualsSignCannotRunAProgram", "GitStatusTests.testAnUnreadableConfigRefusesInsteadOfRunningWithoutOverrides", "GitStatusTests.testASubmoduleDirectoryDoesNotMakeStatusFail", "GitStatusTests.testAProgramGitStartedIsEndedWithGit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-1 (Aravind): read-only preview pane, tables, images, links, footnotes.
+[[test]]
+test_id = "APP-PREVIEW-001"
+name = "MarkdownPreviewModelTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewModelTests.testHeadingsParagraphsAndSetext", "MarkdownPreviewModelTests.testFrontMatterIsKeptAsSource", "MarkdownPreviewModelTests.testCodeAndMermaid", "MarkdownPreviewModelTests.testListsNumbersTasksAndNesting", "MarkdownPreviewModelTests.testGitHubAlertsBecomeCallouts", "MarkdownPreviewModelTests.testAListMayInterruptAParagraph", "MarkdownPreviewModelTests.testARuleNearTheTopIsNotFrontMatter", "MarkdownPreviewModelTests.testFootnotesMoveToTheEndNumberedByFirstUse", "MarkdownPreviewModelTests.testQuoteNests", "MarkdownPreviewModelTests.testTableWithAlignmentsAndRaggedRows", "MarkdownPreviewModelTests.testTamilAndEmojiPassThrough", "MarkdownPreviewModelTests.testHtmlIsSourceNotDrawn", "MarkdownPreviewModelTests.testCRLFAndLimits", "MarkdownPreviewModelTests.testStandaloneImage", "MarkdownPreviewModelTests.testImagePathStaysInsideTheWorkspace", "MarkdownPreviewModelTests.testLinkTargets", "MarkdownPreviewModelTests.testHeadingAnchorsFollowGitHub", "MarkdownPreviewModelTests.testALinkInsideTheFolderThatPointsToAnotherFileInsideIsFollowed", "MarkdownPreviewModelTests.testALinkThatPointsOutOfTheWorkspaceIsRefused", "MarkdownPreviewModelTests.testATableOfContentsMarkerListsTheHeadingsWithTheirAnchors", "MarkdownPreviewModelTests.testTheMarkerIsRecognisedOnlyAsAWholeTopLevelParagraph", "MarkdownPreviewModelTests.testTheListStartsAtTheShallowestLevelAndIsCut", "MarkdownPreviewModelTests.testABulletListRightAfterAParagraphLineEndsTheParagraph", "MarkdownPreviewModelTests.testFrontMatterIsOnlyReadWhenItIsShort", "MarkdownPreviewModelTests.testFootnoteDefinitionsInsideQuotesAlertsAndListsMoveToTheEnd", "MarkdownPreviewModelTests.testAQuoteWithOtherTextKeepsItAndADuplicateDefinitionStaysAsTyped", "MarkdownPreviewModelTests.testAnAbsoluteDiskPathGetsANoteThatSaysItIsReadFromTheOpenFolder", "MarkdownPreviewModelTests.testTakingADefinitionOutOfANumberedListKeepsTheNumbersAndTheChildren", "MarkdownPreviewModelTests.testATaskItemIsNeverTakenForADefinitionAndAListWithoutDefinitionsIsNotRenumbered", "MarkdownPreviewModelTests.testNumbersRestartInASubListUnderALaterParentAndStartAtTheFirstItem", "MarkdownPreviewModelTests.testAWholeSubtreeOfATakenOutItemMovesOneLevelUp", "MarkdownPreviewModelTests.testALaterSiblingOfATakenOutChildIsStillMovedUp", "MarkdownPreviewModelTests.testASubListStartsAtItsFirstNumberWhenThatItemWasTakenOut", "MarkdownPreviewModelTests.testAChildMovedUpTakesTheNumberOfTheFirstItemThatWentAway"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-1 (Aravind): links in the preview.
+[[test]]
+test_id = "APP-PREVIEW-002"
+name = "MarkdownPreviewInlineTests.swift"
+path = "Apps/macOS/IYALTests/MarkdownPreviewInlineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["MarkdownPreviewInlineTests.testLinksOnlyKeepSafeSchemes", "MarkdownPreviewInlineTests.testRelativeLinksToFilesInTheFolderBecomeFileLinks", "MarkdownPreviewInlineTests.testSectionLinksCarryTheirSlug", "MarkdownPreviewInlineTests.testSectionLinksMatchTheHeadingAnchors"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-2 (Aravind): Export as PDF.
+[[test]]
+test_id = "APP-PREVIEW-003"
+name = "PreviewPDFExporterTests.swift"
+path = "Apps/macOS/IYALTests/PreviewPDFExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["PreviewPDFExporterTests.testPageCount", "PreviewPDFExporterTests.testShortDocumentGivesOnePageWithItsText", "PreviewPDFExporterTests.testLongDocumentGivesSeveralPages", "PreviewPDFExporterTests.testTooLargeDocumentGivesNoPDF"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-8 (Aravind): colours for fenced code in the preview.
+[[test]]
+test_id = "APP-PREVIEW-005"
+name = "CodeHighlighterTests.swift"
+path = "Apps/macOS/IYALTests/CodeHighlighterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-002"]
+cases = ["CodeHighlighterTests.testSwiftKeywordsStringsCommentsNumbers", "CodeHighlighterTests.testPythonAndShellUseHashComments", "CodeHighlighterTests.testJsonAndEscapes", "CodeHighlighterTests.testNumbersInsideWordsAndStringsEndAtLineBreak", "CodeHighlighterTests.testUnknownLanguageAndLimitsAreSafe"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-PIN-001"
+name = "PinnedDocumentsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/PinnedDocumentsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-017"]
+cases = [
+  "PinnedDocumentsTests.pinsKeepTheOrderAndRepeatsChangeNothing()",
+  "PinnedDocumentsTests.theUserChoosesTheOrder()",
+  "PinnedDocumentsTests.atMostFiftyPins()",
+  "PinnedDocumentsTests.badPathsAreRefused()",
+  "PinnedDocumentsTests.aPinFollowsARenameOrAMoveOfTheFileOrItsFolder()",
+  "PinnedDocumentsTests.aRenameOntoAnotherPinKeepsTheOneThatWasThere()",
+  "PinnedDocumentsTests.aMovedPinThatLandsOnAnotherPinIsDroppedAndTheOtherKeepsItsPlace()",
+  "PinnedDocumentsTests.missingFilesStayListedUntilRemoved()",
+  "PinnedDocumentsTests.tamilNamesInAnotherUnicodeFormAreTheSamePin()",
+  "PinnedDocumentsTests.theStoredFormRoundTripsWithTheSameBytes()",
+  "PinnedDocumentsTests.aDamagedOrNewerFileGivesAnEmptyListAndIsNotRewritable()",
+  "PinnedDocumentsTests.badEntriesRepeatsAndTooManyAreDroppedOnRead()",
+  "PinnedDocumentsTests.theLibraryKeepsOneListPerFolderAndRoundTrips()",
+  "PinnedDocumentsTests.theLibraryDropsTheOldestFoldersPastTheLimitAndRefusesDamagedFiles()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+
+# FR-EXP-004, AC-IO-005 (Karthik): the zip writer for DOCX export (TD018-DOCX-001, no new dependency).
+
+[[test]]
+test_id = "ENGINE-ZIP-001"
+name = "ZipWriterTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/ZipWriterTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-005"]
+cases = [
+  "ZipWriterTests.crc32MatchesTheKnownValue()",
+  "ZipWriterTests.entriesComeBackWithTheirBytesAndChecksums()",
+  "ZipWriterTests.theSameInputGivesTheSameBytes()",
+  "ZipWriterTests.badAndRepeatedNamesAreRefused()",
+  "ZipWriterTests.aStandardUnzipToolReadsTheFile()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+
+# HARDLINK-001, M1-24-F1, AC-WORK-013 (Karthik): link count helper for the hard link warning (engine part).
+
+[[test]]
+test_id = "ENGINE-HARDLINK-001"
+name = "HardLinksTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/HardLinksTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-013"]
+cases = [
+  "HardLinksTests.aPlainFileHasOneNameAndALinkedFileHasMore()",
+  "HardLinksTests.missingFoldersAndSymlinksAreNotCounted()",
+  "HardLinksTests.lookingChangesNothing()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+
+# FR-EXP-004, AC-IO-005 (Karthik): DOCX export at the structure level (TD018-DOCX-001): structure reader, inline reader, file parts.
+
+[[test]]
+test_id = "ENGINE-DOCX-001"
+name = "DocxExportTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocxExportTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-005"]
+cases = [
+  "DocxExportTests.headingsAtxAndSetextAndFrontMatterIsSkipped()",
+  "DocxExportTests.fencesKeepTheirTextAndALongerFenceIsNotClosedByAShorterOne()",
+  "DocxExportTests.anUnclosedFenceRunsToTheEnd()",
+  "DocxExportTests.nestedAndMixedLists()",
+  "DocxExportTests.orderedListKeepsItsStartNumber()",
+  "DocxExportTests.taskItemsAndRulesAreNotMixedUp()",
+  "DocxExportTests.quotesNestAndContinueLazily()",
+  "DocxExportTests.tablesHaveAlignmentRaggedRowsAndEscapedPipes()",
+  "DocxExportTests.aPipeLineWithoutADelimiterRowIsAParagraph()",
+  "DocxExportTests.htmlMathAndFootnotesStayTextAndAreCounted()",
+  "DocxExportTests.indentedCodeAndCrlfAndBom()",
+  "DocxExportTests.emphasisStrongStrikeAndCode()",
+  "DocxExportTests.unclosedMarksAndIntrawordUnderscoresStayText()",
+  "DocxExportTests.linksImagesAutolinksAndBareUrls()",
+  "DocxExportTests.escapesAndLineBreaks()",
+  "DocxExportTests.tamilTextAndEmphasisAroundIt()",
+  "DocxExportTests.hostileInputStaysFast()",
+  "DocxExportTests.theFileHasAllPartsAndEveryPartIsWellFormedXML()",
+  "DocxExportTests.onlyWebLinksBecomeHyperlinksAndTheReportSaysWhatWasLost()",
+  "DocxExportTests.orderedListsRestartAtTheirOwnNumbers()",
+  "DocxExportTests.theSameInputGivesTheSameBytes()",
+  "DocxExportTests.controlCharactersCannotBreakTheXML()",
+  "DocxExportTests.imagesAreRecognisedByTheirBytesNotTheirNames()",
+  "DocxExportTests.anImageThatIsReallyAScriptIsNotEmbedded()",
+  "DocxExportTests.anEmptyDocumentIsAValidFile()",
+  "DocxExportTests.aLongRunOfAnglesDoesNotHang()",
+  "DocxExportTests.anAutolinkAtTheStartOfALineIsALinkNotHtml()",
+  "DocxExportTests.marksAreWrittenInSchemaOrder()",
+  "DocxExportTests.referenceLinksAndImagesUseTheirDefinitionsAndTheDefinitionLinesLeaveTheText()",
+  "DocxExportTests.aReferenceWithoutADefinitionStaysText()",
+  "DocxExportTests.theFirstDefinitionWinsAndLabelsIgnoreCaseAndSpacing()",
+  "DocxExportTests.aDefinitionInsideACodeFenceOrAfterAParagraphLineIsNotADefinition()",
+  "DocxExportTests.aDefinitionLookingLineInAMathBlockOrIndentedCodeStaysWhereItIs()",
+  "DocxExportTests.footnoteDefinitionsAndBadTitlesAreNotLinkDefinitions()",
+  "DocxExportTests.manyDefinitionsAndLongLabelsStayFast()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+# FR-WS-006, AC-WORK-017 (Karthik): where pinned documents are kept (app storage, never the workspace).
+
+[[test]]
+test_id = "APP-PINS-001"
+name = "PinnedStoreTests.swift"
+path = "Apps/macOS/IYALTests/PinnedStoreTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-017"]
+cases = ["PinnedStoreTests.testSaveAndReload", "PinnedStoreTests.testADamagedFileIsNeverWrittenOver", "PinnedStoreTests.testNothingIsWrittenInsideTheWorkspace"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-9 (Aravind): HTML export of the preview.
+[[test]]
+test_id = "APP-PREVIEW-006"
+name = "PreviewHTMLExporterTests.swift"
+path = "Apps/macOS/IYALTests/PreviewHTMLExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["PreviewHTMLExporterTests.testTextIsEscapedAndNoScriptCanRun", "PreviewHTMLExporterTests.testOnlySafeLinksAreKept", "PreviewHTMLExporterTests.testInlineMarks", "PreviewHTMLExporterTests.testBlocksKeepTheirShape", "PreviewHTMLExporterTests.testBadLanguageNamesAndLimitsAreSafe", "PreviewHTMLExporterTests.testALongNormalParagraphKeepsItsMarks", "PreviewHTMLExporterTests.testHeadingLinksAndPrintStylesAreSafe", "PreviewHTMLExporterTests.testEveryHeadingGetsItsOwnAnchor", "PreviewHTMLExporterTests.testThePageLanguageFollowsTheScript", "PreviewHTMLExporterTests.testAMermaidFenceIsKeptAsTextWithANote", "PreviewHTMLExporterTests.testATableOfContentsBecomesANavListOfLinksToTheHeadings", "PreviewHTMLExporterTests.testALongTableOfContentsEndsWithAndMore"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-10 (Aravind): emoji shortcodes in the preview and exports.
+[[test]]
+test_id = "APP-PREVIEW-007"
+name = "EmojiShortcodesTests.swift"
+path = "Apps/macOS/IYALTests/EmojiShortcodesTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["EmojiShortcodesTests.testKnownShortcodesBecomeEmoji", "EmojiShortcodesTests.testUnknownCodeTimesAndEscapesStayAsTyped", "EmojiShortcodesTests.testLinkAddressesAndAutolinksAreNotChanged", "EmojiShortcodesTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# PREVIEW-11 (Aravind): bare web addresses become links in the preview and exports.
+[[test]]
+test_id = "APP-PREVIEW-008"
+name = "AutolinkLiteralsTests.swift"
+path = "Apps/macOS/IYALTests/AutolinkLiteralsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003"]
+cases = ["AutolinkLiteralsTests.testBareAddressesBecomeAutolinks", "AutolinkLiteralsTests.testCodeLinksAndWordsStayAsTyped", "AutolinkLiteralsTests.testExportsKeepOnlySafeLinks", "AutolinkLiteralsTests.testTamilTextAndLimits"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-06 (Aravind): asset import plan (names, paths, Markdown), plan only.
+[[test]]
+test_id = "APP-ASSET-001"
+name = "AssetImportPlannerTests.swift"
+path = "Apps/macOS/IYALTests/AssetImportPlannerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImportPlannerTests.testPictureAndOtherFileGetPathsAndMarkdown", "AssetImportPlannerTests.testClashesIgnoreCaseAndUnicodeFormAndTheBatch", "AssetImportPlannerTests.testUnsafeNamesBecomeSafe", "AssetImportPlannerTests.testTamilNamesStayReadable", "AssetImportPlannerTests.testPathsStayInsideTheWorkspaceAndMarkdownIsSafe", "AssetImportPlannerTests.testFoldersLimitsAndLongNames"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-06 (Aravind): the copy step of the asset import (exclusive create, no links, inside the workspace).
+[[test]]
+test_id = "APP-ASSET-002"
+name = "AssetImporterTests.swift"
+path = "Apps/macOS/IYALTests/AssetImporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["AssetImporterTests.testCopiesWithTheSameBytesAndGivesMarkdown", "AssetImporterTests.testNeverOverwritesAnExistingFile", "AssetImporterTests.testLinksAreNeverFollowed", "AssetImporterTests.testLinkedFileInsideAssetsIsNotFollowed", "AssetImporterTests.testFoldersBadSettingsAndMissingFilesAreRefused", "AssetImporterTests.testAPipeIsRefusedAndNeverRead", "AssetImporterTests.testNoTemporaryFileStaysAndTheFolderNameIsReported", "AssetImporterTests.testReasonsAreShown", "AssetImporterTests.testADiskWithoutHardLinksStillGetsTheFileAndNeverOverwrites", "AssetImporterTests.testAFinalNameThatIsNotTheCopiedFileIsNotReportedAsSaved", "AssetImporterTests.testAFolderSwappedForALinkAfterTheChecksCannotSendFilesOutside", "AssetImporterTests.testOldTemporaryFilesAreRemovedByExactNameOnly"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+# NEXT-03 (Aravind): the context that is sent to a model: scope, size budget, exact list, untrusted-data markers.
+[[test]]
+test_id = "APP-AICONTEXT-001"
+name = "AIContextBuilderTests.swift"
+path = "Apps/macOS/IYALTests/AIContextBuilderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-AI-003", "AC-AI-013"]
+cases = ["AIContextBuilderTests.testSelectionScopeIsExactlyTheSelectionWithTamilAndEmoji", "AIContextBuilderTests.testBadSelectionsAreRefused", "AIContextBuilderTests.testBlockScopeTakesTheParagraphAndKeepsAFencedBlockWhole", "AIContextBuilderTests.testTheBudgetIsKeptAndTextIsCutOnlyBetweenCharacters", "AIContextBuilderTests.testABigDocumentIsCutInAWindowAroundTheSelection", "AIContextBuilderTests.testProjectScopeOrdersFilesAndLeavesOutSecretsAndTooBigFiles", "AIContextBuilderTests.testNamesAreCheckedBeforeReadingAndLinksAndFalseSizesAreRefused", "AIContextBuilderTests.testTextWithKeysAndTokensIsLeftOutAndTheUserCanApproveAFileByName", "AIContextBuilderTests.testMoreTokenShapesAndTheConfigFolderAreRecognised", "AIContextBuilderTests.testSafeReadOpensWithoutFollowingLinksAndRefusesNonFilesAndBinary", "AIContextBuilderTests.testTheCurrentFileIsKeptButTheUserIsWarned", "AIContextBuilderTests.testPayloadBytesIsTheExactSizeOfWhatWouldBeSent", "AIContextBuilderTests.testTheListShownToTheUserMatchesTheBytesInThePrompt", "AIContextBuilderTests.testTextInTheFilesIsMarkedAsDataAndCannotCloseItsOwnBlock", "AIContextBuilderTests.testABigDocumentIsHandledFast"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-ITEMID-001"
+name = "ItemIdentityTests.swift"
+path = "Apps/macOS/IYALTests/ItemIdentityTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["ItemIdentityTests.testTheSameItemKeepsItsIdentityWhenRenamedOrMoved", "ItemIdentityTests.testAnotherItemWithTheOldNameIsNotTheRecordedOne", "ItemIdentityTests.testAFolderAndAFileHaveTheirOwnIdentities", "ItemIdentityTests.testALinkIsIdentifiedAsItselfNotAsItsTarget", "ItemIdentityTests.testNothingRecordedIsAnAnswerOfNo"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-AIEDIT-001"
+name = "EditProposalTests.swift"
+path = "Packages/DocumentEngine/Tests/AIEditsTests/EditProposalTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-007", "AC-AI-008", "AC-AI-009", "AC-AI-010", "AC-AI-011"]
+cases = [
+  "EditProposalTests.aProposalIsAListOfHunksWithLineOldTextAndNewText()",
+  "EditProposalTests.hunksAreInDocumentOrderWhateverTheOrderOfTheModel()",
+  "EditProposalTests.insertAfterAndBeforeUseTheNamedText()",
+  "EditProposalTests.rejectingEverythingChangesNothingNotEvenTheVersion()",
+  "EditProposalTests.acceptingSomeHunksAppliesOnlyThoseAndOneUndoRestoresTheExactBytes()",
+  "EditProposalTests.undoKeepsABomAndCrlfLineEndingsExactly()",
+  "EditProposalTests.aProposalForAnOlderVersionIsRefusedAndNothingChanges()",
+  "EditProposalTests.aHunkWhoseTextChangedMeanwhileIsRefusedAsAWhole()",
+  "EditProposalTests.anUnknownHunkNumberIsRefused()",
+  "EditProposalTests.outputThatIsNotTheShapeIsRefused()",
+  "EditProposalTests.aBadChangeRefusesTheWholeProposal()",
+  "EditProposalTests.textThatIsMissingOrThereTwiceIsRefused()",
+  "EditProposalTests.changesThatTouchTheSameBytesAreRefused()",
+  "EditProposalTests.tooManyChangesOrTooMuchTextAreRefused()",
+  "EditProposalTests.aHostileDocumentAndFindTextStayFast()",
+  "EditProposalTests.aTextPutRightBeforeABlockIsRefusedButOtherReplacementsWork()",
+  "EditProposalTests.theEditorCanRefuseAChangeThatBreaksTheStructureAroundIt()",
+  "EditProposalTests.anInsertIsGuardedByTheBytesOfTheDocumentNotOnlyByTheVersion()",
+  "EditProposalTests.aFindThatStartsOrEndsInsideACharacterIsRefused()",
+  "EditProposalTests.aJSONNestedTooDeepIsRefusedBeforeItIsRead()",
+  "EditProposalTests.manyChangesInABigDocumentAreRefusedBeforeAnySearch()",
+  "EditProposalTests.anEmptyNewTextIsRefusedUseDeleteInstead()",
+  "EditProposalTests.controlAndBidirectionalCharactersAreRefusedInTheNewTextAndTheSummary()",
+  "EditProposalTests.aFindWithTheOtherLineEndingStyleIsTriedOnceMore()",
+  "EditProposalTests.tamilTextAndEmojiAreFoundAndReplacedByBytes()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 15
+
+[[test]]
+test_id = "ENGINE-AIPOLICY-001"
+name = "RoutingPolicyTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/RoutingPolicyTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-005", "AC-AI-006", "AC-AI-012"]
+cases = [
+  "RoutingPolicyTests.onlyOnDeviceSocketFilesAndLoopbackAddressesAreLocal()",
+  "RoutingPolicyTests.aProviderNameWithControlOrDirectionCharactersIsCleanedForDisplay()",
+  "RoutingPolicyTests.aTicketAuthorizesOneSendOfTheDisclosedThingOnce()",
+  "RoutingPolicyTests.aTicketCannotBeSpentOnALocalProvider()",
+  "RoutingPolicyTests.aNewTurnNeedsANewDecisionAndTicket()",
+  "RoutingPolicyTests.aReadyLocalModelRunsLocallyWhateverTheSettings()",
+  "RoutingPolicyTests.everyLocalFailureEndsInStopOrAskNeverInARemoteRun()",
+  "RoutingPolicyTests.theDefaultsStopAndExplainWithoutSendingAnything()",
+  "RoutingPolicyTests.aConfiguredFallbackOnlyOffersAndTheDisclosureSaysItIsAFallback()",
+  "RoutingPolicyTests.aFallbackToAProviderThatIsNotRemoteOrWithSendingTurnedOffStops()",
+  "RoutingPolicyTests.theDefaultAsksBeforeEverySendToARemoteProvider()",
+  "RoutingPolicyTests.neverMeansNothingIsSentAndTheUserIsTold()",
+  "RoutingPolicyTests.anAllowedProviderUpToAScopeRunsAndStillCarriesTheDisclosure()",
+  "RoutingPolicyTests.aWiderScopeOrAnotherProviderAsksAgain()",
+  "RoutingPolicyTests.theRecordHoldsNoContentOnlyWhoHowMuchAndTheAnswer()",
+  "RoutingPolicyTests.aPathMustBeAbsoluteCleanAndResolved()",
+  "RoutingPolicyTests.aToolWorksOnlyInsideItsGrantedFolderAndPerTool()",
+  "RoutingPolicyTests.aBroadGrantNeedsApprovalOfTheGrantItself()",
+  "RoutingPolicyTests.aDestructiveStepNeedsApprovalOfThatExactStep()",
+  "RoutingPolicyTests.theDestructiveFlagComesFromTheToolDefinitionNotTheRequest()",
+  "RoutingPolicyTests.differentSpellingsOfTheSameTamilFolderMatch()"
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
+
+[[test]]
+test_id = "ENGINE-LINKREWRITE-001"
+name = "LinkRewriteTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkRewriteTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkRewriteTests.aRenamedFileIsUpdatedInLinksImagesAndDefinitionsWithFragmentAndQuery()",
+  "LinkRewriteTests.aPlanChangesNothingAndTheApplyTouchesOnlyDestinationBytes()",
+  "LinkRewriteTests.codeMermaidFrontMatterAndSpansAreNeverChanged()",
+  "LinkRewriteTests.aFolderMoveUpdatesEveryLinkIntoItAndLinksFromInsideItStayWhole()",
+  "LinkRewriteTests.aFolderMovedToAnotherDepthFixesTheLinksThatLeaveIt()",
+  "LinkRewriteTests.aMovedDocumentKeepsItsOwnRelativeLinksPointingAtTheSameFiles()",
+  "LinkRewriteTests.twoFilesSwappedDoNotConfuseTheirLinks()",
+  "LinkRewriteTests.namesWithSpacesAndColonsAreWrittenSafely()",
+  "LinkRewriteTests.caseOnlyRenameAndUnicodeFormsAreFound()",
+  "LinkRewriteTests.linksThatNeedNoChangeProduceNoEditAndOutsideAndExternalLinksAreLeftAlone()",
+  "LinkRewriteTests.badMovesAreRefused()",
+  "LinkRewriteTests.aDocumentThatChangedAfterThePlanStopsTheWholeApply()",
+  "LinkRewriteTests.undoRestoresTheExactOldBytesOnlyWhenNothingElseChanged()",
+  "LinkRewriteTests.aDocumentOverTheLimitIsReportedNotChanged()",
+  "LinkRewriteTests.tooManyEditsAreRefusedWithAClearError()",
+  "LinkRewriteTests.aFiveMegabyteDocumentWithManyLinksIsPlannedAndAppliedInAFewSeconds()",
+  "LinkRewriteTests.tooManyMovesAreRefused()",
+  "LinkRewriteTests.manyMovesAreIndexedAndPlannedFast()",
+  "LinkRewriteTests.backslashEscapedNamesAreReadAndTheEscapeIsGone()",
+  "LinkRewriteTests.aBackslashBeforeAHashIsListedAndNotChanged()",
+  "LinkRewriteTests.linksOnIndentedLinesAreListedAndNotChanged()",
+  "LinkRewriteTests.htmlLinksAreCountedAsNotChecked()",
+  "LinkRewriteTests.aTrailingSlashOfAFolderLinkStaysAndAPipeIsEncoded()",
+  "LinkRewriteTests.destinationBytesAreKeptExactlyEvenWhenNotValidUtf8()",
+  "LinkRewriteTests.documentsWithoutEditsAreNotFingerprintedAndExternalLinksStayUntouched()",
+  "LinkRewriteTests.nestedListItemsAndContentsListsAreChangedButIndentedTextIsNot()",
+  "LinkRewriteTests.ampersandsAndInvisibleCharactersInNamesAreEncodedButTamilJoinersStay()",
+  "LinkRewriteTests.aPlanCanBeCancelledAndTooMuchDataIsRefused()",
+  "LinkRewriteTests.manyDistinctLinksInOneBigDocumentScaleInStraightLines()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-LINKWRITE-001"
+name = "LinkRewriteWriterTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkRewriteWriterTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkRewriteWriterTests.editsAndMovesAreWrittenTogetherAndNoTemporaryFileStays()",
+  "LinkRewriteWriterTests.permissionsAreKept()",
+  "LinkRewriteWriterTests.aFailureAtAnyStepLeavesTheWorkspaceExactlyAsItWas()",
+  "LinkRewriteWriterTests.whenTheRollbackFailsToo_theErrorNamesTheBackupWhichHoldsTheOldBytes()",
+  "LinkRewriteWriterTests.nothingChangesWhenTheChecksFail()",
+  "LinkRewriteWriterTests.existingDestinationMissingSourceAndMissingFolderAreRefused()",
+  "LinkRewriteWriterTests.symbolicLinksAndHardLinkedFilesAreNotWritten()",
+  "LinkRewriteWriterTests.unsafePathsAreRefused()",
+  "LinkRewriteWriterTests.undoPutsEveryByteAndNameBackAndRefusesAfterALaterEdit()",
+  "LinkRewriteWriterTests.attributesAreCopiedToEveryNewFileAndEveryRestoredFile()",
+  "LinkRewriteWriterTests.aSymbolicLinkInAParentFolderIsRefusedAndNothingOutsideIsTouched()",
+  "LinkRewriteWriterTests.aWorkspaceThatIsItselfAThroughALinkIsUsedByItsRealPath()",
+  "LinkRewriteWriterTests.aBackupFolderInsideTheWorkspaceOrAsASymbolicLinkIsRefused()",
+  "LinkRewriteWriterTests.aDocumentThePersonChangedIsNeverOverwrittenByARollbackOrAnUndo()",
+  "LinkRewriteWriterTests.aDamagedBackupIsNotWrittenBack()",
+  "LinkRewriteWriterTests.newFilesNeverCarrySpecialModeBits()",
+  "LinkRewriteWriterTests.aFolderTurnedIntoASymbolicLinkWhileStagingStopsTheCommit()",
+  "LinkRewriteWriterTests.theManifestSaysCommittedAndLetsAnUndoWorkAfterARestart()",
+  "LinkRewriteWriterTests.aCrashAtAnyStepIsRepairedByRecover()",
+  "LinkRewriteWriterTests.oldTemporaryFilesAreRemovedOnlyInTheListedFoldersAndOnlyWithTheirPrefix()",
+  "LinkRewriteWriterTests.aDocumentChangedAfterACrashIsALeftAloneConflictAndTheBackupStays()",
+  "LinkRewriteWriterTests.aDamagedOrForeignManifestIsRefusedAndNothingIsDeleted()",
+  "LinkRewriteWriterTests.aBackupFolderThatIsNotEmptyIsRefused()",
+  "LinkRewriteWriterTests.aRenameThatOnlyChangesTheCaseWorksOnADiskThatIgnoresCaseAndIsUndone()",
+  "LinkRewriteWriterTests.aCrashBetweenTheTwoRenamesOfACaseOnlyRenameLosesNothing()",
+  "LinkRewriteWriterTests.aCommittedNoteThatCannotBeWrittenUndoesTheWholeRewriteAfterRetries()",
+  "LinkRewriteWriterTests.aManifestWithASymbolicLinkFolderOrAnIndirectBackupIsRefused()",
+  "LinkRewriteWriterTests.aDocumentThatCannotBePutBackFromItsWaitingNameIsReportedWithItsPlace()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-LINKUPDATE-001"
+name = "LinkUpdateSessionTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkUpdateSessionTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "LinkUpdateSessionTests.theWholeStepRenamesTheFileAndFixesTheLinksAndOneUndoPutsBackEverything()",
+  "LinkUpdateSessionTests.hiddenFoldersSymbolicLinksAndOtherFilesAreNotRead()",
+  "LinkUpdateSessionTests.aMoveWithNoLinksGivesAnEmptyPreviewAndStillMoves()",
+  "LinkUpdateSessionTests.aDocumentEditedAfterThePreviewStopsTheCommitAndNothingChanges()",
+  "LinkUpdateSessionTests.aDocumentOpenForEditingStopsTheCommit()",
+  "LinkUpdateSessionTests.aBigDocumentIsNamedAndNotChanged()",
+  "LinkUpdateSessionTests.aMissingWorkspaceAndACancelAreReported()",
+  "LinkUpdateSessionTests.aFolderThatCannotBeListedIsNamedInThePreview()",
+  "LinkUpdateSessionTests.aFileThatCannotBeReadHasItsOwnReasonAndAFolderThatIsTooDeepIsNamed()",
+  "LinkUpdateSessionTests.aFileOverTheLimitIsNotReadAtAll()",
+  "LinkUpdateSessionTests.aFolderMoveIsBusyWhenADocumentInsideItIsOpen()",
+  "LinkUpdateSessionTests.theSessionCanBePassedBetweenThreads()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
