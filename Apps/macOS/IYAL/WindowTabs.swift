@@ -56,6 +56,37 @@ enum WindowTabs {
         }?.window
     }
 
+    private static var relaying = false
+
+    /// The other windows of the same workspace folder as `source`.
+    private static func siblings(of source: WorkspaceModel) -> [WindowCoordinator] {
+        guard let root = source.root else { return [] }
+        let key = identifier(for: root)
+        return registry?.open.filter { c in
+            guard c.model !== source, let r = c.model.root else { return false }
+            return identifier(for: r) == key
+        } ?? []
+    }
+
+    /// F01: a rename or move in one window: the tabs of the other windows that hold the file (or a file below the folder)
+    /// follow it. They keep their text and edits (`retarget` does that).
+    static func relayMove(from old: URL, to new: URL, source: WorkspaceModel) {
+        guard !relaying else { return }
+        relaying = true
+        defer { relaying = false }
+        for c in siblings(of: source) { c.model.retarget(from: old, to: new) }
+    }
+
+    /// F02: a file or folder went to the Trash in one window: tabs of other windows that show a file inside it close, when
+    /// they have no unsaved edits. A tab with edits stays and shows the "deleted" banner (F03); the user decides there.
+    static func relayTrash(_ trashed: URL, source: WorkspaceModel) {
+        let base = PathKey.of(trashed)
+        for c in siblings(of: source) {
+            guard let open = c.model.selection, PathKey.isInside(PathKey.of(open.url), base), !c.model.isEdited else { continue }
+            c.window?.close()
+        }
+    }
+
     /// T02: Open in New Tab. If the file is open in a tab, that tab is selected. Otherwise a new tab opens next to the
     /// current one. Returns false when nothing could be done.
     @discardableResult
