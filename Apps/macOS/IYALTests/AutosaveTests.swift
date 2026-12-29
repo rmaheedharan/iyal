@@ -134,6 +134,8 @@ final class AutosaveTests: XCTestCase {
             }
             return nil
         }
+        // The document must be edited: an unedited document has no problem to look at again (`updateAutosave` clears it).
+        f.model.text = "AB"
         f.model.autosaveProblem = .failed(reason: "test")
         f.model.recheckAutosaveProblem()
         let first = try XCTUnwrap(f.model.autosaveCheckTask)
