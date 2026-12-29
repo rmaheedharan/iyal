@@ -2319,6 +2319,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-DOC-002 (Aravind): Format > Transformations (upper case, lower case, capitalize words).
+[[test]]
+test_id = "APP-TRANSFORM-001"
+name = "TextTransformerTests.swift"
+path = "Apps/macOS/IYALTests/TextTransformerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TextTransformerTests.testUpperAndLowerCase", "TextTransformerTests.testCapitalizeWordsLowersTheRest", "TextTransformerTests.testTheSelectionFollowsAChangeOfLength", "TextTransformerTests.testTamilLettersAreLeftAsTheyAre", "TextTransformerTests.testNothingSelectedOrNothingChangedDoesNothing", "TextTransformerTests.testTurkishLocaleDoesNotChangeTheResult"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Insert > Date and Date and Time.
 [[test]]
 test_id = "APP-DATE-001"
