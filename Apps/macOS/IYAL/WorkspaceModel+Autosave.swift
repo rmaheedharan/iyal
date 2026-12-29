@@ -138,8 +138,9 @@ extension WorkspaceModel {
         if case .unsaveableText = problem { return }
         // REL-1226-F4c: a new look replaces the old one, so an old answer never arrives after a new one.
         autosaveCheckTask?.cancel()
+        let look = autosaveObstacle
         autosaveCheckTask = Task { [weak self] in
-            let obstacle = await Task.detached(priority: .utility) { AutosaveProblem.obstacle(for: file) }.value
+            let obstacle = await Task.detached(priority: .utility) { look(file) }.value
             guard !Task.isCancelled, let self, self.selection == file, self.autosaveProblem == problem, obstacle != problem else { return }
             if obstacle == nil, !problem.stopsAutosave { return }  // a failed save keeps its own times
             self.autosaveProblem = obstacle
