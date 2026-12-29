@@ -502,7 +502,7 @@ extension CodeHighlighter {
     /// The code as styled text: comments grey, strings red, numbers blue, keywords pink. The characters are the same as
     /// in `code`; only colours are added. Pieces are cut on UTF-16 offsets and joined, so no index conversion is needed.
     static func attributed(_ code: String, language: String?) -> AttributedString {
-        let tokens = tokens(in: code, language: language)
+        let tokens = CodeTokenCache.shared.tokens(in: code, language: language)
         guard !tokens.isEmpty else { return AttributedString(code) }
         let units = Array(code.utf16)
         var result = AttributedString()

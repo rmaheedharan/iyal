@@ -439,4 +439,25 @@ final class MarkdownPreviewModelTests: XCTestCase {
         XCTAssertEqual(items.map(\.text), ["child", "child two", "next"])
         XCTAssertEqual(items.map(\.marker), ["5.", "6.", "7."])
     }
+
+    // PREVIEW-7-F5
+
+    func testIndentedParagraphsAfterAFootnoteDefinitionBelongToTheNote() {
+        let text = "Ref[^1].\n\n[^1]: First part.\n\n    Second part.\n\n\tThird part.\n\nPlain after.\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        XCTAssertEqual(blocks.count, 3)
+        guard case .footnotes(let notes) = blocks.last else { return XCTFail("expected notes") }
+        XCTAssertEqual(notes.map(\.text), ["First part. Second part. Third part."])
+        XCTAssertTrue(blocks.contains(.paragraph(text: "Plain after.")))
+    }
+
+    func testAParagraphThatIsNotIndentedOrNotAfterANoteStaysWhereItIs() {
+        let text = "Ref[^1].\n\n[^1]: A note.\n\nNot part.\n\nPlain.\n\n    Indented after plain.\n"
+        let blocks = MarkdownPreviewModel.document(from: text).blocks
+        XCTAssertTrue(blocks.contains(.paragraph(text: "Not part.")))
+        XCTAssertTrue(blocks.contains(.paragraph(text: "Plain.")))
+        XCTAssertTrue(blocks.contains(.paragraph(text: "Indented after plain.")))
+        guard case .footnotes(let notes) = blocks.last else { return XCTFail("expected notes") }
+        XCTAssertEqual(notes.map(\.text), ["A note."])
+    }
 }

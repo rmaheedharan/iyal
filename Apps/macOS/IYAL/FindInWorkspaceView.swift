@@ -99,7 +99,11 @@ struct FindInWorkspaceView: View {
         searchTask = Task {
             try? await Task.sleep(for: .milliseconds(200))
             if Task.isCancelled { return }
-            let result = await Task.detached(priority: .userInitiated) { WorkspaceSearch.search(files, query: needle, live: { $0 == openFile ? openText : nil }) }.value
+            // A detached task does not inherit cancellation: pass it on, so an old search stops reading files (FINDWS-F1).
+            let work = Task.detached(priority: .userInitiated) {
+                WorkspaceSearch.search(files, query: needle, live: { $0 == openFile ? openText : nil })
+            }
+            let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             if Task.isCancelled { return }
             outcome = result
             chosen = result.hits.first?.id
