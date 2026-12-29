@@ -91,4 +91,22 @@ final class WorkspaceSearchTests: XCTestCase {
         XCTAssertEqual(o.skippedFiles, 2)
         XCTAssertEqual(o.hits.map(\.file.relativePath), ["ok.md"])
     }
+
+    // FINDWS-F2: a file that the file system reports as too big is skipped without being read.
+    func testABigFileIsSkippedBeforeItIsRead() {
+        var readNames: [String] = []
+        let o = WorkspaceSearch.search([f("big.md"), f("ok.md")], query: "hi",
+                                       size: { $0.relativePath == "big.md" ? WorkspaceSearch.maxFileBytes + 1 : 10 },
+                                       read: { file in readNames.append(file.relativePath); return "hi there" })
+        XCTAssertEqual(readNames, ["ok.md"])
+        XCTAssertEqual(o.skippedFiles, 1)
+        XCTAssertEqual(o.hits.count, 1)
+    }
+
+    func testTheOpenFileIsNotSkippedBySizeBecauseItsTypedTextIsUsed() {
+        let o = WorkspaceSearch.search([f("a.md")], query: "typed", live: { _ in "typed words" },
+                                       size: { _ in WorkspaceSearch.maxFileBytes + 1 }, read: { _ in XCTFail("not read"); return "" })
+        XCTAssertEqual(o.hits.count, 1)
+        XCTAssertEqual(o.skippedFiles, 0)
+    }
 }
