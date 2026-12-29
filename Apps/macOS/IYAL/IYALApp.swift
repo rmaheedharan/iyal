@@ -231,6 +231,9 @@ struct WorkspaceCommands: Commands {
             // PREVIEW-9 (FR-EXP-003): the same preview as one safe HTML page the user names. Reads only.
             Button("Export as HTML\u{2026}") { model?.exportPreviewAsHTML() }
                 .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
+            // DOCX-F1 (FR-EXP-004): the document as a Word file the user names (headings, lists, tables, code, local pictures). Reads only.
+            Button("Export as Word Document\u{2026}") { model?.exportAsWordDocument() }
+                .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
         }
         CommandGroup(after: .textEditing) {
             // P1 search document text (AC-IO-001): searches every Markdown file of the workspace; reads only.

@@ -700,7 +700,14 @@ WRITE-F5 and WRITE-F6 done (Toggle Comment: any line of the selection in code or
 | LINKS-UPDATE | `LinkUpdateSession`: prepare, preview, commit, undo; names every folder and file that was not checked; size and total limits before reading; folder move busy check; 12 tests | Karthik; Vignesh, Yazhini | DONE | PR 171, PR 173 |
 | FILEOPS-LINKS-002 | Owner decision: ask first, preview, then update links; one undo | Karthik | DONE | PR 164 |
 | SHIP-12-F10 | Undo identity (device and inode) | Karthik | DONE | PR 152 |
-| LINKS-UI | The preview sheet and the rename and move flow that uses `LinkUpdateSession` (UX contract first) | Nila, then Aravind | READY | UXC-FILEOPS-01 section 8 says Nila writes the new sheet |
+| LINKS-UI | The preview sheet and the rename and move flow that uses `LinkUpdateSession` | Nila, then Aravind | CONTRACT DONE; build READY | Contract: UXC-FILEOPS-01 section 8 (L01 to L21, branch `m0/ux-links-ui`). Aravind builds from it |
 | LINKS-UI-F1 | For the wiring: a folder move must treat any open file inside as busy, also files that were not read; undo must ask about open files inside a moved item | Aravind | READY | Vignesh and Yazhini notes on PR 173 |
+| LINKS-UI-F2 | Core: `LinkUpdateSession.commit` must treat open files inside a moved folder as busy, also files it did not read (L14). Aravind passes them in until this lands | Karthik | READY | Vignesh on PR 184 |
+| LINKS-UI-F3 | Contract follow-ups (Vignesh, PR 184): no-change sheet buttons Continue and Cancel (L02, L06); how the Trash link count is made (L01, L04); prepare errors `documentChanged` and `cancelled`, reason text for `notRead` (L13); Undo stack, lifetime and one-receipt rule (L17) | Nila | READY | Small; may go with Aravind's build PR |
+| TABS-0 | Native window tabs contract `ux/contracts/UXC-TABS-01-WINDOW-TABS.md` (T, C, F, R, A items; TABS-WINDOW-001) | Nila | PR open (branch `m0/ux-tabs`) | Then TABS-1: Karthik model, Aravind windows; runs alone (WorkspaceModel.swift, WorkspaceView.swift) |
 | LINKS-F10 | Writer: atomic swap rename, backup retention, other deferred review points | Karthik | LATER | |
 | TEST-TIME-1 | Wall-time limits in tests fail on a loaded runner: the big-document tests now count thread CPU time (same limits) | Karthik | DONE | PR 158; other timing tests (ParseServiceTests) were fixed in PRs 156 and 160 |
+
+## Update — backlog refill (Kaviya, 2026-12-29)
+
+New items in `implementation/BACKLOG_REFILL_2026-12-29.md` (PROPOSED, 10 tasks, split by thread so files do not overlap). UI: FINDWS-2, FINDWS-3, QOPEN-2. Visual: MMD-1, MMD-2, PREVIEW-12, PREVIEW-7-F4. Workspace: GIT-1, DOC-STATE-1, STATUS-ENC. Six owner questions (tabs, Mermaid drawing, SVG safety, Git commit, Replace in Workspace, first AI provider) are in section 3 of that file.
