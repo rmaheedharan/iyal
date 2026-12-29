@@ -7,6 +7,7 @@
 // many rows (T03) is a later change of the selection, not of the core.
 // Not in this slice: drag and drop to move (V01, V02, needs a real pointer to check) and several rows at once.
 import Foundation
+import MarkdownParser
 
 // MARK: Sheets
 
@@ -53,6 +54,8 @@ struct FileEntry: Equatable, Sendable {
     /// Which item it is (device and inode), recorded when the action was done. Undo and redo are blocked when the item
     /// at the place is another one (SHIP-12-F10).
     var identity: ItemIdentity?
+    /// LINKS-UI: set when the step also changed links; undo then goes through `LinkUpdateSession.undo`, and Redo is not offered.
+    var receipt: LinkRewriteReceipt?
 
     /// Where the item is right now, before this undo or redo step: the place the step works on.
     func itemURL(undo: Bool) -> URL {
@@ -70,8 +73,8 @@ struct FileEntry: Equatable, Sendable {
     var actionName: String {
         switch kind {
         case .created: return isFolder ? "New Folder" : "New Markdown File"
-        case .renamed: return "Rename"
-        case .moved: return "Move"
+        case .renamed: return receipt == nil ? "Rename" : "Rename and Update Links"
+        case .moved: return receipt == nil ? "Move" : "Move and Update Links"
         case .trashed: return "Move to Trash"
         }
     }
@@ -100,6 +103,13 @@ struct FileHistory: Equatable {
         guard let last = undoStack.last, last.kind == .created, last.before == old else { return }
         undoStack[undoStack.count - 1].before = new
         undoStack[undoStack.count - 1].after = new
+    }
+
+    /// The undo of a step that also changed links: it is gone and cannot be redone.
+    mutating func dropLastUndo() {
+        if !undoStack.isEmpty { undoStack.removeLast() }
+        undoBlocked = false
+        redoBlocked = false
     }
 
     mutating func finishUndo(_ updated: FileEntry) {
@@ -486,6 +496,7 @@ extension WorkspaceModel {
                 return
             }
         }
+        if undo, entry.receipt != nil { performLinkUndo(entry); return }
         commitPendingEdit?()
         isChangingFiles = true
         fileTask = Task { [weak self] in

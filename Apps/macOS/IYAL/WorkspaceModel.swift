@@ -185,6 +185,12 @@ final class WorkspaceModel {
     var fileSheet: FileSheet?
     @ObservationIgnored var fileSheetHandler: ((Int) -> Void)?
     @ObservationIgnored var fileSheetCount = 0
+    /// LINKS-UI: the "Update links?" sheet, the "Checking links..." sheet and what they wait for.
+    var linkUpdateSheet: LinkUpdateSheetState?
+    var linkCheckShown = false
+    @ObservationIgnored var linkCancel: LinkCancelFlag?
+    @ObservationIgnored var linkUpdateContinuation: CheckedContinuation<LinkUpdateAnswer, Never>?
+    @ObservationIgnored var linkSheetCount = 0
     /// SHIP-12: the file actions that can be undone (UXC-FILEOPS-01-M06, U01). Kept for this window's session only.
     var fileHistory = FileHistory()
     private var scopedRoot: URL?
@@ -1129,7 +1135,7 @@ extension WorkspaceModel {
     /// or unsaved-changes sheet in progress.
     var newFileStateAllows: Bool {
         root != nil && !isLoading && !tree.rootUnreadable && naming == nil && !isChangingFiles && pendingAction == nil
-            && fileSheet == nil
+            && fileSheet == nil && linkUpdateSheet == nil
     }
 
     /// File > New Markdown File is enabled (M01, N05): the state allows it and the selected row's folder can be changed.
@@ -1279,8 +1285,27 @@ extension WorkspaceModel {
         guard let root else { return }
         isChangingFiles = true
         let url = naming.url
+        let wantsLinks = naming.kind == .renameFile || naming.kind == .renameFolder
         fileTask = Task { [weak self] in
             await self?.waitForRunningSave()  // M1-22-F2: a new save waits for this change (`isChangingFiles`)
+            if wantsLinks, let self {
+                // LINKS-UI: links to the item may be updated in the same step (UXC-FILEOPS-01 section 8).
+                let target = url.deletingLastPathComponent().appendingPathComponent(name)
+                let moves = [LinkMove(from: self.relativePath(of: url), to: self.relativePath(of: target))]
+                switch await self.linkUpdateStep(moves: moves, itemName: url.lastPathComponent, itemCount: 1, root: root) {
+                case .cancel:
+                    if fieldHasFocus { self.changeEnded() } else { self.endNaming(); self.changeEnded() }
+                    return
+                case .failed(let error):
+                    self.finishRename(naming, .failure(error), fieldHasFocus: fieldHasFocus)
+                    return
+                case .committed(let receipt):
+                    self.finishRename(naming, .success(target), fieldHasFocus: fieldHasFocus, receipt: receipt)
+                    return
+                case .plain:
+                    break
+                }
+            }
             let result = await Task.detached(priority: .userInitiated) {
                 WorkspaceModel.run(item: url.lastPathComponent) {
                     try WorkspaceFileOperations().rename(url, to: name, inside: root)
@@ -1296,7 +1321,8 @@ extension WorkspaceModel {
         endNaming()
     }
 
-    private func finishRename(_ named: NewFileNaming, _ result: Result<URL, FileOperationError>, fieldHasFocus: Bool) {
+    private func finishRename(_ named: NewFileNaming, _ result: Result<URL, FileOperationError>, fieldHasFocus: Bool,
+                              receipt: LinkRewriteReceipt? = nil) {
         defer { changeEnded() }
         guard naming == named else { return }  // the step ended meanwhile (another folder was opened)
         switch result {
@@ -1311,11 +1337,12 @@ extension WorkspaceModel {
                 fileHistory.record(FileEntry(kind: .renamed, before: named.url, after: newURL,
                                              isFolder: named.kind == .renameFolder,
                                              stamp: named.kind == .renameFile ? FileStamp.of(newURL) : nil,
-                                             identity: ItemIdentity.of(newURL)))
+                                             identity: ItemIdentity.of(newURL), receipt: receipt))
             }
             endNaming()
             refresh()
             announceNow("Renamed to \(newURL.lastPathComponent).")  // N08
+            if receipt != nil { checkOpenDocument() }  // L15: a clean open document is read again from disk
         case .failure(let error):
             switch error {
             case .nameTaken, .invalidName:

@@ -281,6 +281,13 @@ struct WorkspaceView: View {
             }
         }
         .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
+        .sheet(item: Binding(get: { model.linkUpdateSheet },
+                             set: { if $0 == nil { model.answerLinkUpdate(.cancel) } })) { state in
+            LinkUpdateSheetView(state: state) { model.answerLinkUpdate($0) }
+        }
+        .sheet(isPresented: Binding(get: { model.linkCheckShown }, set: { _ in })) {
+            LinkCheckProgressView { model.cancelLinkCheck() }
+        }
         .sheet(isPresented: $tools.goToLineShown) { GoToLineView(tools: tools) }
         .focusedSceneValue(\.editorTools, tools)
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
