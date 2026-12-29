@@ -3018,3 +3018,28 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-VIEWSTATE-001"
+name = "DocumentViewStateTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentViewStateTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-010", "AC-WORK-006"]
+cases = [
+  "DocumentViewStateTests.rememberedPlaceComesBackAfterARestart()",
+  "DocumentViewStateTests.aFileThatChangedStartsAtTheTop()",
+  "DocumentViewStateTests.theOldestFilesGoFirstWhenThereAreTooMany()",
+  "DocumentViewStateTests.aDamagedOrHugeOrFutureRecordIsIgnored()",
+  "DocumentViewStateTests.badNumbersAreNotKeptAndForgetRemoves()",
+  "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
+  "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
