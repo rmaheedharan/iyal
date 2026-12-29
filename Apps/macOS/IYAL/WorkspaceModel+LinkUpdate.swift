@@ -179,6 +179,11 @@ extension WorkspaceModel {
                                                       reason: "IYAL has no place to keep a backup of the documents."))
         }
         let edited = editedRelativePath()
+        let progress = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !Task.isCancelled { self?.linkWriteShown = true }
+        }
+        defer { progress.cancel(); linkWriteShown = false }
         return await Task.detached(priority: .userInitiated) { () -> Result<LinkRewriteReceipt, Error> in
             do {
                 return .success(try session.commit(backupDirectory: backup, isBeingEdited: { Self.isBusy($0, edited: edited) }))

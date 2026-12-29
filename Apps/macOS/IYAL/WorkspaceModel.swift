@@ -188,6 +188,8 @@ final class WorkspaceModel {
     /// LINKS-UI: the "Update links?" sheet, the "Checking links..." sheet and what they wait for.
     var linkUpdateSheet: LinkUpdateSheetState?
     var linkCheckShown = false
+    /// L16: the "Updating links..." sheet while documents and names are written.
+    var linkWriteShown = false
     @ObservationIgnored var linkCancel: LinkCancelFlag?
     @ObservationIgnored var linkUpdateContinuation: CheckedContinuation<LinkUpdateAnswer, Never>?
     @ObservationIgnored var linkSheetCount = 0

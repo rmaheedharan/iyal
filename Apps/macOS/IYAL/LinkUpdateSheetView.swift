@@ -134,13 +134,14 @@ struct LinkUpdateSheetView: View {
 
 /// L03: shown when `prepare` takes longer than half a second. Cancel stops the check and does nothing else.
 struct LinkCheckProgressView: View {
-    let cancel: () -> Void
+    /// nil for "Updating links..." (L16): it has no Cancel, because the write must finish.
+    var cancel: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text("Checking links\u{2026}")
-            Button("Cancel") { cancel() }.keyboardShortcut(.cancelAction)
+            Text(cancel == nil ? "Updating links\u{2026}" : "Checking links\u{2026}")
+            if let cancel { Button("Cancel") { cancel() }.keyboardShortcut(.cancelAction) }
         }
         .padding(24)
         .frame(width: 260)

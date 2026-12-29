@@ -288,6 +288,9 @@ struct WorkspaceView: View {
         .sheet(isPresented: Binding(get: { model.linkCheckShown }, set: { _ in })) {
             LinkCheckProgressView { model.cancelLinkCheck() }
         }
+        .sheet(isPresented: Binding(get: { model.linkWriteShown }, set: { _ in })) {
+            LinkCheckProgressView(cancel: nil).interactiveDismissDisabled()
+        }
         .sheet(isPresented: $tools.goToLineShown) { GoToLineView(tools: tools) }
         .focusedSceneValue(\.editorTools, tools)
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
