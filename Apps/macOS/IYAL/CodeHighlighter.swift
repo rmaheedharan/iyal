@@ -157,12 +157,14 @@ enum CodeHighlighter {
 }
 
 /// PREVIEW-8-F1: the colours of a code block are found once and kept, so a redraw of the preview does not scan big code
-/// blocks again. Keyed by the language and the code itself; bounded by the number of entries and the total size, and the
+/// blocks again. Keyed by the language and the exact code units; bounded by the number of entries and the total size, and the
 /// oldest entries go first. Safe to call from any thread.
 final class CodeTokenCache: @unchecked Sendable {
     static let shared = CodeTokenCache()
 
-    private struct Key: Hashable { let language: String; let code: String }
+    /// The key holds the exact UTF-16 units: `String ==` also treats two spellings of one letter as equal, but the token
+    /// offsets are UTF-16 and differ between spellings.
+    private struct Key: Hashable { let language: String; let units: [UInt16] }
     private let lock = NSLock()
     private var entries: [Key: [CodeToken]] = [:]
     private var order: [Key] = []
@@ -172,30 +174,33 @@ final class CodeTokenCache: @unchecked Sendable {
     private(set) var hits = 0
     private(set) var misses = 0
 
-    init(maxEntries: Int = 64, maxUnits: Int = 1_000_000) {
+    init(maxEntries: Int = 256, maxUnits: Int = 1_000_000) {
         self.maxEntries = max(1, maxEntries)
         self.maxUnits = max(1, maxUnits)
     }
 
     /// Same answer as `CodeHighlighter.tokens(in:language:)`.
     func tokens(in code: String, language: String?) -> [CodeToken] {
-        let key = Key(language: (language ?? "").lowercased(), code: code)
+        let units = Array(code.utf16)
+        // Code too long to be coloured has no tokens; it is not stored, so it cannot push out the others.
+        guard units.count <= CodeHighlighter.maxUnits else { return CodeHighlighter.tokens(in: code, language: language) }
+        let key = Key(language: (language ?? "").lowercased(), units: units)
         lock.lock()
         if let found = entries[key] { hits += 1; lock.unlock(); return found }
         misses += 1
         lock.unlock()
         let found = CodeHighlighter.tokens(in: code, language: language)      // the scan runs outside the lock
-        let size = code.utf16.count
+        let size = units.count
         guard size <= maxUnits else { return found }
         lock.lock()
         defer { lock.unlock() }
         if entries[key] == nil {
             entries[key] = found
             order.append(key)
-            units += size
-            while order.count > maxEntries || units > maxUnits, let oldest = order.first {
+            self.units += size
+            while order.count > maxEntries || self.units > maxUnits, let oldest = order.first {
                 order.removeFirst()
-                if entries.removeValue(forKey: oldest) != nil { units -= oldest.code.utf16.count }
+                if entries.removeValue(forKey: oldest) != nil { self.units -= oldest.units.count }
             }
         }
         return found
