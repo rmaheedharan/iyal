@@ -23,6 +23,9 @@ enum WindowTabs {
     weak static var registry: WindowRegistry?
 
     private static var restoredKeys = Set<String>()
+    /// Folders whose restore has ended (or was skipped). Tabs are saved for a folder only after that, so the saved list is
+    /// never overwritten by the empty start-up state before it was read (Yazhini, PR 187).
+    private static var restoreEnded = Set<String>()
     private static var restoring = false
     private static var terminating = false
     private static var observing = false
@@ -60,8 +63,11 @@ enum WindowTabs {
 
     /// Keeps the tabs of the model's folder for the next start. Not while tabs are being restored or the app quits.
     static func saveTabs(_ model: WorkspaceModel) {
-        guard !restoring, !terminating, let root = model.root else { return }
-        OpenTabsStore.shared?.save(snapshot(of: root), for: root)
+        guard !restoring, !terminating, let root = model.root, restoreEnded.contains(identifier(for: root)) else { return }
+        // No window shows a file: keep the last list, so closing the last tab (or an app quit that closes windows one by one)
+        // never erases it.
+        guard let now = snapshot(of: root) else { return }
+        OpenTabsStore.shared?.save(now, for: root)
     }
 
     /// A window closed: its tab leaves the list (unless the whole app is quitting).
@@ -78,14 +84,23 @@ enum WindowTabs {
         let ordered = any.tabGroup?.windows ?? [any]
         let paths = ordered.compactMap { w in same.first { $0.window === w }?.model.selection?.relativePath }
         guard !paths.isEmpty else { return nil }
+
+        // The selected window may be one that is closing (it is no longer in `same`): its neighbour counts then.
         let selectedWindow = any.tabGroup?.selectedWindow ?? any
-        return OpenTabsRecord(tabs: paths, selected: same.first { $0.window === selectedWindow }?.model.selection?.relativePath)
+        var selected = same.first { $0.window === selectedWindow }?.model.selection?.relativePath
+        if selected == nil, let at = ordered.firstIndex(of: selectedWindow) {
+            let after = ordered[(at + 1)...].lazy.compactMap { w in same.first { $0.window === w }?.model.selection?.relativePath }.first
+            let before = ordered[..<at].reversed().lazy.compactMap { w in same.first { $0.window === w }?.model.selection?.relativePath }.first
+            selected = after ?? before
+        }
+        return OpenTabsRecord(tabs: paths, selected: selected)
     }
 
     /// Opens the tabs that were open at the last quit: this window shows the first one, the others open as new tabs in order,
     /// and the one that was selected is selected again. A file that is gone is skipped without a message. Unsaved edits are
     /// not restored here (UXC-AUTOSAVE-01 decides that).
     private static func restoreTabs(model: WorkspaceModel, root: URL) async {
+        defer { restoreEnded.insert(identifier(for: root)); saveTabs(model) }
         var waited = 0
         while model.isLoading || model.files.isEmpty, waited < 100 { try? await Task.sleep(for: .milliseconds(50)); waited += 1 }
         guard model.selection == nil, !restoring, let record = OpenTabsStore.shared?.record(for: root) else { return }
@@ -93,7 +108,7 @@ enum WindowTabs {
         let set = TabSet(restoring: TabSet.Record(tabs: record.tabs, selected: record.selected), exists: { present.contains($0) })
         guard let first = set.tabs.first, let firstFile = model.files.first(where: { $0.relativePath == first }) else { return }
         restoring = true
-        defer { restoring = false; saveTabs(model) }
+        defer { restoring = false }
         model.select(firstFile)
         var parent = registry?.open.first(where: { $0.model === model })?.window
         for id in set.tabs.dropFirst() {
@@ -102,7 +117,9 @@ enum WindowTabs {
             NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil)
             var n = 0
             while window(showing: id, in: root) == nil, n < 100 { try? await Task.sleep(for: .milliseconds(50)); n += 1 }
-            parent = window(showing: id, in: root) ?? parent
+            // No window came (the system made none): stop, so a failing request costs 5 seconds once, not once per tab.
+            guard let made = window(showing: id, in: root) else { pending = nil; break }
+            parent = made
         }
         if let selected = set.selected, let w = window(showing: selected, in: root) {
             w.tabGroup?.selectedWindow = w
@@ -162,9 +179,22 @@ enum WindowTabs {
         let base = PathKey.of(trashed)
         for c in siblings(of: source) {
             guard let open = c.model.selection, PathKey.isInside(PathKey.of(open.url), base), !c.model.isEdited else { continue }
-            c.window?.close()
+            c.window?.performClose(nil)   // asks as a normal close does (a running terminal program is asked about, C03)
         }
     }
+
+    /// T02: a file that another tab already shows is selected there, not opened a second time. Used by `select`.
+    /// True when it took the request (the caller then does nothing more).
+    static func focusOtherTab(showing file: WorkspaceFile, from model: WorkspaceModel) -> Bool {
+        guard let root = model.root, let mine = registry?.open.first(where: { $0.model === model })?.window,
+              let other = window(showing: file.relativePath, in: root), other !== mine else { return false }
+        other.tabGroup?.selectedWindow = other
+        other.makeKeyAndOrderFront(nil)
+        return true
+    }
+
+    /// The app is quitting for sure: windows that close from now on do not change the saved tabs.
+    static func quitApproved() { terminating = true }
 
     /// T02: Open in New Tab. If the file is open in a tab, that tab is selected. Otherwise a new tab opens next to the
     /// current one. Returns false when nothing could be done.

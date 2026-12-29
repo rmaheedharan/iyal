@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         holdAutosaves(true)
         let reply = decideQuit()
         if reply == .terminateCancel { holdAutosaves(false) }
+        if reply == .terminateNow { WindowTabs.quitApproved() }  // TABS-1: closing windows is not a change of tabs
         return reply
     }
 
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quitTask = nil
             let mayQuit = !toBeSaved.contains(where: \.isEdited)
             if !mayQuit { holdAutosaves(false) }
+            if mayQuit { WindowTabs.quitApproved() }
             replyToQuit(mayQuit)
         }
         return .terminateLater
@@ -113,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for model in models { await model.waitForSaves() }
             quitTask = nil
             if !models.contains(where: \.isEdited) {
+                WindowTabs.quitApproved()
                 replyToQuit(true)
                 return
             }

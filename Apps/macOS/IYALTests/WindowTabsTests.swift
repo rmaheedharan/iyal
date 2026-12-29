@@ -23,4 +23,30 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertNotEqual(WindowTabs.identifier(for: URL(fileURLWithPath: "/tmp/a")), WindowTabs.identifier(for: URL(fileURLWithPath: "/tmp/b")))
         XCTAssertNotEqual(WindowTabs.identifier(for: URL(fileURLWithPath: "/tmp/a")), WindowTabs.identifier(for: URL(fileURLWithPath: "/tmp/a2")))
     }
+
+    /// R01: a new store object (the next start of the app) reads what the last one saved: 3 tabs, order, selected.
+    func testThreeTabsComeBackFromTheStoreInOrderAfterARestart() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("tabs-store-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: dir) }
+        let folder = URL(fileURLWithPath: "/tmp/ws-tabs", isDirectory: true)
+        let record = OpenTabsRecord(tabs: ["c.md", "a.md", "sub/b.md"], selected: "a.md")
+        OpenTabsStore(directory: dir).save(record, for: folder)
+        XCTAssertEqual(OpenTabsStore(directory: dir).record(for: folder), record)
+        // Nothing was written into the workspace folder.
+        XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent("OpenTabs.json").path))
+    }
+
+    /// Yazhini (PR 187): an empty list is never saved over a saved one. The window code saves only a non-empty list.
+    func testAnEmptyListNeverReplacesASavedOne() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("tabs-store-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: dir) }
+        let folder = URL(fileURLWithPath: "/tmp/ws-tabs", isDirectory: true)
+        let record = OpenTabsRecord(tabs: ["a.md"], selected: "a.md")
+        OpenTabsStore(directory: dir).save(record, for: folder)
+        // At start no window shows a file: there is no list to save, so the saved one stays.
+        XCTAssertNil(WindowTabs.snapshot(of: folder))
+        XCTAssertEqual(OpenTabsStore(directory: dir).record(for: folder), record)
+    }
 }
