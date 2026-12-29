@@ -45,18 +45,18 @@ Risk: **L** one reviewer (Vignesh), **R** Vignesh and Yazhini as the rules say. 
 
 That is **10 items**: 3 UI, 4 visual, 3 workspace. Suggested start today: FINDWS-2, MMD-1, GIT-1 (no shared files). Next: FINDWS-3, MMD-2, DOC-STATE-1.
 
-## 3. Owner questions (one batch; recommended choice first)
+## 3. Owner answers (2026-12-29, recorded as decisions)
 
-Each one is a decision the charter keeps for the owner. They are asked one card per question.
-
-| Q | Question | Choices (recommended first) | Why it matters |
+| Q | Answer | Decision ID | Effect on the backlog |
 |---|---|---|---|
-| Q1 | How are several open documents shown (FR-WS-004, AC-WORK-016, **P0, not started**)? | A) Tabs inside our window, one tab bar above the editor. B) Native macOS window tabs (one window per document, merged by the system). C) A list of open files in the sidebar, no tabs. | Material native UX choice. Nila writes the contract after the answer, then Karthik (several open documents in the model) and Aravind (tab bar). It touches the shared files `WorkspaceModel.swift` and `WorkspaceView.swift`, so it runs alone. |
-| Q2 | How is a Mermaid flowchart drawn (CORE1-MMD-001)? | A) Our own native drawing (we write the layout and drawing; no new dependency; works offline by design). B) A pinned Mermaid JavaScript file in a locked-down web view (the dependency the spike was meant to test). | MMD-1 and MMD-2 are needed for both answers. The drawing tasks (layout, preview picture, visual editor) wait for this answer. |
-| Q3 | Approve the allow-list approach to show SVG safely (FR-DIAG-005, AC-SVG-001, AC-SVG-002)? | A) Yes: only a short list of shapes, text and styles is shown; scripts, links, remote files and anything else are dropped from the picture (the file is not changed). B) Do not show SVG yet. | Security default; the preview says "SVG preview comes later" until this is decided. |
-| Q4 | May IYAL make a Git **commit** for you (FR-WS-008 "basic commit workflow", P1)? | A) Yes: choose files, write a message, commit; git hooks are switched off for these commits and the author comes from your own git settings. B) No, show status and diff only. | Security and privacy default: hooks are programs; the commit writes to `.git`. |
-| Q5 | Add **Replace in Workspace** (change a word in many files)? | A) Not now (FR-WS-007 only asks for search). B) Yes, with a preview of every change, one undo step and a refusal on files with unsaved edits. | Scope addition, and it writes many files. |
-| Q6 | Which AI provider comes first, and how does the key get stored (FR-AI-001, FR-AI-005)? | A) One remote provider chosen by you, key in the Mac Keychain, a clear "sent to provider" mark on every request. B) A local model first (no key). | Starts M5. Security, privacy and cost defaults. The edit proposals and routing rules are already built (NEXT-01, NEXT-02). |
+| Q1 | Native macOS window tabs | TABS-WINDOW-001 | New task TABS-0 (Nila: contract), then TABS-1 (Karthik: model; Aravind: windows). Runs alone: touches `WorkspaceModel.swift` and `WorkspaceView.swift`. |
+| Q2 | Pinned Mermaid JS in a locked web view | MMD-RENDER-001 | MMD-1 and MMD-2 stay. New MMD-3 (Aravind; Yazhini for the web view): draw the block in the preview. The pinned file still needs the owner's dependency approval before merge. |
+| Q3 | SVG safe allow-list approved | SVG-ALLOW-001 | New SVG-1 (Karthik: allow-list filter, Linux tests; Yazhini), then SVG-2 (Aravind: preview). Visual thread. |
+| Q4 | Git status and diff only | GIT-READONLY-001 | GIT-1 stays as written. No commit task. |
+| Q5 | Replace in Workspace: not now | REPLACE-WS-001 | Nothing added. |
+| Q6 | Local model first | AI-LOCAL-FIRST-001 | New AI-1 (Karthik): local model request path on the existing AIPolicy rules, no key. Needs its own task note first. |
+
+New items after the answers (not counted in the 10): TABS-0, TABS-1, MMD-3, SVG-1, SVG-2, AI-1.
 
 ## 4. Not in this batch (and why)
 
