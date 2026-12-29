@@ -124,6 +124,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
             window.delegate = self
         }
         window.isDocumentEdited = model.showsEditedDot
+        WindowTabs.configure(window, model: model, registry: registry)  // TABS-1: tab identity and Open in New Tab
         // M1-22-F2: a close that waited for a save goes on here. Set on the live coordinator only: SwiftUI makes and
         // drops others.
         model.closeWindow = { [weak self] in self?.closeAfterSave() }

@@ -2335,6 +2335,22 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# FR-WS-004 (Aravind): window tabs, one tab identity per workspace folder (TABS-1, UXC-TABS-01-T01).
+[[test]]
+test_id = "APP-TABS-001"
+name = "WindowTabsTests.swift"
+path = "Apps/macOS/IYALTests/WindowTabsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-016"]
+cases = ["WindowTabsTests.testOneFolderGivesOneIdentityWhateverWayItIsWritten", "WindowTabsTests.testDifferentFoldersNeverShareAnIdentity"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 # FR-DOC-002 (Aravind): Format > Transformations (upper case, lower case, capitalize words).
 [[test]]
 test_id = "APP-TRANSFORM-001"

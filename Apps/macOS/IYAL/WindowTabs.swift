@@ -1,0 +1,96 @@
+// Native window tabs (TABS-1, UXC-TABS-01, FR-WS-004, AC-WORK-016): one window per open document; the system joins the
+// windows of one workspace into one tab bar. IYAL draws no tab bar of its own. This file holds the window part: the
+// workspace's tab identity (T01), Open in New Tab (T02) and open-once per file. The pure rules are `TabSet`.
+// UNVERIFIED until a Mac run: how SwiftUI creates the window that `newWindowForTab` asks for (see `openInNewTab`).
+import AppKit
+import Foundation
+
+@MainActor
+enum WindowTabs {
+    /// What the next new window must do (Open in New Tab): join `parent`'s tab group and show `path` of `folder`.
+    struct Request {
+        let folder: URL
+        let path: String
+        weak var parent: NSWindow?
+        let made: Date
+    }
+
+    private static var pending: Request?
+    private static var adopted = Set<ObjectIdentifier>()
+    /// A request older than this (seconds) is dropped, so a window made for another reason never takes it.
+    static let requestLifetime: TimeInterval = 3
+    weak static var registry: WindowRegistry?
+
+    /// T01: all windows of one workspace folder share this identifier, so the system merges them; other folders never do.
+    static func identifier(for folder: URL) -> String {
+        "iyal.workspace:" + folder.resolvingSymlinksInPath().standardizedFileURL.path
+    }
+
+    /// Called whenever a window attaches to its model (`WindowCoordinator.attach`). Safe to call again and again.
+    static func configure(_ window: NSWindow, model: WorkspaceModel, registry: WindowRegistry?) {
+        Self.registry = registry ?? Self.registry
+        if let request = pending, Date().timeIntervalSince(request.made) > requestLifetime { pending = nil }
+        if let request = pending, let parent = request.parent, parent !== window, model.root == nil,
+           model.selection == nil, !adopted.contains(ObjectIdentifier(window)) {
+            pending = nil
+            adopted.insert(ObjectIdentifier(window))
+            window.tabbingMode = .preferred
+            window.tabbingIdentifier = parent.tabbingIdentifier
+            if parent.tabGroup?.windows.contains(window) != true { parent.addTabbedWindow(window, ordered: .above) }
+            window.makeKeyAndOrderFront(nil)
+            Task { @MainActor in await model.openForTab(folder: request.folder, path: request.path) }
+        }
+        if let root = model.root {
+            window.tabbingMode = .preferred
+            let id = identifier(for: root)
+            if window.tabbingIdentifier != id { window.tabbingIdentifier = id }
+        }
+    }
+
+    /// The window that shows `path` of the folder `root`, if one does (a tab is never made twice for one file).
+    static func window(showing path: String, in root: URL) -> NSWindow? {
+        let key = identifier(for: root)
+        return registry?.open.first { c in
+            guard let r = c.model.root, identifier(for: r) == key else { return false }
+            return c.model.selection?.relativePath == path
+        }?.window
+    }
+
+    /// T02: Open in New Tab. If the file is open in a tab, that tab is selected. Otherwise a new tab opens next to the
+    /// current one. Returns false when nothing could be done.
+    @discardableResult
+    static func openInNewTab(_ file: WorkspaceFile, from model: WorkspaceModel) -> Bool {
+        guard let root = model.root else { return false }
+        if let existing = window(showing: file.relativePath, in: root) {
+            existing.tabGroup?.selectedWindow = existing
+            existing.makeKeyAndOrderFront(nil)
+            return true
+        }
+        guard let parent = registry?.open.first(where: { $0.model === model })?.window else { return false }
+        pending = Request(folder: root, path: file.relativePath, parent: parent, made: Date())
+        // The system's "new tab" request: SwiftUI makes the window; `configure` joins it and opens the file.
+        NSApp.sendAction(#selector(NSResponder.newWindowForTab(_:)), to: nil, from: nil)
+        return true
+    }
+}
+
+extension WorkspaceModel {
+    /// The new window of a tab: opens the workspace folder, then shows `path` once the folder is listed.
+    func openForTab(folder: URL, path: String) async {
+        open(folder: folder)
+        var waited = 0
+        while isLoading, waited < 100 {   // at most about 5 seconds
+            try? await Task.sleep(for: .milliseconds(50))
+            waited += 1
+        }
+        if let file = files.first(where: { $0.relativePath == path }) { select(file) }
+    }
+
+    /// File > Open in New Tab: the selected document.
+    func openSelectionInNewTab() {
+        guard let file = selection else { return }
+        WindowTabs.openInNewTab(file, from: self)
+    }
+
+    var canOpenInNewTab: Bool { root != nil && selection != nil && selectionIsMarkdown }
+}

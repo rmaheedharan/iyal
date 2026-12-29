@@ -16,7 +16,7 @@ final class SidebarContextMenuTests: XCTestCase {
 
     func testFileRowOffersOpenRevealAndBothCopyPaths() {
         XCTAssertEqual(SidebarMenuItem.items(for: file("notes/a.md"), hasWorkspace: true),
-                       [.newMarkdownFile, .newFolder, .rename, .moveTo, .openWithDefaultApplication, .revealInFinder,
+                       [.newMarkdownFile, .newFolder, .rename, .moveTo, .openInNewTab, .openWithDefaultApplication, .revealInFinder,
                         .copyPath, .copyRelativePath, .moveToTrash])
     }
 
