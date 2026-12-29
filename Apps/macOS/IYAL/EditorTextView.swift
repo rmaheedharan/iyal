@@ -264,6 +264,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// PREVIEW-12: a click on a task box in the preview. One character changes, as a typed change (Undo works); the
+    /// caret and the selection stay where they were.
+    @discardableResult
+    func toggleTaskBox(index: Int, expectedText: String) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TaskToggle.toggle(string, index: index, expectedText: expectedText) else {
+            NSSound.beep()
+            return false
+        }
+        let selection = selectedRange()
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(selection)
+        undoManager?.setActionName("Toggle Task")
+        return true
+    }
+
     /// Format > Toggle Task: task boxes of the list items in the selection (ListEditor). True when it changed the text.
     @discardableResult
     func toggleTasks() -> Bool {

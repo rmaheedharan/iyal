@@ -17,6 +17,14 @@ extension EnvironmentValues {
     }
 }
 
+private struct PreviewTaskToggleKey: EnvironmentKey { static let defaultValue: ((Int, String) -> Void)? = nil }
+extension EnvironmentValues {
+    var previewTaskToggle: ((Int, String) -> Void)? {
+        get { self[PreviewTaskToggleKey.self] }
+        set { self[PreviewTaskToggleKey.self] = newValue }
+    }
+}
+
 private struct PreviewLinksKey: EnvironmentKey { static let defaultValue: PreviewLinkContext? = nil }
 extension EnvironmentValues {
     var previewLinks: PreviewLinkContext? {
@@ -28,6 +36,7 @@ extension EnvironmentValues {
 /// Adds the Preview toolbar button (Opt+Cmd+P) and the trailing pane to the workspace window.
 struct MarkdownPreviewHost: ViewModifier {
     let model: WorkspaceModel
+    let tools: EditorTools
     @AppStorage("preview.shown") private var shown = false
 
     func body(content: Content) -> some View {
@@ -36,7 +45,8 @@ struct MarkdownPreviewHost: ViewModifier {
                 MarkdownPreviewPane(text: model.selectionIsMarkdown ? model.text : nil,
                                     documentURL: model.selection?.url,
                                     workspaceRoot: model.root,
-                                    openFile: { [model] url in model.openLinkedFile(url) })
+                                    openFile: { [model] url in model.openLinkedFile(url) },
+                                    toggleTask: { [tools] index, text in tools.toggleTaskBox(index: index, expectedText: text) })
                     .inspectorColumnWidth(min: 280, ideal: 420, max: 900)
             }
             .toolbar {
@@ -57,6 +67,8 @@ struct MarkdownPreviewPane: View {
     let workspaceRoot: URL?
     /// Called when a link to a file in the open folder is clicked.
     var openFile: (URL) -> Void = { _ in }
+    /// PREVIEW-12: a task box of the document itself (not in a quote) was clicked: its number and its text.
+    var toggleTask: ((Int, String) -> Void)?
     @State private var document = PreviewDocument(blocks: [], truncated: false)
 
     var body: some View {
@@ -110,6 +122,7 @@ struct MarkdownPreviewPane: View {
             document = built
         }
         .environment(\.previewLinks, PreviewLinkContext(documentURL: documentURL, workspaceRoot: workspaceRoot))
+        .environment(\.previewTaskToggle, toggleTask)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Preview")
         .accessibilityIdentifier("preview.pane")
@@ -124,12 +137,26 @@ struct PreviewBlocks: View {
     var topLevel = false
 
     var body: some View {
+        let taskStarts = topLevel ? Self.taskStarts(blocks) : []
         ForEach(Array(blocks.enumerated()), id: \.offset) { offset, block in
             if topLevel {
-                PreviewBlockView(block: block, documentURL: documentURL, workspaceRoot: workspaceRoot).id("top-\(offset)")
+                PreviewBlockView(block: block, documentURL: documentURL, workspaceRoot: workspaceRoot,
+                                 taskStart: taskStarts[offset]).id("top-\(offset)")
             } else {
                 PreviewBlockView(block: block, documentURL: documentURL, workspaceRoot: workspaceRoot)
             }
+        }
+    }
+}
+
+extension PreviewBlocks {
+    /// PREVIEW-12: for each top level block, how many task boxes of lists of the document itself come before it.
+    /// Lists inside quotes and alerts are not counted: `TaskToggle` does not change those.
+    static func taskStarts(_ blocks: [PreviewBlock]) -> [Int] {
+        var count = 0
+        return blocks.map { block in
+            defer { if case .list(let items) = block { count += items.filter { $0.checked != nil }.count } }
+            return count
         }
     }
 }
@@ -138,6 +165,9 @@ private struct PreviewBlockView: View {
     let block: PreviewBlock
     let documentURL: URL?
     let workspaceRoot: URL?
+    /// Set for a top level block: the number of the first task box of a list in it. Nil inside quotes (not clickable).
+    var taskStart: Int?
+    @Environment(\.previewTaskToggle) private var toggleTask
     @Environment(\.previewLinks) private var links
 
     var body: some View {
@@ -159,11 +189,19 @@ private struct PreviewBlockView: View {
             PreviewImageView(alt: alt, source: source, title: title, documentURL: documentURL, workspaceRoot: workspaceRoot)
         case .list(let items):
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                ForEach(Array(items.enumerated()), id: \.offset) { position, item in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if let checked = item.checked {
-                            Image(systemName: checked ? "checkmark.square" : "square")
-                                .accessibilityLabel(checked ? "Done" : "Not done")
+                            let box = Image(systemName: checked ? "checkmark.square" : "square")
+                            if let taskStart, let toggleTask {
+                                let number = taskStart + items[..<position].filter { $0.checked != nil }.count
+                                Button { toggleTask(number, item.text) } label: { box }
+                                    .buttonStyle(.plain)
+                                    .help(checked ? "Click to mark as not done" : "Click to mark as done")
+                                    .accessibilityLabel(checked ? "Done" : "Not done")
+                            } else {
+                                box.accessibilityLabel(checked ? "Done" : "Not done")
+                            }
                         } else {
                             Text(item.marker).foregroundStyle(.secondary).monospacedDigit()
                         }
