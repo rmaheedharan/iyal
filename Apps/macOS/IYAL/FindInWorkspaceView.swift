@@ -10,6 +10,7 @@ struct FindInWorkspaceView: View {
     @State private var query = ""
     @State private var outcome = SearchOutcome()
     @State private var searching = false
+    @State private var options = SearchOptions()
     @State private var chosen: SearchHit.ID?
     @State private var searchTask: Task<Void, Never>?
     @FocusState private var fieldFocused: Bool
@@ -24,6 +25,13 @@ struct FindInWorkspaceView: View {
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
                 .accessibilityLabel("Find in workspace")
+            HStack(spacing: 16) {
+                Toggle("Match Case", isOn: $options.matchCase)
+                Toggle("Whole Word", isOn: $options.wholeWord)
+                Spacer()
+            }
+            .toggleStyle(.checkbox).controlSize(.small)
+            .padding(.horizontal, 12).padding(.bottom, 8)
             Divider()
             content
             Divider()
@@ -37,6 +45,7 @@ struct FindInWorkspaceView: View {
         .frame(width: 600, height: 440)
         .onAppear { fieldFocused = true }
         .onChange(of: query) { _, _ in restartSearch() }
+        .onChange(of: options) { _, _ in restartSearch() }
         .onDisappear { searchTask?.cancel() }
         .onExitCommand { model.findInWorkspaceShown = false }
     }
@@ -47,15 +56,21 @@ struct FindInWorkspaceView: View {
         } else if outcome.hits.isEmpty {
             Text(searching ? "Searching\u{2026}" : "No matches").foregroundStyle(.secondary).frame(maxHeight: .infinity)
         } else {
-            List(outcome.hits, selection: $chosen) { hit in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(Self.highlighted(hit)).lineLimit(1).truncationMode(.tail)
-                    Text("\(hit.file.relativePath):\(hit.line)").font(.caption).foregroundStyle(.secondary)
+            List(selection: $chosen) {
+                ForEach(outcome.groups, id: \.file) { group in
+                    Section("\(group.file.relativePath), \(group.hits.count)") {
+                        ForEach(group.hits) { hit in
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(Self.highlighted(hit)).lineLimit(1).truncationMode(.tail)
+                                Text("Line \(hit.line)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) { open(hit) }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("\(hit.snippet), \(hit.file.relativePath), line \(hit.line)")
+                        }
+                    }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { open(hit) }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(hit.snippet), \(hit.file.relativePath), line \(hit.line)")
             }
         }
     }
@@ -89,6 +104,7 @@ struct FindInWorkspaceView: View {
     private func restartSearch() {
         searchTask?.cancel()
         let needle = query
+        let options = options
         let files = model.files
         let openFile = model.selection, openText = model.text  // unsaved typing counts
         guard !needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -101,7 +117,7 @@ struct FindInWorkspaceView: View {
             if Task.isCancelled { return }
             // A detached task does not inherit cancellation: pass it on, so an old search stops reading files (FINDWS-F1).
             let work = Task.detached(priority: .userInitiated) {
-                WorkspaceSearch.search(files, query: needle, live: { $0 == openFile ? openText : nil })
+                WorkspaceSearch.search(files, query: needle, options: options, live: { $0 == openFile ? openText : nil })
             }
             let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             if Task.isCancelled { return }

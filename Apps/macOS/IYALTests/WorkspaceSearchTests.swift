@@ -6,8 +6,8 @@ import XCTest
 final class WorkspaceSearchTests: XCTestCase {
     private let root = URL(fileURLWithPath: "/tmp/ws", isDirectory: true)
     private func f(_ rel: String) -> WorkspaceFile { WorkspaceFile(relativePath: rel, url: root.appendingPathComponent(rel)) }
-    private func run(_ texts: [String: String], _ query: String) -> SearchOutcome {
-        WorkspaceSearch.search(texts.keys.sorted().map(f), query: query, read: { file in
+    private func run(_ texts: [String: String], _ query: String, _ options: SearchOptions = SearchOptions()) -> SearchOutcome {
+        WorkspaceSearch.search(texts.keys.sorted().map(f), query: query, options: options, size: { _ in nil }, read: { file in
             guard let t = texts[file.relativePath] else { throw CocoaError(.fileReadNoSuchFile) }
             return t
         })
@@ -108,5 +108,46 @@ final class WorkspaceSearchTests: XCTestCase {
                                        size: { _ in WorkspaceSearch.maxFileBytes + 1 }, read: { _ in XCTFail("not read"); return "" })
         XCTAssertEqual(o.hits.count, 1)
         XCTAssertEqual(o.skippedFiles, 0)
+    }
+
+    // FINDWS-2: Match Case and Whole Word (both off by default), results grouped by file.
+    func testMatchCaseSeparatesCapitalAndSmallLetters() {
+        let t = ["a.md": "Note note NOTE"]
+        XCTAssertEqual(run(t, "note").hits.count, 3)
+        XCTAssertEqual(run(t, "note", SearchOptions(matchCase: true)).hits.count, 1)
+        XCTAssertEqual(run(t, "Note", SearchOptions(matchCase: true)).hits.map(\.location), [0])
+    }
+
+    func testWholeWordSkipsMatchesInsideWords() {
+        let t = ["a.md": "cat concat cat_x cats (cat) cat."]
+        XCTAssertEqual(run(t, "cat").hits.count, 6)
+        XCTAssertEqual(run(t, "cat", SearchOptions(wholeWord: true)).hits.map(\.location), [0, 23, 28])
+    }
+
+    func testWholeWordFindsAMatchThatOverlapsARejectedOne() {
+        XCTAssertEqual(run(["a.md": "aaa aa"], "aa", SearchOptions(wholeWord: true)).hits.map(\.location), [4])
+    }
+
+    func testWholeWordWorksWithTamilLetters() {
+        // A Tamil word followed by a vowel sign or a letter is a longer word.
+        let word = "\u{0BA4}\u{0BAE}\u{0BBF}\u{0BB4}\u{0BCD}"   // tamil with pulli
+        let t = ["a.md": word + " " + word + "\u{0BA4}" + " x" + word + " (" + word + ")"]
+        XCTAssertEqual(run(t, word, SearchOptions(wholeWord: true)).hits.count, 2)
+        let part = "\u{0BA4}\u{0BAE}"
+        XCTAssertEqual(run(["a.md": word], part, SearchOptions(wholeWord: true)).hits.count, 0)
+    }
+
+    func testWholeWordAndMatchCaseTogetherAndAccentsStillIgnored() {
+        let t = ["a.md": "Caf\u{00E9} cafe CAFE"]
+        XCTAssertEqual(run(t, "cafe", SearchOptions(matchCase: true, wholeWord: true)).hits.map(\.location), [5])
+        XCTAssertEqual(run(t, "cafe", SearchOptions(wholeWord: true)).hits.count, 3)
+    }
+
+    func testResultsAreGroupedByFileWithACount() {
+        let o = run(["a.md": "x x", "b.md": "no", "c.md": "x\nx\nx"], "x")
+        XCTAssertEqual(o.groups.map(\.file.relativePath), ["a.md", "c.md"])
+        XCTAssertEqual(o.groups.map(\.hits.count), [2, 3])
+        XCTAssertEqual(o.hits.count, 5)
+        XCTAssertEqual(o.fileCount, 2)
     }
 }
