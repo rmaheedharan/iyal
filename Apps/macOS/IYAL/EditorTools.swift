@@ -404,6 +404,8 @@ struct EditorCommands: Commands {
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
                 Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Reverse Lines") { tools?.perform(.reverse) }.disabled(!enabled)
+                Button("Remove Duplicate Lines") { tools?.perform(.removeDuplicates) }.disabled(!enabled)
                 Button("Join Lines") { tools?.perform(.join) }
                     .keyboardShortcut("j", modifiers: .control).disabled(!enabled)
                 Button("Delete Line") { tools?.perform(.delete) }
