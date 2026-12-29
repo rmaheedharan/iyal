@@ -110,6 +110,8 @@ final class WorkspaceModel {
     @ObservationIgnored var autosave = AutosaveState()
     /// Why the last autosave could not write (UXC-AUTOSAVE-01 section 5), or nil.
     var autosaveProblem: AutosaveProblem?
+    /// Looks at the disk for what stops a save (read-only, a link out of the folder). Tests put a slow one here.
+    @ObservationIgnored var autosaveObstacle: @Sendable (WorkspaceFile) -> AutosaveProblem? = { AutosaveProblem.obstacle(for: $0) }
     /// The check whether a read-only file can be written again; tests await it.
     @ObservationIgnored var autosaveCheckTask: Task<Void, Never>?
     /// The user chose Keep My Version (or a save could not be confirmed): the window differs from the disk even if the
