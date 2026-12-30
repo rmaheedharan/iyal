@@ -85,6 +85,13 @@ final class EditorTools {
         return textView.toggleTasks()
     }
 
+    /// PREVIEW-12: the preview's task box number `index` was clicked.
+    @discardableResult
+    func toggleTaskBox(index: Int, expectedText: String) -> Bool {
+        guard let textView else { return false }
+        return textView.toggleTaskBox(index: index, expectedText: expectedText)
+    }
+
     /// Lines up the columns of the table at the caret.
     @discardableResult
     func alignTable() -> Bool {
@@ -115,6 +122,14 @@ final class EditorTools {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.insertCallout(kind: kind)
+    }
+
+    /// Changes the case of the selected text.
+    @discardableResult
+    func transformSelection(_ transform: TextTransformer.Transform) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.transformSelection(transform)
     }
 
     /// Puts today's date (or date and time) at the caret as plain text.
@@ -389,6 +404,11 @@ struct EditorCommands: Commands {
             Button("Toggle Task") { tools?.toggleTasks() }
                 .keyboardShortcut("x", modifiers: [.command, .option]).disabled(!enabled)
             Divider()
+            Menu("Transformations") {
+                Button("Make Upper Case") { tools?.transformSelection(.upperCase) }.disabled(!enabled)
+                Button("Make Lower Case") { tools?.transformSelection(.lowerCase) }.disabled(!enabled)
+                Button("Capitalize Words") { tools?.transformSelection(.capitalizeWords) }.disabled(!enabled)
+            }
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
                     .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)
@@ -397,6 +417,8 @@ struct EditorCommands: Commands {
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
                 Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Reverse Lines") { tools?.perform(.reverse) }.disabled(!enabled)
+                Button("Remove Duplicate Lines") { tools?.perform(.removeDuplicates) }.disabled(!enabled)
                 Button("Join Lines") { tools?.perform(.join) }
                     .keyboardShortcut("j", modifiers: .control).disabled(!enabled)
                 Button("Delete Line") { tools?.perform(.delete) }

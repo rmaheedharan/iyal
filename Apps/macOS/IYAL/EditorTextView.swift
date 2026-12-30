@@ -264,6 +264,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// PREVIEW-12: a click on a task box in the preview. One character changes, as a typed change (Undo works); the
+    /// caret and the selection stay where they were.
+    @discardableResult
+    func toggleTaskBox(index: Int, expectedText: String) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TaskToggle.toggle(string, index: index, expectedText: expectedText) else {
+            NSSound.beep()
+            return false
+        }
+        let selection = selectedRange()
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(selection)
+        undoManager?.setActionName("Toggle Task")
+        return true
+    }
+
     /// Format > Toggle Task: task boxes of the list items in the selection (ListEditor). True when it changed the text.
     @discardableResult
     func toggleTasks() -> Bool {
@@ -337,6 +353,22 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName("Insert Callout")
+        return true
+    }
+
+    /// Format > Transformations: upper case, lower case or capitalized words for the selected text (TextTransformer), as
+    /// one typed change.
+    @discardableResult
+    func transformSelection(_ transform: TextTransformer.Transform) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TextTransformer.edit(in: textStorage?.mutableString ?? string as NSString,
+                                              selection: selectedRange(), transform: transform) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Change Case")
         return true
     }
 

@@ -3,6 +3,25 @@
 // Opening goes through `WorkspaceModel.select`, so unsaved-edit questions work as for a click in the sidebar.
 import SwiftUI
 
+/// Hands the folder chosen in the sidebar ("Find in Folder...") to the sheet. The sheet takes it once when it opens, so
+/// Edit > Find in Workspace always searches everything (FINDWS-3). Nothing is saved.
+@MainActor enum FindScope {
+    private static var pendingFolder: String?
+
+    static func open(folder: String, in model: WorkspaceModel) {
+        pendingFolder = folder
+        model.findInWorkspaceShown = true
+    }
+
+    static func take() -> String? {
+        defer { pendingFolder = nil }
+        return pendingFolder
+    }
+
+    /// "Notes/Ideas" for the sheet's prompt.
+    static func title(_ folder: String) -> String { folder.split(separator: "/").joined(separator: "/") }
+}
+
 struct FindInWorkspaceView: View {
     @Bindable var model: WorkspaceModel
     /// Moves the editor's caret to a UTF-16 offset of the open document.
@@ -10,13 +29,16 @@ struct FindInWorkspaceView: View {
     @State private var query = ""
     @State private var outcome = SearchOutcome()
     @State private var searching = false
+    @State private var options = SearchOptions()
+    /// The folder to search in, relative to the workspace root; nil searches the whole workspace.
+    @State private var scope: String? = FindScope.take()
     @State private var chosen: SearchHit.ID?
     @State private var searchTask: Task<Void, Never>?
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("Find in workspace", text: $query)
+            TextField(scope.map { "Find in \(FindScope.title($0))" } ?? "Find in workspace", text: $query)
                 .textFieldStyle(.roundedBorder)
                 .focused($fieldFocused)
                 .padding(12)
@@ -24,6 +46,16 @@ struct FindInWorkspaceView: View {
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
                 .accessibilityLabel("Find in workspace")
+            HStack(spacing: 16) {
+                Toggle("Match Case", isOn: $options.matchCase)
+                Toggle("Whole Word", isOn: $options.wholeWord)
+                Spacer()
+                if scope != nil {
+                    Button("Search Whole Workspace") { scope = nil }.buttonStyle(.link).controlSize(.small)
+                }
+            }
+            .toggleStyle(.checkbox).controlSize(.small)
+            .padding(.horizontal, 12).padding(.bottom, 8)
             Divider()
             content
             Divider()
@@ -37,6 +69,8 @@ struct FindInWorkspaceView: View {
         .frame(width: 600, height: 440)
         .onAppear { fieldFocused = true }
         .onChange(of: query) { _, _ in restartSearch() }
+        .onChange(of: options) { _, _ in restartSearch() }
+        .onChange(of: scope) { _, _ in restartSearch() }
         .onDisappear { searchTask?.cancel() }
         .onExitCommand { model.findInWorkspaceShown = false }
     }
@@ -47,15 +81,21 @@ struct FindInWorkspaceView: View {
         } else if outcome.hits.isEmpty {
             Text(searching ? "Searching\u{2026}" : "No matches").foregroundStyle(.secondary).frame(maxHeight: .infinity)
         } else {
-            List(outcome.hits, selection: $chosen) { hit in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(Self.highlighted(hit)).lineLimit(1).truncationMode(.tail)
-                    Text("\(hit.file.relativePath):\(hit.line)").font(.caption).foregroundStyle(.secondary)
+            List(selection: $chosen) {
+                ForEach(outcome.groups, id: \.file) { group in
+                    Section("\(group.file.relativePath), \(group.hits.count)") {
+                        ForEach(group.hits) { hit in
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(Self.highlighted(hit)).lineLimit(1).truncationMode(.tail)
+                                Text("Line \(hit.line)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) { open(hit) }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel("\(hit.snippet), \(hit.file.relativePath), line \(hit.line)")
+                        }
+                    }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { open(hit) }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(hit.snippet), \(hit.file.relativePath), line \(hit.line)")
             }
         }
     }
@@ -89,7 +129,8 @@ struct FindInWorkspaceView: View {
     private func restartSearch() {
         searchTask?.cancel()
         let needle = query
-        let files = model.files
+        let options = options
+        let files = WorkspaceSearch.scoped(model.files, toFolder: scope)
         let openFile = model.selection, openText = model.text  // unsaved typing counts
         guard !needle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             outcome = SearchOutcome(); searching = false; chosen = nil
@@ -101,7 +142,7 @@ struct FindInWorkspaceView: View {
             if Task.isCancelled { return }
             // A detached task does not inherit cancellation: pass it on, so an old search stops reading files (FINDWS-F1).
             let work = Task.detached(priority: .userInitiated) {
-                WorkspaceSearch.search(files, query: needle, live: { $0 == openFile ? openText : nil })
+                WorkspaceSearch.search(files, query: needle, options: options, live: { $0 == openFile ? openText : nil })
             }
             let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             if Task.isCancelled { return }

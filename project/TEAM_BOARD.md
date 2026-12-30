@@ -711,3 +711,24 @@ WRITE-F5 and WRITE-F6 done (Toggle Comment: any line of the selection in code or
 ## Update — backlog refill (Kaviya, 2026-12-29)
 
 New items in `implementation/BACKLOG_REFILL_2026-12-29.md` (PROPOSED, 10 tasks, split by thread so files do not overlap). UI: FINDWS-2, FINDWS-3, QOPEN-2. Visual: MMD-1, MMD-2, PREVIEW-12, PREVIEW-7-F4. Workspace: GIT-1, DOC-STATE-1, STATUS-ENC. Six owner questions (tabs, Mermaid drawing, SVG safety, Git commit, Replace in Workspace, first AI provider) are in section 3 of that file.
+
+## Update — workspace and documents work of 2026-12-29 and 2026-12-30 (Karthik)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| NEXT-3-PR183 | Git ceiling at the home folder (GIT-F2); autosave check cancelled by a newer one (REL-1226-F4c); Cmd+S that joins a running save does not put a deleted file back (REL-1226-F4b) | Karthik; Vignesh, Yazhini | DONE | PR 183, merged 3025e0d. The Mac run found two bugs in my new test (not product code); both fixed in the PR |
+| REL-1226-F4a | Closing while saving | Karthik | DONE, no code | Covered by the existing close-while-saving test in `AutosaveTests` |
+| GIT-1 | Git Changes: choose a file and see what changed, read only (`UnifiedDiff` reader with limits, `GitDiff`, diff pane); shared safety checks of `GitStatus` moved into `prepare` | Karthik; Yazhini, Vignesh | DONE | PR 188, merged ca785ea |
+| STATUS-ENC | Status bar shows encoding and line ending ("UTF-8, LF", "UTF-8 with BOM, CRLF", "Read only: not UTF-8") | Karthik; Vignesh | DONE | PR 188 |
+| MMD-1 | Mermaid flowchart model, parser (limits, no regex) and writer; unknown lines kept; unchanged block written back byte for byte | Karthik; Vignesh, Yazhini | DONE | PR 188 |
+| MMD-2 | Typed edits on the flowchart model (add node, rename, text, shape, connect, label edge, delete, direction), exact undo, name clash refused | Karthik; Vignesh | DONE | PR 188 (review fixed delete, reserved ids in any case) |
+| PREVIEW-1-F5 | Preview pictures opened once and checked on the open handle (no link followed, inside folder, size limit) | Karthik; Yazhini | DONE | PR 188 (Mac run found a /private/var spelling bug in the loader; fixed with C realpath) |
+| LINKS-F8 | A heading title of several lines over `===` or `---` is one anchor | Karthik | DONE | PR 188. Remaining of LINKS-F8: move the FR-WS-008 comment; replace the 100 ms wait before the caret moves |
+| TABS-1 (model) | Pure tab model `TabSet`: open once per file, order, selected tab, neighbour on close, rename follow, tab keys, titles of equal names, restore list | Karthik | DONE | Branch `m0/karthik-tabs1`; the window part is the UI thread's PR 187 |
+| DOC-STATE-1 | Reopen a file where you were. Store `DocumentViewStateStore` (app storage, cap 500, changed file starts at top, clamp) is DONE on `m0/karthik-docstate`; the hook in `WorkspaceModel.swift` is READY after PR 187 merges | Karthik; Yazhini | STORE DONE, WIRING READY | |
+| TERM-HERE-F2 | Open Terminal Here: open the folder with O_DIRECTORY and O_NOFOLLOW and `fchdir` in the child (C code) | Opus thread | READY FOR OPUS | Plan in `/mnt/project-files/karthik/TERM-HERE-F2-ready-note.md` |
+| GIT-1-F1 | `loadDiff` uses `Task.detached`, which does not stop an old git run; fix the comment and show a loading state | Karthik | READY | Vignesh on PR 188, non-blocking |
+| GIT-1-F2 | `git diff HEAD` fails in a repository with no commits; a diff over 16 MB gives no partial view | Karthik | READY | Vignesh on PR 188 |
+| GIT-1-F3 | The single `read()` of an untracked file can be short and is then not marked as cut | Karthik | READY | Vignesh on PR 188 |
+| MMD-F1 | A quote in a node label becomes `#quot;` when read again; `setDirection` writes `flowchart` for a file that began with `graph` | Karthik | READY | Vignesh on PR 188 |
+| PREVIEW-1-F6 | `readRegularFile` compares the folder prefix case-sensitively (case-insensitive disks) | Karthik | READY | Vignesh on PR 188 |
