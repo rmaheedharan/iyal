@@ -765,6 +765,8 @@ Merged into the release branch today: PR 183 (GIT-F2, REL-1226-F4b, F4c), PR 188
 | AI-1-F5 | Setup screen warning for a loopback address: a program there can itself forward to the internet (AI-2) | Aravind; Nila | LATER | Yazhini on PR 203 |
 | GIT-GUTTER-1 | Line change map against Git HEAD, kept in step while typing (`LineChangeMap`), `GitDiff.lineChanges`; 13 Linux tests with a real git repository | Karthik; Yazhini, Vignesh | IN REVIEW | PR 207. GIT-GUTTER-2 (UI) uses it: throttle, off the main thread |
 
+
+| REFILL-UI-2 | 7 more UI items (OUTLINE-F2, TAMIL-FOLD-1, MENU-AUDIT-1, SIDEBAR-NAV-1, A11Y-1, QUICKOPEN-KEY-1, TAMIL-EDIT-1) in `implementation/BACKLOG_REFILL_2026-12-30-UI.md`; owner questions Q1 to Q3 there | Kaviya; Vignesh | IN REVIEW | branch `m0/kaviya-ui-refill` | Docs only; no requirement or acceptance change |
 ## Update — AI-0 assistant panel contract (Nila, 2026-12-30)
 
 | ID | What | Owner | Status | Notes |
