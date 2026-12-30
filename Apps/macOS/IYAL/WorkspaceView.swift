@@ -268,6 +268,7 @@ struct WorkspaceView: View {
                                    registerCommit: { [model] in model.commitPendingEdit = $0 },
                                    registerComposing: { [model] in model.isComposing = $0 },
                                    registerReveal: { [outline] in outline.reveal = $0 },
+                                   onLoaded: { [outline] in outline.textLoaded() },
                                    tools: tools)
                     if showStatusBar { EditorStatusBar(tools: tools, format: model.fileFormat) }
                 }
@@ -298,7 +299,9 @@ struct WorkspaceView: View {
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
         .modifier(MarkdownPreviewHost(model: model, tools: tools))  // PREVIEW-1
         .sheet(isPresented: $model.findInWorkspaceShown) {
-            FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }
+            FindInWorkspaceView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .sheet(isPresented: $model.checkLinksShown) {
             CheckLinksView(model: model) { [outline] in outline.reveal?($0) }

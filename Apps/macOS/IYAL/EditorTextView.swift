@@ -521,6 +521,8 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// Called after the view has taken a new text from the model (a file opened or reloaded), so a waiting caret move can run.
+    var onLoaded: (@MainActor () -> Void)?
     /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
     var tools: EditorTools?
 
@@ -750,6 +752,7 @@ struct EditorTextView: NSViewRepresentable {
             lastSyncedText = text
             parent.structure.textChanged(text)
             parent.tools?.refresh()
+            parent.onLoaded?()
         }
 
         /// The edit hook. Marked text (an input method's provisional text, for example while a Tamil syllable is

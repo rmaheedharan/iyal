@@ -55,4 +55,38 @@ final class DocumentOutlineTests: XCTestCase {
         let many = String(repeating: "# h\ntext\n", count: 50_000)
         XCTAssertEqual(DocumentOutline.items(in: many).count, 50_000)
     }
+
+    // FINDWS-F4: a caret move that waits for the editor to load a newly opened file.
+    @MainActor func testTheCaretMovesWhenTheEditorHasLoadedTheText() async {
+        let controller = OutlineController()
+        var moved: [Int] = []
+        controller.reveal = { moved.append($0) }
+        controller.revealWhenLoaded(42, fallback: .seconds(30))
+        XCTAssertEqual(moved, [])          // nothing yet: the text is not loaded
+        controller.textLoaded()
+        XCTAssertEqual(moved, [42])
+        controller.textLoaded()            // a later load does not move it again
+        XCTAssertEqual(moved, [42])
+    }
+
+    @MainActor func testWithoutALoadTheCaretStillMovesAfterTheFallback() async throws {
+        let controller = OutlineController()
+        var moved: [Int] = []
+        controller.reveal = { moved.append($0) }
+        controller.revealWhenLoaded(7, fallback: .milliseconds(20))
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(moved, [7])
+    }
+
+    @MainActor func testANewerRequestReplacesAnOlderOneAndTheOldFallbackDoesNothing() async throws {
+        let controller = OutlineController()
+        var moved: [Int] = []
+        controller.reveal = { moved.append($0) }
+        controller.revealWhenLoaded(1, fallback: .milliseconds(20))
+        controller.revealWhenLoaded(2, fallback: .seconds(30))
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(moved, [])          // the first fallback saw a newer request and stood down
+        controller.textLoaded()
+        XCTAssertEqual(moved, [2])
+    }
 }
