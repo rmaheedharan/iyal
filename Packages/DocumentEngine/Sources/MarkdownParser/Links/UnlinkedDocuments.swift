@@ -8,7 +8,10 @@
 //   - `excluding` (for example `README.md` or an index) leaves notes out of the answer, but their links still count: a note
 //     that only the index links to is linked.
 //   - Hidden notes (a name or folder starting with ".") are not listed.
-//   - A note too big to scan makes the answer `incomplete`: the notes it might link to cannot be known.
+//   - A note too big to scan makes the answer `incomplete`: the notes it might link to cannot be known. A screen that shows this
+//     list must say so when `incomplete` is true.
+//   - Known limit: wiki-style links (`[[note]]`) are not read by the link scanner, so a note linked only that way is listed. The
+//     list is a suggestion for the person to check, never a list to delete from.
 
 import Foundation
 
