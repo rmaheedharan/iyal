@@ -42,8 +42,12 @@ extension WorkspaceModel {
             }.value
             guard let self else { return }
             switch outcome {
-            case .failure:
-                self.showExportError("The document is too big to export as a Word document.", title: "Export as Word Document")
+            case .failure(let error):
+                if let known = error as? DocxExport.ExportError, known == .tooBig {
+                    self.showExportError("The document is too big to export as a Word document.", title: "Export as Word Document")
+                } else {
+                    self.showExportError("IYAL could not make the Word document. \(error.localizedDescription)", title: "Export as Word Document")
+                }
             case .success(let result):
                 do {
                     try Data(result.bytes).write(to: destination, options: .atomic)

@@ -281,10 +281,20 @@ struct WorkspaceView: View {
             }
         }
         .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
+        .sheet(item: Binding(get: { model.linkUpdateSheet },
+                             set: { if $0 == nil { model.answerLinkUpdate(.cancel) } })) { state in
+            LinkUpdateSheetView(state: state) { model.answerLinkUpdate($0) }
+        }
+        .sheet(isPresented: Binding(get: { model.linkCheckShown }, set: { _ in })) {
+            LinkCheckProgressView { model.cancelLinkCheck() }
+        }
+        .sheet(isPresented: Binding(get: { model.linkWriteShown }, set: { _ in })) {
+            LinkCheckProgressView(cancel: nil).interactiveDismissDisabled()
+        }
         .sheet(isPresented: $tools.goToLineShown) { GoToLineView(tools: tools) }
         .focusedSceneValue(\.editorTools, tools)
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
-        .modifier(MarkdownPreviewHost(model: model))  // PREVIEW-1
+        .modifier(MarkdownPreviewHost(model: model, tools: tools))  // PREVIEW-1
         .sheet(isPresented: $model.findInWorkspaceShown) {
             FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }
         }

@@ -85,6 +85,13 @@ final class EditorTools {
         return textView.toggleTasks()
     }
 
+    /// PREVIEW-12: the preview's task box number `index` was clicked.
+    @discardableResult
+    func toggleTaskBox(index: Int, expectedText: String) -> Bool {
+        guard let textView else { return false }
+        return textView.toggleTaskBox(index: index, expectedText: expectedText)
+    }
+
     /// Lines up the columns of the table at the caret.
     @discardableResult
     func alignTable() -> Bool {
