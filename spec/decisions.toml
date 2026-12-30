@@ -697,3 +697,11 @@ approved_by = "human product owner"
 date = "2026-12-29"
 summary = "FR-AI-001, FR-AI-006: the first AI provider is a local model. No remote provider key is needed for the first AI release. Local requests never fall back to a remote provider silently."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "QUIT-ALERT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-30"
+summary = "Quit with a hanging save: alert first (Keep Waiting, Cancel Quit, then Save a Copy and Quit Anyway after the second wait), then the C18-QUIT-001 banner after Cancel Quit. Changes C18-QUIT-001."
+source = "project/DECISION_LOG.md"

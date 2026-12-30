@@ -100,14 +100,17 @@ public struct FlowStatement: Sendable, Equatable {
 
 public struct FlowchartModel: Sendable, Equatable {
     public var direction: FlowDirection
+    /// The word the header used: `flowchart` or `graph`. An edit of the direction keeps it.
+    public var keyword: String
     public var statements: [FlowStatement]
     /// Nodes in the order they first appear; a later statement with text or shape sets them.
     public private(set) var nodes: [FlowNode] = []
     /// Edges in source order (a chain gives one edge per link).
     public private(set) var edges: [FlowEdge] = []
 
-    public init(direction: FlowDirection, statements: [FlowStatement]) {
+    public init(direction: FlowDirection, statements: [FlowStatement], keyword: String = "flowchart") {
         self.direction = direction
+        self.keyword = keyword == "graph" ? "graph" : "flowchart"
         self.statements = statements
         rebuild()
     }
