@@ -1,4 +1,4 @@
-// R3-UI-3 (AC-WORK-008): the text of Copy Path and Copy Relative Path. Pure: builds a string, touches no file.
+// R3-UI-3 (UXC-SHELL-01-S23, FR-WS-002, AC-WORK-002): the text of Copy Path and Copy Relative Path. Pure: builds a string, touches no file.
 //
 // Rules:
 //   - The relative path starts below the workspace folder, uses "/", has no leading slash, and never holds the home folder
