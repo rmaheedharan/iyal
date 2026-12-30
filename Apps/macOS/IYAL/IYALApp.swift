@@ -225,6 +225,17 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
         }
+        // UXC-TABS-01-T04: Cmd+1 to Cmd+8 select that tab, Cmd+9 the last one (the system keys stay as they are).
+        CommandGroup(after: .windowArrangement) {
+            ForEach(1...8, id: \.self) { n in
+                Button("Select Tab \(n)") { WindowTabs.selectTab(number: n) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command)
+                    .disabled(!WindowTabs.hasTab(number: n))
+            }
+            Button("Select Last Tab") { WindowTabs.selectLastTab() }
+                .keyboardShortcut("9", modifiers: .command)
+                .disabled(!WindowTabs.hasTab(number: 1))
+        }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.
             Button("Save") { model?.save() }
