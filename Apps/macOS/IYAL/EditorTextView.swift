@@ -521,6 +521,10 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// DOC-STATE-1: gives the model a way to read the caret and scroll place.
+    var registerPlace: (@escaping @MainActor () -> DocumentViewState?) -> Void = { _ in }
+    /// DOC-STATE-1: the place to show now, if the model has one (asked once; nil afterwards).
+    var takePlace: @MainActor () -> DocumentViewState? = { nil }
     /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
     var tools: EditorTools?
 
@@ -573,6 +577,11 @@ struct EditorTextView: NSViewRepresentable {
             textView.setSelectedRange(range)
             textView.scrollRangeToVisible(range)
         }
+        registerPlace { [weak textView] in
+            guard let textView, let scroll = textView.enclosingScrollView else { return nil }
+            return DocumentViewState(caret: textView.selectedRange().location,
+                                     scrollY: Double(scroll.contentView.bounds.origin.y))
+        }
         context.coordinator.observeTextKitSwitch(of: textView)
         tools?.attach(textView)
 
@@ -600,6 +609,16 @@ struct EditorTextView: NSViewRepresentable {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
+        if let place = takePlace() { Self.show(place, in: textView, of: scroll) }
+    }
+
+    /// DOC-STATE-1: puts the caret and the scroll place back (the place is only a hint: both are clamped).
+    static func show(_ place: DocumentViewState, in textView: NSTextView, of scroll: NSScrollView) {
+        let place = place.clamped(to: textView.string as NSString)
+        textView.setSelectedRange(NSRange(location: place.caret, length: 0))
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: 0, y: place.scrollY))
+        scroll.reflectScrolledClipView(clip)
     }
 
     /// TEXTSUBST-001 / M1-33: each automatic change follows the user's choice, except where `guarded` (the caret is in

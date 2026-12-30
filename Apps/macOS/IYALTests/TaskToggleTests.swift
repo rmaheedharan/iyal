@@ -71,4 +71,11 @@ final class TaskToggleTests: XCTestCase {
         XCTAssertEqual(flip(source, 1, "same"), "- [ ] same\n- [x] same\n")
         XCTAssertEqual(flip(source, 0, "same"), "- [x] same\n- [ ] same\n")
     }
+
+    func testAnItemThatStartsWithAFootnoteMarkIsStillChecked() {
+        let source = "- [ ] [^1] first words\n- [ ] other\n\n[^1]: note\n"
+        XCTAssertNotNil(TaskToggle.toggle(source, index: 0, expectedText: "\u{00B9} first words"))
+        XCTAssertNil(TaskToggle.toggle(source, index: 0, expectedText: "\u{00B9} different words"))
+        XCTAssertEqual(TaskToggle.withoutFootnoteMarks("a[^x y]b[^2]c"), "a[^x y]bc")
+    }
 }

@@ -141,6 +141,7 @@ struct MermaidWebView: NSViewRepresentable {
         var onResult: (MermaidResult) -> Void = { _ in }
         var loaded = false
         private var drawing: Task<Void, Never>?
+        private var timeout: Task<Void, Never>?
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             loaded = true
@@ -156,6 +157,14 @@ struct MermaidWebView: NSViewRepresentable {
         func draw() {
             guard let web, let request else { return }
             drawing?.cancel()
+            timeout?.cancel()
+            // A drawing that never answers ends after 15 seconds and the diagram stays as text.
+            timeout = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                if Task.isCancelled { return }
+                self?.drawing?.cancel()
+                self?.onResult(.failed("The drawing took too long."))
+            }
             drawing = Task { [weak self] in
                 do {
                     let value = try await web.callAsyncJavaScript(
@@ -163,6 +172,7 @@ struct MermaidWebView: NSViewRepresentable {
                         arguments: ["source": request.source, "dark": request.dark],
                         in: nil, contentWorld: .defaultClient)
                     if Task.isCancelled { return }
+                    self?.timeout?.cancel()
                     guard let answer = value as? [String: Any], answer["ok"] as? Bool == true,
                           let width = (answer["width"] as? NSNumber)?.doubleValue,
                           let height = (answer["height"] as? NSNumber)?.doubleValue,
@@ -173,6 +183,7 @@ struct MermaidWebView: NSViewRepresentable {
                     }
                     self?.onResult(.drawn(width: fit.width, height: fit.height))
                 } catch {
+                    self?.timeout?.cancel()
                     if !Task.isCancelled { self?.onResult(.failed("The drawing tool did not answer.")) }
                 }
             }
