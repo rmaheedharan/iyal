@@ -733,3 +733,7 @@ New items in `implementation/BACKLOG_REFILL_2026-12-29.md` (PROPOSED, 10 tasks, 
 | GIT-1-F3 | The single `read()` of an untracked file can be short and is then not marked as cut | Karthik | READY | Vignesh on PR 188 |
 | MMD-F1 | A quote in a node label becomes `#quot;` when read again; `setDirection` writes `flowchart` for a file that began with `graph` | Karthik | READY | Vignesh on PR 188 |
 | PREVIEW-1-F6 | `readRegularFile` compares the folder prefix case-sensitively (case-insensitive disks) | Karthik | READY | Vignesh on PR 188 |
+
+## Update — backlog refill (Kaviya, 2026-12-30)
+
+The refill of 2026-12-29 is done or in open PRs. New file `implementation/BACKLOG_REFILL_2026-12-30.md` (PROPOSED): 9 build items and 3 contracts, split by thread. UI: GITMARK-1, ZOOM-1, GIT-GUTTER-2. Visual: DIAG-LAYOUT-1, DIAG-EDITOR-1, PREVIEW-7-F4. Workspace: AI-1, WSINDEX-1, GIT-GUTTER-1. Nila contracts: AI-0, TERM-2, SVG-0. Four owner questions (local AI engine, pictures in HTML export, Git history, SVG editing or a second Mermaid type) are in section 4 of that file.

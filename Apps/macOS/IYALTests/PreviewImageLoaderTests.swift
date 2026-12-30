@@ -52,4 +52,23 @@ final class PreviewImageLoaderTests: XCTestCase {
         try handle.close()
         XCTAssertNil(PreviewImageLoader.readRegularFile(at: file, insideRoot: root))
     }
+
+    // PREVIEW-1-F6: the folder is decided by identity, not by comparing spellings.
+    func testAFileInASiblingFolderWithTheSamePrefixIsRefused() throws {
+        let base = try makeDir()
+        let root = base.appendingPathComponent("notes"), sibling = base.appendingPathComponent("notes2")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        try Data([1]).write(to: sibling.appendingPathComponent("a.png"))
+        XCTAssertNil(PreviewImageLoader.readRegularFile(at: sibling.appendingPathComponent("a.png"), insideRoot: root))
+    }
+
+    func testAFolderReachedThroughALinkToTheOpenFolderIsStillInside() throws {
+        let base = try makeDir()
+        let real = base.appendingPathComponent("real"), alias = base.appendingPathComponent("alias")
+        try FileManager.default.createDirectory(at: real.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try Data([7, 8]).write(to: real.appendingPathComponent("sub/a.png"))
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: real)
+        XCTAssertEqual(PreviewImageLoader.readRegularFile(at: real.appendingPathComponent("sub/a.png"), insideRoot: alias), Data([7, 8]))
+    }
 }
