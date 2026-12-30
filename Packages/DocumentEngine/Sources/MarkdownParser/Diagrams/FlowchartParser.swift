@@ -189,7 +189,7 @@ public enum FlowchartParser {
             while p < n, line[p] != 0x22 { p += 1 }
             guard p < n else { return nil }
             // `#quot;` is Mermaid's way to write a double quote inside quotes; the writer uses it, so it is read back as one.
-            let text = String(decoding: line[start..<p], as: UTF8.self).replacingOccurrences(of: "#quot;", with: "\"")
+            let text = decodeEntities(String(decoding: line[start..<p], as: UTF8.self))
             p += 1
             guard hasPrefix(line, p, closing) else { return nil }
             return (text, p + close.count, true)
@@ -203,6 +203,13 @@ public enum FlowchartParser {
         let text = String(decoding: line[start..<p], as: UTF8.self)
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         return (text, p + close.count, false)
+    }
+
+    /// `#quot;` is a double quote and `#35;` is a `#` inside quotes (Mermaid entities). The writer uses both, so text
+    /// that holds either one as plain text is read back the same (MMD-F2).
+    static func decodeEntities(_ text: String) -> String {
+        guard text.contains("#") else { return text }
+        return text.replacingOccurrences(of: "#quot;", with: "\"").replacingOccurrences(of: "#35;", with: "#")
     }
 
     // MARK: A link
