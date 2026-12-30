@@ -3097,6 +3097,7 @@ cases = [
   "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
   "FlowchartEditsTests.textThatHoldsAnEntityIsReadBackAsItWas()",
   "FlowchartEditsTests.edgeStyleChangesOnlyThatEdgeAndKeepsTheLabel()",
+  "FlowchartEditsTests.theSameEdgeStyleChangesNothing()",
   "FlowchartEditsTests.freshIdsAreNewAndNeverATakenOrKeptWord()",
   "FlowchartEditsTests.duplicateCopiesNodesAndTheirInnerEdgesOnly()",
 ]
