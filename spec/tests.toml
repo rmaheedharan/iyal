@@ -3097,6 +3097,8 @@ cases = [
   "FlowchartEditsTests.deleteNeverLosesAnotherNodeThatIsOnlyWrittenAsAReference()",
   "FlowchartEditsTests.deleteIsLinearOnABigDiagram()",
   "FlowchartEditsTests.reservedWordsAreRefusedInAnyCase()",
+  "FlowchartEditsTests.aQuoteInALabelSurvivesWritingAndReading()",
+  "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
 ]
 fixtures = []
 required = true
