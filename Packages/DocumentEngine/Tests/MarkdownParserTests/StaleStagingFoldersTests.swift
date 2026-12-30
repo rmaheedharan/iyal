@@ -38,5 +38,10 @@ import Testing
         #expect(StaleStagingFolders.prefix(ofStagingName: "NSIRD_My_App_zz") == "NSIRD_My_App_")
         #expect(StaleStagingFolders.prefix(ofStagingName: "plain") == nil)
         #expect(StaleStagingFolders.prefix(ofStagingName: "ends_") == nil)
+        // Only the system's own shape: NSIRD_, an app name, "_", the random part.
+        #expect(StaleStagingFolders.prefix(ofStagingName: "Other_App_zz") == nil)
+        #expect(StaleStagingFolders.prefix(ofStagingName: "NSIRD__zz") == nil)
+        #expect(StaleStagingFolders.prefix(ofStagingName: "NSIRD_zz") == nil)
+        #expect(StaleStagingFolders.prefix(ofStagingName: "xNSIRD_App_zz") == nil)
     }
 }

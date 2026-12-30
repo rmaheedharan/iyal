@@ -18,7 +18,9 @@ final class StagingCleanupTests: XCTestCase {
         let url = probe.deletingLastPathComponent().appendingPathComponent(prefix + suffix)
         try fm.createDirectory(at: url, withIntermediateDirectories: true)
         try Data("x".utf8).write(to: url.appendingPathComponent("A.md"))
-        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: url.path)
+        let then = Date().addingTimeInterval(-age)
+        try fm.setAttributes([.modificationDate: then], ofItemAtPath: url.appendingPathComponent("A.md").path)
+        try fm.setAttributes([.modificationDate: then], ofItemAtPath: url.path)
         made.append(url)
         return url
     }
@@ -30,7 +32,7 @@ final class StagingCleanupTests: XCTestCase {
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         made.append(other)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-7200)], ofItemAtPath: other.path)
-        let removed = StagingCleanup.sweep()
+        let removed = StagingCleanup.sweep(copyRunning: { false })
         XCTAssertTrue(removed.contains(old.lastPathComponent))
         XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.path), "a recent folder may belong to a save that is still running")
@@ -46,8 +48,23 @@ final class StagingCleanupTests: XCTestCase {
         let link = real.deletingLastPathComponent().appendingPathComponent(real.lastPathComponent.replacingOccurrences(of: "REAL-", with: "LINK-"))
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
         made.append(link)
-        StagingCleanup.sweep()
+        StagingCleanup.sweep(copyRunning: { false })
         XCTAssertTrue(FileManager.default.fileExists(atPath: target.appendingPathComponent("keep.txt").path))
         XCTAssertNotNil(try? FileManager.default.destinationOfSymbolicLink(atPath: link.path), "the link itself stays")
+    }
+
+    func testNothingIsSweptWhileAnotherCopyRuns() throws {
+        let old = try makeSibling("OLD-\(UUID().uuidString.prefix(6))", age: 3600)
+        XCTAssertTrue(StagingCleanup.sweep(copyRunning: { true }).isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
+    }
+
+    func testAFolderWhoseFileWasWrittenJustNowIsKeptEvenIfTheFolderItselfIsOld() throws {
+        let busy = try makeSibling("BUSY-\(UUID().uuidString.prefix(6))", age: 3600)
+        // The file inside is new; the folder's own date is old (it was set back after the file was written).
+        try Data("more".utf8).write(to: busy.appendingPathComponent("A.md"))
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)], ofItemAtPath: busy.path)
+        StagingCleanup.sweep(copyRunning: { false })
+        XCTAssertTrue(FileManager.default.fileExists(atPath: busy.path))
     }
 }

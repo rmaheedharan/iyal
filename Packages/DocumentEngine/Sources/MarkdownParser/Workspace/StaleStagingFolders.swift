@@ -5,8 +5,8 @@
 //
 // Rules (checked by `StaleStagingFoldersTests`):
 //   - Only a real folder (not a link, not a file) whose name starts with the app's own prefix is chosen.
-//   - Only a folder that nothing has touched for `minimumAge` seconds is chosen, so the save of another running copy of the
-//     app is never taken away.
+//   - Only a folder that nothing has touched for `minimumAge` seconds is chosen (`ageSeconds` is the age of the newest change in
+//     the folder or in what it holds), so the save of another running copy of the app is never taken away.
 //   - A name that is only the prefix, or has a path part in it, is never chosen.
 
 import Foundation
@@ -15,7 +15,7 @@ public struct StagingEntry: Sendable, Equatable {
     public let name: String
     public let isFolder: Bool
     public let isLink: Bool
-    /// Seconds since the folder (or anything in it) last changed.
+    /// Seconds since the folder, or anything directly in it, last changed (the newest of them).
     public let ageSeconds: Double
 
     public init(name: String, isFolder: Bool, isLink: Bool, ageSeconds: Double) {
@@ -39,9 +39,14 @@ public enum StaleStagingFolders {
     }
 
     /// The part of a staging folder's name that every folder of this app shares: everything up to and including the last "_"
-    /// (for a name like `NSIRD_IYAL_a1B2c3` the prefix is `NSIRD_IYAL_`). Nil when the name has no "_" or ends with it.
+    /// (for a name like `NSIRD_IYAL_a1B2c3` the prefix is `NSIRD_IYAL_`). Nil unless the name is in the system's own shape:
+    /// it starts with `NSIRD_`, then a non-empty app name, then `_`, then the random part. If the system ever changes the shape,
+    /// nothing is swept (a prefix like `NSIRD_` alone could match other apps).
     public static func prefix(ofStagingName name: String) -> String? {
-        guard let underscore = name.lastIndex(of: "_"), name.index(after: underscore) != name.endIndex else { return nil }
-        return String(name[...underscore])
+        guard name.hasPrefix("NSIRD_"), let underscore = name.lastIndex(of: "_"), name.index(after: underscore) != name.endIndex else { return nil }
+        let prefix = String(name[...underscore])
+        let app = prefix.dropFirst("NSIRD_".count).dropLast()
+        guard !app.isEmpty else { return nil }
+        return prefix
     }
 }
