@@ -1995,11 +1995,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007", "AC-WORK-008"]
-cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testMoveNamesLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain",
-  "FileOperationsTests.testUndoRenameIsRefusedForAnotherItemWithTheSameNameSizeAndTime",
-  "FileOperationsTests.testUndoMoveIsRefusedForAnotherItemWithTheSameNameSizeAndTime",
-  "FileOperationsTests.testUndoTrashIsRefusedForAnotherItemAndRedoWorksForTheSameOne",
-]
+cases = ["FileOperationsTests.testNewFolderIsEmptyAndNumbersFollow", "FileOperationsTests.testNewFolderRaceTakesTheNextNumber", "FileOperationsTests.testKeepBothNames", "FileOperationsTests.testMoveRefusesClashAndKeepsBothAndNeverReplaces", "FileOperationsTests.testMoveRefusesSelfChildAndOutsideFolders", "FileOperationsTests.testTrashThenRestoreAndNoReplace", "FileOperationsTests.testTrashOfALinkTakesTheLinkOnly", "FileOperationsTests.testLinkScanFindsRelativeLinksAndSaysWhenItIsNotComplete", "FileOperationsTests.testDirectionControlsAreRefusedButJoinersAreAllowed", "FileOperationsTests.testNewFolderStartsNamingAndRenames", "FileOperationsTests.testRenameKeepsTheEditedDocumentOpen", "FileOperationsTests.testRenameWithAnotherExtensionAsksFirst", "FileOperationsTests.testRenameCaseOnlyAndClash", "FileOperationsTests.testRenamingAFolderKeepsAnOpenFileInsideIt", "FileOperationsTests.testUndoRenameAndItsConditions", "FileOperationsTests.testUndoRenameIsRefusedForAnotherItemWithTheSameNameSizeAndTime", "FileOperationsTests.testUndoMoveIsRefusedForAnotherItemWithTheSameNameSizeAndTime", "FileOperationsTests.testMoveAsksAboutLinksThenMovesAndUndoPutsItBack", "FileOperationsTests.testMoveWithUpdateLinksRewritesTheDocumentAndOneUndoPutsBothBack", "FileOperationsTests.testUpdateLinksIsRefusedWhileTheMovedFileHasUnsavedEdits", "FileOperationsTests.testMoveClashAsksAndKeepBoth", "FileOperationsTests.testTrashAsksThenMovesAndUndoRestores", "FileOperationsTests.testUndoTrashIsRefusedForAnotherItemAndRedoWorksForTheSameOne", "FileOperationsTests.testTrashSheetForAFolderCountsItemsAndNamesLinks", "FileOperationsTests.testUndoOfANewFileOnlyWhileItIsEmpty", "FileOperationsTests.testChangesWaitForTheNameStepAndSheets", "FileOperationsTests.testUndoRenameDoesNotCheckTheOldNameAgain"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3190,6 +3186,94 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "APP-LINKUI-CONTENT-001"
+name = "LinkUpdateSheetContentTests.swift"
+path = "Apps/macOS/IYALTests/LinkUpdateSheetContentTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["LinkUpdateSheetContentTests.testNothingToChangeAndNothingUncheckedShowsNoSheet", "LinkUpdateSheetContentTests.testTheTitleAndTheTextCountLinksAndDocuments", "LinkUpdateSheetContentTests.testChangesAreGroupedByDocumentInOrderWithTheFolderPartSplitOff", "LinkUpdateSheetContentTests.testMoreThanFiveDocumentsStartCollapsed", "LinkUpdateSheetContentTests.testAtMost200RowsShowAndTheTextKeepsTheTrueCount", "LinkUpdateSheetContentTests.testLongLinksAreCutInTheMiddleAndSpeakInFull", "LinkUpdateSheetContentTests.testCuttingCountsLettersSoATamilLetterOrEmojiIsNeverSplit", "LinkUpdateSheetContentTests.testLinksLeftAloneAreCountedAndGetAPlainReason", "LinkUpdateSheetContentTests.testItemsThatWereNotCheckedShowTheWarningWithReasonsEvenWhenNothingChanges", "LinkUpdateSheetContentTests.testLinksWrittenAsHTMLGetOneGreyLine"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+
+[[test]]
+test_id = "APP-LINKUI-FLOW-001"
+name = "LinkUpdateFlowTests.swift"
+path = "Apps/macOS/IYALTests/LinkUpdateFlowTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "APP-MMD-SANDBOX-001"
+name = "MermaidSandboxTests.swift"
+path = "Apps/macOS/IYALTests/MermaidSandboxTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DIAG-003", "AC-SVG-002"]
+cases = ["MermaidSandboxTests.testFlowchartsAreDrawn", "MermaidSandboxTests.testOtherDiagramsAndEmptyTextStayAsSource", "MermaidSandboxTests.testSettingsInsideTheDiagramAreCutOff", "MermaidSandboxTests.testBigDiagramsStayAsSourceWithANote", "MermaidSandboxTests.testPageAllowsNoScriptsAndLoadsNothing", "MermaidSandboxTests.testBootstrapKeepsTheStrictLevelAndTakesTheSourceAsArgument", "MermaidSandboxTests.testSizeAnswerIsCheckedAndCapped"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+
+[[test]]
+test_id = "APP-SVG-ALLOW-001"
+name = "SvgSanitizerTests.swift"
+path = "Apps/macOS/IYALTests/SvgSanitizerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-SVG-001", "AC-SVG-002"]
+cases = ["SvgSanitizerTests.testPlainShapesAndTextPass", "SvgSanitizerTests.testScriptsAndEventHandlersAreLeftOut", "SvgSanitizerTests.testLinksPicturesStylesheetsAndForeignContentAreLeftOutWithTheirChildren", "SvgSanitizerTests.testAttributesWithOtherPlacesAreDropped", "SvgSanitizerTests.testEscapedTricksAreSeenAsTheyAre", "SvgSanitizerTests.testStyleAttributeKeepsOnlyTheShortListOfLooks", "SvgSanitizerTests.testDoctypeAndEntityDeclarationsAreNeverRead", "SvgSanitizerTests.testNotAnSVGOrBrokenTextShowsNothing", "SvgSanitizerTests.testLimits", "SvgSanitizerTests.testTamilTextAndCDATAAreKept", "SvgSanitizerTests.testGradientsAreKeptWithLocalReferencesOnly", "SvgSanitizerTests.testReportCapsTheNames", "SvgSanitizerTests.testCaptionOnlyWhenSomethingWasLeftOut"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+
+[[test]]
+test_id = "APP-TASKTOGGLE-001"
+name = "TaskToggleTests.swift"
+path = "Apps/macOS/IYALTests/TaskToggleTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003", "AC-PORT-001"]
+cases = ["TaskToggleTests.testTicksAnOpenBoxAndChangesOneCharacter", "TaskToggleTests.testUnticksADoneBox", "TaskToggleTests.testSecondTaskAndNestedAndNumbered", "TaskToggleTests.testBoxesInCodeQuotesAndFrontMatterAreNotTouched", "TaskToggleTests.testNotATaskWithoutSpaceOrWithOtherMark", "TaskToggleTests.testCRLFAndTamilTextBeforeTheBox", "TaskToggleTests.testRefusesWhenTheTextIsNotWhatThePreviewShowedOrIndexIsOutside", "TaskToggleTests.testLongTextOfTheItemWithMoreLinesStillMatches", "TaskToggleTests.testBigDocumentIsQuick"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
 
 [[test]]
 test_id = "APP-RECENT-001"

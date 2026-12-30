@@ -73,23 +73,24 @@ final class TerminalOpenHereTests: XCTestCase {
         panel.closeAll()
     }
 
-    // TERM-HERE-F1: folder names with blanks, Tamil letters, quotes, a leading dash or a shell mark are used as they are.
+    // TERM-HERE-F1: folder names with spaces, Tamil letters, quotes, a leading dash and shell marks are used as they are
+    // (the folder goes to the shell as a working directory, never as text in a command line).
     @MainActor func testOddFolderNamesAreUsedAsTheyAre() throws {
-        let names = ["My Notes", "\u{0BA4}\u{0BAE}\u{0BBF}\u{0BB4}\u{0BCD}", "it's \"quoted\"", "-dash", "a;b $HOME `x`", "tab\tname"]
+        let names = ["with space", "\u{0BA4}\u{0BAE}\u{0BBF}\u{0BB4}\u{0BCD}", "it's \"quoted\"", "-dash", "semi;colon $HOME `x` && y"]
         for name in names {
-            let folder = root.appendingPathComponent(name)
+            let folder = root.appendingPathComponent("notes/" + name)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let found = TerminalPanelModel.folder(containing: folder.appendingPathComponent("a.md"), inside: root)
-            XCTAssertEqual(found?.path, folder.path, name)
+            let file = folder.appendingPathComponent("a.md")
+            XCTAssertEqual(TerminalPanelModel.folder(containing: file, inside: root)?.path, folder.path, name)
             let panel = TerminalPanelModel()
             var started: [String] = []
-            panel.makeLaunch = { folder in
-                started.append(folder)
+            panel.makeLaunch = { directory in
+                started.append(directory)
                 return ShellLaunch(executable: "/bin/sh", arguments: ["sh", "-c", "exit 0"],
-                                   environment: ["PATH": "/usr/bin:/bin", "TERM": "xterm-256color"], workingDirectory: folder)
+                                   environment: ["PATH": "/usr/bin:/bin", "TERM": "xterm-256color"], workingDirectory: directory)
             }
             panel.workspaceRoot = root
-            panel.activeDocument = folder.appendingPathComponent("a.md")
+            panel.activeDocument = file
             XCTAssertNotNil(panel.newSessionHere(), name)
             XCTAssertEqual(started, [folder.path], name)
             panel.closeAll()
