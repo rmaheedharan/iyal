@@ -3362,3 +3362,20 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "APP-RELOADPOS-001"
+name = "A clean reload keeps the reading place when the text above it did not change (L15)"
+path = "Apps/macOS/IYALTests/ReloadPositionTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006"]
+cases = ["ReloadPositionTests.testCommonPrefixCountsTheSameStart", "ReloadPositionTests.testTamilTextIsCountedInUTF16Units", "ReloadPositionTests.testScrollIsKeptWhenTheChangeIsBelowTheVisibleTop", "ReloadPositionTests.testScrollIsNotKeptWhenTheChangeIsAboveTheVisibleTop", "ReloadPositionTests.testAnotherFileNeverKeepsTheScroll"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800
