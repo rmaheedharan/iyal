@@ -64,7 +64,9 @@ enum TaskToggle {
         let all = items(in: source)
         guard all.indices.contains(index) else { return nil }
         let item = all[index]
-        guard expectedText.hasPrefix(item.text) else { return nil }
+        // The preview shows a footnote mark `[^id]` as a raised number, so only the text before the first mark is compared.
+        let probe = item.text.components(separatedBy: "[^").first ?? item.text
+        guard expectedText.hasPrefix(probe) else { return nil }
         return Edit(range: NSRange(location: item.boxOffset, length: 1), replacement: item.isChecked ? " " : "x")
     }
 

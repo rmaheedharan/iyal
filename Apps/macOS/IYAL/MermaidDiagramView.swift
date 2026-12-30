@@ -33,8 +33,19 @@ struct PreviewDiagramBlock: View {
 
     init(source: String) { self.source = source }
 
+    private func reset() {
+        failure = nil
+        size = nil
+    }
+
     var body: some View {
+        content.onChange(of: source) { reset() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let plain = "Diagram (text kept as is)"
+        // A new text of the diagram gets a new try: an earlier failure or size does not stay.
         if !MermaidLibrary.isAvailable || exporting {
             PreviewSourceBox(label: "Diagram (drawn in a later release, text kept as is)", text: source, accessibility: "Diagram source")
         } else {
