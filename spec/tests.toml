@@ -3095,6 +3095,10 @@ cases = [
   "FlowchartEditsTests.reservedWordsAreRefusedInAnyCase()",
   "FlowchartEditsTests.aQuoteInALabelSurvivesWritingAndReading()",
   "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
+  "FlowchartEditsTests.textThatHoldsAnEntityIsReadBackAsItWas()",
+  "FlowchartEditsTests.edgeStyleChangesOnlyThatEdgeAndKeepsTheLabel()",
+  "FlowchartEditsTests.freshIdsAreNewAndNeverATakenOrKeptWord()",
+  "FlowchartEditsTests.duplicateCopiesNodesAndTheirInnerEdgesOnly()",
 ]
 fixtures = []
 required = true
@@ -3269,7 +3273,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-003", "AC-PORT-001"]
-cases = ["TaskToggleTests.testTicksAnOpenBoxAndChangesOneCharacter", "TaskToggleTests.testUnticksADoneBox", "TaskToggleTests.testSecondTaskAndNestedAndNumbered", "TaskToggleTests.testBoxesInCodeQuotesAndFrontMatterAreNotTouched", "TaskToggleTests.testNotATaskWithoutSpaceOrWithOtherMark", "TaskToggleTests.testCRLFAndTamilTextBeforeTheBox", "TaskToggleTests.testRefusesWhenTheTextIsNotWhatThePreviewShowedOrIndexIsOutside", "TaskToggleTests.testLongTextOfTheItemWithMoreLinesStillMatches", "TaskToggleTests.testBigDocumentIsQuick", "TaskToggleTests.testAFootnoteMarkInTheItemDoesNotStopTheClick", "TaskToggleTests.testTwoItemsWithTheSameTextAreToldApartByTheirNumber"]
+cases = ["TaskToggleTests.testTicksAnOpenBoxAndChangesOneCharacter", "TaskToggleTests.testUnticksADoneBox", "TaskToggleTests.testSecondTaskAndNestedAndNumbered", "TaskToggleTests.testBoxesInCodeQuotesAndFrontMatterAreNotTouched", "TaskToggleTests.testNotATaskWithoutSpaceOrWithOtherMark", "TaskToggleTests.testCRLFAndTamilTextBeforeTheBox", "TaskToggleTests.testRefusesWhenTheTextIsNotWhatThePreviewShowedOrIndexIsOutside", "TaskToggleTests.testLongTextOfTheItemWithMoreLinesStillMatches", "TaskToggleTests.testBigDocumentIsQuick", "TaskToggleTests.testAFootnoteMarkInTheItemDoesNotStopTheClick", "TaskToggleTests.testTwoItemsWithTheSameTextAreToldApartByTheirNumber", "TaskToggleTests.testAnItemThatStartsWithAFootnoteMarkIsStillChecked"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3383,6 +3387,7 @@ cases = [
   "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
   "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
   "DocumentViewStateTests.aPlaceIsClampedToTheText()",
+  "DocumentViewStateTests.aCaretInTheMiddleOfAnEmojiMovesToItsStart()",
 ]
 fixtures = []
 required = true
@@ -3409,6 +3414,20 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+[[test]]
+test_id = "APP-ZOOM-001"
+name = "EditorZoomTests.swift"
+path = "Apps/macOS/IYALTests/EditorZoomTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-UX-004", "AC-UX-006"]
+cases = ["EditorZoomTests.testZoomInAndOutMoveOneStepFromActualSize", "EditorZoomTests.testLimitsAreFiftyAndThreeHundredPercent", "EditorZoomTests.testAValueBetweenStopsMovesToTheNextStop", "EditorZoomTests.testPercentIsRoundedToWholeNumbers", "EditorZoomTests.testEveryStopIsInRangeAndInOrder", "EditorZoomTests.testSavedValueRoundTripsAndBadValuesFallBackToActualSize", "EditorZoomTests.testNotANumberIsActualSize"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
 
 [[test]]
 test_id = "ENGINE-AI-LOCALPATH-001"
