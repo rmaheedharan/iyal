@@ -239,7 +239,7 @@ private struct PreviewBlockView: View {
         case .code(let language, let text):
             PreviewSourceBox(label: language, text: text, accessibility: "Code", highlight: language)
         case .diagram(let source):
-            PreviewSourceBox(label: "Diagram (drawn in a later release, text kept as is)", text: source, accessibility: "Diagram source")
+            PreviewDiagramBlock(source: source)
         case .source(let label, let text):
             PreviewSourceBox(label: label, text: text, accessibility: "Markdown source")
         case .rule:
@@ -319,13 +319,20 @@ private struct PreviewBlockView: View {
 }
 
 /// Code and source blocks: monospaced on a fill; long lines scroll sideways (DOC-B10).
-private struct PreviewSourceBox: View {
+struct PreviewSourceBox: View {
     let label: String?
     let text: String
     let accessibility: String
     /// The language name of a fenced code block; colours come from `CodeHighlighter`. nil for plain source.
     var highlight: String?
     @Environment(\.previewExporting) private var exporting
+
+    init(label: String?, text: String, accessibility: String, highlight: String? = nil) {
+        self.label = label
+        self.text = text
+        self.accessibility = accessibility
+        self.highlight = highlight
+    }
 
     private var shown: AttributedString {
         let value = text.isEmpty ? " " : text

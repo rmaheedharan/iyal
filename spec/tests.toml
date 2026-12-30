@@ -3068,3 +3068,21 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+# MMD-DRAW-1 (Aravind): the rules of drawing a Mermaid flowchart in a locked web view (MMD-RENDER-001).
+[[test]]
+test_id = "APP-MMD-SANDBOX-001"
+name = "MermaidSandboxTests.swift"
+path = "Apps/macOS/IYALTests/MermaidSandboxTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DIAG-003", "AC-SVG-002"]
+cases = ["MermaidSandboxTests.testFlowchartsAreDrawn", "MermaidSandboxTests.testOtherDiagramsAndEmptyTextStayAsSource", "MermaidSandboxTests.testSettingsInsideTheDiagramAreCutOff", "MermaidSandboxTests.testBigDiagramsStayAsSourceWithANote", "MermaidSandboxTests.testPageAllowsNoScriptsAndLoadsNothing", "MermaidSandboxTests.testBootstrapKeepsTheStrictLevelAndTakesTheSourceAsArgument", "MermaidSandboxTests.testSizeAnswerIsCheckedAndCapped"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800

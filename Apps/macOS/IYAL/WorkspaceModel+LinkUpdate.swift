@@ -323,7 +323,7 @@ extension WorkspaceModel {
         }
     }
 
-    nonisolated static func showInFinder(_ path: String) {
+    static func showInFinder(_ path: String) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
     }
 
