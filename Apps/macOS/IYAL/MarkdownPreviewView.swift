@@ -389,7 +389,11 @@ enum PreviewImageLoader {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &buffer) == 0 else { return nil }
         let opened = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        let rootPath = PreviewImagePath.realPath(root).path
+        // The C realpath, like F_GETPATH, keeps `/private/var`; `resolvingSymlinksInPath` turns it back into `/var` and
+        // the prefix would never match for a folder in the temporary directory.
+        guard let resolved = realpath(root.path, nil) else { return nil }
+        defer { free(resolved) }
+        let rootPath = String(cString: resolved)
         let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
         guard opened.hasPrefix(prefix) else { return nil }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
