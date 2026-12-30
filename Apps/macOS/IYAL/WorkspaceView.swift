@@ -124,6 +124,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
             window.delegate = self
         }
         window.isDocumentEdited = model.showsEditedDot
+        WindowTabs.configure(window, model: model, registry: registry)  // TABS-1: tab identity and Open in New Tab
         // M1-22-F2: a close that waited for a save goes on here. Set on the live coordinator only: SwiftUI makes and
         // drops others.
         model.closeWindow = { [weak self] in self?.closeAfterSave() }
@@ -192,6 +193,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         terminal?.closeAll()  // hang-up to every session of this window
         registry?.remove(self)
+        WindowTabs.tabsChanged(afterClosing: model)  // TABS-1 R01
         (forwardee as? NSWindowDelegate)?.windowWillClose?(notification)
     }
 
@@ -317,6 +319,9 @@ struct WorkspaceView: View {
         .onChange(of: model.root, initial: true) { _, root in terminal.workspaceRoot = root }  // CORE-T2 (A01)
         .onChange(of: model.missingFolder != nil, initial: true) { _, missing in terminal.workspaceMissing = missing }
         .onChange(of: model.selection?.url, initial: true) { _, url in terminal.activeDocument = url }  // AC-TERM-002
+        .onChange(of: model.selection) { _, file in  // QOPEN-2: every opened document counts as recent
+            if let file, let root = model.root { RecentFilesStore.shared?.noteOpened(file.relativePath, in: root) }
+        }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
         }

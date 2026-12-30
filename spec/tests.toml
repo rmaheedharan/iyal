@@ -1975,7 +1975,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-010"]
-cases = ["AutosaveQuitTests.testQuitSavesEveryWindowWithoutAsking", "AutosaveQuitTests.testOnlyTheWindowThatCouldNotSaveAsks", "AutosaveQuitTests.testNoAutosaveWhileTheQuitQuestionsAreUp", "AutosaveQuitTests.testAFileChangedOnDiskAsksAndIsNotOverwritten", "AutosaveQuitTests.testWithAutosaveOffQuitAsksAsBefore", "AutosaveQuitTests.testLeavingTheAppSavesAtOnce"]
+cases = ["AutosaveQuitTests.testQuitSavesEveryWindowWithoutAsking", "AutosaveQuitTests.testOnlyTheWindowThatCouldNotSaveAsks", "AutosaveQuitTests.testNoAutosaveWhileTheQuitQuestionsAreUp", "AutosaveQuitTests.testAFileChangedOnDiskAsksAndIsNotOverwritten", "AutosaveQuitTests.testWithAutosaveOffQuitAsksAsBefore", "AutosaveQuitTests.testLeavingTheAppSavesAtOnce", "AutosaveQuitTests.testCancelOnTheFirstOfTwoEditedTabsStopsTheQuitAndKeepsBothTexts", "AutosaveQuitTests.testDontSaveOnTheFirstThenCancelOnTheSecondStopsTheQuit", "AutosaveQuitTests.testSaveOnBothEditedTabsSavesBothAndQuits", "AutosaveQuitTests.testCancelOnTheCloseOfAnEditedTabKeepsItsText"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2112,7 +2112,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-IO-001"]
-cases = ["WorkspaceSearchTests.testHitHasFileLineAndUTF16Location", "WorkspaceSearchTests.testCRLFAndCRCountAsOneLineBreakEach", "WorkspaceSearchTests.testIgnoresCaseAndAccents", "WorkspaceSearchTests.testTamilTextMatches", "WorkspaceSearchTests.testBlankQueryFindsNothing", "WorkspaceSearchTests.testUnreadableFileIsCountedAndOthersStillSearched", "WorkspaceSearchTests.testPerFileAndTotalLimitsSetTruncated", "WorkspaceSearchTests.testLongLineIsCutAroundTheMatch", "WorkspaceSearchTests.testSearchWritesNothing", "WorkspaceSearchTests.testOpenFileIsSearchedAsTypedNotAsOnDisk", "WorkspaceSearchTests.testBinaryAndBigFilesAreSkippedAndCounted", "WorkspaceSearchTests.testABigFileIsSkippedBeforeItIsRead", "WorkspaceSearchTests.testTheOpenFileIsNotSkippedBySizeBecauseItsTypedTextIsUsed"]
+cases = ["WorkspaceSearchTests.testHitHasFileLineAndUTF16Location", "WorkspaceSearchTests.testCRLFAndCRCountAsOneLineBreakEach", "WorkspaceSearchTests.testIgnoresCaseAndAccents", "WorkspaceSearchTests.testTamilTextMatches", "WorkspaceSearchTests.testBlankQueryFindsNothing", "WorkspaceSearchTests.testUnreadableFileIsCountedAndOthersStillSearched", "WorkspaceSearchTests.testPerFileAndTotalLimitsSetTruncated", "WorkspaceSearchTests.testLongLineIsCutAroundTheMatch", "WorkspaceSearchTests.testSearchWritesNothing", "WorkspaceSearchTests.testOpenFileIsSearchedAsTypedNotAsOnDisk", "WorkspaceSearchTests.testBinaryAndBigFilesAreSkippedAndCounted", "WorkspaceSearchTests.testABigFileIsSkippedBeforeItIsRead", "WorkspaceSearchTests.testTheOpenFileIsNotSkippedBySizeBecauseItsTypedTextIsUsed", "WorkspaceSearchTests.testMatchCaseSeparatesCapitalAndSmallLetters", "WorkspaceSearchTests.testWholeWordSkipsMatchesInsideWords", "WorkspaceSearchTests.testWholeWordFindsAMatchThatOverlapsARejectedOne", "WorkspaceSearchTests.testWholeWordWorksWithTamilLetters", "WorkspaceSearchTests.testWholeWordAndMatchCaseTogetherAndAccentsStillIgnored", "WorkspaceSearchTests.testResultsAreGroupedByFileWithACount", "WorkspaceSearchTests.testScopeKeepsOnlyFilesInsideTheFolder", "WorkspaceSearchTests.testScopeWithDotsOrAMissingFolderMatchesNothing", "WorkspaceSearchTests.testScopeWorksWithTamilFolderNames", "WorkspaceSearchTests.testScopeLeavesOutALinkThatLeadsOutsideTheFolder"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2228,7 +2228,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine"]
+cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine", "LineEditorTests.testReverseTurnsTheSelectedLinesAround", "LineEditorTests.testReverseDoesNothingForOneLineOrIdenticalLines", "LineEditorTests.testRemoveDuplicatesKeepsTheFirstAndLeavesBlankLines", "LineEditorTests.testRemoveDuplicatesNeedsASecondCopyAndComparesTamilBothWays"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3275,3 +3275,90 @@ expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
 
+[[test]]
+test_id = "APP-RECENT-001"
+name = "RecentFilesTests.swift"
+path = "Apps/macOS/IYALTests/RecentFilesTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-010", "AC-WORK-017"]
+cases = ["RecentFilesTests.testOpenedMovesAFileToTheTopWithoutACopy", "RecentFilesTests.testTheListKeepsTheNewestTen", "RecentFilesTests.testPresentLeavesOutMissingFiles", "RecentFilesTests.testTamilNamesAreTheSameInEitherSpelling", "RecentFilesTests.testRenameAndFolderMoveFollowTheList", "RecentFilesTests.testTheFileFormatRoundTripsAndANewerFileIsNotUsed", "RecentFilesTests.testEmptyQueryShowsPinsThenRecentThenTheRest", "RecentFilesTests.testRecentListIsIgnoredWhenSomethingIsTyped", "RecentFilesTests.testRecentFilesThatAreNotInTheListingAreSkipped", "RecentFilesTests.testAtMostTenRecentFilesAreMovedUp"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-TABS-001"
+name = "WindowTabsTests.swift"
+path = "Apps/macOS/IYALTests/WindowTabsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-016"]
+cases = ["WindowTabsTests.testOneFolderGivesOneIdentityWhateverWayItIsWritten", "WindowTabsTests.testDifferentFoldersNeverShareAnIdentity", "WindowTabsTests.testThreeTabsComeBackFromTheStoreInOrderAfterARestart", "WindowTabsTests.testAnEmptyListNeverReplacesASavedOne"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-TABS-002"
+name = "OpenTabsLibraryTests.swift"
+path = "Apps/macOS/IYALTests/OpenTabsLibraryTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006"]
+cases = ["OpenTabsLibraryTests.testARecordRoundTripsInOrder", "OpenTabsLibraryTests.testAnEmptyRecordForgetsTheFolder", "OpenTabsLibraryTests.testTheOldestFolderIsDroppedPastTheLimit", "OpenTabsLibraryTests.testANewerOrDamagedFileIsNotUsedAndNotWrittenOver"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-TRANSFORM-001"
+name = "TextTransformerTests.swift"
+path = "Apps/macOS/IYALTests/TextTransformerTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TextTransformerTests.testUpperAndLowerCase", "TextTransformerTests.testCapitalizeWordsLowersTheRest", "TextTransformerTests.testTheSelectionFollowsAChangeOfLength", "TextTransformerTests.testTamilLettersAreLeftAsTheyAre", "TextTransformerTests.testNothingSelectedOrNothingChangedDoesNothing", "TextTransformerTests.testTurkishLocaleDoesNotChangeTheResult"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+[[test]]
+test_id = "ENGINE-TABSET-001"
+name = "TabSetTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/TabSetTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-016", "AC-WORK-006"]
+cases = [
+  "TabSetTests.aClickShowsTheFileInTheCurrentTabAndAnOpenFileIsNeverOpenedTwice()",
+  "TabSetTests.aNewTabOpensNextToTheCurrentOne()",
+  "TabSetTests.closingSelectsTheNeighbourOnTheRightElseTheLeft()",
+  "TabSetTests.renameKeepsPlaceAndSelectionAndRefusesAClash()",
+  "TabSetTests.aRenamedFolderMovesEveryOpenFileBelowIt()",
+  "TabSetTests.tabKeys()",
+  "TabSetTests.equalFileNamesShowTheirFolder()",
+  "TabSetTests.restoreKeepsOrderAndSelectionAndSkipsMissingFiles()",
+  "TabSetTests.restoreIsBoundedAndIgnoresEmptyNames()",
+  "TabSetTests.aRecordWithHostileTextIsOnlyData()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
