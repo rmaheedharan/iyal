@@ -3428,3 +3428,30 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+[[test]]
+test_id = "ENGINE-ASSETUSAGE-001"
+name = "AssetUsageTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/AssetUsageTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-005"]
+cases = [
+  "AssetUsageTests.aLinkedImageIsNotListedAndAnUnlinkedOneIs()",
+  "AssetUsageTests.anImageLinkedOnlyFromASubFolderNoteIsNotListed()",
+  "AssetUsageTests.spacesDotsAndARootSlashResolveLikeInTheLinkCheck()",
+  "AssetUsageTests.aLinkToAMissingFileOrOutOfTheWorkspaceIsIgnored()",
+  "AssetUsageTests.nameCaseAndUnicodeFormAreIgnoredLikeOnApfs()",
+  "AssetUsageTests.aLinkToAFolderCountsEverythingInsideIt()",
+  "AssetUsageTests.hiddenFilesMarkdownAndOtherKindsAreNotListed()",
+  "AssetUsageTests.aDocumentTooBigToScanMakesTheAnswerIncomplete()",
+  "AssetUsageTests.theResultIsSortedAndTheSameForAnyOrderOrDuplicates()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 2
+evidence = "junit"
+timeout_s = 120
