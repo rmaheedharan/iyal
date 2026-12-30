@@ -3165,3 +3165,25 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-SETEXTANCHOR-001"
+name = "SetextTitleAnchorTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/SetextTitleAnchorTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "SetextTitleAnchorTests.aTitleOfTwoLinesIsOneAnchor()",
+  "SetextTitleAnchorTests.oneLineTitlesAndOtherHeadingsStillWork()",
+  "SetextTitleAnchorTests.aParagraphWithoutAnUnderlineIsNotATitleAndABlankLineEndsIt()",
+  "SetextTitleAnchorTests.aRepeatedTitleGetsANumber()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
