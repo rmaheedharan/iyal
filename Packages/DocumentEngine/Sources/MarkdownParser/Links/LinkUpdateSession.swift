@@ -118,7 +118,9 @@ public struct LinkUpdateSession: Sendable {
     }
 
     /// Writes the changed documents and does the moves, as one step. `backupDirectory` is in application storage.
-    public func commit(backupDirectory: String, isBeingEdited: (String) -> Bool,
+    /// `openFiles` are the workspace paths of every file open in a window (LINKS-UI-F2): an open file inside a moved folder
+    /// makes the folder busy, also when the file was not read for the preview (too big, not readable, not Markdown).
+    public func commit(backupDirectory: String, isBeingEdited: (String) -> Bool, openFiles: [String] = [],
                        fileSystem fs: RewriteFileSystem = PosixRewriteFileSystem()) throws -> LinkRewriteReceipt {
         // A document inside a moved folder counts as "being edited" for the folder itself.
         let folders = moves.map(\.from)
@@ -126,14 +128,16 @@ public struct LinkUpdateSession: Sendable {
         func busy(_ p: String) -> Bool {
             if isBeingEdited(p) { return true }
             guard folders.contains(p) else { return false }
+            if openFiles.contains(where: { $0.hasPrefix(p + "/") }) { return true }
             return paths.contains { $0.hasPrefix(p + "/") && isBeingEdited($0) }
         }
         return try LinkRewriteWriter.commit(result, moves: moves, root: root, backupDirectory: backupDirectory, isBeingEdited: busy, fileSystem: fs)
     }
 
-    /// One undo for the whole step.
-    public static func undo(_ receipt: LinkRewriteReceipt, isBeingEdited: (String) -> Bool,
+    /// One undo for the whole step. `openFiles` as in `commit`: an open file inside a moved item (at its place after the
+    /// move) stops the undo before anything changes.
+    public static func undo(_ receipt: LinkRewriteReceipt, isBeingEdited: (String) -> Bool, openFiles: [String] = [],
                             fileSystem fs: RewriteFileSystem = PosixRewriteFileSystem()) throws {
-        try LinkRewriteWriter.undo(receipt, isBeingEdited: isBeingEdited, fileSystem: fs)
+        try LinkRewriteWriter.undo(receipt, isBeingEdited: isBeingEdited, openFiles: openFiles, fileSystem: fs)
     }
 }
