@@ -764,3 +764,9 @@ Merged into the release branch today: PR 183 (GIT-F2, REL-1226-F4b, F4c), PR 188
 | AI-1-F1..F4 | Output limit clamped to 1 MiB; total and idle time limits; piece size checked before it is copied; fixed error texts (no raw model text shown) | Karthik | DONE on `m0/karthik-ai1-f` | PR after PR 203 merges |
 | AI-1-F5 | Setup screen warning for a loopback address: a program there can itself forward to the internet (AI-2) | Aravind; Nila | LATER | Yazhini on PR 203 |
 | GIT-GUTTER-1 | Line change map against Git HEAD, kept in step while typing (`LineChangeMap`), `GitDiff.lineChanges`; 13 Linux tests with a real git repository | Karthik; Yazhini, Vignesh | IN REVIEW | PR 207. GIT-GUTTER-2 (UI) uses it: throttle, off the main thread |
+
+## Update — AI-0 assistant panel contract (Nila, 2026-12-30)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Owner question Q-keep (keep the conversation after close; recommended no). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
