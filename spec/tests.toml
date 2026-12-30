@@ -3427,6 +3427,9 @@ cases = [
   "WorkspaceIndexTests.theStoreKeepsRecordsPerWorkspaceInItsOwnFolderOnly()",
   "WorkspaceIndexTests.aDamagedOrForeignCacheFileIsIgnored()",
   "WorkspaceIndexTests.filesThatAreGoneDropOutOfTheCache()",
+  "WorkspaceIndexTests.aCacheMadeByAnotherScannerVersionIsIgnored()",
+  "WorkspaceIndexTests.aRangePastTheEndOfTheFileDoesNotBecomeLinks()",
+  "WorkspaceIndexTests.oldTemporaryFilesAreRemovedWhenTheCacheIsRead()",
 ]
 fixtures = []
 required = true

@@ -44,7 +44,7 @@ public struct IndexedDocument: Codable, Sendable, Equatable {
         var refs: [LinkReference] = []
         refs.reserveCapacity(references.count)
         for r in references {
-            guard let kind = LinkReference.Kind(rawValue: r.kind), r.lower >= 0, r.upper >= r.lower else { return nil }
+            guard let kind = LinkReference.Kind(rawValue: r.kind), r.lower >= 0, r.upper >= r.lower, Int64(r.upper) <= stamp.size else { return nil }
             refs.append(LinkReference(kind: kind, destination: r.destination, range: r.lower..<r.upper, line: r.line, angleBrackets: r.angleBrackets))
         }
         return DocumentLinks(path: path, references: refs, anchors: Set(anchors), skipped: skipped)
@@ -85,8 +85,11 @@ public final class WorkspaceIndexStore: @unchecked Sendable {
     public static let maxFileBytes = 64 * 1024 * 1024
     public static let maxDocuments = 20_000
     static let version = 1
+    /// Must go up whenever `LinkScanner` or `HeadingAnchors` change what they find in a document (a rule, a limit, a new
+    /// kind of link). A cache made by an older scanner is ignored, so an old answer is never mixed with new rules.
+    public static let scannerVersion = 1
 
-    struct Record: Codable { var version: Int; var root: String; var documents: [IndexedDocument] }
+    struct Record: Codable { var version: Int; var scanner: Int; var root: String; var documents: [IndexedDocument] }
 
     private let directory: URL
     private let lock = NSLock()
@@ -104,11 +107,12 @@ public final class WorkspaceIndexStore: @unchecked Sendable {
 
     public func load(root: String) -> [String: IndexedDocument] {
         lock.lock(); defer { lock.unlock() }
+        removeOldTemporaryFiles()
         guard let handle = try? FileHandle(forReadingFrom: url(forRoot: root)) else { return [:] }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: Self.maxFileBytes + 1), data.count <= Self.maxFileBytes,
               let record = try? JSONDecoder().decode(Record.self, from: data),
-              record.version == Self.version, record.root == root else { return [:] }
+              record.version == Self.version, record.scanner == Self.scannerVersion, record.root == root else { return [:] }
         var out: [String: IndexedDocument] = [:]
         for d in record.documents.prefix(Self.maxDocuments) where !d.path.isEmpty { out[d.path] = d }
         return out
@@ -119,7 +123,7 @@ public final class WorkspaceIndexStore: @unchecked Sendable {
     /// cache is only a help.
     public func save(root: String, documents: [IndexedDocument]) {
         lock.lock(); defer { lock.unlock() }
-        let record = Record(version: Self.version, root: root, documents: Array(documents.prefix(Self.maxDocuments)))
+        let record = Record(version: Self.version, scanner: Self.scannerVersion, root: root, documents: Array(documents.prefix(Self.maxDocuments)))
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let data = try JSONEncoder().encode(record)
@@ -129,6 +133,18 @@ public final class WorkspaceIndexStore: @unchecked Sendable {
             if rename(temp.path, url(forRoot: root).path) != 0 { try? FileManager.default.removeItem(at: temp) }
         } catch {
             // Nothing to tell the person.
+        }
+    }
+
+    /// A crash between the write and the rename leaves a `.tmp` file; the ones older than a day are removed.
+    private func removeOldTemporaryFiles() {
+        let fm = FileManager.default
+        guard let names = try? fm.contentsOfDirectory(atPath: directory.path) else { return }
+        for name in names where name.hasPrefix(".workspace-index-") && name.hasSuffix(".tmp") {
+            let url = directory.appendingPathComponent(name)
+            if let date = (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date, date.timeIntervalSinceNow < -86_400 {
+                try? fm.removeItem(at: url)
+            }
         }
     }
 

@@ -80,9 +80,9 @@ import Testing
         let file = store.url(forRoot: "/w/one")
         try Data("{not json".utf8).write(to: file)
         #expect(store.load(root: "/w/one").isEmpty)
-        try Data(#"{"version":99,"root":"/w/one","documents":[]}"#.utf8).write(to: file)
+        try Data(#"{"version":99,"scanner":1,"root":"/w/one","documents":[]}"#.utf8).write(to: file)
         #expect(store.load(root: "/w/one").isEmpty, "a newer version is not trusted")
-        try Data(#"{"version":1,"root":"/w/other","documents":[]}"#.utf8).write(to: file)
+        try Data(#"{"version":1,"scanner":1,"root":"/w/other","documents":[]}"#.utf8).write(to: file)
         #expect(store.load(root: "/w/one").isEmpty, "a file for another folder")
         // A record with an impossible range does not become links.
         var bad = r
@@ -102,5 +102,40 @@ import Testing
         store.save(root: "/w", documents: [a, b])
         store.save(root: "/w", documents: [a])
         #expect(Set(store.load(root: "/w").keys) == ["a.md"])
+    }
+
+    @Test func aCacheMadeByAnotherScannerVersionIsIgnored() throws {
+        let storage = try makeDir()
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let store = WorkspaceIndexStore(directory: storage)
+        let r = try #require(WorkspaceIndex.links(path: "a.md", stamp: stamp(), cached: nil, now: 5000, read: { text })).record
+        store.save(root: "/w", documents: [r])
+        #expect(store.load(root: "/w").count == 1)
+        let file = store.url(forRoot: "/w")
+        let old = try String(contentsOf: file, encoding: .utf8)
+            .replacingOccurrences(of: "\"scanner\":\(WorkspaceIndexStore.scannerVersion)", with: "\"scanner\":\(WorkspaceIndexStore.scannerVersion - 1)")
+        try Data(old.utf8).write(to: file)
+        #expect(store.load(root: "/w").isEmpty, "an older scanner's answers are not used with the new rules")
+        // A file without the field at all (made before this field existed) is ignored too.
+        try Data(#"{"version":1,"root":"/w","documents":[]}"#.utf8).write(to: file)
+        #expect(store.load(root: "/w").isEmpty)
+    }
+
+    @Test func aRangePastTheEndOfTheFileDoesNotBecomeLinks() throws {
+        var r = try #require(WorkspaceIndex.links(path: "a.md", stamp: stamp(size: 80), cached: nil, now: 5000, read: { text })).record
+        #expect(r.links != nil)
+        r.references[0].upper = 81
+        #expect(r.links == nil)
+    }
+
+    @Test func oldTemporaryFilesAreRemovedWhenTheCacheIsRead() throws {
+        let storage = try makeDir()
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let old = storage.appendingPathComponent(".workspace-index-abc.json.\(UUID().uuidString).tmp")
+        let fresh = storage.appendingPathComponent(".workspace-index-abc.json.\(UUID().uuidString).tmp")
+        try Data("x".utf8).write(to: old); try Data("x".utf8).write(to: fresh)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-3 * 86_400)], ofItemAtPath: old.path)
+        _ = WorkspaceIndexStore(directory: storage).load(root: "/w")
+        #expect(!FileManager.default.fileExists(atPath: old.path) && FileManager.default.fileExists(atPath: fresh.path))
     }
 }
