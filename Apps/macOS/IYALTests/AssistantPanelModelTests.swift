@@ -144,4 +144,70 @@ final class AssistantPanelModelTests: XCTestCase {
         await again.checkAvailability()
         XCTAssertEqual(again.card, .none)
     }
+
+    func testTryAgainSendsTheLastPromptAfterAFailureOrAStop() async {
+        let failing = await ready(FakeAssistantProvider(result: .failure(AssistantFailure(kind: .localModelStopped)), delay: .milliseconds(1)))
+        XCTAssertFalse(failing.canRetry, "nothing to send again yet")
+        failing.prompt = "Fix typos"; failing.send(contextBytes: 5); await failing.waitUntilIdle()
+        XCTAssertTrue(failing.canRetry)
+        failing.retry(contextBytes: 5)
+        XCTAssertTrue(failing.isBusy)
+        XCTAssertEqual(failing.messages.map(\.text), ["Fix typos", "Fix typos"])
+        await failing.waitUntilIdle()
+
+        let slow = await ready(FakeAssistantProvider(delay: .milliseconds(300)))
+        slow.prompt = "Shorten"; slow.send(contextBytes: 5); slow.stop()
+        XCTAssertTrue(slow.canRetry, "Send Again after a stop")
+        slow.retry(contextBytes: 5)
+        XCTAssertTrue(slow.isBusy)
+        await slow.waitUntilIdle()
+        XCTAssertEqual(slow.card, .proposal(summary: "Fixes two typing mistakes.", count: 2))
+        XCTAssertFalse(slow.canRetry, "a waiting proposal is not retried")
+    }
+
+    func testNoRetryForNoModelOrWithoutASize() async {
+        let none = await ready(FakeAssistantProvider(state: .unavailable(reason: "x")))
+        XCTAssertFalse(none.canRetry)
+        let model = await ready(FakeAssistantProvider(result: .failure(AssistantFailure(kind: .didNotFit)), delay: .milliseconds(1)))
+        model.prompt = "x"; model.send(contextBytes: 5); await model.waitUntilIdle()
+        model.retry(contextBytes: nil)
+        XCTAssertFalse(model.isBusy)
+        model.retry(contextBytes: AssistantText.maxContextBytes + 1)
+        XCTAssertFalse(model.isBusy)
+    }
+
+    func testElapsedTimeShowsAfterTenSecondsInStepsOfFive() {
+        let start = Date(timeIntervalSince1970: 1000)
+        func text(_ seconds: Double) -> String? { AssistantText.elapsed(since: start, now: start.addingTimeInterval(seconds)) }
+        XCTAssertNil(text(0))
+        XCTAssertNil(text(9.9))
+        XCTAssertEqual(text(10), "10 s")
+        XCTAssertEqual(text(14.9), "10 s")
+        XCTAssertEqual(text(15), "15 s")
+        XCTAssertEqual(text(62), "60 s")
+    }
+
+    func testNewConversationFromTheMenuAsksOnlyWhenChangesWait() async {
+        let model = await ready(FakeAssistantProvider(delay: .milliseconds(1)))
+        model.prompt = "x"; model.send(contextBytes: 5); await model.waitUntilIdle()
+        XCTAssertTrue(model.hasWaitingProposal)
+        model.requestNewConversation()
+        XCTAssertTrue(model.askToDiscard, "asks first")
+        XCTAssertFalse(model.messages.isEmpty, "nothing is thrown away before the answer")
+        model.askToDiscard = false
+        model.reject()
+        model.requestNewConversation()
+        XCTAssertFalse(model.askToDiscard)
+        XCTAssertTrue(model.messages.isEmpty)
+        XCTAssertFalse(model.canRetry, "the old prompt is gone")
+    }
+
+    func testBusySinceIsSetWhileRunningAndClearedAfter() async {
+        let model = await ready(FakeAssistantProvider(delay: .milliseconds(20)))
+        XCTAssertNil(model.busySince)
+        model.prompt = "x"; model.send(contextBytes: 5)
+        XCTAssertNotNil(model.busySince)
+        await model.waitUntilIdle()
+        XCTAssertNil(model.busySince)
+    }
 }
