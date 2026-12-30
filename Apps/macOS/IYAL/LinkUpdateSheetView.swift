@@ -90,18 +90,28 @@ struct LinkUpdateSheetView: View {
                         ForEach(group.rows) { row in
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Line \(row.line)").font(.caption).foregroundStyle(.secondary)
-                                (Text("was ").foregroundStyle(.secondary) + Text(row.shownOld))
-                                    .font(.system(.callout, design: .monospaced)).help(row.oldLink)
-                                (Text("now ").foregroundStyle(.secondary) + Text(row.shownNew))
-                                    .font(.system(.callout, design: .monospaced)).help(row.newLink)
+                                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                                    Text("was ").foregroundStyle(.secondary)
+                                    Text(row.shownOld)
+                                }
+                                .font(.system(.callout, design: .monospaced)).help(row.oldLink)
+                                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                                    Text("now ").foregroundStyle(.secondary)
+                                    Text(row.shownNew)
+                                }
+                                .font(.system(.callout, design: .monospaced)).help(row.newLink)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(row.spoken)
                         }
                     } label: {
-                        (Text(group.folder).foregroundStyle(.secondary) + Text(group.name))
-                            .accessibilityLabel(group.document)
+                        HStack(spacing: 0) {
+                            Text(group.folder).foregroundStyle(.secondary)
+                            Text(group.name)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(group.document)
                     }
                 }
                 if let more = content.moreLine { Text(more).font(.callout).foregroundStyle(.secondary) }
