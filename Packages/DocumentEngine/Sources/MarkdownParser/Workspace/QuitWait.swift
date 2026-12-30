@@ -8,11 +8,16 @@
 import Foundation
 
 public struct QuitStuckDocument: Sendable, Equatable {
+    /// One key per document that is never shown and never shared by two documents, even when their names are the same
+    /// (README.md in two folders). The app uses the identity of the window's model.
+    public var id: String
     public var name: String
     public var volume: String
     /// A copy was saved with Save a Copy.
     public var hasCopy: Bool
-    public init(name: String, volume: String, hasCopy: Bool = false) { self.name = name; self.volume = volume; self.hasCopy = hasCopy }
+    public init(id: String, name: String, volume: String, hasCopy: Bool = false) {
+        self.id = id; self.name = name; self.volume = volume; self.hasCopy = hasCopy
+    }
 }
 
 public enum QuitButton: Sendable, Equatable { case keepWaiting, cancelQuit, saveACopy, quitAnyway
@@ -36,6 +41,10 @@ public struct QuitAlertContent: Sendable, Equatable {
     public var buttons: [QuitButton]
     /// Said to VoiceOver when this content appears for the first time as the second alert.
     public var announcement: String?
+
+    /// The same alert, apart from the one-time announcement. The app compares this to decide whether the sheet must change,
+    /// so the announcement alone never closes and opens the sheet again.
+    public var withoutAnnouncement: QuitAlertContent { var c = self; c.announcement = nil; return c }
 }
 
 /// What the app does next.
@@ -58,8 +67,8 @@ public enum QuitAction: Sendable, Equatable {
     case cancelQuit(banners: [String])
     /// End the app now. The documents that are not stuck are already saved (D05).
     case quitAnyway
-    /// Open one save panel per name, one after the other. After each copy call `copySaved(name:)`.
-    case saveCopies(names: [String])
+    /// Open one save panel per document, one after the other. After each copy call `copySaved(id:)`.
+    case saveCopies(ids: [String])
 }
 
 public struct QuitWait: Sendable, Equatable {
@@ -94,8 +103,8 @@ public struct QuitWait: Sendable, Equatable {
     /// A copy that was saved before is kept for a document that is still in the list.
     public mutating func update(now: TimeInterval, stillSaving: [QuitStuckDocument]) -> QuitStep {
         lastNow = now
-        let copied = Set(stuck.filter(\.hasCopy).map(\.name))
-        stuck = stillSaving.map { var d = $0; if copied.contains(d.name) { d.hasCopy = true }; return d }
+        let copied = Set(stuck.filter(\.hasCopy).map(\.id))
+        stuck = stillSaving.map { var d = $0; if copied.contains(d.id) { d.hasCopy = true }; return d }
         guard !stuck.isEmpty else { return .quitNow }
         if firstAlertAt == nil {
             let first = startedAt + firstWait
@@ -128,14 +137,14 @@ public struct QuitWait: Sendable, Equatable {
             return stage == .second ? .quitAnyway : .ignored
         case .saveACopy:
             guard stage == .second else { return .ignored }
-            let names = stuck.filter { !$0.hasCopy }.map(\.name)
-            return names.isEmpty ? .ignored : .saveCopies(names: names)
+            let ids = stuck.filter { !$0.hasCopy }.map(\.id)
+            return ids.isEmpty ? .ignored : .saveCopies(ids: ids)
         }
     }
 
-    /// A copy of this document was saved (D07).
-    public mutating func copySaved(name: String) {
-        for i in stuck.indices where stuck[i].name == name { stuck[i].hasCopy = true }
+    /// A copy of this document was saved (D07). Found by its key, not by its name.
+    public mutating func copySaved(id: String) {
+        for i in stuck.indices where stuck[i].id == id { stuck[i].hasCopy = true }
     }
 
     /// The alert as it stands now (for a copy that was just saved: the list gets shorter).

@@ -6,8 +6,8 @@ import Testing
 @testable import MarkdownParser
 
 @Suite struct QuitWaitTests {
-    let a = QuitStuckDocument(name: "Notes.md", volume: "Backup")
-    let b = QuitStuckDocument(name: "Plan.md", volume: "Backup")
+    let a = QuitStuckDocument(id: "a", name: "Notes.md", volume: "Backup")
+    let b = QuitStuckDocument(id: "b", name: "Plan.md", volume: "Backup")
 
     @Test func noAlertWhenTheSavesEndInTime() {
         var w = QuitWait(startedAt: 100)
@@ -54,7 +54,7 @@ import Testing
         #expect(w.press(.saveACopy, now: 6) == .ignored)
         _ = w.update(now: 20, stillSaving: [a])
         #expect(w.press(.quitAnyway, now: 20) == .quitAnyway)
-        #expect(w.press(.saveACopy, now: 20) == .saveCopies(names: ["Notes.md"]))
+        #expect(w.press(.saveACopy, now: 20) == .saveCopies(ids: ["a"]))
     }
 
     @Test func keepWaitingStartsAnotherWaitAndTheAlertComesBack() {
@@ -89,7 +89,7 @@ import Testing
 
     @Test func manyDocumentsShowAListOfFiveAndTheRest() {
         var w = QuitWait(startedAt: 0)
-        let docs = (1...8).map { QuitStuckDocument(name: "D\($0).md", volume: "Backup") }
+        let docs = (1...8).map { QuitStuckDocument(id: "d\($0)", name: "D\($0).md", volume: "Backup") }
         guard case let .alert(c, _) = w.update(now: 5, stillSaving: docs) else { Issue.record("no alert"); return }
         #expect(c.title == "Saving 8 documents is taking a long time")
         #expect(c.message == "The disk \u{201C}Backup\u{201D} is slow or not answering. IYAL is still waiting for:\nD1.md\nD2.md\nD3.md\nD4.md\nD5.md\nand 3 more\nYour changes are still in the window.")
@@ -97,7 +97,7 @@ import Testing
 
     @Test func differentVolumesNameTheVolumeOfEachFile() {
         var w = QuitWait(startedAt: 0)
-        let docs = [a, QuitStuckDocument(name: "Z.md", volume: "Server")]
+        let docs = [a, QuitStuckDocument(id: "z", name: "Z.md", volume: "Server")]
         guard case let .alert(c, _) = w.update(now: 5, stillSaving: docs) else { Issue.record("no alert"); return }
         #expect(c.message.hasPrefix("Some disks are slow or not answering. IYAL is still waiting for:\nNotes.md on Backup\nZ.md on Server"))
     }
@@ -106,11 +106,11 @@ import Testing
         var w = QuitWait(startedAt: 0)
         _ = w.update(now: 5, stillSaving: [a, b])
         _ = w.update(now: 20, stillSaving: [a, b])
-        #expect(w.press(.saveACopy, now: 20) == .saveCopies(names: ["Notes.md", "Plan.md"]))
-        w.copySaved(name: "Notes.md")
-        #expect(w.press(.saveACopy, now: 21) == .saveCopies(names: ["Plan.md"]))
+        #expect(w.press(.saveACopy, now: 20) == .saveCopies(ids: ["a", "b"]))
+        w.copySaved(id: "a")
+        #expect(w.press(.saveACopy, now: 21) == .saveCopies(ids: ["b"]))
         #expect(w.currentContent?.message.contains("Notes.md") == false || w.currentContent?.message.contains("Plan.md") == true)
-        w.copySaved(name: "Plan.md")
+        w.copySaved(id: "b")
         #expect(w.currentContent?.message == "Copies of all 2 documents are saved. If you quit now, nothing is lost.")
         #expect(w.press(.saveACopy, now: 22) == .ignored)
         // A later update keeps the copies that were made.
@@ -122,7 +122,33 @@ import Testing
         var w = QuitWait(startedAt: 0)
         _ = w.update(now: 5, stillSaving: [a])
         _ = w.update(now: 20, stillSaving: [a])
-        w.copySaved(name: "Notes.md")
+        w.copySaved(id: "a")
         #expect(w.currentContent?.message == "A copy of \u{201C}Notes.md\u{201D} is saved. If you quit now, nothing is lost.")
+    }
+
+    @Test func twoDocumentsWithTheSameNameAreTwoDocuments() {
+        // README.md in two folders: a copy of one must never count as a copy of the other (data loss).
+        let one = QuitStuckDocument(id: "w1", name: "README.md", volume: "Backup")
+        let two = QuitStuckDocument(id: "w2", name: "README.md", volume: "Backup")
+        var w = QuitWait(startedAt: 0)
+        _ = w.update(now: 5, stillSaving: [one, two])
+        _ = w.update(now: 20, stillSaving: [one, two])
+        #expect(w.press(.saveACopy, now: 20) == .saveCopies(ids: ["w1", "w2"]))
+        w.copySaved(id: "w1")
+        #expect(w.press(.saveACopy, now: 21) == .saveCopies(ids: ["w2"]), "the second window still needs its copy")
+        #expect(w.currentContent?.message.contains("Copies of all") == false, "not everything is safe yet")
+        guard case let .alert(c, _) = w.update(now: 22, stillSaving: [one, two]) else { Issue.record("no alert"); return }
+        #expect(!c.message.contains("Copies of all"))
+        w.copySaved(id: "w2")
+        #expect(w.currentContent?.message.hasPrefix("Copies of all 2") == true)
+    }
+
+    @Test func theAnnouncementAloneDoesNotChangeTheAlert() {
+        var w = QuitWait(startedAt: 0)
+        _ = w.update(now: 5, stillSaving: [a])
+        guard case let .alert(first, _) = w.update(now: 20, stillSaving: [a]),
+              case let .alert(later, _) = w.update(now: 21, stillSaving: [a]) else { Issue.record("no alert"); return }
+        #expect(first.announcement != nil && later.announcement == nil)
+        #expect(first.withoutAnnouncement == later.withoutAnnouncement)
     }
 }

@@ -165,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         while !Task.isCancelled {
             let stuck = models.filter(\.hasSaveInProgress)
-            let documents = stuck.map { QuitStuckDocument(name: $0.documentName, volume: $0.volumeName) }
+            let documents = stuck.map { QuitStuckDocument(id: "\(ObjectIdentifier($0).hashValue)", name: $0.documentName, volume: $0.volumeName) }
             switch wait.update(now: quitClock(), stillSaving: documents) {
             case .quitNow:
                 closeAlert()
@@ -173,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .wait:
                 break
             case .alert(let content, _):
-                if shown != content {
+                if shown?.withoutAnnouncement != content.withoutAnnouncement {
                     closeAlert()
                     shown = content
                     let onPress: (QuitButton) -> Void = { press.button = $0 }
@@ -193,13 +193,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return .cancelled
                 case .quitAnyway:
                     return .quitAnyway
-                case .saveCopies(let names):
-                    for name in names {
-                        guard let model = zip(stuck, documents).first(where: { $0.1.name == name })?.0 else { continue }
+                case .saveCopies(let ids):
+                    for id in ids {
+                        guard let model = zip(stuck, documents).first(where: { $0.1.id == id })?.0 else { continue }
                         let saved: Bool
                         if let saveCopy { saved = await saveCopy(model) }
                         else { saved = await Self.saveCopyWithPanel(model, window: windowOf([model])) }
-                        if saved { wait.copySaved(name: name) }
+                        if saved { wait.copySaved(id: id) }
                     }
                 }
             }
