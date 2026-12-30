@@ -3378,3 +3378,18 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-GITMARK-001"
+name = "GitMarkIndexTests.swift"
+path = "Apps/macOS/IYALTests/GitMarkIndexTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["GitMarkIndexTests.testEachKindOfChangeHasItsMark", "GitMarkIndexTests.testFoldersGetADotForChangesAtAnyDepthButFilesDoNot", "GitMarkIndexTests.testNoRepositoryMeansNoMarks", "GitMarkIndexTests.testTheStrongerMarkWinsForOnePath", "GitMarkIndexTests.testTamilNamesMatchInEitherSpelling", "GitMarkIndexTests.testCaseOnlyDifferencesInSpellingStillMatch", "GitMarkIndexTests.testOnlyTheFirstFiveThousandEntriesAreKept", "GitMarkIndexTests.testRenameShowsTheMarkOnTheNewNameOnly", "GitMarkIndexTests.testMarkHelpTextIsPlainWords"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
