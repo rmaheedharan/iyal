@@ -3452,6 +3452,10 @@ cases = [
   "TestParsing.test_modifier_lists_and_single_modifiers",
   "TestParsing.test_sheet_buttons_are_not_menu_shortcuts",
   "TestRealMenus.test_app_source_has_no_clash_and_no_system_key",
+  "TestScopes.test_a_scope_does_not_allow_a_system_key",
+  "TestScopes.test_the_same_key_in_two_named_scopes_is_allowed",
+  "TestScopes.test_the_same_scope_twice_or_a_missing_scope_is_still_a_clash",
+  "TestScopes.test_the_scope_is_read_from_the_comment_after_the_call",
 ]
 fixtures = []
 required = true

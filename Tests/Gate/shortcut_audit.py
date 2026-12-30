@@ -33,6 +33,9 @@ class Shortcut:
     modifiers: frozenset
     file: str
     line: int
+    # `// shortcut-scope: name` after the call: the same key may be used in another scope (one is a menu item that takes the key
+    # only while the sidebar has focus, the other a button inside a panel). Without a scope a key clashes with every other use.
+    scope: str = ""
 
     @property
     def combo(self):
@@ -60,20 +63,31 @@ def _loop_keys(source: str, call: "re.Match") -> list[str] | None:
     return [str(i) for i in range(lo, hi + 1)] if 0 <= lo <= hi <= 9 else None
 
 
+_SCOPE = re.compile(r"//\s*shortcut-scope:\s*(?P<name>[^\n]*)")
+
+
+def _scope_after(source: str, end: int) -> str:
+    """The scope named in a comment on the same line as the end of a call, or ""."""
+    line_end = source.find("\n", end)
+    rest = source[end: len(source) if line_end < 0 else line_end]
+    found = _SCOPE.search(rest)
+    return found.group("name").strip() if found else ""
+
+
 def shortcuts_in(source: str, file: str = "") -> list[Shortcut]:
     found = []
     for m in _LOOP_CALL.finditer(source):
         keys = _loop_keys(source, m)
         line = source.count("\n", 0, m.start()) + 1
         for key in keys or []:
-            found.append(Shortcut(key, parse_modifiers(m.group("mods")), file, line))
+            found.append(Shortcut(key, parse_modifiers(m.group("mods")), file, line, _scope_after(source, m.end())))
     for m in _CALL.finditer(source):
         key = m.group("key")
         if key in _NOT_A_MENU_KEY:
             continue
         key = key[1:-1] if key.startswith('"') else key[1:]
         line = source.count("\n", 0, m.start()) + 1
-        found.append(Shortcut(key.lower() if len(key) == 1 else key, parse_modifiers(m.group("mods")), file, line))
+        found.append(Shortcut(key.lower() if len(key) == 1 else key, parse_modifiers(m.group("mods")), file, line, _scope_after(source, m.end())))
     return found
 
 
@@ -115,9 +129,10 @@ def problems(shortcuts: list[Shortcut]) -> list[str]:
     for s in shortcuts:
         if s.combo in RESERVED:
             out.append(f"{s.file}:{s.line}: {s.label()} is the system's {RESERVED[s.combo]} shortcut")
-        if s.combo in seen:
-            first = seen[s.combo]
+        for first in seen.get(s.combo, []):
+            if s.scope and first.scope and s.scope != first.scope:
+                continue  # named, different scopes: not at the same time in the same place
             out.append(f"{s.file}:{s.line}: {s.label()} is also used at {first.file}:{first.line}")
-        else:
-            seen[s.combo] = s
+            break
+        seen.setdefault(s.combo, []).append(s)
     return out

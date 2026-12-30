@@ -99,6 +99,29 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(audit.unreadable('.keyboardShortcut("x")', "F.swift"), [])
 
 
+class TestScopes(unittest.TestCase):
+    ONE = 'Button("A") {}.keyboardShortcut(.return, modifiers: .command)  // shortcut-scope: sidebar\n'
+    TWO = 'Button("B") {}.keyboardShortcut(.return, modifiers: .command)  // shortcut-scope: assistant prompt\n'
+
+    def test_the_scope_is_read_from_the_comment_after_the_call(self):
+        (s,) = audit.shortcuts_in(self.ONE)
+        self.assertEqual(s.scope, "sidebar")
+        (t,) = audit.shortcuts_in('Button("A") {}.keyboardShortcut("k")\n// shortcut-scope: other\n')
+        self.assertEqual(t.scope, "", "a comment on another line is not a scope")
+
+    def test_the_same_key_in_two_named_scopes_is_allowed(self):
+        self.assertEqual(found(self.ONE + self.TWO), [])
+
+    def test_the_same_scope_twice_or_a_missing_scope_is_still_a_clash(self):
+        self.assertEqual(len(found(self.ONE + self.ONE)), 1)
+        self.assertEqual(len(found(self.ONE + 'Button("C") {}.keyboardShortcut(.return, modifiers: .command)\n')), 1)
+        self.assertEqual(len(found('Button("C") {}.keyboardShortcut(.return, modifiers: .command)\n' + self.TWO)), 1)
+
+    def test_a_scope_does_not_allow_a_system_key(self):
+        text = 'Button("Q") {}.keyboardShortcut("q")  // shortcut-scope: panel\n'
+        self.assertEqual(len(found(text)), 1)
+
+
 class TestRealMenus(unittest.TestCase):
     def test_app_source_has_no_clash_and_no_system_key(self):
         shortcuts = audit.collect(APP)
