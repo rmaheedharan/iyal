@@ -78,6 +78,26 @@ import Testing
         #expect(written(m).contains("    B --> C([Done])"))
     }
 
+    @Test func edgeStyleChangesOnlyThatEdgeAndKeepsTheLabel() throws {
+        var m = try model()
+        let before = m
+        let r = try FlowchartEditor.apply(.styleEdge(index: 1, style: .dotted, head: .none), to: &m)
+        #expect(r.summary == "Changed the line of edge 2.")
+        #expect(m.edges[1].link.style == .dotted && m.edges[1].link.head == FlowArrowHead.none)
+        #expect(m.edges[0] == before.edges[0] && m.edges[2] == before.edges[2])
+        try FlowchartEditor.apply(.labelEdge(index: 1, label: "x"), to: &m)
+        try FlowchartEditor.apply(.styleEdge(index: 1, style: .thick, head: .arrow), to: &m)
+        #expect(m.edges[1].link.label == "x" && m.edges[1].link.style == .thick)
+        let again = try FlowchartParser.parse(written(m))
+        #expect(again.edges == m.edges)
+        #expect(throws: FlowchartEditError.noSuchEdge(9)) { try FlowchartEditor.apply(.styleEdge(index: 9, style: .solid, head: .arrow), to: &m) }
+        // The exact undo brings the first model back.
+        var n = before
+        let u = try FlowchartEditor.apply(.styleEdge(index: 0, style: .thick, head: .none), to: &n)
+        u.undo(&n)
+        #expect(n == before)
+    }
+
     @Test func deleteTakesTheEdgesAndKeepsTheOthers() throws {
         var m = try model()
         let r = try FlowchartEditor.apply(.deleteNode(id: "B"), to: &m)

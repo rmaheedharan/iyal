@@ -3100,6 +3100,7 @@ cases = [
   "FlowchartEditsTests.aQuoteInALabelSurvivesWritingAndReading()",
   "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
   "FlowchartEditsTests.textThatHoldsAnEntityIsReadBackAsItWas()",
+  "FlowchartEditsTests.edgeStyleChangesOnlyThatEdgeAndKeepsTheLabel()",
 ]
 fixtures = []
 required = true

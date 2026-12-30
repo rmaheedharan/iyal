@@ -17,6 +17,8 @@ public enum FlowchartEdit: Sendable, Equatable {
     case connect(from: String, to: String, link: FlowLink)
     /// `index` counts edges in source order (`model.edges`).
     case labelEdge(index: Int, label: String?)
+    /// DIAG-N05: Arrow, Line, Dotted arrow, Thick arrow. `index` counts edges in source order.
+    case styleEdge(index: Int, style: FlowLineStyle, head: FlowArrowHead)
     case deleteNode(id: String)
     case setDirection(FlowDirection)
 }
@@ -120,6 +122,23 @@ public enum FlowchartEditor {
                 }
             }
             summary = label == nil ? "Removed the label of edge \(index + 1)." : "Labelled edge \(index + 1)."
+        case let .styleEdge(index, style, head):
+            guard index >= 0, index < work.edges.count else { throw FlowchartEditError.noSuchEdge(index) }
+            var seen = 0
+            outer: for i in work.statements.indices {
+                guard case .chain(let first, var steps) = work.statements[i].kind else { continue }
+                for j in steps.indices {
+                    if seen == index {
+                        steps[j].link.style = style
+                        steps[j].link.head = head
+                        work.statements[i].kind = .chain(first: first, steps: steps)
+                        work.statements[i].isDirty = true
+                        break outer
+                    }
+                    seen += 1
+                }
+            }
+            summary = "Changed the line of edge \(index + 1)."
         case let .deleteNode(id):
             guard work.nodes.contains(where: { $0.id == id }) else { throw FlowchartEditError.noSuchNode(id) }
             check = unsupportedLines(mentioning: id, in: work)
