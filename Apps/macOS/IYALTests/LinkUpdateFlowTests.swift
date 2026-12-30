@@ -73,7 +73,7 @@ final class LinkUpdateFlowTests: XCTestCase {
     func testASecondLinkQuestionCancelsTheFirstInsteadOfLeavingItHanging() async throws {
         let model = WorkspaceModel()
         let content = LinkUpdateSheetContent.make(LinkUpdateInput(changes: [], unchanged: [], unchangedCount: 0,
-                                                                  notChecked: [], notRead: 0, unseenLinkCount: 0),
+                                                                  notChecked: [], notRead: [], unseenLinkCount: 0),
                                                   itemName: "a.md")
         let first = Task { await model.askLinkUpdate(content) }
         for _ in 0..<200 where model.linkUpdateSheet == nil { try await Task.sleep(nanoseconds: 10_000_000) }
