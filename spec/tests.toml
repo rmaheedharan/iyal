@@ -3099,6 +3099,7 @@ cases = [
   "FlowchartEditsTests.reservedWordsAreRefusedInAnyCase()",
   "FlowchartEditsTests.aQuoteInALabelSurvivesWritingAndReading()",
   "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
+  "FlowchartEditsTests.textThatHoldsAnEntityIsReadBackAsItWas()",
 ]
 fixtures = []
 required = true

@@ -195,4 +195,16 @@ import Testing
         try FlowchartEditor.apply(.setDirection(.BT), to: &f)
         #expect(written(f) == "flowchart BT\n  A --> B\n")
     }
+
+    // MMD-F2 (Vignesh, PR 191): text that holds an entity as plain text is read back as it was.
+    @Test func textThatHoldsAnEntityIsReadBackAsItWas() throws {
+        for text in ["use #quot; here", "a #35; b", "#quot;#35;", "mix \"q\" and #quot;", "plain #hash"] {
+            var m = try model("flowchart TD\n  A[Start]\n")
+            try FlowchartEditor.apply(.setNodeText(id: "A", text: text), to: &m)
+            let written1 = written(m)
+            let again = try model(written1)
+            #expect(again.nodes.first { $0.id == "A" }?.label == text, "text: \(text)")
+            #expect(written(again) == written1)
+        }
+    }
 }
