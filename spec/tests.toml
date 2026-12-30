@@ -3015,7 +3015,178 @@ expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
 
-# LINKS-UI (Aravind): the words and counts of the "Update links?" sheet (UXC-FILEOPS-01 L02, L05 to L12, L20).
+# PREVIEW-1-F5 (Karthik): a picture is opened once and checked on the open handle.
+[[test]]
+test_id = "APP-PREVIEW-IMGLOAD-001"
+name = "PreviewImageLoaderTests.swift"
+path = "Apps/macOS/IYALTests/PreviewImageLoaderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["PreviewImageLoaderTests.testAnOrdinaryPictureInsideTheFolderIsRead", "PreviewImageLoaderTests.testALinkInPlaceOfThePictureIsNotFollowed", "PreviewImageLoaderTests.testAFolderLinkThatLeadsOutsideIsRefused", "PreviewImageLoaderTests.testAFolderAndAMissingFileAreNotRead", "PreviewImageLoaderTests.testAFileOverTheLimitIsNotRead"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-FLOWCHART-001"
+name = "FlowchartTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FlowchartTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-003", "AC-DIAG-005", "AC-DIAG-006"]
+cases = [
+  "FlowchartTests.nodesEdgesAndDirectionAreRead()",
+  "FlowchartTests.everySupportedShapeAndLinkIsRead()",
+  "FlowchartTests.aChainGivesOneEdgePerLinkAndALaterShapeNamesTheNode()",
+  "FlowchartTests.quotedTextCanHoldMarksAndTamilText()",
+  "FlowchartTests.aBlockThatWasOnlyReadIsWrittenBackByteForByte()",
+  "FlowchartTests.linesThatAreNotUnderstoodStayWhereTheyWereAndAreNeverApproximated()",
+  "FlowchartTests.canonicalTextIsStableAndKeepsTheGraph()",
+  "FlowchartTests.canonicalTextHasOnlyStandardMermaid()",
+  "FlowchartTests.aChangedStatementIsWrittenFromTheModelAndTheRestKeepsItsBytes()",
+  "FlowchartTests.textThatNeedsQuotesGetsThem()",
+  "FlowchartTests.textThatIsNotAFlowchartIsRefused()",
+  "FlowchartTests.hugeInputIsRefusedQuicklyAndLimitsAreKept()",
+  "FlowchartTests.aVeryLongLineIsKeptAsItIsAndNotRead()",
+  "FlowchartTests.aBigDiagramIsReadInStraightLines()",
+  "FlowchartTests.theWorkCanBeStopped()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-FLOWCHART-EDITS-001"
+name = "FlowchartEditsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FlowchartEditsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-002", "AC-DIAG-007"]
+cases = [
+  "FlowchartEditsTests.addNodeAddsOneLineAndLeavesTheRestAlone()",
+  "FlowchartEditsTests.addNodeWhenTheLastLineHasNoEnding()",
+  "FlowchartEditsTests.renameChangesEveryUseAndOnlyThoseLines()",
+  "FlowchartEditsTests.aNameThatIsUsedIsRefusedAndNothingChanges()",
+  "FlowchartEditsTests.badIdsAndMissingNodesAreRefused()",
+  "FlowchartEditsTests.changeShapeAndText()",
+  "FlowchartEditsTests.connectAndLabelAnEdge()",
+  "FlowchartEditsTests.deleteTakesTheEdgesAndKeepsTheOthers()",
+  "FlowchartEditsTests.deleteInTheMiddleOfAChainSplitsIt()",
+  "FlowchartEditsTests.deleteKeepsTheTextOfOtherNodesInTheSameLine()",
+  "FlowchartEditsTests.deleteTellsAboutUnderstoodLinesThatStillMentionTheNode()",
+  "FlowchartEditsTests.directionChangesOnlyTheHeader()",
+  "FlowchartEditsTests.everyEditHasAnExactUndo()",
+  "FlowchartEditsTests.editsKeepCRLFAndTheLimitsHold()",
+  "FlowchartEditsTests.deleteNeverLosesAnotherNodeThatIsOnlyWrittenAsAReference()",
+  "FlowchartEditsTests.deleteIsLinearOnABigDiagram()",
+  "FlowchartEditsTests.reservedWordsAreRefusedInAnyCase()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-FILEFORMAT-001"
+name = "FileFormatLabelTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FileFormatLabelTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-007", "AC-IO-003"]
+cases = [
+  "FileFormatLabelTests.eachCaseHasItsWords()",
+  "FileFormatLabelTests.aFileThatIsNotUTF8IsReadOnly()",
+  "FileFormatLabelTests.theLabelDoesNotChangeTheBytes()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-UNIFIEDDIFF-001"
+name = "UnifiedDiffTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/UnifiedDiffTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-009"]
+cases = [
+  "UnifiedDiffTests.linesAndNumbers()",
+  "UnifiedDiffTests.aRemovedLineThatLooksLikeAHeaderIsStillARemovedLine()",
+  "UnifiedDiffTests.renameNewFileAndNoNewline()",
+  "UnifiedDiffTests.binaryFileHasNoLines()",
+  "UnifiedDiffTests.tamilCRLFAndEmptyContextLine()",
+  "UnifiedDiffTests.hostileHeadersAreBounded()",
+  "UnifiedDiffTests.limitsCutLongDiffsAndLongLines()",
+  "UnifiedDiffTests.aRealGitRepositoryGivesWhatTheReaderExpects()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+[[test]]
+test_id = "APP-GITDIFF-001"
+name = "GitDiffTests.swift"
+path = "Apps/macOS/IYALTests/GitDiffTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-SETEXTANCHOR-001"
+name = "SetextTitleAnchorTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/SetextTitleAnchorTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "SetextTitleAnchorTests.aTitleOfTwoLinesIsOneAnchor()",
+  "SetextTitleAnchorTests.oneLineTitlesAndOtherHeadingsStillWork()",
+  "SetextTitleAnchorTests.aParagraphWithoutAnUnderlineIsNotATitleAndABlankLineEndsIt()",
+  "SetextTitleAnchorTests.aRepeatedTitleGetsANumber()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
 [[test]]
 test_id = "APP-LINKUI-CONTENT-001"
 name = "LinkUpdateSheetContentTests.swift"
@@ -3033,16 +3204,16 @@ expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
 
-# PREVIEW-12 (Aravind): a click on a task box in the preview changes one character of the file.
+
 [[test]]
-test_id = "APP-TASKTOGGLE-001"
-name = "TaskToggleTests.swift"
-path = "Apps/macOS/IYALTests/TaskToggleTests.swift"
+test_id = "APP-LINKUI-FLOW-001"
+name = "LinkUpdateFlowTests.swift"
+path = "Apps/macOS/IYALTests/LinkUpdateFlowTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-DOC-003", "AC-PORT-001"]
-cases = ["TaskToggleTests.testTicksAnOpenBoxAndChangesOneCharacter", "TaskToggleTests.testUnticksADoneBox", "TaskToggleTests.testSecondTaskAndNestedAndNumbered", "TaskToggleTests.testBoxesInCodeQuotesAndFrontMatterAreNotTouched", "TaskToggleTests.testNotATaskWithoutSpaceOrWithOtherMark", "TaskToggleTests.testCRLFAndTamilTextBeforeTheBox", "TaskToggleTests.testRefusesWhenTheTextIsNotWhatThePreviewShowedOrIndexIsOutside", "TaskToggleTests.testLongTextOfTheItemWithMoreLinesStillMatches", "TaskToggleTests.testBigDocumentIsQuick"]
+covers = ["AC-WORK-007"]
+cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3051,25 +3222,6 @@ expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
 
-# SVG-1, SVG-2 (Aravind): the safe allow-list for SVG preview (SVG-ALLOW-001).
-[[test]]
-test_id = "APP-SVG-ALLOW-001"
-name = "SvgSanitizerTests.swift"
-path = "Apps/macOS/IYALTests/SvgSanitizerTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-SVG-001", "AC-SVG-002"]
-cases = ["SvgSanitizerTests.testPlainShapesAndTextPass", "SvgSanitizerTests.testScriptsAndEventHandlersAreLeftOut", "SvgSanitizerTests.testLinksPicturesStylesheetsAndForeignContentAreLeftOutWithTheirChildren", "SvgSanitizerTests.testAttributesWithOtherPlacesAreDropped", "SvgSanitizerTests.testEscapedTricksAreSeenAsTheyAre", "SvgSanitizerTests.testStyleAttributeKeepsOnlyTheShortListOfLooks", "SvgSanitizerTests.testDoctypeAndEntityDeclarationsAreNeverRead", "SvgSanitizerTests.testNotAnSVGOrBrokenTextShowsNothing", "SvgSanitizerTests.testLimits", "SvgSanitizerTests.testTamilTextAndCDATAAreKept", "SvgSanitizerTests.testGradientsAreKeptWithLocalReferencesOnly", "SvgSanitizerTests.testReportCapsTheNames", "SvgSanitizerTests.testCaptionOnlyWhenSomethingWasLeftOut"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 30
-evidence = "xcresult"
-timeout_s = 1800
-
-# MMD-DRAW-1 (Aravind): the rules of drawing a Mermaid flowchart in a locked web view (MMD-RENDER-001).
 [[test]]
 test_id = "APP-MMD-SANDBOX-001"
 name = "MermaidSandboxTests.swift"
@@ -3087,16 +3239,16 @@ expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
 
-# LINKS-UI (Aravind): busy rule, error words and backup folders around the link update step.
+
 [[test]]
-test_id = "APP-LINKUI-FLOW-001"
-name = "LinkUpdateFlowTests.swift"
-path = "Apps/macOS/IYALTests/LinkUpdateFlowTests.swift"
+test_id = "APP-SVG-ALLOW-001"
+name = "SvgSanitizerTests.swift"
+path = "Apps/macOS/IYALTests/SvgSanitizerTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-WORK-007"]
-cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput"]
+covers = ["AC-SVG-001", "AC-SVG-002"]
+cases = ["SvgSanitizerTests.testPlainShapesAndTextPass", "SvgSanitizerTests.testScriptsAndEventHandlersAreLeftOut", "SvgSanitizerTests.testLinksPicturesStylesheetsAndForeignContentAreLeftOutWithTheirChildren", "SvgSanitizerTests.testAttributesWithOtherPlacesAreDropped", "SvgSanitizerTests.testEscapedTricksAreSeenAsTheyAre", "SvgSanitizerTests.testStyleAttributeKeepsOnlyTheShortListOfLooks", "SvgSanitizerTests.testDoctypeAndEntityDeclarationsAreNeverRead", "SvgSanitizerTests.testNotAnSVGOrBrokenTextShowsNothing", "SvgSanitizerTests.testLimits", "SvgSanitizerTests.testTamilTextAndCDATAAreKept", "SvgSanitizerTests.testGradientsAreKeptWithLocalReferencesOnly", "SvgSanitizerTests.testReportCapsTheNames", "SvgSanitizerTests.testCaptionOnlyWhenSomethingWasLeftOut"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3104,3 +3256,22 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+
+[[test]]
+test_id = "APP-TASKTOGGLE-001"
+name = "TaskToggleTests.swift"
+path = "Apps/macOS/IYALTests/TaskToggleTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003", "AC-PORT-001"]
+cases = ["TaskToggleTests.testTicksAnOpenBoxAndChangesOneCharacter", "TaskToggleTests.testUnticksADoneBox", "TaskToggleTests.testSecondTaskAndNestedAndNumbered", "TaskToggleTests.testBoxesInCodeQuotesAndFrontMatterAreNotTouched", "TaskToggleTests.testNotATaskWithoutSpaceOrWithOtherMark", "TaskToggleTests.testCRLFAndTamilTextBeforeTheBox", "TaskToggleTests.testRefusesWhenTheTextIsNotWhatThePreviewShowedOrIndexIsOutside", "TaskToggleTests.testLongTextOfTheItemWithMoreLinesStillMatches", "TaskToggleTests.testBigDocumentIsQuick"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
+
