@@ -188,4 +188,34 @@ final class WorkspaceSearchTests: XCTestCase {
         let files = ["Notes/in/a.md", "Notes/in/link.md", "Notes/in/dir/b.md"].map(file)
         XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/in").map(\.relativePath), ["Notes/in/a.md"])
     }
+
+    // TAMIL-FOLD-1: ZWJ and ZWNJ are ignored, and the hit still points at the original text.
+    func testAWordWithAJoinerInTheTextIsFoundAndThePlaceIsInTheOriginalText() {
+        let text = "intro\nsee a\u{200D}bc here\n"
+        let o = run(["a.md": text], "abc")
+        XCTAssertEqual(o.hits.count, 1)
+        XCTAssertEqual(o.hits[0].line, 2)
+        XCTAssertEqual(o.hits[0].location, 10)   // "intro\nsee " is 10 units; the match starts at a
+        let ns = text as NSString
+        let match = o.hits[0].snippetMatch
+        XCTAssertEqual((o.hits[0].snippet as NSString).substring(with: match), "a\u{200D}bc")
+        XCTAssertEqual(ns.substring(with: NSRange(location: 10, length: 4)), "a\u{200D}bc")
+    }
+
+    func testAJoinerInTheQueryIsIgnoredToo() {
+        let o = run(["a.md": "plain abc text"], "a\u{200C}bc")
+        XCTAssertEqual(o.hits.map(\.location), [6])
+    }
+
+    func testTamilSyllableInEitherSpellingIsFoundWithAJoinerPresent() {
+        let o = run(["a.md": "x \u{0B95}\u{0BC6}\u{0BBE}\u{200D} y"], "\u{0B95}\u{0BCA}")
+        XCTAssertEqual(o.hits.count, 1)
+        XCTAssertEqual(o.hits[0].location, 2)
+    }
+
+    func testATextWithoutJoinersSearchesAsBefore() {
+        let o = run(["a.md": "abc abc"], "abc")
+        XCTAssertEqual(o.hits.map(\.location), [0, 4])
+    }
 }
+

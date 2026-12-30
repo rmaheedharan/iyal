@@ -121,13 +121,26 @@ enum WorkspaceSearch {
         let ns = text as NSString
         var compare: NSString.CompareOptions = [.diacriticInsensitive]
         if !options.matchCase { compare.insert(.caseInsensitive) }
+        // TAMIL-FOLD-1: the joiners ZWJ and ZWNJ are ignored. The search runs on the text without them and every range is
+        // mapped back, so a hit, its line and its snippet still point at the original text.
+        let joiners = TextFold.JoinerMap(text)
+        let hay = (joiners?.stripped ?? text) as NSString
+        let wanted = TextFold.removingJoiners(needle)
+        guard !wanted.isEmpty else { return ([], false) }
+        func find(from: Int) -> NSRange {
+            let start = joiners?.strippedOffset(from) ?? from
+            guard start < hay.length else { return NSRange(location: NSNotFound, length: 0) }
+            let r = hay.range(of: wanted, options: compare, range: NSRange(location: start, length: hay.length - start))
+            guard r.location != NSNotFound, let joiners else { return r }
+            return joiners.original(r)
+        }
         var hits: [SearchHit] = []
         var from = 0
         var line = 1
         var lineStart = 0   // UTF-16 offset where `line` begins
         var scanned = 0     // line breaks are counted up to here
         while from < ns.length {
-            let r = ns.range(of: needle, options: compare, range: NSRange(location: from, length: ns.length - from))
+            let r = find(from: from)
             if r.location == NSNotFound || r.length == 0 { break }
             if options.wholeWord, !isWholeWord(ns, r) {
                 from = r.location + 1   // look again just after the start: a whole word may overlap this one

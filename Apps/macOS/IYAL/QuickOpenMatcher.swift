@@ -10,10 +10,9 @@ struct QuickOpenMatcher: Sendable {
         let score: Int
     }
 
-    /// Case, accents and width are ignored. Tamil and other scripts compare as the user typed them.
-    static func fold(_ s: String) -> String {
-        s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-    }
+    /// Case, accents and width are ignored; two spellings of one Tamil syllable match, and the joiners ZWJ and ZWNJ are
+    /// ignored (TAMIL-FOLD-1, see `TextFold`).
+    static func fold(_ s: String) -> String { TextFold.fold(s) }
 
     /// Files that match `query`, best first. An empty query lists pinned files first (in the user's order, AC-WORK-017),
     /// then the rest in their given order. With a query, a pinned file comes before an unpinned file of the same score.

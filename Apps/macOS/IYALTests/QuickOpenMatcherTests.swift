@@ -68,4 +68,18 @@ final class QuickOpenMatcherTests: XCTestCase {
         }
         XCTAssertNotEqual(QuickOpenView.missingID("a.md"), f("a.md").id)
     }
+
+    // TAMIL-FOLD-1: a joiner in the query or in the name does not stop a match.
+    func testJoinersInTheQueryOrTheNameAreIgnored() {
+        let files = [f("\u{0B95}\u{0BCD}\u{0BB7}.md"), f("other.md")]
+        XCTAssertEqual(QuickOpenMatcher.rank(files, query: "\u{0B95}\u{0BCD}\u{200D}\u{0BB7}").first?.file.relativePath, "\u{0B95}\u{0BCD}\u{0BB7}.md")
+        let joined = [f("a\u{200C}b.md")]
+        XCTAssertEqual(QuickOpenMatcher.rank(joined, query: "ab").count, 1)
+    }
+
+    func testPrecomposedAndCombinedTamilQueriesFindTheSameFile() {
+        let files = [f("\u{0B95}\u{0BC6}\u{0BBE}.md")]
+        XCTAssertEqual(QuickOpenMatcher.rank(files, query: "\u{0B95}\u{0BCA}").count, 1)
+    }
 }
+
