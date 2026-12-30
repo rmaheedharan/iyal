@@ -3095,6 +3095,10 @@ cases = [
   "FlowchartEditsTests.reservedWordsAreRefusedInAnyCase()",
   "FlowchartEditsTests.aQuoteInALabelSurvivesWritingAndReading()",
   "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
+  "FlowchartEditsTests.textThatHoldsAnEntityIsReadBackAsItWas()",
+  "FlowchartEditsTests.edgeStyleChangesOnlyThatEdgeAndKeepsTheLabel()",
+  "FlowchartEditsTests.freshIdsAreNewAndNeverATakenOrKeptWord()",
+  "FlowchartEditsTests.duplicateCopiesNodesAndTheirInnerEdgesOnly()",
 ]
 fixtures = []
 required = true
@@ -3383,6 +3387,7 @@ cases = [
   "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
   "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
   "DocumentViewStateTests.aPlaceIsClampedToTheText()",
+  "DocumentViewStateTests.aCaretInTheMiddleOfAnEmojiMovesToItsStart()",
 ]
 fixtures = []
 required = true
