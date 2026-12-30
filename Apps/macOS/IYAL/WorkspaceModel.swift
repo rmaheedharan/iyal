@@ -103,6 +103,8 @@ final class WorkspaceModel {
     @ObservationIgnored private var held: HeldAction?
     /// Makes the writer of each save. Tests put a slow or failing one here.
     @ObservationIgnored var makeSafeSave: @Sendable () -> SafeSave = { SafeSave() }
+    /// STATUS-ENC: "UTF-8, LF" for the status bar; set when a file is put in the window. Display only.
+    private(set) var fileFormat: String?
     /// Set by the window: closes it when a held Close Window may go on. The window asks its own close questions again.
     @ObservationIgnored var closeWindow: (@MainActor () -> Void)?
     /// M1-24a: the app's autosave choice; nil means autosave is off (most unit tests).
@@ -810,6 +812,7 @@ extension WorkspaceModel {
     /// A reload is a barrier in the engine (`reset`), and its version keeps growing for the editor (M1-21).
     func load(_ s: String, model: SourceModel? = nil) {
         let source = model ?? SourceModel(bytes: Array(s.utf8))
+        fileFormat = source.formatLabel
         if document == nil { document = DocumentEditor(model: source) } else { document?.reset(model: source) }
         loadingText = true
         text = s
