@@ -34,6 +34,43 @@ class TestParsing(unittest.TestCase):
         self.assertEqual(s.key, "k")
 
 
+LOOP = (
+    'ForEach(1...3, id: \\.self) { n in\n'
+    '    Button("Tab \\(n)") {}\n'
+    '        .keyboardShortcut(KeyEquivalent(Character("\\(n)")), modifiers: .command)\n'
+    '}\n'
+)
+
+
+class TestLoops(unittest.TestCase):
+    def test_a_loop_gives_one_shortcut_per_number(self):
+        found_ = audit.shortcuts_in(LOOP)
+        self.assertEqual([s.key for s in found_], ["1", "2", "3"])
+        self.assertTrue(all(s.modifiers == frozenset({"command"}) for s in found_))
+        self.assertEqual(audit.unreadable(LOOP), [])
+
+    def test_a_loop_number_clashes_with_a_plain_shortcut(self):
+        out = found(LOOP + '.keyboardShortcut("2")\n')
+        self.assertEqual(len(out), 1)
+        self.assertIn("also used", out[0])
+
+    def test_a_loop_without_a_readable_range_is_reported(self):
+        source = 'ForEach(tabs) { n in x.keyboardShortcut(KeyEquivalent(Character("\\(n)")), modifiers: .command) }'
+        self.assertEqual(audit.shortcuts_in(source), [])
+        self.assertEqual(len(audit.unreadable(source, "F.swift")), 1)
+
+    def test_subfolders_are_scanned(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "Sub").mkdir()
+            (root / "A.swift").write_text('.keyboardShortcut("a")')
+            (root / "Sub" / "B.swift").write_text('.keyboardShortcut("a")')
+            out = audit.audit_tree(root)
+            self.assertEqual(len(out), 1)
+            self.assertIn("Sub/B.swift:1", out[0])
+
+
 class TestAudit(unittest.TestCase):
     def test_clean_source_has_no_problem(self):
         self.assertEqual(found('.keyboardShortcut("a")\n.keyboardShortcut("a", modifiers: [.command, .shift])'), [])
