@@ -54,7 +54,7 @@ final class SidebarContextMenuTests: XCTestCase {
     func testSeparatorAfterNewAndBeforeFinderItems() {
         let items = SidebarMenuItem.items(for: file("a.md"), hasWorkspace: true)
         // After the New items, after Move To..., before the Finder items, and before Move to Trash.
-        XCTAssertEqual(items.indices.filter { SidebarMenuItem.hasDivider(before: $0, in: items) }, [2, 4, 5, 8])
+        XCTAssertEqual(items.indices.filter { SidebarMenuItem.hasDivider(before: $0, in: items) }, [2, 4, 6, 9])
         let blank = SidebarMenuItem.items(for: nil, hasWorkspace: true)
         XCTAssertEqual(blank.indices.filter { SidebarMenuItem.hasDivider(before: $0, in: blank) }, [2])
     }
