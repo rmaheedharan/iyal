@@ -3409,3 +3409,29 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "GATE-SHORTCUTS-001"
+name = "test_shortcut_audit.py"
+path = "Tests/Gate/test_shortcut_audit.py"
+framework = "python"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-UX-001"]
+cases = [
+  "TestAudit.test_a_duplicate_is_refused",
+  "TestAudit.test_a_shortcut_in_a_form_the_audit_cannot_read_is_reported",
+  "TestAudit.test_clean_source_has_no_problem",
+  "TestAudit.test_modifier_order_does_not_hide_a_duplicate",
+  "TestAudit.test_system_keys_are_refused",
+  "TestParsing.test_default_modifier_is_command",
+  "TestParsing.test_letters_are_compared_in_lower_case",
+  "TestParsing.test_modifier_lists_and_single_modifiers",
+  "TestParsing.test_sheet_buttons_are_not_menu_shortcuts",
+  "TestRealMenus.test_app_source_has_no_clash_and_no_system_key",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 30
