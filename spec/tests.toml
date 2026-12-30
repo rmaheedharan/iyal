@@ -3380,6 +3380,7 @@ cases = [
   "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
   "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
   "DocumentViewStateTests.aPlaceIsClampedToTheText()",
+  "DocumentViewStateTests.aCaretInTheMiddleOfAnEmojiMovesToItsStart()",
 ]
 fixtures = []
 required = true

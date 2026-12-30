@@ -609,7 +609,7 @@ struct EditorTextView: NSViewRepresentable {
 
     /// DOC-STATE-1: puts the caret and the scroll place back (the place is only a hint: both are clamped).
     static func show(_ place: DocumentViewState, in textView: NSTextView, of scroll: NSScrollView) {
-        let place = place.clamped(toLength: (textView.string as NSString).length)
+        let place = place.clamped(to: textView.string as NSString)
         textView.setSelectedRange(NSRange(location: place.caret, length: 0))
         let clip = scroll.contentView
         clip.scroll(to: NSPoint(x: 0, y: place.scrollY))
