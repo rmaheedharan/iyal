@@ -102,7 +102,8 @@ public enum HeadingAnchors {
             while let last = l.last, last == 0x0D || last == 0x20 || last == 0x09 { l.removeLast() }
             return l
         }
-        for (n, original) in lines.enumerated() {
+        var paragraph: [String] = []   // the lines of the plain paragraph that may turn out to be a setext title
+        for original in lines {
             let line = stripContainers(original)
             var i = 0
             while i < line.count, line[i] == 0x20, i < 3 { i += 1 }
@@ -112,9 +113,17 @@ public enum HeadingAnchors {
                 var body = Array(line[(i + hashes)...])
                 while let l = body.last, l == 0x23 || l == 0x20 { body.removeLast() }  // closing hashes
                 add(String(decoding: body, as: UTF8.self))
-            } else if n + 1 < lines.count, !line.isEmpty, isSetextUnderline(stripContainers(lines[n + 1])),
-                      !isListOrRule(line), !(i >= 4) {
-                add(String(decoding: line, as: UTF8.self))  // a title over `====` or `----`
+                paragraph.removeAll(keepingCapacity: true)
+            } else if line.isEmpty {
+                paragraph.removeAll(keepingCapacity: true)
+            } else if !paragraph.isEmpty, isSetextUnderline(line) {
+                // A title over `====` or `----`; the title may take several lines (LINKS-F8): they are one text.
+                add(paragraph.joined(separator: " "))
+                paragraph.removeAll(keepingCapacity: true)
+            } else if isListOrRule(line) || (paragraph.isEmpty && original.prefix(while: { $0 == 0x20 }).count >= 4) {
+                paragraph.removeAll(keepingCapacity: true)
+            } else {
+                paragraph.append(String(decoding: line, as: UTF8.self).trimmingASCIISpaces())
             }
             collectHTMLAnchors(original, into: &result)
         }

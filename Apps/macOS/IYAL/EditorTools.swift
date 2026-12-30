@@ -85,6 +85,13 @@ final class EditorTools {
         return textView.toggleTasks()
     }
 
+    /// PREVIEW-12: the preview's task box number `index` was clicked.
+    @discardableResult
+    func toggleTaskBox(index: Int, expectedText: String) -> Bool {
+        guard let textView else { return false }
+        return textView.toggleTaskBox(index: index, expectedText: expectedText)
+    }
+
     /// Lines up the columns of the table at the caret.
     @discardableResult
     func alignTable() -> Bool {
@@ -289,6 +296,8 @@ extension FocusedValues {
 /// The bar under the editor. The position is a button: it opens Go to Line.
 struct EditorStatusBar: View {
     let tools: EditorTools
+    /// STATUS-ENC: encoding and line ending of the open file, for example "UTF-8, LF".
+    var format: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -299,6 +308,10 @@ struct EditorStatusBar: View {
                     .help("Go to Line\u{2026} (\u{2318}L)")
                     .accessibilityLabel("\(tools.positionText). Go to line")
                 Spacer()
+                if let format {
+                    Text(format)
+                        .accessibilityLabel("File format: \(format)")
+                }
                 Text(tools.countsText)
                     .accessibilityLabel(tools.countsText)
             }

@@ -1,8 +1,16 @@
 # Session Handoff
 
-**Last updated:** 2026-12-26 (daily release PR release/2026-12-26 into main; the owner merges)
+**Last updated:** 2026-12-30 (workspace and documents, Karthik; the owner merges release into main)
 **Session:** cloud session 3 (M0 Wave 1). Arul led; the seven named teammates ran as background agents in this session. None runs after it ends.
 **Milestone:** M0. D-01: stop again at the M0→M1 boundary. M0 is not finished.
+
+## 2026-12-30 — Workspace and documents (Karthik)
+
+Merged into `release/2026-12-29`: PR 183 (3025e0d: Git ceiling at the home folder, autosave check and save-join guards) and PR 188 (ca785ea: Git diff view, status bar encoding and line ending, flowchart model and typed edits, safer preview pictures, multi-line heading titles). Evidence: 352 DocumentEngine tests on Linux with warnings as errors; Mac runs green on the exact heads (PR 183 faf6802, PR 188 f45efbb). The Mac runs found three bugs that Linux could not: a test that never edited its document, a deprecated call that is an error with warnings as errors, and a /private/var path spelling in the picture loader. All are fixed.
+
+Also done: the pure tab model for TABS-1 (`m0/karthik-tabs1`, used by PR 187) and the store for DOC-STATE-1 (`m0/karthik-docstate`).
+
+Not done: the DOC-STATE-1 hook in `WorkspaceModel.swift` (after PR 187 merges), TERM-HERE-F2 (ready for an Opus thread), and the follow-ups GIT-1-F1 to F3, MMD-F1, PREVIEW-1-F6 on the board. Next: DOC-STATE-1 wiring, then GIT-1-F1 to F3, then LINKS-UI-F2.
 
 ## 2026-12-28 — AI edits, AI policy and link updates on rename (Karthik)
 
