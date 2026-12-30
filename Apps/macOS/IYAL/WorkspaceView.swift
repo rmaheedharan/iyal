@@ -268,6 +268,8 @@ struct WorkspaceView: View {
                                    registerCommit: { [model] in model.commitPendingEdit = $0 },
                                    registerComposing: { [model] in model.isComposing = $0 },
                                    registerReveal: { [outline] in outline.reveal = $0 },
+                                   registerPlace: { [model] in model.readViewPlace = $0 },
+                                   takePlace: { [model] in model.takeViewPlace() },
                                    tools: tools)
                     if showStatusBar { EditorStatusBar(tools: tools, format: model.fileFormat) }
                 }
