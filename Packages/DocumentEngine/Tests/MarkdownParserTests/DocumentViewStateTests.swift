@@ -98,4 +98,11 @@ import Testing
         #expect(s.count == 50)
         #expect(DocumentViewStateStore(directory: dir, maxEntries: 50).count == 50)
     }
+
+    @Test func aPlaceIsClampedToTheText() {
+        #expect(DocumentViewState(caret: 50, scrollY: 10).clamped(toLength: 20) == DocumentViewState(caret: 20, scrollY: 10))
+        #expect(DocumentViewState(caret: -3, scrollY: -5).clamped(toLength: 20) == DocumentViewState(caret: 0, scrollY: 0))
+        #expect(DocumentViewState(caret: 5, scrollY: .nan).clamped(toLength: 0) == DocumentViewState(caret: 0, scrollY: 0))
+        #expect(DocumentViewState(caret: 7, scrollY: 3).clamped(toLength: 7) == DocumentViewState(caret: 7, scrollY: 3))
+    }
 }

@@ -12,6 +12,12 @@ public struct DocumentViewState: Sendable, Equatable, Codable {
     /// How far the text is scrolled, in points from the top.
     public var scrollY: Double
     public init(caret: Int, scrollY: Double) { self.caret = caret; self.scrollY = scrollY }
+
+    /// The place to use for a text of `length` UTF-16 units: a caret past the end is put at the end, and a scroll place
+    /// that is not a finite, non-negative number is the top. The hint is never trusted as it was read.
+    public func clamped(toLength length: Int) -> DocumentViewState {
+        DocumentViewState(caret: min(max(0, caret), max(0, length)), scrollY: scrollY.isFinite ? max(0, scrollY) : 0)
+    }
 }
 
 public final class DocumentViewStateStore: @unchecked Sendable {

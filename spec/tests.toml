@@ -3035,6 +3035,7 @@ cases = [
   "DocumentViewStateTests.badNumbersAreNotKeptAndForgetRemoves()",
   "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
   "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
+  "DocumentViewStateTests.aPlaceIsClampedToTheText()",
 ]
 fixtures = []
 required = true
