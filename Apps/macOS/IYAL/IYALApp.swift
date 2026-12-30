@@ -160,7 +160,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let press = HungSavePress()
         var shown: QuitAlertContent?
         func closeAlert() {
-            if shown != nil { (closeHungSaveAlert ?? { hungSheet.close() })(); shown = nil }
+            if shown != nil {
+                if let close = closeHungSaveAlert { close() } else { hungSheet.close() }
+                shown = nil
+            }
             press.button = nil
         }
         while !Task.isCancelled {
