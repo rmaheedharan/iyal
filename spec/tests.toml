@@ -3392,3 +3392,18 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-A11YTEXT-001"
+name = "AccessibilityTextTests.swift"
+path = "Apps/macOS/IYALTests/AccessibilityTextTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-UX-001", "AC-UX-002"]
+cases = ["AccessibilityTextTests.testAPlainFileSaysItsNameAndKind", "AccessibilityTextTests.testAFolderSaysOpenOrClosed", "AccessibilityTextTests.testEveryGitMarkIsSpokenInWordsNotLetters", "AccessibilityTextTests.testAFolderWithChangesInsideSaysSo", "AccessibilityTextTests.testTheFixedOrderWithEveryState", "AccessibilityTextTests.testALongTamilNameIsKeptWhole", "AccessibilityTextTests.testNoStateGivesAnEmptyLabel", "AccessibilityTextTests.testTheFileFormatSpellsOutTheLineEnding"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

@@ -209,17 +209,22 @@ struct SidebarRow: View {
         case .folder where node.isUnreadable:
             Label(node.name, systemImage: "exclamationmark.triangle")
                 .help(node.relativePath)
-                .accessibilityLabel("\(node.name), can\u{2019}t be read")
+                .accessibilityLabel(AccessibilityText.sidebarRow(name: node.name, kind: .folder, isOpen: model?.expandedFolders.contains(node.id) == true,
+                                                                 isUnreadable: true))
         case .folder:
             HStack(spacing: 4) {
                 Label(node.name, systemImage: "folder")
                 Spacer(minLength: 0)
                 if model?.gitMarks.folderHasChanges(node.relativePath) == true {
                     Circle().fill(.secondary).frame(width: 6, height: 6)
-                        .accessibilityLabel("Has Git changes")
                 }
             }
             .help(node.relativePath)
+            // A11Y-1: one label in full words; the dot is never the only signal.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(AccessibilityText.sidebarRow(
+                name: node.name, kind: .folder, isOpen: model?.expandedFolders.contains(node.id) == true,
+                folderHasChanges: model?.gitMarks.folderHasChanges(node.relativePath) == true))
         case .file:
             HStack(spacing: 4) {
                 Label(node.name, systemImage: Self.symbol(for: node))
@@ -229,10 +234,14 @@ struct SidebarRow: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                         .help(mark.help)
-                        .accessibilityLabel(mark.help)
                 }
             }
             .help(node.relativePath)
+            // A11Y-1: name, kind, what the Git mark means, and unsaved changes, in full words.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(AccessibilityText.sidebarRow(
+                name: node.name, kind: .file, mark: model?.gitMarks.mark(forFile: node.relativePath),
+                isEdited: model?.isEdited == true && model?.selection?.relativePath == node.relativePath))
         }
     }
 

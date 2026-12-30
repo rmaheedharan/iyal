@@ -310,7 +310,7 @@ struct EditorStatusBar: View {
                 Spacer()
                 if let format {
                     Text(format)
-                        .accessibilityLabel("File format: \(format)")
+                        .accessibilityLabel("File format: \(AccessibilityText.fileFormat(format))")
                 }
                 Text(tools.countsText)
                     .accessibilityLabel(tools.countsText)
