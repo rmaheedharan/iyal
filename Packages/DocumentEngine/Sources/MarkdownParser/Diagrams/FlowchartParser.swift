@@ -37,6 +37,7 @@ public enum FlowchartParser {
 
         var statements: [FlowStatement] = []
         var direction: FlowDirection?
+        var keyword = "flowchart"
         var inFrontMatter = false
         var nodeIds = Set<String>()
         var edgeCount = 0
@@ -74,6 +75,7 @@ public enum FlowchartParser {
                 if body.isEmpty || body.hasPrefix("%%") { keep(); lineStart = next; continue }
                 guard let d = parseHeader(body) else { throw FlowchartParseError.notAFlowchart }
                 direction = d
+                keyword = body.hasPrefix("graph") ? "graph" : "flowchart"
                 statements.append(FlowStatement(kind: .header(d), source: body, indent: indent, ending: ending))
                 lineStart = next
                 continue
@@ -95,7 +97,7 @@ public enum FlowchartParser {
             lineStart = next
         }
         guard let direction else { throw FlowchartParseError.notAFlowchart }
-        return FlowchartModel(direction: direction, statements: statements)
+        return FlowchartModel(direction: direction, statements: statements, keyword: keyword)
     }
 
     // MARK: The header
@@ -186,7 +188,8 @@ public enum FlowchartParser {
             let start = p
             while p < n, line[p] != 0x22 { p += 1 }
             guard p < n else { return nil }
-            let text = String(decoding: line[start..<p], as: UTF8.self)
+            // `#quot;` is Mermaid's way to write a double quote inside quotes; the writer uses it, so it is read back as one.
+            let text = String(decoding: line[start..<p], as: UTF8.self).replacingOccurrences(of: "#quot;", with: "\"")
             p += 1
             guard hasPrefix(line, p, closing) else { return nil }
             return (text, p + close.count, true)

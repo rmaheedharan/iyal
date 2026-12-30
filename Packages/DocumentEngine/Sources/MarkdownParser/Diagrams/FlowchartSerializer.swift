@@ -49,7 +49,7 @@ public enum FlowchartSerializer {
     /// The text of one understood statement, written from the model (the header too, with the model's direction).
     static func text(of statement: FlowStatement, model: FlowchartModel) -> String? {
         switch statement.kind {
-        case .header: return "flowchart \(model.direction.rawValue)"
+        case .header: return "\(model.keyword) \(model.direction.rawValue)"
         case .unsupported: return nil
         case .chain(let first, let steps):
             var s = node(first)
