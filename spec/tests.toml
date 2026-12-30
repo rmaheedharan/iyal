@@ -3388,3 +3388,21 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+# DOC-STATE-1 (Karthik): a file opens where it was left; the place is kept in app storage only.
+[[test]]
+test_id = "APP-SHELL-VIEWSTATE-001"
+name = "WorkspaceViewStateTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceViewStateTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006", "AC-WORK-010"]
+cases = ["WorkspaceViewStateTests.testReopeningAFileOffersTheLastPlaceOnce", "WorkspaceViewStateTests.testAFileThatChangedOnDiskOffersNoPlace", "WorkspaceViewStateTests.testClosingTheDocumentKeepsItsPlace", "WorkspaceViewStateTests.testNothingIsWrittenInTheWorkspace", "WorkspaceViewStateTests.testShowClampsTheCaretAndTheScroll"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 20
+evidence = "xcresult"
+timeout_s = 1800
