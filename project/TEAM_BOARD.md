@@ -738,6 +738,7 @@ New items in `implementation/BACKLOG_REFILL_2026-12-29.md` (PROPOSED, 10 tasks, 
 
 The refill of 2026-12-29 is done or in open PRs. New file `implementation/BACKLOG_REFILL_2026-12-30.md` (PROPOSED): 9 build items and 3 contracts, split by thread. UI: GITMARK-1, ZOOM-1, GIT-GUTTER-2. Visual: DIAG-LAYOUT-1, DIAG-EDITOR-1, PREVIEW-7-F4. Workspace: AI-1, WSINDEX-1, GIT-GUTTER-1. Nila contracts: AI-0, TERM-2, SVG-0. Four owner questions (local AI engine, pictures in HTML export, Git history, SVG editing or a second Mermaid type) are in section 4 of that file.
 
+| REFILL-UI-2 | 7 more UI items (OUTLINE-F2, TAMIL-FOLD-1, MENU-AUDIT-1, SIDEBAR-NAV-1, A11Y-1, QUICKOPEN-KEY-1, TAMIL-EDIT-1) in `implementation/BACKLOG_REFILL_2026-12-30-UI.md`; owner questions Q1 to Q3 there | Kaviya; Vignesh | IN REVIEW | branch `m0/kaviya-ui-refill` | Docs only; no requirement or acceptance change |
 ## Update — AI-0 assistant panel contract (Nila, 2026-12-30)
 
 | ID | What | Owner | Status | Notes |
