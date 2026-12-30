@@ -70,6 +70,12 @@ final class SmartTypingTests: XCTestCase {
         XCTAssertNil(paste("https://a.com", "⟦one\ntwo⟧"))
         XCTAssertNil(paste("https://a.com/(x)", "⟦x⟧"))
         XCTAssertNil(paste("https://a.com", "⟦ ⟧"))
+        // R3-UI-2: only http, https and mailto make a link; other schemes are pasted as they are.
+        XCTAssertNil(paste("javascript:alert(1)", "⟦x⟧"))
+        XCTAssertNil(paste("JavaScript:alert", "⟦x⟧"))
+        XCTAssertNil(paste("data:text/html,hi", "⟦x⟧"))
+        XCTAssertNil(paste("file:///etc/hosts", "⟦x⟧"))
+        XCTAssertNil(paste("ftp://a.com/f", "⟦x⟧"))
     }
 
     func testNothingWrapsInsideCodeOrFrontMatter() {
