@@ -3429,3 +3429,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# R4-UI-3 (Aravind, FR-DOC-006): the Markdown text of a table of contents from the headings, with the preview's anchors.
+[[test]]
+test_id = "APP-TOCBUILDER-001"
+name = "TableOfContentsBuilderTests.swift"
+path = "Apps/macOS/IYALTests/TableOfContentsBuilderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-011"]
+cases = ["TableOfContentsBuilderTests.testTwoHeadingsWithTheSameTitleGetDifferentAnchors", "TableOfContentsBuilderTests.testLevelsTwoToFourAreListedAndDeeperOnesAreIndented", "TableOfContentsBuilderTests.testTheShallowestListedLevelIsTheTop", "TableOfContentsBuilderTests.testHeadingsInCodeFencesAndFrontMatterAreSkipped", "TableOfContentsBuilderTests.testNoHeadingsGiveAnEmptyResult", "TableOfContentsBuilderTests.testAnchorsCountEveryHeadingSoTheyMatchThePreview", "TableOfContentsBuilderTests.testTitlesArePlainTextAndBracketsCannotBreakTheLink", "TableOfContentsBuilderTests.testTamilTitlesKeepTheirLettersInTheAnchor", "TableOfContentsBuilderTests.testAHeadingWithoutAnyLetterIsListedWithoutALink", "TableOfContentsBuilderTests.testAGeneratedAnchorThatIsTakenIsNumberedOn"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
