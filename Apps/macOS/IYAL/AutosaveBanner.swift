@@ -31,11 +31,20 @@ struct AutosaveBanner: View {
 
 struct AutosaveSettingsView: View {
     @Bindable var settings: AutosaveSettings
+    /// R4-UI-1: editor text size (9 to 36 pt). Saved as an app setting, never in the workspace.
+    @AppStorage(EditorPreferences.fontSizeKey) private var fontSize = EditorPreferences.defaultFontSize
 
     var body: some View {
         Form {
             Toggle("Save changes automatically", isOn: $settings.isOn)
                 .accessibilityIdentifier("save-automatically")
+            Stepper(value: $fontSize, in: EditorPreferences.fontSizeRange, step: 1) {
+                Text("Editor text size: \(Int(EditorPreferences.clamp(fontSize.isFinite ? fontSize : EditorPreferences.defaultFontSize, to: EditorPreferences.fontSizeRange))) pt")
+            }
+            .accessibilityIdentifier("editor-font-size")
+            Button("Reset Text Size") { fontSize = EditorPreferences.defaultFontSize }
+                .disabled(fontSize == EditorPreferences.defaultFontSize)
+                .accessibilityIdentifier("editor-font-reset")
         }
         .padding(20)
         .frame(width: 360)

@@ -527,6 +527,10 @@ struct EditorTextView: NSViewRepresentable {
     var takePlace: @MainActor () -> DocumentViewState? = { nil }
     /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
     var tools: EditorTools?
+    /// R4-UI-1: the font size from Settings (a bad saved value gives the default). Read here so a change redraws the editor.
+    @AppStorage(EditorPreferences.fontSizeKey) private var savedFontSize = EditorPreferences.defaultFontSize
+    private var fontSize: CGFloat { CGFloat(EditorPreferences.clamp(savedFontSize.isFinite ? savedFontSize : EditorPreferences.defaultFontSize,
+                                                                   to: EditorPreferences.fontSizeRange)) }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -540,7 +544,7 @@ struct EditorTextView: NSViewRepresentable {
         textView.isSelectable = true
         textView.usesFindBar = true
         textView.usesFontPanel = false
-        textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         textView.textColor = .textColor
         textView.drawsBackground = true
         textView.backgroundColor = .textBackgroundColor
@@ -608,6 +612,9 @@ struct EditorTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        if textView.font?.pointSize != fontSize {
+            textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        }
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
         if let place = takePlace() { Self.show(place, in: textView, of: scroll) }
     }
