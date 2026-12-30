@@ -70,6 +70,6 @@
 
 ## 7. Open points (not decided here)
 
-1. **Owner decision C18-QUIT-001 chose a banner (A2), not a sheet.** This contract keeps A2's result under **Cancel Quit** and its "Quit Anyway after the second wait", but adds a sheet *before* the quit is cancelled, so the user can also wait. That is a small change to A2. Needs owner OK.
+1. **Owner decision C18-QUIT-001 chose a banner (A2).** The owner approved the sheet before it on 2026-12-30 (QUIT-ALERT-001). Cancel Quit keeps A2's banner.
 2. **Quit Anyway can lose typing** (see section 0). Owner chose on 2026-12-30 to add `Save a Copy…` (D07). Done in this contract.
 3. The 5 s and 15 s numbers are Karthik's starting values from C18, not promises.
