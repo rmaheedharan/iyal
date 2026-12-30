@@ -3409,3 +3409,18 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "APP-CHANGEGUTTER-001"
+name = "ChangeGutterTests.swift"
+path = "Apps/macOS/IYALTests/ChangeGutterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["ChangeGutterTests.testAddedAndChangedRegionsCoverTheirLines", "ChangeGutterTests.testAdjacentRegionsOfOneKindJoinButDifferentKindsDoNot", "ChangeGutterTests.testRemovedLinesMakeASmallMarkAtTheTopOfTheNextLine", "ChangeGutterTests.testRemovedAtTheEndOfTheTextMarksTheBottomOfTheLastLine", "ChangeGutterTests.testBarsAreCutToTheVisibleBandAndOutsideRegionsAreDropped", "ChangeGutterTests.testRegionsPastTheEndAreCutAndEmptyTextHasNoBars", "ChangeGutterTests.testLinesThatAreNotLaidOutAreSkippedAndOrderDoesNotMatter", "ChangeGutterTests.testTheShowSettingDefaultsToOnAndFollowsTheStoredChoice"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
