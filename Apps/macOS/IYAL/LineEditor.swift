@@ -5,7 +5,7 @@
 import Foundation
 
 enum LineCommand: Equatable, Sendable {
-    case moveUp, moveDown, duplicate, delete, sort, join
+    case moveUp, moveDown, duplicate, delete, sort, join, reverse, removeDuplicates
 
     var undoTitle: String {
         switch self {
@@ -15,6 +15,8 @@ enum LineCommand: Equatable, Sendable {
         case .delete: return "Delete Line"
         case .sort: return "Sort Lines"
         case .join: return "Join Lines"
+        case .reverse: return "Reverse Lines"
+        case .removeDuplicates: return "Remove Duplicate Lines"
         }
     }
 }
@@ -85,6 +87,35 @@ enum LineEditor {
             }.joined()
             guard rebuilt != String(decoding: lines.flatMap { $0.content + $0.ending }, as: UTF16.self) else { return nil }
             return FormatEdit(range: range, replacement: rebuilt, selection: NSRange(location: range.location, length: max(0, rebuilt.utf16.count - (lines.last?.ending.count ?? 0))))
+                .minimized(in: ns)
+
+        case .reverse:
+            // Two or more whole lines in the opposite order. Each line keeps its position's ending (as Sort does).
+            guard lines.count > 1 else { return nil }
+            let reversed = lines.reversed().map { String(decoding: $0.content, as: UTF16.self) }
+            let rebuilt = zip(reversed, lines).map { String(decoding: Array($0.0.utf16) + $0.1.ending, as: UTF16.self) }.joined()
+            guard rebuilt != text(lines) else { return nil }
+            return FormatEdit(range: range, replacement: rebuilt,
+                              selection: NSRange(location: range.location, length: max(0, rebuilt.utf16.count - (lines.last?.ending.count ?? 0))))
+                .minimized(in: ns)
+
+        case .removeDuplicates:
+            // A line that is the same as an earlier selected line goes away; the first one stays. Blank lines are
+            // never removed (they separate blocks). Same means the same text, Tamil and accents in either spelling.
+            guard lines.count > 1 else { return nil }
+            var seen = Set<String>()
+            var kept: [F.Line] = []
+            for line in lines {
+                let content = String(decoding: line.content, as: UTF16.self)
+                if F.isEmptyOrBlank(line.content) { kept.append(line); continue }
+                if seen.insert(content.precomposedStringWithCanonicalMapping).inserted { kept.append(line) }
+            }
+            guard kept.count < lines.count else { return nil }
+            // The last kept line takes the ending of the last selected line, so the end of the file keeps its own state.
+            kept[kept.count - 1] = F.Line(content: kept[kept.count - 1].content, ending: lines.last?.ending ?? [])
+            let rebuilt = text(kept)
+            return FormatEdit(range: range, replacement: rebuilt,
+                              selection: NSRange(location: range.location, length: max(0, rebuilt.utf16.count - (lines.last?.ending.count ?? 0))))
                 .minimized(in: ns)
 
         case .join:

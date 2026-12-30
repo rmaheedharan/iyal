@@ -152,4 +152,50 @@ final class AutosaveQuitTests: XCTestCase {
         await model.waitForSaves()
         XCTAssertEqual(try disk(a), "A1")
     }
+
+    // TABS-1 (UXC-TABS-01 C02, C03): several edited tabs are several windows; the quit guard asks one by one.
+    func testCancelOnTheFirstOfTwoEditedTabsStopsTheQuitAndKeepsBothTexts() async throws {
+        let (a, modelA, _) = try await makeModel("A", edit: "A1", on: false)
+        let (b, modelB, _) = try await makeModel("B", edit: "B1", on: false)
+        let quit = Quit([modelA, modelB])
+        let quits = await quit.run { _ in .cancel }
+        XCTAssertFalse(quits)
+        XCTAssertEqual(quit.asked, ["A.md"])   // Cancel stopped the rest
+        XCTAssertEqual(modelA.text, "A1"); XCTAssertEqual(modelB.text, "B1")
+        XCTAssertEqual(try disk(a), "A"); XCTAssertEqual(try disk(b), "B")
+    }
+
+    func testDontSaveOnTheFirstThenCancelOnTheSecondStopsTheQuit() async throws {
+        let (a, modelA, _) = try await makeModel("A", edit: "A1", on: false)
+        let (b, modelB, _) = try await makeModel("B", edit: "B1", on: false)
+        let quit = Quit([modelA, modelB])
+        let quits = await quit.run { $0 === modelA ? .dontSave : .cancel }
+        XCTAssertFalse(quits)
+        XCTAssertEqual(quit.asked, ["A.md", "B.md"])
+        XCTAssertEqual(modelB.text, "B1")   // the tab that was cancelled keeps its edits
+        XCTAssertEqual(try disk(a), "A"); XCTAssertEqual(try disk(b), "B")
+    }
+
+    func testSaveOnBothEditedTabsSavesBothAndQuits() async throws {
+        let (a, modelA, _) = try await makeModel("A", edit: "A1", on: false)
+        let (b, modelB, _) = try await makeModel("B", edit: "B1", on: false)
+        let quit = Quit([modelA, modelB])
+        let quits = await quit.run { _ in .save }
+        XCTAssertTrue(quits)
+        XCTAssertEqual(quit.asked, ["A.md", "B.md"])
+        await modelA.waitForSaves(); await modelB.waitForSaves()
+        XCTAssertEqual(try disk(a), "A1"); XCTAssertEqual(try disk(b), "B1")
+    }
+
+    /// C02: Cancel on the close of one edited tab keeps the tab, its text and the file on disk.
+    func testCancelOnTheCloseOfAnEditedTabKeepsItsText() async throws {
+        let (a, model, _) = try await makeModel("A", edit: "A1", on: false)
+        XCTAssertFalse(model.requestClose())
+        XCTAssertNotNil(model.pendingAction)
+        _ = model.resolvePending(.cancel)
+        XCTAssertNil(model.pendingAction)
+        XCTAssertEqual(model.text, "A1")
+        XCTAssertNotNil(model.selection)
+        XCTAssertEqual(try disk(a), "A")
+    }
 }

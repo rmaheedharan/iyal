@@ -281,6 +281,8 @@ enum SidebarMenuItem: Equatable {
     case rename
     case moveTo
     case moveToTrash
+    case findInFolder
+    case openInNewTab
     case openWithDefaultApplication
     case revealInFinder
     case copyPath
@@ -294,6 +296,8 @@ enum SidebarMenuItem: Equatable {
         case .rename: return "Rename"
         case .moveTo: return "Move To\u{2026}"
         case .moveToTrash: return "Move to Trash"
+        case .findInFolder: return "Find in Folder\u{2026}"
+        case .openInNewTab: return "Open in New Tab"
         case .openWithDefaultApplication: return "Open with Default Application"
         case .revealInFinder: return "Reveal in Finder"
         case .copyPath: return "Copy Path"
@@ -308,9 +312,10 @@ enum SidebarMenuItem: Equatable {
         switch node.kind {
         case .accessNeeded: return []
         case .folder:
-            return [.newMarkdownFile, .newFolder, .rename, .moveTo, .revealInFinder, .copyPath, .copyRelativePath, .moveToTrash]
+            return [.newMarkdownFile, .newFolder, .rename, .moveTo, .findInFolder, .revealInFinder, .copyPath, .copyRelativePath,
+                    .moveToTrash]
         case .file:
-            return [.newMarkdownFile, .newFolder, .rename, .moveTo, .openWithDefaultApplication, .revealInFinder,
+            return [.newMarkdownFile, .newFolder, .rename, .moveTo, .openInNewTab, .openWithDefaultApplication, .revealInFinder,
                     .copyPath, .copyRelativePath, .moveToTrash]
         }
     }
@@ -386,6 +391,12 @@ struct SidebarContextMenu: View {
             presentMovePanel(for: model, row: node?.id)
         case .moveToTrash:
             model.requestTrash(row: node?.id)
+        case .openInNewTab:
+            if let node, let file = model.files.first(where: { $0.relativePath == node.relativePath }) {
+                WindowTabs.openInNewTab(file, from: model)
+            }
+        case .findInFolder:
+            if let node { FindScope.open(folder: node.relativePath, in: model) }
         case .openWithDefaultApplication:
             if let node { NSWorkspace.shared.open(node.url) }
         case .revealInFinder:

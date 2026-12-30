@@ -356,6 +356,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Transformations: upper case, lower case or capitalized words for the selected text (TextTransformer), as
+    /// one typed change.
+    @discardableResult
+    func transformSelection(_ transform: TextTransformer.Transform) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TextTransformer.edit(in: textStorage?.mutableString ?? string as NSString,
+                                              selection: selectedRange(), transform: transform) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Change Case")
+        return true
+    }
+
     /// Insert > Date and Insert > Date and Time: today's date as plain text at the caret (DateInserter), as one typed
     /// change.
     @discardableResult
