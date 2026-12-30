@@ -521,6 +521,7 @@ final class WorkspaceModel {
     func select(_ file: WorkspaceFile?) {
         commitPendingEdit?()
         guard file != selection else { return }
+        rememberViewPlace()
         if let file, WindowTabs.focusOtherTab(showing: file, from: self) { return }  // TABS-1 T02: one tab per file
         if isSaving {
             if let file { _ = hold(.selectFile(file)) }
@@ -543,6 +544,7 @@ final class WorkspaceModel {
             let opened = try WorkspaceFiles.open(file)
             selection = file
             sidebarSelection = file.relativePath
+            prepareViewPlace(for: file)
             load(opened.text, model: opened.model)
             warnIfHardLinked(file)
         } catch {
@@ -554,6 +556,13 @@ final class WorkspaceModel {
     /// Set by the editor: commits an input method's marked text into `text` (Tamil syllable still being composed).
     /// Save, close and quit call it first, so no typed character is left out of the file.
     @ObservationIgnored var commitPendingEdit: (@MainActor () -> Void)?
+
+    /// DOC-STATE-1: set by the editor, it reads the caret and scroll place now. Nil when no editor is up.
+    @ObservationIgnored var readViewPlace: (@MainActor () -> DocumentViewState?)?
+    /// DOC-STATE-1: the place to show next, once the editor has the text of the file just opened (taken once).
+    @ObservationIgnored var pendingViewPlace: DocumentViewState?
+    /// DOC-STATE-1: where places are kept (the app's own storage). Tests give their own.
+    @ObservationIgnored var viewStateStore: DocumentViewStateStore? = WorkspaceModel.sharedViewStateStore
 
     /// M1-22: every change of the window text is one typed edit in the engine, made when the change happens (one per
     /// key; `adopt` finds the smallest range that differs, on character boundaries). The engine, not the text box,
@@ -988,6 +997,7 @@ extension WorkspaceModel {
     }
 
     func closeDocument() {
+        rememberViewPlace()
         selection = nil
         sidebarSelection = nil
         load("")
