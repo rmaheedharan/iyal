@@ -38,7 +38,7 @@ final class EditorTools {
     @ObservationIgnored private var zoomHide: Task<Void, Never>?
 
     /// The current zoom of the attached editor (1 = actual size).
-    var zoom: Double { textView?.enclosingScrollView?.magnification ?? EditorZoom.actualSize }
+    var zoom: Double { Double(textView?.enclosingScrollView?.magnification ?? CGFloat(EditorZoom.actualSize)) }
 
     func zoomIn() { setZoom(EditorZoom.zoomedIn(from: zoom)) }
     func zoomOut() { setZoom(EditorZoom.zoomedOut(from: zoom)) }
