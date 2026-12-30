@@ -67,4 +67,24 @@ final class LinkUpdateFlowTests: XCTestCase {
         XCTAssertEqual(input.changes.first?.newLink, "sub/a.md")
         XCTAssertEqual(input.unseenLinkCount, 0)
     }
+
+    /// Two questions in a row: the first one is answered with Cancel and the second one is on screen with a new id.
+    @MainActor
+    func testASecondLinkQuestionCancelsTheFirstInsteadOfLeavingItHanging() async throws {
+        let model = WorkspaceModel()
+        let content = LinkUpdateSheetContent.make(LinkUpdateInput(changes: [], unchanged: [], unchangedCount: 0,
+                                                                  notChecked: [], notRead: 0, unseenLinkCount: 0),
+                                                  itemName: "a.md")
+        let first = Task { await model.askLinkUpdate(content) }
+        for _ in 0..<200 where model.linkUpdateSheet == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        let firstID = try XCTUnwrap(model.linkUpdateSheet).id
+        let second = Task { await model.askLinkUpdate(content) }
+        let firstAnswer = await first.value
+        XCTAssertEqual(firstAnswer, .cancel)
+        for _ in 0..<200 where model.linkUpdateSheet?.id == firstID { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertNotEqual(model.linkUpdateSheet?.id, firstID)
+        model.answerLinkUpdate(.update)
+        let secondAnswer = await second.value
+        XCTAssertEqual(secondAnswer, .update)
+    }
 }
