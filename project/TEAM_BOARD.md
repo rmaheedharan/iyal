@@ -737,3 +737,9 @@ New items in `implementation/BACKLOG_REFILL_2026-12-29.md` (PROPOSED, 10 tasks, 
 ## Update — backlog refill (Kaviya, 2026-12-30)
 
 The refill of 2026-12-29 is done or in open PRs. New file `implementation/BACKLOG_REFILL_2026-12-30.md` (PROPOSED): 9 build items and 3 contracts, split by thread. UI: GITMARK-1, ZOOM-1, GIT-GUTTER-2. Visual: DIAG-LAYOUT-1, DIAG-EDITOR-1, PREVIEW-7-F4. Workspace: AI-1, WSINDEX-1, GIT-GUTTER-1. Nila contracts: AI-0, TERM-2, SVG-0. Four owner questions (local AI engine, pictures in HTML export, Git history, SVG editing or a second Mermaid type) are in section 4 of that file.
+
+## Update — AI-0 assistant panel contract (Nila, 2026-12-30)
+
+| ID | What | Owner | Status | Notes |
+|---|---|---|---|---|
+| AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Owner question Q-keep (keep the conversation after close; recommended no). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
