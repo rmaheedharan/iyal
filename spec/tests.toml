@@ -3429,3 +3429,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# AI-2 (Aravind, UXC-AI-01): the Assistant panel's state: identity line, size in bytes, send rules, proposal card, stop, failures, new conversation.
+[[test]]
+test_id = "APP-ASSISTANT-001"
+name = "AssistantPanelModelTests.swift"
+path = "Apps/macOS/IYALTests/AssistantPanelModelTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-AI-003", "AC-AI-004", "AC-AI-007", "AC-AI-008", "AC-AI-011"]
+cases = ["AssistantPanelModelTests.testTheIdentityLineAlwaysSaysOnThisMacAndLocal", "AssistantPanelModelTests.testTheSizeIsInBytesOrKBRoundedUp", "AssistantPanelModelTests.testSendNeedsAPromptAKnownSizeInsideTheLimitAndNoRunningRequest", "AssistantPanelModelTests.testAnAnswerBecomesAProposalCardAndNothingIsChanged", "AssistantPanelModelTests.testRejectLeavesNothingWaiting", "AssistantPanelModelTests.testStopThrowsTheAnswerAway", "AssistantPanelModelTests.testEveryFailureSaysNothingWasChangedAndNeverOffersAnotherProvider", "AssistantPanelModelTests.testAnAnswerWithNoChangesIsUnusable", "AssistantPanelModelTests.testNewConversationClearsEverythingAndStopsARequest", "AssistantPanelModelTests.testCheckAgainClearsTheUnavailableCard"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

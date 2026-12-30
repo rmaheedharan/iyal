@@ -312,6 +312,7 @@ struct IYALApp: App {
             WorkspaceCommands()
             EditorCommands()
             TerminalCommands()
+            AssistantCommands()
         }
         // UXC-AUTOSAVE-01-O01: IYAL > Settings (Cmd+,).
         Settings { AutosaveSettingsView(settings: .shared) }
