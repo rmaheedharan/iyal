@@ -304,12 +304,16 @@ struct WorkspaceView: View {
             }
         }
         .sheet(isPresented: $model.checkLinksShown) {
-            CheckLinksView(model: model) { [outline] in outline.reveal?($0) }
+            CheckLinksView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .sheet(isPresented: $model.gitChangesShown) { GitChangesView(model: model) }
         .sheet(isPresented: $model.insertLinkShown) { InsertLinkView(model: model, tools: tools) }
         .sheet(isPresented: $model.linkedFromShown) {
-            LinkedFromView(model: model) { [outline] in outline.reveal?($0) }
+            LinkedFromView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .toolbar { ToolbarItem { CompatibilityButton(model: model) { [outline] in outline.reveal?($0) } } }  // FR-EXP-005
         .navigationTitle(model.windowTitle)

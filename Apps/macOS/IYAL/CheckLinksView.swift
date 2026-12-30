@@ -6,7 +6,8 @@ import SwiftUI
 struct CheckLinksView: View {
     @Bindable var model: WorkspaceModel
     /// Moves the editor's caret to a UTF-16 offset of the open document.
-    let reveal: (Int) -> Void
+    /// `afterLoad`: the file was not the open one, so the editor first loads its text, then the caret moves.
+    let reveal: (_ offset: Int, _ afterLoad: Bool) -> Void
     @State private var outcome = LinkCheckOutcome()
     @State private var running = true
     @State private var chosen: LinkDiagnostic.ID?
@@ -73,11 +74,9 @@ struct CheckLinksView: View {
     private func open(_ d: LinkDiagnostic?) {
         guard let d, let file = model.files.first(where: { $0.relativePath == d.document }) else { return }
         model.checkLinksShown = false
+        let wasOpen = model.selection == file
         model.select(file)
         guard model.selection == file else { return }  // a question was asked instead: stay put
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
-            if model.selection == file { reveal(WorkspaceLinkCheck.offset(ofLine: d.line, in: model.text)) }
-        }
+        reveal(WorkspaceLinkCheck.offset(ofLine: d.line, in: model.text), !wasOpen)
     }
 }
