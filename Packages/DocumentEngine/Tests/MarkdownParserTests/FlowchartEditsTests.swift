@@ -115,7 +115,7 @@ import Testing
     @Test func directionChangesOnlyTheHeader() throws {
         var m = try model("graph TD\n  A --> B\n")
         try FlowchartEditor.apply(.setDirection(.LR), to: &m)
-        #expect(written(m) == "flowchart LR\n  A --> B\n")
+        #expect(written(m) == "graph LR\n  A --> B\n")
         let r = try FlowchartEditor.apply(.setDirection(.LR), to: &m)
         #expect(r.changedNothing)
     }
@@ -174,5 +174,25 @@ import Testing
             #expect(throws: FlowchartEditError.invalidId(word)) { try FlowchartEditor.apply(.addNode(id: word, text: nil, shape: .rectangle), to: &m) }
         }
         #expect(FlowchartEditor.isValidId("Ending") && FlowchartEditor.isValidId("endpoint"))
+    }
+
+    // MMD-F1 (Vignesh, PR 188)
+    @Test func aQuoteInALabelSurvivesWritingAndReading() throws {
+        var m = try model("flowchart TD\n  A[Start]\n")
+        try FlowchartEditor.apply(.setNodeText(id: "A", text: "Say \"hi\""), to: &m)
+        let text = written(m)
+        #expect(text.contains("#quot;"))
+        let again = try model(text)
+        #expect(again.nodes.first { $0.id == "A" }?.label == "Say \"hi\"")
+        #expect(written(again) == text)
+    }
+
+    @Test func changingTheDirectionKeepsTheWordGraph() throws {
+        var m = try model("graph TD\n  A --> B\n")
+        try FlowchartEditor.apply(.setDirection(.LR), to: &m)
+        #expect(written(m) == "graph LR\n  A --> B\n")
+        var f = try model("flowchart TD\n  A --> B\n")
+        try FlowchartEditor.apply(.setDirection(.BT), to: &f)
+        #expect(written(f) == "flowchart BT\n  A --> B\n")
     }
 }
