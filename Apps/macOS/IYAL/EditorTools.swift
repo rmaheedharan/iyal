@@ -157,6 +157,23 @@ final class EditorTools {
         return textView.transformSelection(transform)
     }
 
+    /// Edit > Copy as HTML: the selected Markdown goes on the pasteboard as an HTML fragment, with the Markdown itself as plain text
+    /// (R4-UI-4). Nothing selected, or a selection that cannot be converted, copies nothing and the pasteboard is left as it was.
+    @discardableResult
+    func copySelectionAsHTML() -> Bool {
+        guard let textView else { return false }
+        let range = textView.selectedRange()
+        let text = textView.string as NSString
+        guard range.length > 0, NSMaxRange(range) <= text.length else { return false }
+        let markdown = text.substring(with: range)
+        guard let html = CopyAsHTML.fragment(from: markdown) else { return false }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(html, forType: .html)
+        board.setString(markdown, forType: .string)
+        return true
+    }
+
     /// Puts today's date (or date and time) at the caret as plain text.
     @discardableResult
     func insertDate(style: DateInserter.Style) -> Bool {
