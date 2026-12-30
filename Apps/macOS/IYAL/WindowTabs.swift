@@ -131,15 +131,23 @@ enum WindowTabs {
     private static func observe() {
         guard !observing else { return }
         observing = true
-        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { terminating = true }
-        }
-        NotificationCenter.default.addObserver(forName: NSWindow.didBecomeMainNotification, object: nil, queue: .main) { note in
-            MainActor.assumeIsolated {
-                guard let window = note.object as? NSWindow,
-                      let c = registry?.open.first(where: { $0.window === window }) else { return }
-                saveTabs(c.model)
-            }
+        NotificationCenter.default.addObserver(observer, selector: #selector(TabObserver.willTerminate(_:)),
+                                               name: NSApplication.willTerminateNotification, object: nil)
+        NotificationCenter.default.addObserver(observer, selector: #selector(TabObserver.windowBecameMain(_:)),
+                                               name: NSWindow.didBecomeMainNotification, object: nil)
+    }
+
+    private static let observer = TabObserver()
+
+    /// Receives the two notifications on the main thread (selector based, so no value crosses an actor line).
+    @MainActor
+    private final class TabObserver: NSObject {
+        @objc func willTerminate(_ note: Notification) { WindowTabs.quitApproved() }
+
+        @objc func windowBecameMain(_ note: Notification) {
+            guard let window = note.object as? NSWindow,
+                  let c = WindowTabs.registry?.open.first(where: { $0.window === window }) else { return }
+            WindowTabs.saveTabs(c.model)
         }
     }
 
