@@ -157,6 +157,19 @@ final class EditorTools {
         return textView.transformSelection(transform)
     }
 
+    /// Edit > Copy Table of Contents: a Markdown list of the headings (levels 2 to 4) with links, as plain text on the pasteboard (R4-UI-3).
+    /// The document is not changed. No headings in range copies nothing.
+    @discardableResult
+    func copyTableOfContents() -> Bool {
+        guard let textView else { return false }
+        let toc = TableOfContentsBuilder.build(from: textView.string)
+        guard !toc.isEmpty else { return false }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(toc, forType: .string)
+        return true
+    }
+
     /// Edit > Copy as HTML: the selected Markdown goes on the pasteboard as an HTML fragment, with the Markdown itself as plain text
     /// (R4-UI-4). Nothing selected, or a selection that cannot be converted, copies nothing and the pasteboard is left as it was.
     @discardableResult
