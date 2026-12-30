@@ -33,34 +33,9 @@ final class EditorTools {
     /// How long the status bar waits after the last change before it counts again.
     @ObservationIgnored var delay: Duration = .milliseconds(150)
 
-    /// ZOOM-1: the percent shown in the status bar for a moment after a change; nil when not changing.
-    private(set) var zoomPercentShown: Int?
-    @ObservationIgnored private var zoomHide: Task<Void, Never>?
-
-    /// The current zoom of the attached editor (1 = actual size).
-    var zoom: Double { textView?.enclosingScrollView?.magnification ?? EditorZoom.actualSize }
-
-    func zoomIn() { setZoom(EditorZoom.zoomedIn(from: zoom)) }
-    func zoomOut() { setZoom(EditorZoom.zoomedOut(from: zoom)) }
-    func zoomReset() { setZoom(EditorZoom.actualSize) }
-
-    private func setZoom(_ value: Double) {
-        guard let scroll = textView?.enclosingScrollView else { return }
-        let z = EditorZoom.clamped(value)
-        scroll.magnification = z
-        EditorZoom.save(z)
-        zoomPercentShown = EditorZoom.percent(z)
-        zoomHide?.cancel()
-        zoomHide = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { self?.zoomPercentShown = nil }
-        }
-    }
-
     func attach(_ view: SourceTextView) {
         textView = view
         hasEditor = true
-        if let scroll = view.enclosingScrollView { scroll.magnification = EditorZoom.saved() }
         refresh()
     }
 
@@ -337,10 +312,6 @@ struct EditorStatusBar: View {
                     Text(format)
                         .accessibilityLabel("File format: \(format)")
                 }
-                if let percent = tools.zoomPercentShown {
-                    Text("\(percent)%")
-                        .accessibilityLabel("Zoom \(percent) percent")
-                }
                 Text(tools.countsText)
                     .accessibilityLabel(tools.countsText)
             }
@@ -498,11 +469,6 @@ struct EditorCommands: Commands {
                 showStatusBar.toggle()
                 tools?.refresh()
             }
-            Divider()
-            // ZOOM-1: the editor text only; the choice is an app preference.
-            Button("Zoom In") { tools?.zoomIn() }.keyboardShortcut("=", modifiers: .command).disabled(!enabled)
-            Button("Zoom Out") { tools?.zoomOut() }.keyboardShortcut("-", modifiers: .command).disabled(!enabled)
-            Button("Actual Size") { tools?.zoomReset() }.keyboardShortcut("0", modifiers: .command).disabled(!enabled)
         }
     }
 }
