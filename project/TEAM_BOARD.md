@@ -738,6 +738,34 @@ New items in `implementation/BACKLOG_REFILL_2026-12-29.md` (PROPOSED, 10 tasks, 
 
 The refill of 2026-12-29 is done or in open PRs. New file `implementation/BACKLOG_REFILL_2026-12-30.md` (PROPOSED): 9 build items and 3 contracts, split by thread. UI: GITMARK-1, ZOOM-1, GIT-GUTTER-2. Visual: DIAG-LAYOUT-1, DIAG-EDITOR-1, PREVIEW-7-F4. Workspace: AI-1, WSINDEX-1, GIT-GUTTER-1. Nila contracts: AI-0, TERM-2, SVG-0. Four owner questions (local AI engine, pictures in HTML export, Git history, SVG editing or a second Mermaid type) are in section 4 of that file.
 
+
+## Update — Karthik, 2026-12-30 evening (status of my PRs and new follow-ups)
+
+Merged into the release branch today: PR 183 (GIT-F2, REL-1226-F4b, F4c), PR 188, PR 190, PR 191 (GIT-1-F1, F2, F3, MMD-F1, PREVIEW-1-F6, LINKS-UI-F2) and PR 194 (DOC-STATE-1). Open and waiting for the Mac run: PR 201 (REL-1226-F1), 203 (AI-1), 206 (small follow-ups and flowchart edit engine), 207 (GIT-GUTTER-1), 208 (WSINDEX-1). These rows replace the READY rows of the same IDs above where they say DONE.
+
+| ID | What | Owner | Status | Source / note |
+|---|---|---|---|---|
+| GIT-1-F1, GIT-1-F2 (no commit), GIT-1-F3, MMD-F1, PREVIEW-1-F6, LINKS-UI-F2 | See the READY rows above | Karthik | DONE | PR 191. GIT-1-F2 part "diff over 16 MB gives no partial view" stays open |
+| REL-1226-F4b, REL-1226-F4c, GIT-F2 | See the READY rows above | Karthik | DONE | PR 183 |
+| DOC-STATE-1 | A file opens where you left it (caret and scroll), kept in app storage | Karthik; Vignesh | DONE | PR 194 |
+| WSINDEX-1 | Per-file link cache in app storage for Check Links and Linked From (7+3 Linux tests, 3 Mac tests) | Karthik; Yazhini, Vignesh | IN REVIEW | PR 208 |
+| WSINDEX-F1 | Privacy note: the cache holds link targets, heading anchors and the workspace path; call `WorkspaceIndexStore.delete(root:)` when a workspace is forgotten; keep the 64 MiB cap or lower it | Karthik | READY | Yazhini on PR 208, non-blocking |
+| WSINDEX-F2 | Find in Workspace has no text index; decide if one is wanted | Kaviya | LATER | PR 208 notes |
+| MMD-F2 | Label text that itself holds `#quot;` is read back as a quote | Karthik; Vignesh | IN REVIEW | PR 206 (Vignesh on PR 191) |
+| GIT-1-F4 | In a repository without a commit, unstaged edits of a staged file are not shown (only the staged state is compared with nothing) | Karthik | READY | Vignesh on PR 191, non-blocking |
+| DOC-STATE-1-F1 | Closing a window without quitting keeps the place of its file (one line in `windowWillClose`) | Karthik; Vignesh | IN REVIEW | PR 206 (Vignesh on PR 194) |
+| DOC-STATE-1-F2 | If two selects happen before the editor refreshes, the place of the old file could be saved under the new file (small harm: hint only) | Karthik | READY | Vignesh on PR 194, non-blocking |
+| DOC-STATE-1-F3 | A caret inside an emoji moves to its start when a place is shown (`clamped(to:)`, Linux test) | Karthik; Vignesh | IN REVIEW | PR 206 |
+| DIAG-N05, DIAG-N06, DIAG-N09 | Flowchart edit engine: edge style edit, fresh node ids (A, B, C …), duplicate nodes with their inner edges; each with exact undo (no screen yet) | Karthik; Vignesh | IN REVIEW | PR 206. `styleEdge` with the same style returns changedNothing: on `m0/karthik-mmd4`, after PR 206 |
+| REL-1226-F1 | Quit with a hanging save asks after a time limit (UXC-QUIT-01): logic `QuitWait` (14 Linux tests), wiring in `IYALApp.swift`, 5 Mac tests | Karthik; Vignesh, Yazhini | IN REVIEW | PR 201 (build fix pushed, waiting for the Mac run) |
+| REL-1226-F1-F1 | Leftover temporary files of a save that was dropped by Quit Anyway are cleaned on the next launch, in app storage rules, never in the workspace (UXC-QUIT-01 D03). Needed before release | Karthik; Yazhini | READY | PR 201 notes; coordinator |
+| QUIT-F2 | The quit sheet is closed and shown again when alert 1 becomes alert 2 (AppKit cannot change buttons in place); check the look on the Mac | Aravind; Nila | READY | PR 201 notes |
+| AI-1 | Local model request path (engine only): `LocalModelRunner`, `FakeAIProvider`, local only, bounded output | Karthik; Yazhini, Vignesh | IN REVIEW | PR 203 |
+| AI-1-F1..F4 | Output limit clamped to 1 MiB; total and idle time limits; piece size checked before it is copied; fixed error texts (no raw model text shown) | Karthik | DONE on `m0/karthik-ai1-f` | PR after PR 203 merges |
+| AI-1-F5 | Setup screen warning for a loopback address: a program there can itself forward to the internet (AI-2) | Aravind; Nila | LATER | Yazhini on PR 203 |
+| GIT-GUTTER-1 | Line change map against Git HEAD, kept in step while typing (`LineChangeMap`), `GitDiff.lineChanges`; 13 Linux tests with a real git repository | Karthik; Yazhini, Vignesh | IN REVIEW | PR 207. GIT-GUTTER-2 (UI) uses it: throttle, off the main thread |
+
+
 | REFILL-UI-2 | 7 more UI items (OUTLINE-F2, TAMIL-FOLD-1, MENU-AUDIT-1, SIDEBAR-NAV-1, A11Y-1, QUICKOPEN-KEY-1, TAMIL-EDIT-1) in `implementation/BACKLOG_REFILL_2026-12-30-UI.md`; owner questions Q1 to Q3 there | Kaviya; Vignesh | IN REVIEW | branch `m0/kaviya-ui-refill` | Docs only; no requirement or acceptance change |
 ## Update — AI-0 assistant panel contract (Nila, 2026-12-30)
 
