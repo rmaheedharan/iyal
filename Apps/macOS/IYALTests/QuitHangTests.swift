@@ -11,7 +11,7 @@ import XCTest
 final class QuitHangTests: XCTestCase {
     private final class Gate: @unchecked Sendable { let semaphore = DispatchSemaphore(value: 0); func open() { semaphore.signal() } }
 
-    private final class Clock { var now: TimeInterval = 1000 }
+    private final class Clock { var now: TimeInterval = 1000; var reads = 0 }
 
     private struct Fixture {
         let delegate: AppDelegate
@@ -52,7 +52,7 @@ final class QuitHangTests: XCTestCase {
         let delegate = AppDelegate()
         let clock = Clock()
         let alerts = Alerts()
-        delegate.quitClock = { clock.now }
+        delegate.quitClock = { clock.reads += 1; return clock.now }
         delegate.quitPoll = .milliseconds(5)
         delegate.showHungSaveAlert = { content, press in alerts.shown.append(content); alerts.press = press }
         delegate.closeHungSaveAlert = { alerts.closed += 1 }
@@ -61,6 +61,13 @@ final class QuitHangTests: XCTestCase {
         let coordinator = WindowCoordinator(model: model, registry: delegate.registry)
         delegate.registry.add(coordinator)
         return Fixture(delegate: delegate, model: model, gate: gate, clock: clock, file: file, coordinator: coordinator, alerts: alerts)
+    }
+
+    /// The wait reads the clock once when it starts and again at every turn. The test moves the clock only after that, so the
+    /// start time is the one the test expects, however late the wait task begins.
+    private func waitUntilItIsWaiting(_ f: Fixture) async {
+        let started = await until { f.clock.reads >= 2 }
+        XCTAssertTrue(started)
     }
 
     private func until(_ seconds: TimeInterval = 5, _ condition: () -> Bool) async -> Bool {
@@ -75,6 +82,7 @@ final class QuitHangTests: XCTestCase {
     func testASaveThatEndsInTimeQuitsWithNoAlert() async throws {
         let f = try await make()
         XCTAssertEqual(f.delegate.applicationShouldTerminate(NSApplication.shared), .terminateLater)
+        await waitUntilItIsWaiting(f)
         f.clock.now += 3
         f.gate.open()
         let replied = await until { !f.alerts.replies.isEmpty }
@@ -86,6 +94,7 @@ final class QuitHangTests: XCTestCase {
     func testAHangingSaveShowsTheFirstAlertAndCancelQuitKeepsTheEditsAndShowsTheBanner() async throws {
         let f = try await make()
         XCTAssertEqual(f.delegate.applicationShouldTerminate(NSApplication.shared), .terminateLater)
+        await waitUntilItIsWaiting(f)
         f.clock.now += 5
         let shown = await until { !f.alerts.shown.isEmpty }
         XCTAssertTrue(shown)
@@ -105,6 +114,7 @@ final class QuitHangTests: XCTestCase {
     func testTheSecondAlertOffersQuitAnywayAndItEndsTheApp() async throws {
         let f = try await make()
         XCTAssertEqual(f.delegate.applicationShouldTerminate(NSApplication.shared), .terminateLater)
+        await waitUntilItIsWaiting(f)
         f.clock.now += 5
         _ = await until { !f.alerts.shown.isEmpty }
         f.clock.now += 15
@@ -121,6 +131,7 @@ final class QuitHangTests: XCTestCase {
     func testTheSaveEndingWhileTheAlertShowsClosesItAndQuits() async throws {
         let f = try await make()
         XCTAssertEqual(f.delegate.applicationShouldTerminate(NSApplication.shared), .terminateLater)
+        await waitUntilItIsWaiting(f)
         f.clock.now += 5
         _ = await until { !f.alerts.shown.isEmpty }
         f.gate.open()
@@ -136,6 +147,7 @@ final class QuitHangTests: XCTestCase {
         var copied: [String] = []
         f.delegate.saveCopy = { model in copied.append(model.documentName); return true }
         XCTAssertEqual(f.delegate.applicationShouldTerminate(NSApplication.shared), .terminateLater)
+        await waitUntilItIsWaiting(f)
         f.clock.now += 5
         _ = await until { !f.alerts.shown.isEmpty }
         f.clock.now += 15
