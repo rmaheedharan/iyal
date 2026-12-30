@@ -3474,3 +3474,31 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-UNLINKEDDOCS-001"
+name = "UnlinkedDocumentsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/UnlinkedDocumentsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-002"]
+cases = [
+  "UnlinkedDocumentsTests.aNoteThatAnotherNoteLinksToIsNotListed()",
+  "UnlinkedDocumentsTests.aNoteLinkedFromASubFolderIsNotListed()",
+  "UnlinkedDocumentsTests.aLinkToItselfDoesNotCount()",
+  "UnlinkedDocumentsTests.spacesDotsAndARootSlashResolve()",
+  "UnlinkedDocumentsTests.nameCaseAndUnicodeFormAreIgnoredLikeOnApfs()",
+  "UnlinkedDocumentsTests.excludedNotesAreNotListedButTheirLinksStillCount()",
+  "UnlinkedDocumentsTests.linksToFilesFoldersWebAddressesAndMissingNotesDoNotMakeAnythingLinked()",
+  "UnlinkedDocumentsTests.hiddenNotesAreNotListed()",
+  "UnlinkedDocumentsTests.aNoteTooBigToScanMakesTheAnswerIncomplete()",
+  "UnlinkedDocumentsTests.theResultIsSortedAndTheSameForAnyOrder()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 2
+evidence = "junit"
+timeout_s = 120
