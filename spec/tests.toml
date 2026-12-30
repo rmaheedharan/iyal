@@ -3409,3 +3409,47 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+# WSINDEX-1 (Karthik): the per-file link cache of a workspace, kept in app storage only.
+[[test]]
+test_id = "ENGINE-WSINDEX-001"
+name = "WorkspaceIndexTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/WorkspaceIndexTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
+cases = [
+  "WorkspaceIndexTests.aRecordGivesTheSameLinksAsAFreshRead()",
+  "WorkspaceIndexTests.aChangedFileIsReadAgain()",
+  "WorkspaceIndexTests.aFileThatWasYoungWhenReadIsReadAgain()",
+  "WorkspaceIndexTests.anUnreadableFileGivesNothing()",
+  "WorkspaceIndexTests.theStoreKeepsRecordsPerWorkspaceInItsOwnFolderOnly()",
+  "WorkspaceIndexTests.aDamagedOrForeignCacheFileIsIgnored()",
+  "WorkspaceIndexTests.filesThatAreGoneDropOutOfTheCache()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600
+
+# WSINDEX-1 (Karthik): Check Links and Linked From through the per-file cache.
+[[test]]
+test_id = "APP-SHELL-WSINDEX-001"
+name = "WorkspaceIndexLinkCheckTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceIndexLinkCheckTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
+cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 20
+evidence = "xcresult"
+timeout_s = 1800
