@@ -1,0 +1,53 @@
+// covers: AC-DOC-006
+// Leftover temporary save folders are removed at launch (REL-1226-F1-F1, UXC-QUIT-01-D03). The choice is tested in
+// StaleStagingFoldersTests (Linux); this checks the real system folder.
+import XCTest
+@testable import IYAL
+
+final class StagingCleanupTests: XCTestCase {
+    private var made: [URL] = []
+    override func tearDown() { for u in made { try? FileManager.default.removeItem(at: u) } }
+
+    /// A folder next to the system's own staging folders, with the same name pattern.
+    private func makeSibling(_ suffix: String, age: TimeInterval) throws -> URL {
+        let fm = FileManager.default
+        let probe = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true)
+        try? fm.removeItem(at: probe)
+        let name = probe.lastPathComponent
+        let prefix = String(name[...name.lastIndex(of: "_")!])
+        let url = probe.deletingLastPathComponent().appendingPathComponent(prefix + suffix)
+        try fm.createDirectory(at: url, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: url.appendingPathComponent("A.md"))
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: url.path)
+        made.append(url)
+        return url
+    }
+
+    func testAnOldLeftoverIsRemovedAndANewOneAndOtherFoldersStay() throws {
+        let old = try makeSibling("OLD-\(UUID().uuidString.prefix(6))", age: 3600)
+        let fresh = try makeSibling("NEW-\(UUID().uuidString.prefix(6))", age: 5)
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-keep-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        made.append(other)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-7200)], ofItemAtPath: other.path)
+        let removed = StagingCleanup.sweep()
+        XCTAssertTrue(removed.contains(old.lastPathComponent))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.path), "a recent folder may belong to a save that is still running")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "a folder with another name is never touched")
+    }
+
+    func testALinkWithTheSamePrefixIsNotFollowedOrRemovedAsAFolder() throws {
+        let target = FileManager.default.temporaryDirectory.appendingPathComponent("iyal-target-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        try Data("keep".utf8).write(to: target.appendingPathComponent("keep.txt"))
+        made.append(target)
+        let real = try makeSibling("REAL-\(UUID().uuidString.prefix(6))", age: 3600)
+        let link = real.deletingLastPathComponent().appendingPathComponent(real.lastPathComponent.replacingOccurrences(of: "REAL-", with: "LINK-"))
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        made.append(link)
+        StagingCleanup.sweep()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.appendingPathComponent("keep.txt").path))
+        XCTAssertNotNil(try? FileManager.default.destinationOfSymbolicLink(atPath: link.path), "the link itself stays")
+    }
+}

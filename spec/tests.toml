@@ -3477,3 +3477,43 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-STALESTAGING-001"
+name = "StaleStagingFoldersTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/StaleStagingFoldersTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-006"]
+cases = [
+  "StaleStagingFoldersTests.onlyOldFoldersWithTheAppsPrefixAreChosen()",
+  "StaleStagingFoldersTests.aRecentFolderIsLeftAloneSoAnotherRunningCopyKeepsItsSave()",
+  "StaleStagingFoldersTests.linksFilesAndOddNamesAreNeverChosen()",
+  "StaleStagingFoldersTests.anEmptyPrefixChoosesNothing()",
+  "StaleStagingFoldersTests.thePrefixIsEverythingUpToTheLastUnderscore()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 2
+evidence = "junit"
+timeout_s = 120
+
+[[test]]
+test_id = "APP-SHELL-STAGINGCLEANUP-001"
+name = "StagingCleanupTests.swift"
+path = "Apps/macOS/IYALTests/StagingCleanupTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-006"]
+cases = ["StagingCleanupTests.testAnOldLeftoverIsRemovedAndANewOneAndOtherFoldersStay", "StagingCleanupTests.testALinkWithTheSamePrefixIsNotFollowedOrRemovedAsAFolder"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 300
