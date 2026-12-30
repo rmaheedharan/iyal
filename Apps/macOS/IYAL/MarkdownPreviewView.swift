@@ -376,6 +376,31 @@ enum PreviewImageResult: Sendable {
 }
 
 enum PreviewImageLoader {
+    /// PREVIEW-1-F5: the file is opened once and everything is checked on the open handle, so a link put in place of the
+    /// file after the path was checked cannot lead the read somewhere else. The last part of the path is never followed
+    /// (`O_NOFOLLOW`); the handle must be a regular file under the size limit, and the place it really is must lie inside
+    /// the open folder. Reads at most `maxBytes`, whatever the size says. Returns nil for anything else.
+    static func readRegularFile(at url: URL, insideRoot root: URL) -> Data? {
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size <= off_t(PreviewImagePath.maxBytes) else { return nil }
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(fd, F_GETPATH, &buffer) == 0 else { return nil }
+        let opened = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        // The C realpath, like F_GETPATH, keeps `/private/var`; `resolvingSymlinksInPath` turns it back into `/var` and
+        // the prefix would never match for a folder in the temporary directory.
+        guard let resolved = realpath(root.path, nil) else { return nil }
+        defer { free(resolved) }
+        let rootPath = String(cString: resolved)
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        guard opened.hasPrefix(prefix) else { return nil }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        guard let data = try? handle.read(upToCount: PreviewImagePath.maxBytes + 1), data.count <= PreviewImagePath.maxBytes else { return nil }
+        return data
+    }
+
     /// Resolves the path (inside the open folder only) and reads the bytes of a regular file under the size limit.
     /// Blocking: call it off the main thread, except while exporting.
     static func read(source: String, documentURL: URL?, workspaceRoot: URL?) -> PreviewImageResult {
@@ -389,9 +414,7 @@ enum PreviewImageLoader {
         case .unsupported(let reason):
             return .note(reason + ".")
         case .file(let url):
-            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-                  values.isRegularFile == true, let size = values.fileSize, size <= PreviewImagePath.maxBytes,
-                  let data = try? Data(contentsOf: url, options: .mappedIfSafe)
+            guard let data = readRegularFile(at: url, insideRoot: workspaceRoot)
             else { return .note(PreviewImagePath.notFoundNote(source: source, name: url.lastPathComponent)) }
             return .data(data)
         }

@@ -1,11 +1,21 @@
 // Git Changes sheet (Edit > Git Changes..., Option+Shift+Cmd+G): the files of the workspace that Git sees as changed
 // (FR-WS-008, status visibility). Read only: it never stages or commits. Choosing a Markdown file opens it.
+import MarkdownParser
 import SwiftUI
+
+private struct DiffKey: Equatable {
+    var chosen: String?
+    var generation: Int
+}
 
 struct GitChangesView: View {
     @Bindable var model: WorkspaceModel
     @State private var outcome: GitStatusOutcome?
     @State private var chosen: GitChange.ID?
+    /// GIT-1: what changed in the chosen file. nil while it is being read.
+    @State private var diff: GitDiffOutcome?
+    /// Goes up with every Refresh, so the diff of the chosen file is read again too (review of PR 188).
+    @State private var generation = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,14 +27,19 @@ struct GitChangesView: View {
             }
             .padding(12)
             Divider()
-            content
+            HStack(spacing: 0) {
+                content.frame(width: 340)
+                Divider()
+                GitDiffPane(outcome: diff).frame(maxWidth: .infinity)
+            }
             Divider()
             Text(status).font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 12).padding(.vertical, 6)
         }
-        .frame(width: 560, height: 420)
+        .frame(width: 860, height: 480)
         .onAppear { start() }
+        .task(id: DiffKey(chosen: chosen, generation: generation)) { await loadDiff() }
         .onExitCommand { model.gitChangesShown = false }
     }
 
@@ -98,12 +113,78 @@ struct GitChangesView: View {
             let result = await Task.detached(priority: .userInitiated) { GitStatus.status(of: root) }.value
             outcome = result
             if case .ok(_, let changes, _) = result { chosen = changes.first?.id }
+            generation += 1
         }
+    }
+
+    /// GIT-1: reads the diff of the chosen file off the main actor; a newer choice cancels the older read.
+    private func loadDiff() async {
+        guard let root = model.root, case .ok(_, let changes, _)? = outcome, let change = changes.first(where: { $0.id == chosen }) else {
+            diff = nil
+            return
+        }
+        diff = nil
+        let result = await Task.detached(priority: .userInitiated) { GitDiff.diff(of: change, in: root) }.value
+        if !Task.isCancelled { diff = result }
     }
 
     private func open(_ change: GitChange?) {
         guard let change, let file = model.files.first(where: { $0.relativePath == change.path }) else { return }
         model.gitChangesShown = false
         model.select(file)
+    }
+}
+
+/// The right side of the Git Changes sheet: the lines of one file's diff, read only. A mark in front of each line
+/// (`+`, `-`) says what happened, so the colours are not the only sign.
+struct GitDiffPane: View {
+    let outcome: GitDiffOutcome?
+
+    var body: some View {
+        switch outcome {
+        case nil:
+            Text("Choose a file to see what changed.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .note(let text), .failed(let text):
+            Text(text).foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .notARepository:
+            Text("This folder is not in a Git repository.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .gitMissing:
+            Text("Git is not installed on this Mac.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .ok(let diff):
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(diff.added) added, \(diff.removed) removed\(diff.truncated ? ". Only the first part is shown." : "")")
+                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 4)
+                Divider()
+                ScrollView([.vertical, .horizontal]) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(diff.lines.enumerated()), id: \.offset) { _, line in row(line) }
+                    }
+                    .textSelection(.enabled)
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+    }
+
+    private func row(_ line: UnifiedDiffLine) -> some View {
+        let (mark, color, words): (String, Color, String) = switch line.kind {
+        case .added: ("+", .green, "added")
+        case .removed: ("-", .red, "removed")
+        case .context: (" ", .clear, "unchanged")
+        case .hunk: ("", .blue, "section")
+        case .noNewline: ("", .clear, "note")
+        case .note: ("", .clear, "note")
+        }
+        return HStack(alignment: .top, spacing: 6) {
+            Text(line.oldNumber.map(String.init) ?? "").frame(width: 38, alignment: .trailing).foregroundStyle(.tertiary)
+            Text(line.newNumber.map(String.init) ?? "").frame(width: 38, alignment: .trailing).foregroundStyle(.tertiary)
+            Text(mark).frame(width: 10)
+            Text(line.text.isEmpty ? " " : line.text).foregroundStyle(line.kind == .hunk || line.kind == .note || line.kind == .noNewline ? Color.secondary : Color.primary)
+        }
+        .font(.system(.caption, design: .monospaced))
+        .padding(.horizontal, 6)
+        .background(color.opacity(line.kind == .hunk ? 0.08 : 0.15))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(words) \(line.text)")
     }
 }

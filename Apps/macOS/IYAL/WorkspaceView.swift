@@ -269,7 +269,7 @@ struct WorkspaceView: View {
                                    registerComposing: { [model] in model.isComposing = $0 },
                                    registerReveal: { [outline] in outline.reveal = $0 },
                                    tools: tools)
-                    if showStatusBar { EditorStatusBar(tools: tools) }
+                    if showStatusBar { EditorStatusBar(tools: tools, format: model.fileFormat) }
                 }
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
