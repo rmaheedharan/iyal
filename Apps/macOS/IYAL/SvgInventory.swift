@@ -38,28 +38,32 @@ struct SvgInventory: Equatable, Sendable {
         var i = 0
         var truncated = false
 
-        func has(_ text: String, at index: Int) -> Bool {
-            let t = Array(text.unicodeScalars)
+        // The markers are made once. (Made again for every position they made a big comment very slow.)
+        func has(_ t: [Unicode.Scalar], at index: Int) -> Bool {
             guard index + t.count <= s.count else { return false }
             for k in 0..<t.count where s[index + k] != t[k] { return false }
             return true
         }
-        func skip(past marker: String, from index: Int) -> Int {
+        func skip(past marker: [Unicode.Scalar], from index: Int) -> Int {
             var k = index
             while k < s.count {
-                if has(marker, at: k) { return k + marker.unicodeScalars.count }
+                if has(marker, at: k) { return k + marker.count }
                 k += 1
             }
             return s.count
         }
+        let commentOpen = Array("<!--".unicodeScalars), commentClose = Array("-->".unicodeScalars)
+        let cdataOpen = Array("<![CDATA[".unicodeScalars), cdataClose = Array("]]>".unicodeScalars)
+        let piOpen = Array("<?".unicodeScalars), piClose = Array("?>".unicodeScalars)
+        let declOpen = Array("<!".unicodeScalars), closeTagOpen = Array("</".unicodeScalars), gt = Array(">".unicodeScalars)
 
         while i < s.count {
             guard s[i] == "<" else { i += 1; continue }
-            if has("<!--", at: i) { i = skip(past: "-->", from: i + 4); continue }
-            if has("<![CDATA[", at: i) { i = skip(past: "]]>", from: i + 9); continue }
-            if has("<?", at: i) { i = skip(past: "?>", from: i + 2); continue }
-            if has("<!", at: i) { i = skip(past: ">", from: i + 2); continue }
-            if has("</", at: i) { i = skip(past: ">", from: i + 2); continue }
+            if has(commentOpen, at: i) { i = skip(past: commentClose, from: i + 4); continue }
+            if has(cdataOpen, at: i) { i = skip(past: cdataClose, from: i + 9); continue }
+            if has(piOpen, at: i) { i = skip(past: piClose, from: i + 2); continue }
+            if has(declOpen, at: i) { i = skip(past: gt, from: i + 2); continue }
+            if has(closeTagOpen, at: i) { i = skip(past: gt, from: i + 2); continue }
             // A start tag: read the name.
             var k = i + 1
             var name = ""
@@ -89,7 +93,8 @@ struct SvgInventory: Equatable, Sendable {
             let lower = name.lowercased()
             if lower == "script" || lower == "style", !(k >= 2 && s[k - 2] == "/") {
                 var end = k
-                while end < s.count, !has("</\(name)", at: end) { end += 1 }
+                let endTag = Array("</\(name)".unicodeScalars)
+                while end < s.count, !has(endTag, at: end) { end += 1 }
                 i = end
             }
         }
