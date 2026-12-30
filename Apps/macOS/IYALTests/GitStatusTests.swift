@@ -101,6 +101,34 @@ final class GitStatusTests: XCTestCase {
         XCTAssertEqual(changes.map(\.path), ["in.md"])
     }
 
+    // GIT-F2: git does not climb into the home folder to find a repository.
+    func testAWorkspaceBelowTheHomeFolderDoesNotShowTheRepositoryOfTheHomeFolder() throws {
+        let home = try makeDir()
+        try git(home, "init", "-q")
+        try write(home, "dotfile", "x\n")
+        let plain = home.appendingPathComponent("plain")
+        try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+        // Without the ceiling the folder would show the repository above it (the test is meaningful).
+        guard case .ok = GitStatus.status(of: plain, home: "/nonexistent-home") else { return XCTFail("the repository above is not found at all") }
+        XCTAssertEqual(GitStatus.status(of: plain, home: home.path), .notARepository)
+    }
+
+    func testARepositoryBelowTheHomeFolderAndTheHomeFolderItselfStillWork() throws {
+        let home = try makeDir()
+        try git(home, "init", "-q")
+        let project = home.appendingPathComponent("project")
+        try FileManager.default.createDirectory(at: project.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try git(project, "init", "-q")
+        guard case .ok = GitStatus.status(of: project.appendingPathComponent("sub"), home: home.path) else { return XCTFail("own repository not found") }
+        guard case .ok = GitStatus.status(of: home, home: home.path) else { return XCTFail("the home folder as workspace not found") }
+    }
+
+    func testTheCeilingListsOnlyUsablePaths() {
+        XCTAssertEqual(GitStatus.ceilingEnvironment(home: "/nonexistent-a")["GIT_CEILING_DIRECTORIES"], "/nonexistent-a")
+        XCTAssertTrue(GitStatus.ceilingEnvironment(home: "relative/path").isEmpty)
+        XCTAssertTrue(GitStatus.ceilingEnvironment(home: "/with:colon").isEmpty)
+    }
+
     func testAFolderWithoutARepositoryIsSaidSoAndGitMissingIsHandled() throws {
         let d = try makeDir()
         XCTAssertEqual(GitStatus.status(of: d), .notARepository)
