@@ -521,6 +521,7 @@ final class WorkspaceModel {
     func select(_ file: WorkspaceFile?) {
         commitPendingEdit?()
         guard file != selection else { return }
+        if let file, WindowTabs.focusOtherTab(showing: file, from: self) { return }  // TABS-1 T02: one tab per file
         if isSaving {
             if let file { _ = hold(.selectFile(file)) }
             return

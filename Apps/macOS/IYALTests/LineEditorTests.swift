@@ -113,4 +113,27 @@ final class LineEditorTests: XCTestCase {
         XCTAssertEqual(run(.join, "- ‸\n- b"), "-‸ - b")        // an empty first item: the marker of the second line stays
         XCTAssertEqual(run(.join, "‸\n- b"), "‸- b")
     }
+
+    func testReverseTurnsTheSelectedLinesAround() {
+        XCTAssertEqual(run(.reverse, "⟦a\nb\nc⟧"), "⟦c\nb\na⟧")
+        XCTAssertEqual(run(.reverse, "x\n⟦a\nb\n⟧y"), "x\n⟦b\na⟧\ny")
+        XCTAssertEqual(run(.reverse, "⟦a\r\nb\r\nc⟧"), "⟦c\r\nb\r\na⟧")   // the last line keeps having no ending
+    }
+
+    func testReverseDoesNothingForOneLineOrIdenticalLines() {
+        XCTAssertNil(run(.reverse, "‸only"))
+        XCTAssertNil(run(.reverse, "⟦a\na⟧"))
+    }
+
+    func testRemoveDuplicatesKeepsTheFirstAndLeavesBlankLines() {
+        XCTAssertEqual(run(.removeDuplicates, "⟦a\nb\na\n\nb\n\nc⟧"), "⟦a\nb\n\n\nc⟧")
+        XCTAssertEqual(run(.removeDuplicates, "⟦a\na⟧"), "⟦a⟧")
+        XCTAssertEqual(run(.removeDuplicates, "⟦a\r\nb\r\nb⟧"), "⟦a\r\nb⟧")
+    }
+
+    func testRemoveDuplicatesNeedsASecondCopyAndComparesTamilBothWays() {
+        XCTAssertNil(run(.removeDuplicates, "⟦a\nA\nb⟧"))   // case matters
+        XCTAssertNil(run(.removeDuplicates, "‸only"))
+        XCTAssertEqual(run(.removeDuplicates, "⟦\u{0BCA}\n\u{0BC6}\u{0BBE}\nx⟧"), "⟦\u{0BCA}\nx⟧")
+    }
 }

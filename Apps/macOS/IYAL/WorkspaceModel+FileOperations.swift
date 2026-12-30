@@ -239,6 +239,7 @@ extension WorkspaceModel {
             }
         }
         if let row = sidebarSelection, let now = mapped(row) { sidebarSelection = now }
+        WindowTabs.relayMove(from: old, to: new, source: self)  // TABS-1 F01: other tabs of this folder follow too
     }
 
     // MARK: New Folder (section 4)
@@ -460,6 +461,7 @@ extension WorkspaceModel {
             showFileError(error)
         case .success(let trashed):
             if openDocument(isIn: node) { closeDocument() }  // D04: a clean document closes; edits were confirmed lost
+            WindowTabs.relayTrash(node.url, source: self)  // TABS-1 F02: clean tabs of this file close
             fileHistory.record(FileEntry(kind: .trashed, before: node.url, after: trashed, isFolder: node.kind == .folder,
                                             identity: ItemIdentity.of(trashed)))
             refresh()

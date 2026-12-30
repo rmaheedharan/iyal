@@ -8,7 +8,13 @@ struct QuickOpenView: View {
     @State private var chosen: WorkspaceFile.ID?
     @FocusState private var fieldFocused: Bool
 
-    private var matches: [QuickOpenMatcher.Match] { QuickOpenMatcher.rank(model.files, query: query, pinned: model.pinned.paths) }
+    private var matches: [QuickOpenMatcher.Match] { QuickOpenMatcher.rank(model.files, query: query, pinned: model.pinned.paths, recent: recentPaths) }
+
+    /// The recently opened files of this folder, newest first (QOPEN-2). Kept in the app's own storage, not in the folder.
+    private var recentPaths: [String] {
+        guard let root = model.root, let list = RecentFilesStore.shared?.recent(for: root) else { return [] }
+        return list.present(existing: Set(model.files.map(\.relativePath)))
+    }
 
     /// Pins whose file is not there, shown only while nothing is typed.
     private var missing: [String] { query.trimmingCharacters(in: .whitespaces).isEmpty ? model.missingPins : [] }
@@ -75,7 +81,10 @@ struct QuickOpenView: View {
             }
         }
         .frame(width: 460, height: 360)
-        .onAppear { fieldFocused = true }
+        .onAppear {
+            fieldFocused = true
+            if let root = model.root, let open = model.selection { RecentFilesStore.shared?.noteOpened(open.relativePath, in: root) }
+        }
         .onChange(of: query) { _, _ in chosen = matches.first?.file.id }
         .onExitCommand { model.quickOpenShown = false }
     }
@@ -109,6 +118,9 @@ struct QuickOpenView: View {
 
     private func open(_ file: WorkspaceFile?) {
         model.quickOpenShown = false
-        if let file { model.select(file) }
+        if let file {
+            model.select(file)
+            if let root = model.root, model.selection == file { RecentFilesStore.shared?.noteOpened(file.relativePath, in: root) }
+        }
     }
 }

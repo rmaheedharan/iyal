@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         holdAutosaves(true)
         let reply = decideQuit()
         if reply == .terminateCancel { holdAutosaves(false) }
+        if reply == .terminateNow { WindowTabs.quitApproved() }  // TABS-1: closing windows is not a change of tabs
         return reply
     }
 
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quitTask = nil
             let mayQuit = !toBeSaved.contains(where: \.isEdited)
             if !mayQuit { holdAutosaves(false) }
+            if mayQuit { WindowTabs.quitApproved() }
             replyToQuit(mayQuit)
         }
         return .terminateLater
@@ -113,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for model in models { await model.waitForSaves() }
             quitTask = nil
             if !models.contains(where: \.isEdited) {
+                WindowTabs.quitApproved()
                 replyToQuit(true)
                 return
             }
@@ -207,6 +210,9 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)
             OpenRecentMenu(model: model)
+            Button("Open in New Tab") { model?.openSelectionInNewTab() }  // UXC-TABS-01-T02
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(!(model?.canOpenInNewTab ?? false))
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
