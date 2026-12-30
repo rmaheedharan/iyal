@@ -51,6 +51,9 @@ final class AssistantPanelModelTests: XCTestCase {
         XCTAssertFalse(model.canSend(contextBytes: 0))
         XCTAssertFalse(model.canSend(contextBytes: AssistantText.maxContextBytes + 1))
         XCTAssertEqual(model.sendHint(contextBytes: nil), "Open a file to ask for changes.")
+        model.scope = .selection
+        XCTAssertEqual(model.sendHint(contextBytes: nil), "Nothing is selected.", "the picker stays on Selection when the selection is cleared")
+        model.scope = .document
         XCTAssertTrue(model.sendHint(contextBytes: 6 * 1024 * 1024)?.hasPrefix("This is too large to send (6.0 MB, limit 5.0 MB).") == true)
         XCTAssertNil(model.sendHint(contextBytes: 100))
         model.scope = .project

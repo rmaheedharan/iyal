@@ -179,7 +179,7 @@ struct AssistantPanelView: View {
                 } else {
                     // AI-P02: Cmd+Return sends. Return only adds a new line, so Tamil and other input sources can commit text.
                     Button("Send") { model.send(contextBytes: bytes) }
-                        .keyboardShortcut(.return, modifiers: .command)
+                        .keyboardShortcut(.return, modifiers: .command)  // shortcut-scope: assistant prompt
                         .disabled(!model.canSend(contextBytes: bytes))
                         .accessibilityIdentifier("ai.send")
                 }

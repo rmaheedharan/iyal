@@ -211,9 +211,16 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)
             OpenRecentMenu(model: model)
-            Button("Open in New Tab") { model?.openSelectionInNewTab() }  // UXC-TABS-01-T02
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(!(model?.canOpenInNewTab ?? false))
+            // UXC-TABS-01-T02. Cmd+Return belongs to Send in the Assistant prompt (UXC-AI-01 AI-P02), so the menu item takes the
+            // key only while the sidebar has focus; elsewhere the item stays, without a key.
+            if sidebarFocused == true {
+                Button("Open in New Tab") { model?.openSelectionInNewTab() }
+                    .keyboardShortcut(.return, modifiers: .command)  // shortcut-scope: sidebar
+                    .disabled(!(model?.canOpenInNewTab ?? false))
+            } else {
+                Button("Open in New Tab") { model?.openSelectionInNewTab() }
+                    .disabled(!(model?.canOpenInNewTab ?? false))
+            }
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)

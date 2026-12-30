@@ -188,7 +188,7 @@ final class AssistantPanelModel {
     /// The reason Send is off when the user can fix it (AI-P06, AI-S07).
     func sendHint(contextBytes bytes: Int?) -> String? {
         guard case .ready = availability else { return nil }
-        guard let bytes, bytes > 0 else { return "Open a file to ask for changes." }
+        guard let bytes, bytes > 0 else { return scope == .selection ? "Nothing is selected." : "Open a file to ask for changes." }
         if bytes > AssistantText.maxContextBytes {
             return "This is too large to send (\(AssistantText.size(bytes: bytes)), limit \(AssistantText.size(bytes: AssistantText.maxContextBytes))). Choose Selection or Block."
         }

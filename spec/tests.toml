@@ -3445,3 +3445,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# AI-2 (Aravind, UXC-AI-01 AI-P02): Cmd+Return in the Assistant prompt sends, Return adds a line; the menu does not take the key.
+[[test]]
+test_id = "APP-ASSISTANT-002"
+name = "AssistantUITests.swift"
+path = "Apps/macOS/IYALUITests/AssistantUITests.swift"
+framework = "xctest"
+kind = "ui"
+environment = "macos-hosted"
+covers = ["AC-AI-007"]
+cases = ["AssistantUITests.testCommandReturnInThePromptSends", "AssistantUITests.testReturnAloneDoesNotSend"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 120
