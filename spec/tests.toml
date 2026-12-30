@@ -3362,3 +3362,19 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+# FR-WS-003 (Aravind): Move to Trash never pretends when the system does not say where the item went (SHIP-13-F4).
+[[test]]
+test_id = "APP-TRASH-FALLBACK-001"
+name = "TrashFallbackTests.swift"
+path = "Apps/macOS/IYALTests/TrashFallbackTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["TrashFallbackTests.testNoPlaceInTheTrashIsAnErrorNotTheOldPath", "TrashFallbackTests.testThePlaceTheSystemGivesIsReturned", "TrashFallbackTests.testASystemFailureStillMapsToCannotTrash"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
