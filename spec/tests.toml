@@ -3429,3 +3429,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# M1-12a, M1-12c, M1-12e (Aravind, UXC-SHELL-01 P01, P10, P12, W03): the welcome state's words, the placeholder and the default window size.
+[[test]]
+test_id = "APP-SHELLTEXT-001"
+name = "ShellTextTests.swift"
+path = "Apps/macOS/IYALTests/ShellTextTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-001", "AC-UX-006"]
+cases = ["ShellTextTests.testTheWelcomeStateHasOneActionNamedOpenFolder", "ShellTextTests.testThePlaceholderSaysWhatToDoNext", "ShellTextTests.testTheDefaultWindowSizeIsTheContractSize"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
