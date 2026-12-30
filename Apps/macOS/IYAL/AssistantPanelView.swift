@@ -27,6 +27,52 @@ struct AssistantCommands: Commands {
     }
 }
 
+/// The toolbar button (AI-A03): toggles the panel; a small dot and the words "1 proposal waiting" when it is hidden and an answer waits.
+struct AssistantToolbarButton: View {
+    let model: AssistantPanelModel
+
+    var body: some View {
+        Button { model.isShown.toggle() } label: {
+            Label("Assistant", systemImage: "text.bubble")
+                .overlay(alignment: .topTrailing) {
+                    if model.showsToolbarDot { Circle().fill(Color.accentColor).frame(width: 7, height: 7).offset(x: 3, y: -2) }
+                }
+        }
+        .help("Show or hide the Assistant (\u{2325}\u{2318}A)")
+        .accessibilityValue(model.toolbarValue)
+        .accessibilityIdentifier("ai.toolbar")
+    }
+}
+
+/// The edge between the editor and the panel: drag it, or adjust it with VoiceOver (AI-L02).
+struct AssistantDivider: View {
+    @Binding var width: Double
+    let windowWidth: Double
+    @State private var startWidth: Double?
+
+    var body: some View {
+        Divider()
+            .overlay {
+                Color.clear.frame(width: 8).contentShape(Rectangle())
+                    .pointerStyle(.columnResize)
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { value in
+                            let start = startWidth ?? width
+                            startWidth = start
+                            width = AssistantLayout.clamp(start - value.translation.width, window: windowWidth)
+                        }
+                        .onEnded { _ in startWidth = nil })
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Assistant width")
+            .accessibilityValue("\(Int(AssistantLayout.clamp(width, window: windowWidth))) points")
+            .accessibilityAdjustableAction { direction in
+                let change = direction == .increment ? AssistantLayout.step : -AssistantLayout.step
+                width = AssistantLayout.clamp(width + change, window: windowWidth)
+            }
+    }
+}
+
 struct AssistantPanelView: View {
     @Bindable var model: AssistantPanelModel
     /// What the chosen scope would send, in bytes; nil when there is no such text.
@@ -99,6 +145,7 @@ struct AssistantPanelView: View {
             .accessibilityValue(AssistantText.scopeTitle(model.scope))
             .accessibilityIdentifier("ai.scope")
             Text(AssistantText.contextLine(scope: model.scope, bytes: bytes)).font(.caption).foregroundStyle(.secondary)
+                .help("The size of the text taken from your file. Your prompt and the instructions are sent too.")
                 .accessibilityIdentifier("ai.context")
             if let hint = model.sendHint(contextBytes: bytes) {
                 Text(hint).font(.caption).foregroundStyle(.secondary)
