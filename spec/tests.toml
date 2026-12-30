@@ -3362,3 +3362,20 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "APP-MMD-DISPLAY-001"
+name = "One shared Mermaid drawing view, script-free picture views and a picture memory"
+path = "Apps/macOS/IYALTests/MermaidDisplayTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DIAG-003", "AC-SVG-002"]
+cases = ["MermaidDisplayTests.testThePictureMemoryKeepsTheNewestAndDropsTheOldest", "MermaidDisplayTests.testTheLookIsPartOfTheKey", "MermaidDisplayTests.testAHugePictureIsNotKept", "MermaidDisplayTests.testThePicturePageHasNoScriptAndLoadsNothing", "MermaidDisplayTests.testTheDrawingAnswerCarriesThePicture"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800
