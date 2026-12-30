@@ -53,4 +53,14 @@ final class MermaidSandboxTests: XCTestCase {
         XCTAssertEqual(MermaidSandbox.size(fromWidth: 30_000, height: 50)?.width, 20_000)
         XCTAssertEqual(MermaidSandbox.size(fromWidth: 300, height: 200)?.height, 200)
     }
+
+    func testTheNetworkIsCutTwice() throws {
+        XCTAssertTrue(MermaidSandbox.networkGuardScript.contains("window.fetch = off"))
+        XCTAssertTrue(MermaidSandbox.networkGuardScript.contains("XMLHttpRequest"))
+        XCTAssertTrue(MermaidSandbox.networkGuardScript.contains("WebSocket"))
+        let rules = try JSONSerialization.jsonObject(with: Data(MermaidSandbox.blockEverythingRules.utf8)) as? [[String: Any]]
+        XCTAssertEqual(rules?.count, 1)
+        let action = rules?.first?["action"] as? [String: Any]
+        XCTAssertEqual(action?["type"] as? String, "block")
+    }
 }

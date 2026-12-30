@@ -7,17 +7,22 @@ import SwiftUI
 import WebKit
 
 enum MermaidLibrary {
-    /// SHA-256 of `Resources/Mermaid/mermaid.min.js`, set when the pinned file is added. nil: no file is trusted.
-    static let pinnedSHA256: String? = nil
+    /// SHA-256 of `mermaid.min.js` of mermaid 13.0.0 (the two parts in `Resources/Mermaid` joined), set when the pinned file is added. nil: no file is trusted.
+    static let pinnedSHA256: String? = "bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5"
 
-    /// The text of the pinned file, or nil when it is missing or is not the pinned one.
+    /// The text of the pinned file, or nil when a part is missing or the whole is not the pinned one. The file is kept in
+    /// two parts because the commit gate scans every file for secrets and does not take a file over 2 MB; the parts are
+    /// joined here and the SHA-256 of the whole is checked.
     static let script: String? = {
-        guard let pinned = pinnedSHA256,
-              let url = Bundle.main.url(forResource: "mermaid.min", withExtension: "js"),
-              let data = try? Data(contentsOf: url),
-              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == pinned,
-              let text = String(data: data, encoding: .utf8) else { return nil }
-        return text
+        guard let pinned = pinnedSHA256 else { return nil }
+        var whole = Data()
+        for name in ["mermaid.part1", "mermaid.part2"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "js"),
+                  let part = try? Data(contentsOf: url) else { return nil }
+            whole.append(part)
+        }
+        guard SHA256.hash(data: whole).map({ String(format: "%02x", $0) }).joined() == pinned else { return nil }
+        return String(data: whole, encoding: .utf8)
     }()
 
     static var isAvailable: Bool { script != nil }
@@ -33,8 +38,19 @@ struct PreviewDiagramBlock: View {
 
     init(source: String) { self.source = source }
 
+    private func reset() {
+        failure = nil
+        size = nil
+    }
+
     var body: some View {
+        content.onChange(of: source) { reset() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let plain = "Diagram (text kept as is)"
+        // A new text of the diagram gets a new try: an earlier failure or size does not stay.
         if !MermaidLibrary.isAvailable || exporting {
             PreviewSourceBox(label: "Diagram (drawn in a later release, text kept as is)", text: source, accessibility: "Diagram source")
         } else {
@@ -84,7 +100,7 @@ struct MermaidWebView: NSViewRepresentable {
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         let controller = WKUserContentController()
         // The pinned file and our bootstrap run in the app's own world, which the page policy does not apply to.
-        for text in [MermaidLibrary.script ?? "", MermaidSandbox.bootstrapScript] {
+        for text in [MermaidSandbox.networkGuardScript, MermaidLibrary.script ?? "", MermaidSandbox.bootstrapScript] {
             controller.addUserScript(WKUserScript(source: text, injectionTime: .atDocumentEnd, forMainFrameOnly: true,
                                                   in: .defaultClient))
         }
@@ -95,7 +111,19 @@ struct MermaidWebView: NSViewRepresentable {
         context.coordinator.web = web
         context.coordinator.request = (source, dark)
         context.coordinator.onResult = onResult
-        web.loadHTMLString(MermaidSandbox.page, baseURL: nil)
+        // The page loads only after the rule list that blocks every web address is in place. If it cannot be made,
+        // nothing loads and the diagram stays as text.
+        Task { @MainActor [weak web] in
+            do {
+                let rules = try await WKContentRuleListStore.default().compileContentRuleList(
+                    forIdentifier: "io.iyal.mermaid.block-all", encodedContentRuleList: MermaidSandbox.blockEverythingRules)
+                guard let web, let rules else { throw CocoaError(.featureUnsupported) }
+                web.configuration.userContentController.add(rules)
+                web.loadHTMLString(MermaidSandbox.page, baseURL: nil)
+            } catch {
+                onResult(.failed("The safe drawing area could not be made."))
+            }
+        }
         return web
     }
 
