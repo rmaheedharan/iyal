@@ -58,11 +58,13 @@ import Testing
     }
 
     @Test func aFailingLocalModelEndsWithAnErrorAndNoPartOfTheAnswer() async {
-        let local = FakeAIProvider(provider: device, script: .failAfter(["{\"partial"], message: "model crashed\u{202E}"))
+        let local = FakeAIProvider(provider: device, script: .failAfter(["{\"partial"], message: "model crashed\u{202E} secret path /Users/x"))
         let remoteSpy = FakeAIProvider(provider: remote, script: .pieces(["x"]))
         do { _ = try await LocalModelRunner(model: local).run(prompt, scope: .document); Issue.record("no error") }
-        catch let AIRunError.providerFailed(reason) {
-            #expect(reason.contains("model crashed") && !reason.contains("\u{202E}"), "text is safe to show")
+        catch let e as AIRunError {
+            #expect(e == .providerFailed)
+            #expect(!e.message.contains("secret") && !e.message.contains("\u{202E}"), "what the model said is never shown (AI-1-F4)")
+            #expect(e.message == "The local model could not answer. Nothing was sent to a remote provider.")
         } catch { Issue.record("\(error)") }
         #expect(remoteSpy.callCount == 0)
     }
@@ -91,5 +93,38 @@ import Testing
             try await LocalModelRunner(model: fake).run(huge, scope: .project)
         }
         #expect(fake.callCount == 0)
+    }
+
+    @Test func theOutputLimitCanOnlyGetSmaller() async {
+        #expect(LocalModelRunner(model: FakeAIProvider(provider: device, script: .pieces([])), maxOutputBytes: 50_000_000).maxOutputBytes == 1024 * 1024)
+        #expect(LocalModelRunner(model: FakeAIProvider(provider: device, script: .pieces([])), maxOutputBytes: 0).maxOutputBytes == 1)
+    }
+
+    @Test func aHugePieceIsRefusedBeforeItIsCopied() async {
+        let fake = FakeAIProvider(provider: device, script: .pieces(["ok", String(repeating: "a", count: 5000)]))
+        await #expect(throws: AIRunError.outputTooLarge(limit: 1000)) {
+            try await LocalModelRunner(model: fake, maxOutputBytes: 1000).run(prompt, scope: .document)
+        }
+    }
+
+    @Test func aModelThatGoesQuietIsStoppedByTheIdleLimit() async {
+        let hang = FakeAIProvider(provider: device, script: .hangAfter(["{\"half\":"]))
+        // The total limit is an hour: only the idle limit can end this request. No wall-time check (loaded machines).
+        await #expect(throws: AIRunError.timedOut) {
+            try await LocalModelRunner(model: hang, totalSeconds: 3600, idleSeconds: 0.15).run(prompt, scope: .document)
+        }
+    }
+
+    @Test func aModelThatNeverEndsIsStoppedByTheTotalLimitEvenWhileItTalks() async {
+        let slow = FakeAIProvider(provider: device, script: .dripForever(every: .milliseconds(20), piece: "x"))
+        await #expect(throws: AIRunError.timedOut) {
+            try await LocalModelRunner(model: slow, totalSeconds: 0.3, idleSeconds: 5).run(prompt, scope: .document)
+        }
+    }
+
+    @Test func everyErrorHasFixedWordsForThePerson() {
+        let all: [AIRunError] = [.notLocal(providerName: "P\u{202E}"), .refused(reason: "r"), .providerFailed, .timedOut, .outputTooLarge(limit: 1),
+                                 .promptTooLarge(limit: 1), .cancelled]
+        for e in all { #expect(!e.message.isEmpty && !e.message.contains("\u{202E}")) }
     }
 }
