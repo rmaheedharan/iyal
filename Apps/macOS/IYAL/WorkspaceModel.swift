@@ -140,6 +140,8 @@ final class WorkspaceModel {
     /// The window text just before a reload from disk, for Edit > Undo Reload from Disk (P-1 restore command).
     private(set) var textBeforeReload: String?
     var errorMessage: String?
+    /// M1-12f (D07, D08): the file that could not be opened, explained in the content area. nil when none.
+    private(set) var openProblem: OpenProblem?
     /// Title of the error alert; nil uses the app name.
     var errorTitle: String?
     /// The losing action waiting for an answer on the unsaved-changes sheet. Only one at a time (UXC-EDIT-01-S06).
@@ -532,6 +534,7 @@ final class WorkspaceModel {
             if let file { ask(.selectFile(file)) }
             return
         }
+        openProblem = nil
         guard let file else { selection = nil; load(""); return }
         guard WorkspaceFiles.markdownExtensions.contains(file.url.pathExtension.lowercased()) else {
             // Shown normally, opens to a placeholder (UXC-SHELL-01-S06); never read or written.
@@ -548,9 +551,26 @@ final class WorkspaceModel {
             load(opened.text, model: opened.model)
             warnIfHardLinked(file)
         } catch {
-            errorTitle = nil
-            errorMessage = "Could not open \(file.relativePath): \(error.localizedDescription)"
+            // M1-12f: no modal alert. The content area says why, with the buttons that fit. Nothing is selected, so nothing can be
+            // edited or saved; the row stays marked in the sidebar.
+            selection = nil
+            sidebarSelection = file.relativePath
+            load("")
+            openProblem = OpenProblem(path: file.relativePath, kind: OpenProblem.kind(for: error))
+            announcement = Announcement(id: (announcement?.id ?? 0) + 1,
+                                        text: "Could not open \(file.url.lastPathComponent). \(openProblem?.message ?? "")")
+            lastOpenFailure = file
         }
+    }
+
+    /// The file of the last failed open, for Try Again.
+    @ObservationIgnored private var lastOpenFailure: WorkspaceFile?
+
+    /// Try Again (D08): reads the file once more. A file that is still unreadable shows the explanation again.
+    func retryOpen() {
+        guard let file = lastOpenFailure else { return }
+        openProblem = nil
+        select(file)
     }
 
     /// Set by the editor: commits an input method's marked text into `text` (Tamil syllable still being composed).

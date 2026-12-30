@@ -3429,3 +3429,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# M1-12f (Aravind, UXC-SHELL-01 D07, D08): a file that cannot be opened is explained in the content area with the buttons that fit.
+[[test]]
+test_id = "APP-OPENPROBLEM-001"
+name = "OpenProblemTests.swift"
+path = "Apps/macOS/IYALTests/OpenProblemTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-002"]
+cases = ["OpenProblemTests.testEachErrorGetsItsReasonClass", "OpenProblemTests.testTheWordsNameTheReasonAndSayTheFileWasNotChangedWhereItMatters", "OpenProblemTests.testTheButtonsFitTheReason", "OpenProblemTests.testTheTitleIsTheFileName"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
