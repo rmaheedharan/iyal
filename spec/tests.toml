@@ -3429,3 +3429,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# R4-UI-1 (Aravind, FR-DOC-002): saved editor font size, wrapping and preview font size; bad values give defaults.
+[[test]]
+test_id = "APP-EDITORPREFS-001"
+name = "EditorPreferencesTests.swift"
+path = "Apps/macOS/IYALTests/EditorPreferencesTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-010", "AC-UX-007"]
+cases = ["EditorPreferencesTests.testDefaultsWhenNothingIsSaved", "EditorPreferencesTests.testValuesRoundTrip", "EditorPreferencesTests.testOutOfRangeValuesAreHeldInsideTheLimits", "EditorPreferencesTests.testBadValuesGiveTheDefault", "EditorPreferencesTests.testResetRemovesOnlyItsOwnKeys"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
