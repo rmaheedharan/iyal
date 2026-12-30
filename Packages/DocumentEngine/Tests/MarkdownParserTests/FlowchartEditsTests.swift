@@ -146,4 +146,33 @@ import Testing
         var b = try model(big)
         #expect(throws: FlowchartEditError.tooManyNodes) { try FlowchartEditor.apply(.addNode(id: "Extra", text: nil, shape: .rectangle), to: &b) }
     }
+
+    // Review of PR 188 (Vignesh): a node that is only a reference in several lines must stay once.
+    @Test func deleteNeverLosesAnotherNodeThatIsOnlyWrittenAsAReference() throws {
+        var m = try model("flowchart TD\n  X --> B\n  B --> X")
+        try FlowchartEditor.apply(.deleteNode(id: "B"), to: &m)
+        #expect(m.nodes.map(\.id) == ["X"])
+        #expect(written(m) == "flowchart TD\n  X")
+        var n = try model("flowchart TD\n  X --> B\n  B --> X\n  Y --> B\n  B --> Y\n")
+        try FlowchartEditor.apply(.deleteNode(id: "B"), to: &n)
+        #expect(Set(n.nodes.map(\.id)) == ["X", "Y"])
+        #expect(try FlowchartParser.parse(written(n)).nodes.count == 2)
+    }
+
+    @Test func deleteIsLinearOnABigDiagram() throws {
+        var text = "flowchart TD\n"
+        for i in 0..<4000 { text += "  N\(i) --> Hub\n  Hub --> N\(i)\n" }
+        var m = try model(text)
+        try FlowchartEditor.apply(.deleteNode(id: "Hub"), to: &m)
+        #expect(m.nodes.count == 4000)
+    }
+
+    // Review of PR 188 (Vignesh): the parser rejects reserved words in any case, so the editor must too.
+    @Test func reservedWordsAreRefusedInAnyCase() throws {
+        var m = try model()
+        for word in ["End", "END", "Graph", "classdef", "ClassDef", "Subgraph", "LinkStyle", "default", "Flowchart"] {
+            #expect(throws: FlowchartEditError.invalidId(word)) { try FlowchartEditor.apply(.addNode(id: word, text: nil, shape: .rectangle), to: &m) }
+        }
+        #expect(FlowchartEditor.isValidId("Ending") && FlowchartEditor.isValidId("endpoint"))
+    }
 }

@@ -3093,6 +3093,9 @@ cases = [
   "FlowchartEditsTests.directionChangesOnlyTheHeader()",
   "FlowchartEditsTests.everyEditHasAnExactUndo()",
   "FlowchartEditsTests.editsKeepCRLFAndTheLimitsHold()",
+  "FlowchartEditsTests.deleteNeverLosesAnotherNodeThatIsOnlyWrittenAsAReference()",
+  "FlowchartEditsTests.deleteIsLinearOnABigDiagram()",
+  "FlowchartEditsTests.reservedWordsAreRefusedInAnyCase()",
 ]
 fixtures = []
 required = true

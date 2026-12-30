@@ -46,10 +46,9 @@ public struct FlowchartEditReport: Sendable, Equatable {
 
 public enum FlowchartEditor {
     public static let maxTextCharacters = 1000
-    private static let reserved: Set<String> = ["end", "graph", "flowchart", "subgraph", "style", "class", "classDef", "click", "default", "linkStyle", "direction"]
 
     public static func isValidId(_ id: String) -> Bool {
-        guard let first = id.utf8.first, !reserved.contains(id), id.utf8.count <= 100 else { return false }
+        guard let first = id.utf8.first, !FlowchartParser.reserved.contains(id.lowercased()), id.utf8.count <= 100 else { return false }
         guard (first >= 0x41 && first <= 0x5A) || (first >= 0x61 && first <= 0x7A) || first == 0x5F else { return false }
         return id.utf8.allSatisfy { ($0 >= 0x41 && $0 <= 0x5A) || ($0 >= 0x61 && $0 <= 0x7A) || ($0 >= 0x30 && $0 <= 0x39) || $0 == 0x5F }
     }
@@ -186,10 +185,10 @@ public enum FlowchartEditor {
     }
 
     private static func delete(_ id: String, from model: inout FlowchartModel) {
-        var result: [FlowStatement] = []
-        var pieces: [(FlowStatement, Bool)] = []   // (statement, is a lone reference without a shape)
+        // Each result entry: the statement, and whether it is a lone reference without a shape (it may be dropped).
+        var result: [(statement: FlowStatement, droppable: Bool)] = []
         for s in model.statements {
-            guard case .chain(let first, let steps) = s.kind, holds(s, id, shaped: false) else { result.append(s); continue }
+            guard case .chain(let first, let steps) = s.kind, holds(s, id, shaped: false) else { result.append((s, false)); continue }
             // Split at every use of the node: the parts before and after stay as chains.
             var parts: [(FlowNodeRef, [FlowStep])] = []
             var current: (FlowNodeRef, [FlowStep])? = first.id == id ? nil : (first, [])
@@ -205,24 +204,29 @@ public enum FlowchartEditor {
             }
             if let c = current { parts.append(c) }
             for (k, part) in parts.enumerated() {
-                let lone = part.1.isEmpty
-                let last = k == parts.count - 1
-                let st = FlowStatement(kind: .chain(first: part.0, steps: part.1), source: "", indent: s.indent, ending: last ? s.ending : "\n", isDirty: true)
-                pieces.append((st, lone && part.0.shape == nil))
-                result.append(st)
+                let st = FlowStatement(kind: .chain(first: part.0, steps: part.1), source: "", indent: s.indent,
+                                       ending: k == parts.count - 1 ? s.ending : "\n", isDirty: true)
+                result.append((st, part.1.isEmpty && part.0.shape == nil))
             }
-            if parts.isEmpty, result.last != nil, s.ending.isEmpty, let l = result.indices.last { result[l].ending = "" }
         }
-        // A lone reference without a shape is dropped when the node is written somewhere else.
+        // How often each node is written. A lone reference without a shape goes only while the node is written somewhere
+        // else, so a node is never lost; the counts are kept in a dictionary, one pass (no scan per statement).
+        var uses: [String: Int] = [:]
+        for r in result {
+            guard case .chain(let first, let steps) = r.statement.kind else { continue }
+            uses[first.id, default: 0] += 1
+            for step in steps { uses[step.node.id, default: 0] += 1 }
+        }
         var kept: [FlowStatement] = []
-        for s in result {
-            if pieces.contains(where: { $0.1 && $0.0 == s }), case .chain(let first, _) = s.kind {
-                let elsewhere = result.contains { other in other != s && holds(other, first.id, shaped: false) }
-                if elsewhere { continue }
+        for r in result {
+            if r.droppable, case .chain(let first, _) = r.statement.kind, uses[first.id, default: 0] > 1 {
+                uses[first.id, default: 0] -= 1
+                continue
             }
-            kept.append(s)
+            kept.append(r.statement)
         }
-        // The last kept line keeps the file's habit about the final line ending.
+        // The file keeps its habit about the last line ending: no final newline stays no final newline.
+        if let originalLast = model.statements.last, originalLast.ending.isEmpty, !kept.isEmpty { kept[kept.count - 1].ending = "" }
         model.statements = kept
     }
 

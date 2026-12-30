@@ -113,7 +113,8 @@ public enum FlowchartParser {
 
     // MARK: A chain
 
-    private static let reserved: Set<String> = ["end", "subgraph", "style", "classdef", "class", "click", "linkstyle", "direction", "graph", "flowchart", "default"]
+    /// Words that are never an id (compared in lower case). The editor uses the same list.
+    static let reserved: Set<String> = ["end", "subgraph", "style", "classdef", "class", "click", "linkstyle", "direction", "graph", "flowchart", "default"]
 
     private static func isIdStart(_ b: UInt8) -> Bool { (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || b == 0x5F }
     private static func isIdChar(_ b: UInt8) -> Bool { isIdStart(b) || (b >= 0x30 && b <= 0x39) }

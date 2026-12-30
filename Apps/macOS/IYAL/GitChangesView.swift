@@ -3,12 +3,19 @@
 import MarkdownParser
 import SwiftUI
 
+private struct DiffKey: Equatable {
+    var chosen: String?
+    var generation: Int
+}
+
 struct GitChangesView: View {
     @Bindable var model: WorkspaceModel
     @State private var outcome: GitStatusOutcome?
     @State private var chosen: GitChange.ID?
     /// GIT-1: what changed in the chosen file. nil while it is being read.
     @State private var diff: GitDiffOutcome?
+    /// Goes up with every Refresh, so the diff of the chosen file is read again too (review of PR 188).
+    @State private var generation = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,7 +39,7 @@ struct GitChangesView: View {
         }
         .frame(width: 860, height: 480)
         .onAppear { start() }
-        .task(id: chosen) { await loadDiff() }
+        .task(id: DiffKey(chosen: chosen, generation: generation)) { await loadDiff() }
         .onExitCommand { model.gitChangesShown = false }
     }
 
@@ -106,6 +113,7 @@ struct GitChangesView: View {
             let result = await Task.detached(priority: .userInitiated) { GitStatus.status(of: root) }.value
             outcome = result
             if case .ok(_, let changes, _) = result { chosen = changes.first?.id }
+            generation += 1
         }
     }
 
