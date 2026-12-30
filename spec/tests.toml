@@ -3086,3 +3086,21 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "xcresult"
 timeout_s = 1800
+
+# LINKS-UI (Aravind): busy rule, error words and backup folders around the link update step.
+[[test]]
+test_id = "APP-LINKUI-FLOW-001"
+name = "LinkUpdateFlowTests.swift"
+path = "Apps/macOS/IYALTests/LinkUpdateFlowTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
