@@ -584,6 +584,11 @@ struct EditorTextView: NSViewRepresentable {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = textView
+        // ZOOM-1: View > Zoom In/Out set the magnification; the saved choice is applied here, 50% to 300%.
+        scroll.allowsMagnification = true
+        scroll.minMagnification = EditorZoom.minimum
+        scroll.maxMagnification = EditorZoom.maximum
+        scroll.magnification = EditorZoom.saved()
         context.coordinator.textView = textView
         context.coordinator.load(text, into: textView)
         return scroll
