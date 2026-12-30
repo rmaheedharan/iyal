@@ -3366,7 +3366,50 @@ expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
 
-# GIT-GUTTER-1 (Karthik): the line change map against Git HEAD (read only) and how it moves while typing.
+[[test]]
+test_id = "ENGINE-VIEWSTATE-001"
+name = "DocumentViewStateTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentViewStateTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-010", "AC-WORK-006"]
+cases = [
+  "DocumentViewStateTests.rememberedPlaceComesBackAfterARestart()",
+  "DocumentViewStateTests.aFileThatChangedStartsAtTheTop()",
+  "DocumentViewStateTests.theOldestFilesGoFirstWhenThereAreTooMany()",
+  "DocumentViewStateTests.aDamagedOrHugeOrFutureRecordIsIgnored()",
+  "DocumentViewStateTests.badNumbersAreNotKeptAndForgetRemoves()",
+  "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
+  "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
+  "DocumentViewStateTests.aPlaceIsClampedToTheText()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+# DOC-STATE-1 (Karthik): a file opens where it was left; the place is kept in app storage only.
+[[test]]
+test_id = "APP-SHELL-VIEWSTATE-001"
+name = "WorkspaceViewStateTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceViewStateTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006", "AC-WORK-010"]
+cases = ["WorkspaceViewStateTests.testReopeningAFileOffersTheLastPlaceOnce", "WorkspaceViewStateTests.testAFileThatChangedOnDiskOffersNoPlace", "WorkspaceViewStateTests.testClosingTheDocumentKeepsItsPlace", "WorkspaceViewStateTests.testNothingIsWrittenInTheWorkspace", "WorkspaceViewStateTests.testShowClampsTheCaretAndTheScroll"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 20
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "ENGINE-LINECHANGEMAP-001"
 name = "LineChangeMapTests.swift"
@@ -3397,46 +3440,3 @@ owner = "iniya"
 expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
-
-[[test]]
-test_id = "ENGINE-VIEWSTATE-001"
-name = "DocumentViewStateTests.swift"
-path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentViewStateTests.swift"
-framework = "swift-testing"
-kind = "unit"
-environment = "linux-portable"
-covers = ["AC-WORK-010", "AC-WORK-006"]
-cases = [
-  "DocumentViewStateTests.rememberedPlaceComesBackAfterARestart()",
-  "DocumentViewStateTests.aFileThatChangedStartsAtTheTop()",
-  "DocumentViewStateTests.theOldestFilesGoFirstWhenThereAreTooMany()",
-  "DocumentViewStateTests.aDamagedOrHugeOrFutureRecordIsIgnored()",
-  "DocumentViewStateTests.badNumbersAreNotKeptAndForgetRemoves()",
-  "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
-  "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
-  "DocumentViewStateTests.aPlaceIsClampedToTheText()",
-]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 30
-evidence = "junit"
-timeout_s = 900
-
-[[test]]
-test_id = "APP-SHELL-VIEWSTATE-001"
-name = "WorkspaceViewStateTests.swift"
-path = "Apps/macOS/IYALTests/WorkspaceViewStateTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-WORK-006", "AC-WORK-010"]
-cases = ["WorkspaceViewStateTests.testReopeningAFileOffersTheLastPlaceOnce", "WorkspaceViewStateTests.testAFileThatChangedOnDiskOffersNoPlace", "WorkspaceViewStateTests.testClosingTheDocumentKeepsItsPlace", "WorkspaceViewStateTests.testNothingIsWrittenInTheWorkspace", "WorkspaceViewStateTests.testShowClampsTheCaretAndTheScroll"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 20
-evidence = "xcresult"
-timeout_s = 1800
