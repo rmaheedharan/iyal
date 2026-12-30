@@ -3377,3 +3377,18 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-SIDEBARNAV-001"
+name = "SidebarNavigationTests.swift"
+path = "Apps/macOS/IYALTests/SidebarNavigationTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-010", "AC-WORK-011"]
+cases = ["SidebarNavigationTests.testAncestorsOfANestedFileAreListedOutermostFirst", "SidebarNavigationTests.testAFileInTheRootHasNoAncestors", "SidebarNavigationTests.testTamilAndSpacedNamesStayWhole", "SidebarNavigationTests.testRevealOpensEveryFolderAboveAndKeepsTheOthersOpen", "SidebarNavigationTests.testRevealOfAPathThatNoLongerExistsChangesNothing", "SidebarNavigationTests.testRestoredKeepsOnlyFoldersThatStillExist", "SidebarNavigationTests.testTheLibraryRoundTripsAndKeepsSortedPaths", "SidebarNavigationTests.testAnEmptySetRemovesTheWorkspace", "SidebarNavigationTests.testDamagedDataGivesAnEmptyLibraryAndIsNotNewer", "SidebarNavigationTests.testANewerFileIsReportedAndNotUsed", "SidebarNavigationTests.testLimitsOnWorkspacesAndPaths"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

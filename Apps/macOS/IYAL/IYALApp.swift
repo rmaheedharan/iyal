@@ -182,6 +182,14 @@ struct WorkspaceCommands: Commands {
     @FocusedValue(\.sidebarFocused) private var sidebarFocused
 
     var body: some Commands {
+        CommandGroup(after: .sidebar) {
+            // SIDEBAR-NAV-1 (FR-WS-002): find the open document in the folder tree, or close every folder.
+            Button("Reveal Current Document in Sidebar") { model?.revealCurrentDocumentInSidebar() }
+                .keyboardShortcut("j", modifiers: [.command, .shift])
+                .disabled(model?.canRevealInSidebar != true)
+            Button("Collapse All Folders") { model?.collapseAllFolders() }
+                .disabled(model?.root == nil)
+        }
         CommandGroup(replacing: .newItem) {
             // UXC-FILEOPS-01-M01 (SHIP-11): Cmd+N is New Markdown File, in the selected row's folder (T01).
             // Disabled, with a tooltip, when that folder can't be changed (N05).
