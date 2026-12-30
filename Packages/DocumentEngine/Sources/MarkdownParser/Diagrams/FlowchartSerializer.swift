@@ -49,7 +49,7 @@ public enum FlowchartSerializer {
     /// The text of one understood statement, written from the model (the header too, with the model's direction).
     static func text(of statement: FlowStatement, model: FlowchartModel) -> String? {
         switch statement.kind {
-        case .header: return "flowchart \(model.direction.rawValue)"
+        case .header: return "\(model.keyword) \(model.direction.rawValue)"
         case .unsupported: return nil
         case .chain(let first, let steps):
             var s = node(first)
@@ -80,7 +80,9 @@ public enum FlowchartSerializer {
 
     /// Plain text when it is safe in Mermaid, else in double quotes (a quote inside is written as `#quot;`).
     static func label(_ text: String) -> String {
-        let plain = !text.isEmpty && text.first != " " && text.last != " " && text.unicodeScalars.allSatisfy { scalar in
+        // Text that holds an entity as plain text (`#quot;`, `#35;`) is written in quotes with its `#` escaped, so it is read back as it was.
+        let holdsEntity = text.contains("#quot;") || text.contains("#35;")
+        let plain = !holdsEntity && !text.isEmpty && text.first != " " && text.last != " " && text.unicodeScalars.allSatisfy { scalar in
             if scalar.value > 0x7F { return !isInvisible(scalar) }
             switch scalar {
             case "a"..."z", "A"..."Z", "0"..."9", " ", "_", "-", ".", ",", ":", "!", "?", "'", "+", "*", "/", "%", "&", "=", "~", "@", "$", "^", "#": return true
@@ -88,7 +90,8 @@ public enum FlowchartSerializer {
             }
         }
         if plain { return text }
-        return "\"" + text.replacingOccurrences(of: "\"", with: "#quot;") + "\""
+        let escaped = holdsEntity ? text.replacingOccurrences(of: "#", with: "#35;") : text
+        return "\"" + escaped.replacingOccurrences(of: "\"", with: "#quot;") + "\""
     }
 
     /// Control, bidirectional and invisible characters are not left bare in a label.

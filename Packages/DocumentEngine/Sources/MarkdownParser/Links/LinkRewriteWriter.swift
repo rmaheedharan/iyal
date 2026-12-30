@@ -215,8 +215,12 @@ public enum LinkRewriteWriter {
 
     /// Puts everything back: moves first (in reverse), then the old bytes of the documents. Stops before the first
     /// change when a document no longer holds the bytes that `commit` wrote or a move target is gone or taken.
-    public static func undo(_ receipt: LinkRewriteReceipt, isBeingEdited: (String) -> Bool,
+    public static func undo(_ receipt: LinkRewriteReceipt, isBeingEdited: (String) -> Bool, openFiles: [String] = [],
                             fileSystem fs: RewriteFileSystem = PosixRewriteFileSystem()) throws {
+        // An open file inside a moved item (at its place now) stops the undo before the first change.
+        for m in receipt.moves {
+            if isBeingEdited(m.to) || openFiles.contains(where: { $0 == m.to || $0.hasPrefix(m.to + "/") }) { throw LinkRewriteWriteError.editInProgress(m.to) }
+        }
         let root = try realRoot(receipt.root, fs: fs)
         try checkBackupFolder(receipt.backupDirectory, root: root, fs: fs)
         try checkParents(receipt.edits.map(\.currentPath) + receipt.edits.map(\.oldPath) + receipt.moves.flatMap { [$0.from, $0.to] }, root: root, fs: fs)
