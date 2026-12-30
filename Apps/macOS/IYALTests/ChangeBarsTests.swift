@@ -27,4 +27,36 @@ final class ChangeBarsTests: XCTestCase {
         // A Tamil letter with a vowel sign is two UTF-16 units; an emoji is two.
         XCTAssertEqual(ChangeGutter.lineStarts(of: "கொ\n😀\nx"), [0, 3, 6])
     }
+
+    // A to B file switch (Vignesh, PR 209): the old file's map is never moved onto the new file's text.
+    @MainActor
+    func testSwitchingFilesDropsTheOldMapAndDoesNotMoveItOntoTheNewText() async {
+        let bars = ChangeBars()
+        let tools = EditorTools()
+        bars.pause = .milliseconds(10)
+        let root = URL(fileURLWithPath: "/tmp/iyal-changebars-test")
+        bars.read = { path, _ in path == "a.md" ? LineChangeMap(marks: [1: .added]) : nil }
+        bars.reload(path: "a.md", root: root, tools: tools) { ("one\ntwo\n", true) }
+        await bars.readTask?.value
+        XCTAssertNotNil(bars.map)
+        bars.reload(path: "b.md", root: root, tools: tools) { ("other\n", true) }
+        XCTAssertNil(bars.map, "the old file's map is cleared at once")
+        bars.textChanged(to: "other text\n", tools: tools)
+        await bars.moveTask?.value
+        await bars.readTask?.value
+        XCTAssertNil(bars.map)
+    }
+
+    @MainActor
+    func testTypingDoesNotCancelAPendingReadForTheSameFile() async {
+        let bars = ChangeBars()
+        let tools = EditorTools()
+        bars.pause = .milliseconds(10)
+        let root = URL(fileURLWithPath: "/tmp/iyal-changebars-test")
+        bars.read = { _, _ in LineChangeMap(marks: [1: .changed]) }
+        bars.reload(path: "a.md", root: root, tools: tools) { ("one\n", true) }
+        bars.textChanged(to: "one!\n", tools: tools)  // no map yet: nothing to move, the read goes on
+        await bars.readTask?.value
+        XCTAssertEqual(bars.map?.marks[1], .changed)
+    }
 }

@@ -38,8 +38,11 @@ enum ChangeGutter {
 
     /// The bars for the regions that are visible. `frame(line)` gives the top and height of a line, or nil when the
     /// line is not laid out; lines from `lineCount` on are not asked for except the end of the text for a removed
-    /// mark. Adjacent regions of one kind join into one bar. A bar is cut to the visible band `visible`.
+    /// mark. Adjacent regions of one kind join into one bar. A bar is cut to the visible band `visible`. When
+    /// `visibleLines` is given, regions clearly outside those lines are skipped before `frame` is asked, so far-away
+    /// text is never laid out just to draw (a big file with changes far from the view).
     static func bars(for regions: [Region], lineCount: Int, visible: ClosedRange<Double>,
+                     visibleLines: ClosedRange<Int>? = nil,
                      frame: (Int) -> (y: Double, height: Double)?) -> [Bar] {
         guard lineCount > 0 else { return [] }
         var result: [Bar] = []
@@ -52,7 +55,12 @@ enum ChangeGutter {
                 result.append(Bar(kind: kind, y: lo, height: hi - lo))
             }
         }
-        for region in regions.sorted(by: { ($0.line, $0.kind == .removed ? 1 : 0) < ($1.line, $1.kind == .removed ? 1 : 0) }) {
+        let near = regions.filter { region in
+            guard let lines = visibleLines else { return true }
+            let last = region.line + max(region.lineCount, 1) - 1
+            return last >= lines.lowerBound - 1 && region.line <= lines.upperBound + 1
+        }
+        for region in near.sorted(by: { ($0.line, $0.kind == .removed ? 1 : 0) < ($1.line, $1.kind == .removed ? 1 : 0) }) {
             switch region.kind {
             case .removed:
                 if region.line < lineCount, let f = frame(region.line) {

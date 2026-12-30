@@ -52,6 +52,17 @@ final class ChangeGutterTests: XCTestCase {
         XCTAssertEqual(result, [.init(kind: .added, y: 20, height: 20)])
     }
 
+    func testRegionsFarFromTheVisibleLinesAreNeverAskedFor() {
+        var asked: [Int] = []
+        let result = ChangeGutter.bars(for: [.init(.added, line: 0), .init(.changed, line: 4), .init(.added, line: 9)],
+                                       lineCount: 10, visible: everything, visibleLines: 3...5) { line in
+            asked.append(line)
+            return (Double(line) * 20, 20)
+        }
+        XCTAssertEqual(result, [.init(kind: .changed, y: 80, height: 20)])
+        XCTAssertEqual(asked, [4, 4])
+    }
+
     func testTheShowSettingDefaultsToOnAndFollowsTheStoredChoice() {
         let name = "ChangeGutterTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!

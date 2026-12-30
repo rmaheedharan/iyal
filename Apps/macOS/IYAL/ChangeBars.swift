@@ -73,7 +73,21 @@ final class ChangeBarRuler: NSRulerView {
             return (Double(r.minY), Double(r.height))
         }
         let band = Double(bounds.minY)...Double(bounds.maxY)
-        for bar in ChangeGutter.bars(for: regions, lineCount: starts.count, visible: band, frame: frame) {
+        // The lines on screen, found from the two edges of the visible text, so far-away text is not laid out.
+        func line(atY y: CGFloat) -> Int? {
+            guard let fragment = layout.textLayoutFragment(for: CGPoint(x: 0, y: max(0, y - origin.y))) else { return nil }
+            let offset = content.offset(from: layout.documentRange.location, to: fragment.rangeInElement.location)
+            var lo = 0, hi = starts.count - 1
+            while lo < hi {
+                let mid = (lo + hi + 1) / 2
+                if starts[mid] <= offset { lo = mid } else { hi = mid - 1 }
+            }
+            return lo
+        }
+        let visibleRect = textView.visibleRect
+        var lines: ClosedRange<Int>?
+        if let first = line(atY: visibleRect.minY), let last = line(atY: visibleRect.maxY), first <= last { lines = first...last }
+        for bar in ChangeGutter.bars(for: regions, lineCount: starts.count, visible: band, visibleLines: lines, frame: frame) {
             let color: NSColor
             switch bar.kind {
             case .added: color = .systemGreen
@@ -90,44 +104,58 @@ final class ChangeBarRuler: NSRulerView {
 /// the text or the folder listing changes.
 @MainActor
 final class ChangeBars {
-    private var map: LineChangeMap?
+    private(set) var map: LineChangeMap?
     /// The text the map describes (moving the map needs the old and the new text).
     private var mapText = ""
-    private var generation = 0
-    private var pending: Task<Void, Never>?
+    /// Counts reads; a newer read drops an older one. Typing never touches it.
+    private var readGeneration = 0
+    /// Counts moves after typing; a read that finishes drops a move that was waiting.
+    private var moveGeneration = 0
+    private(set) var readTask: Task<Void, Never>?
+    private(set) var moveTask: Task<Void, Never>?
+    private var shownKey: String?
     /// How long typing must pause before the map moves.
     var pause: Duration = .milliseconds(400)
+    /// Reads the map of one file from git (tests replace it).
+    var read: @Sendable (String, URL) -> LineChangeMap? = { GitDiff.lineChanges(ofPath: $0, in: $1) }
 
-    /// Reads the map of `path` from git, off the main actor. `current` gives the editor's text and whether it is
-    /// the saved text, when the read has finished: a read of the saved file says nothing about unsaved typing, so
-    /// a dirty editor keeps its moved map and the next listing after the save reads again.
+    /// Reads the map of `path` from git, off the main actor. When the file is another one than before, the old map
+    /// is dropped and the ruler cleared first, so bars of one file are never drawn on another. `current` gives the
+    /// editor's text and whether it is the saved text, when the read has finished: a read of the saved file says
+    /// nothing about unsaved typing, so a dirty editor keeps its moved map and the next listing after the save reads again.
     func reload(path: String?, root: URL?, tools: EditorTools, current: @escaping @MainActor () -> (text: String, saved: Bool)) {
-        generation += 1
-        let mine = generation
-        pending?.cancel()
+        readGeneration += 1
+        let mine = readGeneration
+        readTask?.cancel()
+        let key = path.flatMap { p in root.map { $0.path + "\u{0}" + p } }
+        if key != shownKey { clear(tools) }
+        shownKey = key
         guard ChangeGutter.isShown(), let path, let root else { clear(tools); return }
-        pending = Task { [weak self, weak tools] in
-            let read = await Task.detached(priority: .utility) { GitDiff.lineChanges(ofPath: path, in: root) }.value
-            guard let self, let tools, !Task.isCancelled, mine == self.generation else { return }
+        let reader = read
+        readTask = Task { [weak self, weak tools] in
+            let found = await Task.detached(priority: .utility) { reader(path, root) }.value
+            guard let self, let tools, !Task.isCancelled, mine == self.readGeneration else { return }
             let now = current()
             guard now.saved else { return }
             let text = now.text
-            let starts = read == nil ? [] : await Task.detached(priority: .utility) { ChangeGutter.lineStarts(of: text) }.value
-            guard !Task.isCancelled, mine == self.generation else { return }
-            self.map = read
+            let starts = found == nil ? [] : await Task.detached(priority: .utility) { ChangeGutter.lineStarts(of: text) }.value
+            guard !Task.isCancelled, mine == self.readGeneration else { return }
+            self.moveGeneration += 1  // a move that was waiting is older than this read
+            self.moveTask?.cancel()
+            self.map = found
             self.mapText = text
             self.push(starts, to: tools)
         }
     }
 
-    /// The text changed: move the map after a pause.
+    /// The text changed: move the map after a pause. A pending read is not touched.
     func textChanged(to text: String, tools: EditorTools) {
         guard let start = map else { return }
-        generation += 1
-        let mine = generation
+        moveGeneration += 1
+        let mine = moveGeneration
         let old = mapText
-        pending?.cancel()
-        pending = Task { [weak self, weak tools] in
+        moveTask?.cancel()
+        moveTask = Task { [weak self, weak tools] in
             try? await Task.sleep(for: self?.pause ?? .milliseconds(400))
             guard !Task.isCancelled else { return }
             let moved = await Task.detached(priority: .utility) { () -> (LineChangeMap, [Int]) in
@@ -135,7 +163,7 @@ final class ChangeBars {
                 m.textChanged(from: old, to: text)
                 return (m, ChangeGutter.lineStarts(of: text))
             }.value
-            guard let self, let tools, !Task.isCancelled, mine == self.generation else { return }
+            guard let self, let tools, !Task.isCancelled, mine == self.moveGeneration, self.map != nil else { return }
             self.map = moved.0
             self.mapText = text
             self.push(moved.1, to: tools)
@@ -143,6 +171,8 @@ final class ChangeBars {
     }
 
     func clear(_ tools: EditorTools) {
+        moveGeneration += 1
+        moveTask?.cancel()
         map = nil
         mapText = ""
         tools.showChangeBars(regions: [], lineStarts: [])
