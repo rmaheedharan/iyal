@@ -146,4 +146,16 @@ final class GitDiffTests: XCTestCase {
         _ = GitDiff.diff(of: change("a.md"), in: d)
         XCTAssertEqual(snapshot(), before)
     }
+
+    // GIT-1-F2: a repository without a commit has no HEAD.
+    func testARepositoryWithoutACommitShowsTheStagedFile() throws {
+        let d = try makeDir()
+        try git(d, "init", "-q")
+        try write(d, "a.md", "one\n")
+        try git(d, "add", "a.md")
+        guard case .ok(let diff) = GitDiff.diff(of: GitChange(path: "a.md", originalPath: nil, index: .added, workingTree: .none, group: .changed), in: d) else {
+            return XCTFail("not ok")
+        }
+        XCTAssertEqual(diff.lines.filter { $0.kind == .added }.map(\.text), ["one"])
+    }
 }

@@ -16,6 +16,8 @@ struct GitChangesView: View {
     @State private var diff: GitDiffOutcome?
     /// Goes up with every Refresh, so the diff of the chosen file is read again too (review of PR 188).
     @State private var generation = 0
+    /// True while git is being asked for the diff of the chosen file (GIT-1-F1).
+    @State private var diffLoading = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,7 +32,7 @@ struct GitChangesView: View {
             HStack(spacing: 0) {
                 content.frame(width: 340)
                 Divider()
-                GitDiffPane(outcome: diff).frame(maxWidth: .infinity)
+                GitDiffPane(outcome: diff, loading: diffLoading).frame(maxWidth: .infinity)
             }
             Divider()
             Text(status).font(.caption).foregroundStyle(.secondary)
@@ -117,15 +119,18 @@ struct GitChangesView: View {
         }
     }
 
-    /// GIT-1: reads the diff of the chosen file off the main actor; a newer choice cancels the older read.
+    /// GIT-1: reads the diff of the chosen file off the main actor. A newer choice cancels this task, but the git run that
+    /// was started still ends by itself (its time limit is 10 s); only its answer is dropped.
     private func loadDiff() async {
         guard let root = model.root, case .ok(_, let changes, _)? = outcome, let change = changes.first(where: { $0.id == chosen }) else {
             diff = nil
+            diffLoading = false
             return
         }
         diff = nil
+        diffLoading = true
         let result = await Task.detached(priority: .userInitiated) { GitDiff.diff(of: change, in: root) }.value
-        if !Task.isCancelled { diff = result }
+        if !Task.isCancelled { diff = result; diffLoading = false }
     }
 
     private func open(_ change: GitChange?) {
@@ -139,9 +144,12 @@ struct GitChangesView: View {
 /// (`+`, `-`) says what happened, so the colours are not the only sign.
 struct GitDiffPane: View {
     let outcome: GitDiffOutcome?
+    var loading = false
 
     var body: some View {
         switch outcome {
+        case nil where loading:
+            Text("Reading the changes\u{2026}").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
         case nil:
             Text("Choose a file to see what changed.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
         case .note(let text), .failed(let text):
