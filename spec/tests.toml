@@ -3429,3 +3429,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# R4-UI-4 (Aravind, FR-DOC-002): the HTML fragment for Copy as HTML; raw HTML and unsafe links are never passed on.
+[[test]]
+test_id = "APP-COPYHTML-001"
+name = "CopyAsHTMLTests.swift"
+path = "Apps/macOS/IYALTests/CopyAsHTMLTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["CopyAsHTMLTests.testBoldBecomesStrong", "CopyAsHTMLTests.testRawScriptIsEscapedAndNeverPassedOn", "CopyAsHTMLTests.testOnlySafeAddressesBecomeLinks", "CopyAsHTMLTests.testEmptyOrBlankSelectionGivesNothing", "CopyAsHTMLTests.testItIsAFragmentNotAPage", "CopyAsHTMLTests.testTamilTextIsKeptAsItIs", "CopyAsHTMLTests.testAVeryLongSelectionIsNotConverted"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
