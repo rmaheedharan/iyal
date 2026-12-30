@@ -3005,6 +3005,7 @@ cases = [
   "LinkUpdateSessionTests.aFileThatCannotBeReadHasItsOwnReasonAndAFolderThatIsTooDeepIsNamed()",
   "LinkUpdateSessionTests.aFileOverTheLimitIsNotReadAtAll()",
   "LinkUpdateSessionTests.aFolderMoveIsBusyWhenADocumentInsideItIsOpen()",
+  "LinkUpdateSessionTests.anOpenFileThatWasNotReadStillMakesAFolderBusyAndStopsTheUndo()",
   "LinkUpdateSessionTests.theSessionCanBePassedBetweenThreads()",
 ]
 fixtures = []
@@ -3024,7 +3025,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-004"]
-cases = ["PreviewImageLoaderTests.testAnOrdinaryPictureInsideTheFolderIsRead", "PreviewImageLoaderTests.testALinkInPlaceOfThePictureIsNotFollowed", "PreviewImageLoaderTests.testAFolderLinkThatLeadsOutsideIsRefused", "PreviewImageLoaderTests.testAFolderAndAMissingFileAreNotRead", "PreviewImageLoaderTests.testAFileOverTheLimitIsNotRead"]
+cases = ["PreviewImageLoaderTests.testAnOrdinaryPictureInsideTheFolderIsRead", "PreviewImageLoaderTests.testALinkInPlaceOfThePictureIsNotFollowed", "PreviewImageLoaderTests.testAFolderLinkThatLeadsOutsideIsRefused", "PreviewImageLoaderTests.testAFolderAndAMissingFileAreNotRead", "PreviewImageLoaderTests.testAFileOverTheLimitIsNotRead", "PreviewImageLoaderTests.testAFileInASiblingFolderWithTheSamePrefixIsRefused", "PreviewImageLoaderTests.testAFolderReachedThroughALinkToTheOpenFolderIsStillInside"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3092,6 +3093,8 @@ cases = [
   "FlowchartEditsTests.deleteNeverLosesAnotherNodeThatIsOnlyWrittenAsAReference()",
   "FlowchartEditsTests.deleteIsLinearOnABigDiagram()",
   "FlowchartEditsTests.reservedWordsAreRefusedInAnyCase()",
+  "FlowchartEditsTests.aQuoteInALabelSurvivesWritingAndReading()",
+  "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
 ]
 fixtures = []
 required = true
@@ -3156,7 +3159,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-009"]
-cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit"]
+cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3363,7 +3366,50 @@ expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
 
-# REL-1226-F1 (Karthik): the logic of the quit-while-a-save-hangs alert (UXC-QUIT-01).
+[[test]]
+test_id = "ENGINE-VIEWSTATE-001"
+name = "DocumentViewStateTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentViewStateTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-010", "AC-WORK-006"]
+cases = [
+  "DocumentViewStateTests.rememberedPlaceComesBackAfterARestart()",
+  "DocumentViewStateTests.aFileThatChangedStartsAtTheTop()",
+  "DocumentViewStateTests.theOldestFilesGoFirstWhenThereAreTooMany()",
+  "DocumentViewStateTests.aDamagedOrHugeOrFutureRecordIsIgnored()",
+  "DocumentViewStateTests.badNumbersAreNotKeptAndForgetRemoves()",
+  "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
+  "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
+  "DocumentViewStateTests.aPlaceIsClampedToTheText()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
+
+# DOC-STATE-1 (Karthik): a file opens where it was left; the place is kept in app storage only.
+[[test]]
+test_id = "APP-SHELL-VIEWSTATE-001"
+name = "WorkspaceViewStateTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceViewStateTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006", "AC-WORK-010"]
+cases = ["WorkspaceViewStateTests.testReopeningAFileOffersTheLastPlaceOnce", "WorkspaceViewStateTests.testAFileThatChangedOnDiskOffersNoPlace", "WorkspaceViewStateTests.testClosingTheDocumentKeepsItsPlace", "WorkspaceViewStateTests.testNothingIsWrittenInTheWorkspace", "WorkspaceViewStateTests.testShowClampsTheCaretAndTheScroll"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 20
+evidence = "xcresult"
+timeout_s = 1800
+
 [[test]]
 test_id = "ENGINE-QUITWAIT-001"
 name = "QuitWaitTests.swift"
@@ -3396,7 +3442,6 @@ expected_runtime_s = 5
 evidence = "junit"
 timeout_s = 600
 
-# REL-1226-F1 (Karthik): quit guard with a save that hangs (UXC-QUIT-01); clock, alert and buttons are given by the test.
 [[test]]
 test_id = "APP-SHELL-QUITHANG-001"
 name = "QuitHangTests.swift"
@@ -3406,49 +3451,6 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-006", "AC-DOC-010"]
 cases = ["QuitHangTests.testASaveThatEndsInTimeQuitsWithNoAlert", "QuitHangTests.testAHangingSaveShowsTheFirstAlertAndCancelQuitKeepsTheEditsAndShowsTheBanner", "QuitHangTests.testTheSecondAlertOffersQuitAnywayAndItEndsTheApp", "QuitHangTests.testTheSaveEndingWhileTheAlertShowsClosesItAndQuits", "QuitHangTests.testSaveACopyAsksForTheCopyAndKeepsTheAlert"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 20
-evidence = "xcresult"
-timeout_s = 1800
-
-[[test]]
-test_id = "ENGINE-VIEWSTATE-001"
-name = "DocumentViewStateTests.swift"
-path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DocumentViewStateTests.swift"
-framework = "swift-testing"
-kind = "unit"
-environment = "linux-portable"
-covers = ["AC-WORK-010", "AC-WORK-006"]
-cases = [
-  "DocumentViewStateTests.rememberedPlaceComesBackAfterARestart()",
-  "DocumentViewStateTests.aFileThatChangedStartsAtTheTop()",
-  "DocumentViewStateTests.theOldestFilesGoFirstWhenThereAreTooMany()",
-  "DocumentViewStateTests.aDamagedOrHugeOrFutureRecordIsIgnored()",
-  "DocumentViewStateTests.badNumbersAreNotKeptAndForgetRemoves()",
-  "DocumentViewStateTests.onlyTheStorageFolderIsWrittenAndNoTempFileStaysBehind()",
-  "DocumentViewStateTests.manyThreadsDoNotBreakIt()",
-  "DocumentViewStateTests.aPlaceIsClampedToTheText()",
-]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 30
-evidence = "junit"
-timeout_s = 900
-
-[[test]]
-test_id = "APP-SHELL-VIEWSTATE-001"
-name = "WorkspaceViewStateTests.swift"
-path = "Apps/macOS/IYALTests/WorkspaceViewStateTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-WORK-006", "AC-WORK-010"]
-cases = ["WorkspaceViewStateTests.testReopeningAFileOffersTheLastPlaceOnce", "WorkspaceViewStateTests.testAFileThatChangedOnDiskOffersNoPlace", "WorkspaceViewStateTests.testClosingTheDocumentKeepsItsPlace", "WorkspaceViewStateTests.testNothingIsWrittenInTheWorkspace", "WorkspaceViewStateTests.testShowClampsTheCaretAndTheScroll"]
 fixtures = []
 required = true
 profiles = ["pr"]
