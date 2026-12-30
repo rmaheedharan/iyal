@@ -3428,3 +3428,34 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+[[test]]
+test_id = "ENGINE-MERMAID-FENCES-001"
+name = "MermaidFenceScannerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/MermaidFenceScannerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-003", "AC-DIAG-006"]
+cases = [
+  "MermaidFenceScannerTests.aPlainFenceIsFoundWithItsLinesAndSource()",
+  "MermaidFenceScannerTests.tildeLongAndIndentedFencesAreFound()",
+  "MermaidFenceScannerTests.aLongerFenceIsNotClosedByAShorterOne()",
+  "MermaidFenceScannerTests.aMermaidFenceInsideAnotherFenceIsCodeAndNotListed()",
+  "MermaidFenceScannerTests.otherLanguagesAreNotListedAndTheNameIgnoresCase()",
+  "MermaidFenceScannerTests.aFenceThatIsNeverClosedRunsToTheEnd()",
+  "MermaidFenceScannerTests.aBacktickFenceWithABacktickInItsInfoIsNotAFence()",
+  "MermaidFenceScannerTests.fourSpacesOfIndentIsCodeNotAFence()",
+  "MermaidFenceScannerTests.replacingTheSourceKeepsEveryOtherByte()",
+  "MermaidFenceScannerTests.crlfTextKeepsItsLineEndings()",
+  "MermaidFenceScannerTests.anEmptyBlockCanGetASourceAndLoseIt()",
+  "MermaidFenceScannerTests.manyFencesInABigDocumentStayFast()",
+  "MermaidFenceScannerTests.noFencesGivesAnEmptyList()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
