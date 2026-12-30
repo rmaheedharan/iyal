@@ -218,6 +218,10 @@ final class WorkspaceModel {
     private(set) var gitMarks = GitMarkIndex.empty
     @ObservationIgnored
     private var gitMarkTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var gitRunGate = GitRunGate()
+    @ObservationIgnored
+    private var gitMarkFolder: URL?
     /// The folder to add to Open Recent once its first listing succeeds (SHIP-07 follow-up: a folder that
     /// cannot be listed is not remembered).
     @ObservationIgnored
@@ -488,16 +492,30 @@ final class WorkspaceModel {
         }
     }
 
-    /// GITMARK-1: reads `git status` off the main actor after a listing; a newer listing drops an older answer.
-    /// A folder that is not a repository, or no git program, simply means no marks.
+    /// GITMARK-1: reads `git status` off the main actor after a listing. Only one read runs at a time (a read that
+    /// has started cannot be stopped); a request that comes meanwhile runs once when it ends. An answer for an older
+    /// listing or another folder is dropped. A folder that is not a repository, or no git program, means no marks.
     private func refreshGitMarks(_ folder: URL, generation: Int) {
-        gitMarkTask?.cancel()
+        gitMarkFolder = folder
+        guard gitRunGate.request() else { return }
+        runGitMarks()
+    }
+
+    private func runGitMarks() {
+        guard let folder = gitMarkFolder else { _ = gitRunGate.finished(); return }
+        let generation = loadGeneration
         gitMarkTask = Task { [weak self] in
-            let outcome = await Task.detached(priority: .utility) { GitStatus.status(of: folder) }.value
-            guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
-            var index = GitMarkIndex.empty
-            if case .ok(_, let changes, _) = outcome { index = GitMarkIndex(changes: changes) }
-            if index != self.gitMarks { self.gitMarks = index }
+            let read = await Task.detached(priority: .utility) { () -> (GitStatusOutcome, Bool) in
+                let caseSensitive = (try? folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?.volumeSupportsCaseSensitiveNames ?? false
+                return (GitStatus.status(of: folder), caseSensitive)
+            }.value
+            guard let self else { return }
+            if generation == self.loadGeneration, folder == self.root {
+                var index = GitMarkIndex.empty
+                if case .ok(_, let changes, _) = read.0 { index = GitMarkIndex(changes: changes, caseSensitive: read.1) }
+                if index != self.gitMarks { self.gitMarks = index }
+            }
+            if self.gitRunGate.finished() { self.runGitMarks() }
         }
     }
 

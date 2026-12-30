@@ -3371,7 +3371,22 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-009"]
-cases = ["GitMarkIndexTests.testEachKindOfChangeHasItsMark", "GitMarkIndexTests.testFoldersGetADotForChangesAtAnyDepthButFilesDoNot", "GitMarkIndexTests.testNoRepositoryMeansNoMarks", "GitMarkIndexTests.testTheStrongerMarkWinsForOnePath", "GitMarkIndexTests.testTamilNamesMatchInEitherSpelling", "GitMarkIndexTests.testCaseOnlyDifferencesInSpellingStillMatch", "GitMarkIndexTests.testOnlyTheFirstFiveThousandEntriesAreKept", "GitMarkIndexTests.testRenameShowsTheMarkOnTheNewNameOnly", "GitMarkIndexTests.testMarkHelpTextIsPlainWords"]
+cases = ["GitMarkIndexTests.testEachKindOfChangeHasItsMark", "GitMarkIndexTests.testFoldersGetADotForChangesAtAnyDepthButFilesDoNot", "GitMarkIndexTests.testNoRepositoryMeansNoMarks", "GitMarkIndexTests.testTheStrongerMarkWinsForOnePath", "GitMarkIndexTests.testTamilNamesMatchInEitherSpelling", "GitMarkIndexTests.testCaseOnlyDifferencesInSpellingStillMatch", "GitMarkIndexTests.testOnlyTheFirstFiveThousandEntriesAreKept", "GitMarkIndexTests.testRenameShowsTheMarkOnTheNewNameOnly", "GitMarkIndexTests.testMarkHelpTextIsPlainWords", "GitMarkIndexTests.testOnACaseSensitiveDiskNamesThatDifferByCaseAreDifferentFiles", "GitMarkIndexTests.testTamilNamesStillMatchInEitherSpellingOnACaseSensitiveDisk"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-GITRUNGATE-001"
+name = "GitRunGateTests.swift"
+path = "Apps/macOS/IYALTests/GitRunGateTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["GitRunGateTests.testTheFirstRequestStartsAndNothingAsksAgainWhenItEnds", "GitRunGateTests.testRequestsDuringARunAreOneRerun", "GitRunGateTests.testAfterItIsIdleANewRequestStartsAgain"]
 fixtures = []
 required = true
 profiles = ["pr"]
