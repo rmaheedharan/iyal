@@ -43,6 +43,19 @@ final class GoToLineTests: XCTestCase {
         XCTAssertEqual(place("+x", "a", current: 1), .refused(GoToLine.hint))
     }
 
+    func testHugeNumbersNeverCrash() {
+        let big = String(Int.max)
+        let text = "a\nbb\nccc"
+        XCTAssertEqual(place("+" + big, text, current: 2), .caret(NSRange(location: 5, length: 0)))
+        XCTAssertEqual(place("-" + big, text, current: 2), .caret(NSRange(location: 0, length: 0)))
+        XCTAssertEqual(place("+" + big, text, current: Int.max), .caret(NSRange(location: 5, length: 0)))
+        XCTAssertEqual(place("-" + big, text, current: Int.min), .caret(NSRange(location: 0, length: 0)))
+        XCTAssertEqual(place("+3", text, current: Int.max), .caret(NSRange(location: 5, length: 0)))
+        XCTAssertEqual(place(big, text), .caret(NSRange(location: 5, length: 0)))
+        XCTAssertEqual(place("2:" + big, text), .caret(NSRange(location: 4, length: 0)))
+        XCTAssertEqual(place("+" + big + "0", text), .refused(GoToLine.hint), "more than an Int is refused")
+    }
+
     func testCRLFAndEmojiLinesWork() {
         XCTAssertEqual(place("2", "a\r\nbb\r\nccc"), .caret(NSRange(location: 3, length: 0)))
         XCTAssertEqual(place("3", "a\r\nbb\r\nccc"), .caret(NSRange(location: 7, length: 0)))

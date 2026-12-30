@@ -25,7 +25,10 @@ enum GoToLine {
         var column = 1
         if let first = typed.first, first == "+" || first == "-" {
             guard let step = Int(typed.dropFirst().trimmingCharacters(in: .whitespaces)), step >= 0 else { return .refused(hint) }
-            line = first == "+" ? currentLine + step : currentLine - step
+            // Both numbers are brought inside the document first, so the sum can never overflow.
+            let from = min(max(currentLine, 1), lastLine)
+            let move = min(step, lastLine)
+            line = first == "+" ? from + move : from - move
         } else {
             let parts = typed.split(omittingEmptySubsequences: false, whereSeparator: { $0 == ":" || $0 == "," })
                 .map { $0.trimmingCharacters(in: .whitespaces) }
