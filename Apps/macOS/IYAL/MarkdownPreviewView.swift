@@ -388,7 +388,7 @@ enum PreviewImageLoader {
         guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size <= off_t(PreviewImagePath.maxBytes) else { return nil }
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &buffer) == 0 else { return nil }
-        let opened = String(cString: buffer)
+        let opened = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         let rootPath = PreviewImagePath.realPath(root).path
         let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
         guard opened.hasPrefix(prefix) else { return nil }
