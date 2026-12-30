@@ -19,6 +19,7 @@ final class QuitHangTests: XCTestCase {
         let gate: Gate
         let clock: Clock
         let file: URL
+        let coordinator: WindowCoordinator   // the registry holds windows weakly, so the test keeps this one alive
         var alerts: Alerts
     }
 
@@ -57,8 +58,9 @@ final class QuitHangTests: XCTestCase {
         delegate.closeHungSaveAlert = { alerts.closed += 1 }
         delegate.replyToQuit = { alerts.replies.append($0) }
         delegate.quitAgain = {}
-        delegate.registry.add(WindowCoordinator(model: model, registry: delegate.registry))
-        return Fixture(delegate: delegate, model: model, gate: gate, clock: clock, file: file, alerts: alerts)
+        let coordinator = WindowCoordinator(model: model, registry: delegate.registry)
+        delegate.registry.add(coordinator)
+        return Fixture(delegate: delegate, model: model, gate: gate, clock: clock, file: file, coordinator: coordinator, alerts: alerts)
     }
 
     private func until(_ seconds: TimeInterval = 5, _ condition: () -> Bool) async -> Bool {
