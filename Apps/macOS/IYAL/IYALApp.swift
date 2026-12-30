@@ -1,4 +1,5 @@
 import AppKit
+import MarkdownParser
 import SwiftUI
 
 /// Quit guard (UXC-EDIT-01-L04): each window with unsaved edits asks Save / Don't Save / Cancel, one after another.
@@ -23,6 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { NSApplication.shared.terminate(nil) }
         }
     }
+    /// REL-1226-F1 (UXC-QUIT-01): the clock and the poll of a quit that waits on a save, the alert and the save panel of
+    /// Save a Copy. Tests replace them. The alert is a sheet, never a modal run, so the saves can still end.
+    var quitClock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    var quitPoll: Duration = .milliseconds(200)
+    var showHungSaveAlert: ((QuitAlertContent, @escaping (QuitButton) -> Void) -> Void)?
+    var closeHungSaveAlert: (() -> Void)?
+    var saveCopy: ((WorkspaceModel) async -> Bool)?
+    private let hungSheet = HungSaveSheet()
     /// Waits for the saves of a quit in progress.
     private var quitTask: Task<Void, Never>?
     /// This quit has saved every window it could, and the terminal question was answered.
@@ -98,12 +107,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return toBeSaved.contains(where: \.isEdited) ? .terminateCancel : .terminateNow
         }
         quitTask = Task {
-            for model in models { await model.waitForSaves() }
+            let end = await waitForSavesWithLimit(models)
             quitTask = nil
-            let mayQuit = !toBeSaved.contains(where: \.isEdited)
-            if !mayQuit { holdAutosaves(false) }
-            if mayQuit { WindowTabs.quitApproved() }
-            replyToQuit(mayQuit)
+            switch end {
+            case .cancelled:
+                holdAutosaves(false)
+                replyToQuit(false)
+            case .quitAnyway:
+                WindowTabs.quitApproved()
+                replyToQuit(true)
+            case .ended:
+                let mayQuit = !toBeSaved.contains(where: \.isEdited)
+                if !mayQuit { holdAutosaves(false) }
+                if mayQuit { WindowTabs.quitApproved() }
+                replyToQuit(mayQuit)
+            }
         }
         return .terminateLater
     }
@@ -112,8 +130,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// once, and the second time the windows that are still Edited show the alert.
     private func waitForAutosaves(_ models: [WorkspaceModel]) -> NSApplication.TerminateReply {
         quitTask = Task {
-            for model in models { await model.waitForSaves() }
+            let end = await waitForSavesWithLimit(models)
             quitTask = nil
+            if end == .quitAnyway { WindowTabs.quitApproved(); replyToQuit(true); return }
+            if end == .cancelled { holdAutosaves(false); replyToQuit(false); return }
             if !models.contains(where: \.isEdited) {
                 WindowTabs.quitApproved()
                 replyToQuit(true)
@@ -125,6 +145,94 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quitAgain()
         }
         return .terminateLater
+    }
+
+    enum SaveWaitEnd { case ended, cancelled, quitAnyway }
+
+    private final class HungSavePress { var button: QuitButton? }
+
+    /// REL-1226-F1: waits for the saves of a quit, with a time limit. After the first wait an alert asks (UXC-QUIT-01);
+    /// the logic (when, which buttons, which words) is `QuitWait`. This only reads the saves, shows the alert and acts.
+    private func waitForSavesWithLimit(_ models: [WorkspaceModel]) async -> SaveWaitEnd {
+        let network = models.contains { $0.hasSaveInProgress && $0.isOnNetworkVolume }
+        var wait = QuitWait(startedAt: quitClock(),
+                            firstWait: network ? QuitWait.networkFirstWait : QuitWait.localFirstWait)
+        let press = HungSavePress()
+        var shown: QuitAlertContent?
+        func closeAlert() {
+            if shown != nil { (closeHungSaveAlert ?? { hungSheet.close() })(); shown = nil }
+            press.button = nil
+        }
+        while !Task.isCancelled {
+            let stuck = models.filter(\.hasSaveInProgress)
+            let documents = stuck.map { QuitStuckDocument(name: $0.documentName, volume: $0.volumeName) }
+            switch wait.update(now: quitClock(), stillSaving: documents) {
+            case .quitNow:
+                closeAlert()
+                return .ended
+            case .wait:
+                break
+            case .alert(let content, _):
+                if shown != content {
+                    closeAlert()
+                    shown = content
+                    let onPress: (QuitButton) -> Void = { press.button = $0 }
+                    if let show = showHungSaveAlert { show(content, onPress) } else {
+                        hungSheet.show(content, on: windowOf(stuck), pressed: onPress)
+                    }
+                }
+            }
+            if let button = press.button {
+                press.button = nil
+                shown = nil   // a button closes the sheet; `update` shows it again when it is due
+                switch wait.press(button, now: quitClock()) {
+                case .ignored, .keepWaiting:
+                    break
+                case .cancelQuit(let banners):
+                    for (model, banner) in zip(stuck, banners) { model.showSlowSaveBanner(banner) }
+                    return .cancelled
+                case .quitAnyway:
+                    return .quitAnyway
+                case .saveCopies(let names):
+                    for name in names {
+                        guard let model = zip(stuck, documents).first(where: { $0.1.name == name })?.0 else { continue }
+                        let saved: Bool
+                        if let saveCopy { saved = await saveCopy(model) }
+                        else { saved = await Self.saveCopyWithPanel(model, window: windowOf([model])) }
+                        if saved { wait.copySaved(name: name) }
+                    }
+                }
+            }
+            try? await Task.sleep(for: quitPoll)
+        }
+        closeAlert()
+        return .ended
+    }
+
+    private func windowOf(_ models: [WorkspaceModel]) -> NSWindow? {
+        registry.open.first { c in models.contains { $0 === c.model } }?.window ?? NSApp.keyWindow
+    }
+
+    /// UXC-QUIT-01 D07: one save panel as a sheet; the copy is a new ordinary file written by safe save (a temporary
+    /// file, then a rename), off the main thread. The panel starts in Documents, never on the stuck disk.
+    private static func saveCopyWithPanel(_ model: WorkspaceModel, window: NSWindow?) async -> Bool {
+        let panel = NSSavePanel()
+        panel.title = "Save a Copy"
+        let name = model.selection?.url.deletingPathExtension().lastPathComponent ?? "Untitled"
+        let ext = model.selection?.url.pathExtension ?? "md"
+        panel.nameFieldStringValue = ext.isEmpty ? "\(name) copy" : "\(name) copy.\(ext)"
+        panel.directoryURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        let data = Data(model.text.utf8)
+        let response: NSApplication.ModalResponse = await withCheckedContinuation { continuation in
+            if let window { panel.beginSheetModal(for: window) { continuation.resume(returning: $0) } }
+            else { panel.begin { continuation.resume(returning: $0) } }
+        }
+        guard response == .OK, let target = panel.url else { return false }
+        let failure: Error? = await Task.detached {
+            do { try data.write(to: target, options: .atomic); return nil } catch { return error }
+        }.value
+        if let failure { NSAlert(error: failure).runModal(); return false }   // the system's own words; the alert stays
+        return true
     }
 
     /// Every terminal session ends before the app goes away (A05, C03): hang-up, a short wait, then SIGKILL to
@@ -314,5 +422,49 @@ struct IYALApp: App {
         }
         // UXC-AUTOSAVE-01-O01: IYAL > Settings (Cmd+,).
         Settings { AutosaveSettingsView(settings: .shared) }
+    }
+}
+
+
+/// The sheet of UXC-QUIT-01. The first button is the default; Cancel Quit answers Esc; Quit Anyway and Save a Copy have
+/// no key; Quit Anyway is destructive. A sheet that the app closes itself does not count as an answer.
+@MainActor
+final class HungSaveSheet {
+    private var alert: NSAlert?
+    private var window: NSWindow?
+    private var ignoring = false
+
+    func show(_ content: QuitAlertContent, on window: NSWindow?, pressed: @escaping (QuitButton) -> Void) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = content.title
+        alert.informativeText = content.message
+        for button in content.buttons {
+            let added = alert.addButton(withTitle: button.title)
+            if button == .cancelQuit { added.keyEquivalent = "\u{1b}" }
+            if button == .quitAnyway { added.hasDestructiveAction = true }
+        }
+        self.alert = alert
+        self.window = window
+        let buttons = content.buttons
+        let done: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            MainActor.assumeIsolated {
+                guard let self, !self.ignoring else { return }
+                self.alert = nil
+                let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+                if buttons.indices.contains(index) { pressed(buttons[index]) }
+            }
+        }
+        if let window { alert.beginSheetModal(for: window, completionHandler: done) }
+        else { DispatchQueue.main.async { done(alert.runModal()) } }
+        if let announcement = content.announcement { postAnnouncement(announcement) }
+    }
+
+    func close() {
+        defer { alert = nil }
+        guard let alert, let window else { return }
+        ignoring = true
+        window.endSheet(alert.window)
+        ignoring = false
     }
 }
