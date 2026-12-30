@@ -3455,3 +3455,18 @@ owner = "iniya"
 expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
+
+[[test]]
+test_id = "APP-CHANGEBARS-001"
+name = "ChangeBarsTests.swift"
+path = "Apps/macOS/IYALTests/ChangeBarsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["ChangeBarsTests.testRunsOfLinesWithTheSameMarkBecomeOneRegion", "ChangeBarsTests.testRemovedPlacesBecomeRemovedRegionsAtTheLineAfter", "ChangeBarsTests.testAnEmptyMapHasNoRegions", "ChangeBarsTests.testLineStartsCountUTF16UnitsAndEndAtNewlines"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
