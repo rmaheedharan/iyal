@@ -3409,3 +3409,18 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "APP-TAMILEDIT-001"
+name = "TamilEditingTests.swift"
+path = "Apps/macOS/IYALTests/TamilEditingTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003", "AC-DOC-008", "AC-DOC-009"]
+cases = ["TamilEditingTests.testAlignTablePadsTamilCellsBySyllablesNotCodeUnits", "TamilEditingTests.testTheClustersKshaAndSriCountAsOneSyllable", "TamilEditingTests.testLatinAndWideCharactersKeepTheirWidth", "TamilEditingTests.testReturnInATamilListItemSplitsAtTheCaretAndKeepsTheText", "TamilEditingTests.testReturnOnANumberedTamilItemContinuesTheNumber", "TamilEditingTests.testToggleCommentRoundTripsTamilTextAndNeverSplitsASyllable", "TamilEditingTests.testConvertToTableKeepsTamilCellsWhole", "TamilEditingTests.testTheSmallestEditNeverCutsInsideASyllable", "TamilEditingTests.testTheSmallestEditStillTrimsWholeUnchangedCharacters"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60

@@ -160,7 +160,8 @@ enum TableFormatter {
 
     /// Characters as the user sees them; East Asian wide and fullwidth characters and emoji count two.
     static func displayWidth(_ text: String) -> Int {
-        text.reduce(0) { total, character in
+        // Tamil syllables are one unit each (TAMIL-EDIT-1, `TamilText`); the clusters க்ஷ and ஸ்ரீ count as one.
+        TamilText.units(text).reduce(0) { total, character in
             guard let scalar = character.unicodeScalars.first else { return total }
             let v = scalar.value
             let wide = (0x1100...0x115F).contains(v) || (0x2E80...0xA4CF).contains(v) || (0xAC00...0xD7A3).contains(v)

@@ -355,7 +355,8 @@ extension FormatEdit {
     /// The same change with the unchanged start and end of the old text left out, so the editor replaces as little as
     /// possible. Never cuts between the two halves of a surrogate pair. The selection is moved with it.
     func minimized(in text: NSString) -> FormatEdit {
-        let old = Array(text.substring(with: range).utf16)
+        let oldString = text.substring(with: range)
+        let old = Array(oldString.utf16)
         let new = Array(replacement.utf16)
         var head = 0
         while head < old.count, head < new.count, old[head] == new[head] { head += 1 }
@@ -364,8 +365,23 @@ extension FormatEdit {
         while tail < old.count - head, tail < new.count - head,
               old[old.count - 1 - tail] == new[new.count - 1 - tail] { tail += 1 }
         if tail > 0, UTF16.isTrailSurrogate(old[old.count - tail]) { tail -= 1 }
+        // TAMIL-EDIT-1: a cut never splits a syllable (a letter with its vowel sign or pulli): both ends of the kept
+        // part move out to a place that is a character boundary in the old text and in the new text.
+        if head > 0 || tail > 0 {
+            let oldCuts = Self.characterBoundaries(oldString), newCuts = Self.characterBoundaries(replacement)
+            while head > 0, !(oldCuts.contains(head) && newCuts.contains(head)) { head -= 1 }
+            while tail > 0, !(oldCuts.contains(old.count - tail) && newCuts.contains(new.count - tail)) { tail -= 1 }
+            if tail > old.count - head || tail > new.count - head { tail = max(0, min(old.count - head, new.count - head)) }
+        }
         let newRange = NSRange(location: range.location + head, length: old.count - head - tail)
         let newText = String(decoding: new[head..<(new.count - tail)], as: UTF16.self)
         return FormatEdit(range: newRange, replacement: newText, selection: selection)
+    }
+
+    /// UTF-16 offsets where a character (extended grapheme cluster) starts, and the end of the text.
+    private static func characterBoundaries(_ text: String) -> Set<Int> {
+        var cuts = Set<Int>([text.utf16.count])
+        for index in text.indices { cuts.insert(index.utf16Offset(in: text)) }
+        return cuts
     }
 }
