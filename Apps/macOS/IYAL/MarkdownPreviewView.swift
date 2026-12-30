@@ -17,7 +17,7 @@ extension EnvironmentValues {
     }
 }
 
-private struct PreviewTaskToggleKey: EnvironmentKey { static let defaultValue: ((Int, String) -> Void)? = nil }
+private struct PreviewTaskToggleKey: EnvironmentKey { nonisolated(unsafe) static var defaultValue: ((Int, String) -> Void)? = nil }
 extension EnvironmentValues {
     var previewTaskToggle: ((Int, String) -> Void)? {
         get { self[PreviewTaskToggleKey.self] }
