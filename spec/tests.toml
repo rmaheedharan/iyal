@@ -3362,3 +3362,32 @@ owner = "iniya"
 expected_runtime_s = 30
 evidence = "junit"
 timeout_s = 900
+
+[[test]]
+test_id = "ENGINE-FLOWCHART-LAYOUT-001"
+name = "FlowchartLayoutTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FlowchartLayoutTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-001", "AC-NFR-003"]
+cases = [
+  "FlowchartLayoutTests.theSameInputGivesTheSamePositions()",
+  "FlowchartLayoutTests.topDownPutsLaterNodesLower()",
+  "FlowchartLayoutTests.leftRightPutsLaterNodesToTheRight()",
+  "FlowchartLayoutTests.bottomUpAndRightLeftTurnThePicture()",
+  "FlowchartLayoutTests.brothersShareALayerAndDoNotOverlap()",
+  "FlowchartLayoutTests.aLoopIsLaidOutAndKeepsEveryNode()",
+  "FlowchartLayoutTests.anEdgeLabelGetsRoom()",
+  "FlowchartLayoutTests.tamilTextGetsABoxThatFitsItsLength()",
+  "FlowchartLayoutTests.emptyInputHasNoBoxes()",
+  "FlowchartLayoutTests.twoHundredNodesStayQuickAndDoNotOverlap()",
+  "FlowchartLayoutTests.aWideFanOutOf200NodesDoesNotOverlap()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
