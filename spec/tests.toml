@@ -3009,6 +3009,7 @@ cases = [
   "LinkUpdateSessionTests.aFileThatCannotBeReadHasItsOwnReasonAndAFolderThatIsTooDeepIsNamed()",
   "LinkUpdateSessionTests.aFileOverTheLimitIsNotReadAtAll()",
   "LinkUpdateSessionTests.aFolderMoveIsBusyWhenADocumentInsideItIsOpen()",
+  "LinkUpdateSessionTests.anOpenFileThatWasNotReadStillMakesAFolderBusyAndStopsTheUndo()",
   "LinkUpdateSessionTests.theSessionCanBePassedBetweenThreads()",
 ]
 fixtures = []
