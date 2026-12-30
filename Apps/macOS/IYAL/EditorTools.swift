@@ -245,6 +245,18 @@ final class EditorTools {
         return true
     }
 
+    /// Go to Line with what the user typed (R3-UI-1): moves the caret and returns nil, or returns the message to show.
+    func goTo(entry: String) -> String? {
+        guard let textView else { return GoToLine.hint }
+        switch GoToLine.resolve(entry, in: textView.string as NSString, currentLine: max(line, 1)) {
+        case .caret(let range):
+            textView.moveCaret(to: range.location)
+            return nil
+        case .refused(let message):
+            return message
+        }
+    }
+
     /// The number of lines now in the editor (what Go to Line accepts at most).
     var lineCount: Int { DocumentStatistics.lineCount(textView?.string ?? "") }
 
@@ -365,7 +377,7 @@ struct GoToLineView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Go to Line").font(.headline)
-            TextField("Line or line:column", text: $entry)
+            TextField("Line, line:column or +3", text: $entry)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit(go)
@@ -388,15 +400,10 @@ struct GoToLineView: View {
     }
 
     private func go() {
-        switch LineLocator.parse(entry) {
-        case nil:
-            problem = "Type a line number, for example 12 or 12:5."
-        case let place?:
-            if tools.goTo(line: place.line, column: place.column) {
-                tools.goToLineShown = false
-            } else {
-                problem = "There is no line \(place.line). The last line is \(tools.lineCount.formatted())."
-            }
+        if let message = tools.goTo(entry: entry) {
+            problem = message
+        } else {
+            tools.goToLineShown = false
         }
     }
 }

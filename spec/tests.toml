@@ -3428,3 +3428,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# R3-UI-1 (Aravind): Go to Line takes 12, 12:5 and +3, keeps the caret inside the document and refuses 0 and words with a message.
+[[test]]
+test_id = "APP-GOTOLINE-001"
+name = "GoToLineTests.swift"
+path = "Apps/macOS/IYALTests/GoToLineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["GoToLineTests.testALineNumberGoesToThatLine", "GoToLineTests.testALinePastTheEndGoesToTheLastLine", "GoToLineTests.testZeroAndWordsAreRefusedWithAMessage", "GoToLineTests.testAColumnIsKeptInsideTheLine", "GoToLineTests.testPlusAndMinusMoveFromTheCurrentLine", "GoToLineTests.testCRLFAndEmojiLinesWork", "GoToLineTests.testTamilColumnsCountWhatTheUserSees"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
