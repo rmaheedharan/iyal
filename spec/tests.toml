@@ -3428,3 +3428,27 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+[[test]]
+test_id = "ENGINE-DIAGRAM-HISTORY-001"
+name = "DiagramHistoryTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/DiagramHistoryTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-007"]
+cases = [
+  "DiagramHistoryTests.pushUndoAndRedoWalkTheSnapshots()",
+  "DiagramHistoryTests.aNewActionAfterUndoClearsRedo()",
+  "DiagramHistoryTests.theSameTextIsNotAStep()",
+  "DiagramHistoryTests.theCapDropsTheOldestSteps()",
+  "DiagramHistoryTests.aLimitBelowOneIsOne()",
+  "DiagramHistoryTests.exactTextComesBackIncludingTamilAndLineEndings()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
