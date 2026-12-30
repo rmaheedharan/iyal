@@ -488,12 +488,22 @@ final class WorkspaceModel {
         }
     }
 
+    /// One queue of its own for the Git marks. `GitStatus.status` blocks while its git programs run (up to three per call),
+    /// and a blocked thread of the shared task pool can starve other work (the watcher, saves, tests) on a busy computer.
+    private static let gitMarkQueue = DispatchQueue(label: "iyal.gitmarks", qos: .utility)
+
+    private static func gitStatus(of folder: URL) async -> GitStatusOutcome {
+        await withCheckedContinuation { continuation in
+            gitMarkQueue.async { continuation.resume(returning: GitStatus.status(of: folder)) }
+        }
+    }
+
     /// GITMARK-1: reads `git status` off the main actor after a listing; a newer listing drops an older answer.
     /// A folder that is not a repository, or no git program, simply means no marks.
     private func refreshGitMarks(_ folder: URL, generation: Int) {
         gitMarkTask?.cancel()
         gitMarkTask = Task { [weak self] in
-            let outcome = await Task.detached(priority: .utility) { GitStatus.status(of: folder) }.value
+            let outcome = await Self.gitStatus(of: folder)
             guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
             var index = GitMarkIndex.empty
             if case .ok(_, let changes, _) = outcome { index = GitMarkIndex(changes: changes) }
