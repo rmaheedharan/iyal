@@ -54,11 +54,11 @@ enum WorkspaceLinkCheck {
     }()
 
     /// The identity, size and date of a regular file, read before its content so that a change in between is seen next time.
-    static func stamp(of url: URL) -> FileStamp? {
+    static func stamp(of url: URL) -> MarkdownParser.FileStamp? {
         var info = stat()
         guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
         let modified = Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000
-        return FileStamp(size: Int64(info.st_size), modified: modified, device: UInt64(bitPattern: Int64(info.st_dev)), inode: UInt64(info.st_ino))
+        return MarkdownParser.FileStamp(size: Int64(info.st_size), modified: modified, device: UInt64(bitPattern: Int64(info.st_dev)), inode: UInt64(info.st_ino))
     }
 
     static func gather(root: URL, live: (String) -> String?, timeLimit: TimeInterval,
