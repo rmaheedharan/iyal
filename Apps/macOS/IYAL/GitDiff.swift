@@ -39,10 +39,16 @@ enum GitDiff {
             }
         case .ready(let p):
             // The path is literal text, never a pattern. A rename names both sides, so git can pair them.
+            // A repository without a commit has no HEAD: the staged state is compared with nothing instead (GIT-1-F2).
+            var hasHead = true
+            if case .failure(let f) = GitStatus.run(p.exe, p.base + ["rev-parse", "--verify", "--quiet", "HEAD"], extraEnvironment: p.environment,
+                                                    timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
+                if f.exitCode == 1 { hasHead = false } else { return .failed(f.message) }
+            }
             var paths = [change.path]
             if let old = change.originalPath { paths.append(old) }
             let args = ["--literal-pathspecs"] + p.base + ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=3", "-M",
-                                                          "--ignore-submodules=all", "HEAD", "--"] + paths
+                                                          "--ignore-submodules=all"] + (hasHead ? ["HEAD"] : ["--cached"]) + ["--"] + paths
             switch GitStatus.run(p.exe, args, extraEnvironment: p.environment, timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
             case .failure(let f): return .failed(f.message)
             case .success(let data):
@@ -65,9 +71,15 @@ enum GitDiff {
         let fd = open(full, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { return .note("This file could not be read.") }
         defer { close(fd) }
+        // One read() may return less than asked; read until the limit or the end of the file (GIT-1-F3).
         var buffer = [UInt8](repeating: 0, count: maxUntrackedBytes + 1)
-        let n = read(fd, &buffer, buffer.count)
-        guard n >= 0 else { return .note("This file could not be read.") }
+        var n = 0
+        while n < buffer.count {
+            let got = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress! + n, $0.count - n) }
+            if got < 0 { if errno == EINTR { continue }; return .note("This file could not be read.") }
+            if got == 0 { break }
+            n += got
+        }
         let cut = n > maxUntrackedBytes
         let bytes = Array(buffer.prefix(min(n, maxUntrackedBytes)))
         if bytes.contains(0) { return .note("Binary file: no text to show.") }
