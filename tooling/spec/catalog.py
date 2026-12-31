@@ -106,6 +106,29 @@ def load_toml_bytes(raw: bytes, label: str) -> dict:
         raise CatalogError(f"{label}: {exc}") from exc
 
 
+TESTS_DIR = "spec/tests.d"
+
+
+def _merge_test_parts(cat: Catalog, parts: list[tuple[str, bytes]]) -> None:
+    """Append `[[test]]` entries from spec/tests.d/*.toml to spec/tests.toml's list.
+
+    A part file may only hold `[[test]]` tables (anything else is a CatalogError), so a
+    PR can add its test blocks in its own file instead of editing the shared tests.toml.
+    Duplicate test IDs across all files are still found by the V-ID-001 check.
+    """
+    if not parts:
+        return
+    table = cat.data.setdefault("tests.toml", {})
+    merged = list(table.get("test", []))
+    for label, raw in parts:
+        data = load_toml_bytes(raw, label)
+        extra = sorted(set(data) - {"test"})
+        if extra:
+            raise CatalogError(f"{label}: only [[test]] tables are allowed here, found {', '.join(extra)}")
+        merged.extend(data.get("test", []))
+    table["test"] = merged
+
+
 def load_catalog(repo: Path) -> Catalog:
     spec = repo / "spec"
     missing = [f"spec/{n}" for n in REQUIRED_FILES if not (spec / n).is_file()]
@@ -116,6 +139,14 @@ def load_catalog(repo: Path) -> Catalog:
         p = spec / name
         if p.is_file():
             cat.data[name] = load_toml_bytes(p.read_bytes(), f"spec/{name}")
+    parts_dir = repo / TESTS_DIR
+    if parts_dir.is_dir():
+        parts = []
+        for f in sorted(parts_dir.glob("*.toml")):
+            if f.is_symlink() or not f.is_file():
+                raise CatalogError(f"{TESTS_DIR}/{f.name}: a test part file must be a regular file, not a link")
+            parts.append((f"{TESTS_DIR}/{f.name}", f.read_bytes()))
+        _merge_test_parts(cat, parts)
     return cat
 
 
@@ -131,6 +162,20 @@ def load_catalog_at_ref(repo: Path, ref: str, git) -> Catalog | None:
                 cat.data[name] = load_toml_bytes(raw, f"{ref}:spec/{name}")
             except CatalogError:
                 cat.data[name] = {}
+    if found:
+        # Fail closed: a base part file that cannot be read, a link, or a failing listing is an error
+        # (CatalogError / EnvMissing), never an empty list that would hide a removed test.
+        parts = []
+        for mode, rel in git.list_entries(ref, TESTS_DIR):
+            if not rel.endswith(".toml"):
+                continue
+            if mode == "120000":
+                raise CatalogError(f"{ref}:{rel}: a test part file must be a regular file, not a link")
+            raw = git.show_bytes(ref, rel)
+            if raw is None:
+                raise CatalogError(f"{ref}:{rel}: the part file cannot be read")
+            parts.append((f"{ref}:{rel}", raw))
+        _merge_test_parts(cat, parts)
     return cat if found else None
 
 
