@@ -340,6 +340,27 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Table Column Right, Delete Table Column and Sort Table by Column (TableEditor), as one typed change.
+    @discardableResult
+    func editTableColumn(_ command: TableColumnCommand) -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0 else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let caret = selectedRange().location
+        let edit: FormatEdit?
+        let name: String
+        switch command {
+        case .insert: edit = TableEditor.insertColumnEdit(in: ns, caret: caret); name = "Insert Table Column"
+        case .delete: edit = TableEditor.deleteColumnEdit(in: ns, caret: caret); name = "Delete Table Column"
+        case .sortAscending: edit = TableEditor.sortEdit(in: ns, caret: caret, descending: false); name = "Sort Table"
+        case .sortDescending: edit = TableEditor.sortEdit(in: ns, caret: caret, descending: true); name = "Sort Table"
+        }
+        guard let edit else { NSSound.beep(); return false }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(name)
+        return true
+    }
+
     /// Insert > Callout: a GitHub alert (`> [!NOTE]` and so on) around the selection (CalloutInserter), as one typed
     /// change.
     @discardableResult

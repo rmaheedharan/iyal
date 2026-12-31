@@ -133,6 +133,14 @@ final class EditorTools {
         return textView.insertTableRow()
     }
 
+    /// Adds, deletes or sorts the table column at the caret.
+    @discardableResult
+    func editTableColumn(_ command: TableColumnCommand) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.editTableColumn(command)
+    }
+
     /// Deletes the table row at the caret (not the header or delimiter row).
     @discardableResult
     func deleteTableRow() -> Bool {
@@ -476,6 +484,10 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.return, modifiers: [.option, .command]).disabled(!enabled)
             Button("Delete Table Row") { tools?.deleteTableRow() }
                 .keyboardShortcut(.delete, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Table Column Right") { tools?.editTableColumn(.insert) }.disabled(!enabled)
+            Button("Delete Table Column") { tools?.editTableColumn(.delete) }.disabled(!enabled)
+            Button("Sort Table by Column, A to Z") { tools?.editTableColumn(.sortAscending) }.disabled(!enabled)
+            Button("Sort Table by Column, Z to A") { tools?.editTableColumn(.sortDescending) }.disabled(!enabled)
             Button("Align Table") { tools?.alignTable() }
                 .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)

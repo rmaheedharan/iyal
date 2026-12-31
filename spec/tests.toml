@@ -2285,16 +2285,16 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-# R6-06 Expand/Shrink Selection
+# R6-07 Table column insert, delete and sort
 [[test]]
-test_id = "APP-SELEXPAND-001"
-name = "SelectionExpanderTests.swift"
-path = "Apps/macOS/IYALTests/SelectionExpanderTests.swift"
+test_id = "APP-TABLEEDIT-001"
+name = "TableEditorTests.swift"
+path = "Apps/macOS/IYALTests/TableEditorTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["SelectionExpanderTests.testTheSelectionGrowsStepByStepToTheWholeText", "SelectionExpanderTests.testASectionStopsBeforeTheNextHeadingOfTheSameOrAHigherLevel", "SelectionExpanderTests.testATamilWordWithCombiningSignsIsSelectedWhole", "SelectionExpanderTests.testShrinkGoesBackTheSameStepsAndStopsAtTheFirstRange", "SelectionExpanderTests.testMovingTheSelectionStartsTheHistoryAgain", "SelectionExpanderTests.testNothingBiggerThanTheWholeTextAndBadRanges", "SelectionExpanderTests.testACaretInABlankLineGrowsToTheSectionAndEmojiStayWhole"]
+cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3493,3 +3493,20 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+# R6-06 Expand/Shrink Selection
+[[test]]
+test_id = "APP-SELEXPAND-001"
+name = "SelectionExpanderTests.swift"
+path = "Apps/macOS/IYALTests/SelectionExpanderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["SelectionExpanderTests.testTheSelectionGrowsStepByStepToTheWholeText", "SelectionExpanderTests.testASectionStopsBeforeTheNextHeadingOfTheSameOrAHigherLevel", "SelectionExpanderTests.testATamilWordWithCombiningSignsIsSelectedWhole", "SelectionExpanderTests.testShrinkGoesBackTheSameStepsAndStopsAtTheFirstRange", "SelectionExpanderTests.testMovingTheSelectionStartsTheHistoryAgain", "SelectionExpanderTests.testNothingBiggerThanTheWholeTextAndBadRanges", "SelectionExpanderTests.testACaretInABlankLineGrowsToTheSectionAndEmojiStayWhole"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
