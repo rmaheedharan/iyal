@@ -2285,6 +2285,23 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# R6-03 (Aravind): Format > Convert Quotes, only on request.
+[[test]]
+test_id = "APP-QUOTES-001"
+name = "QuoteConverterTests.swift"
+path = "Apps/macOS/IYALTests/QuoteConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["QuoteConverterTests.testDoubleQuotesBecomeCurlyInPairs", "QuoteConverterTests.testApostropheAndSingleQuotes", "QuoteConverterTests.testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay", "QuoteConverterTests.testCodeSpansLinksAddressesAndTagsStay", "QuoteConverterTests.testEscapedQuotesStay", "QuoteConverterTests.testFencedCodeAndFrontMatterAreLeftAlone", "QuoteConverterTests.testOnlySelectedLinesChangeAndTamilStaysWhole", "QuoteConverterTests.testNothingToConvertGivesNoEdit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
 [[test]]
 test_id = "APP-CALLOUT-001"

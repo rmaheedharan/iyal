@@ -197,6 +197,14 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
+    /// Turns straight quotes into curly quotes and a double hyphen into an en dash on the selected lines. Only on request.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertQuotes()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -426,6 +434,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
                 .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Convert Quotes") { tools?.convertQuotes() }.disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
