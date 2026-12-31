@@ -772,3 +772,28 @@ Merged into the release branch today: PR 183 (GIT-F2, REL-1226-F4b, F4c), PR 188
 | ID | What | Owner | Status | Notes |
 |---|---|---|---|---|
 | AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Owner question Q-keep (keep the conversation after close; recommended no). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
+
+## Update — Backlog refill, round seven (Kaviya, 2026-12-31)
+
+Full table with files and tests: `implementation/BACKLOG_REFILL_7.md` (PROPOSED). All items are inside approved requirements; none needs an owner card. New files only; menu wiring is a follow-up after the open PRs merge.
+
+| ID | Item | Owner; review | Status |
+|---|---|---|---|
+| R7-01 | Convert list type and renumber | Aravind; Vignesh | READY |
+| R7-02 | Links: inline to reference style and back | Aravind; Vignesh | READY |
+| R7-03 | Copy table as CSV or TSV | Aravind; Vignesh | READY |
+| R7-04 | Tidy Document (preview, applies only on choice) | Aravind; Vignesh | READY |
+| R7-05 | Reading time and counts | Aravind; Vignesh | READY |
+| R7-06 | Paste rich text as Markdown | Aravind; Vignesh, Yazhini (untrusted HTML) | READY |
+| R7-07 | Footnote checker | Karthik; Vignesh | READY |
+| R7-08 | Link statistics | Karthik; Vignesh | READY |
+| R7-09 | Recent menu titles that tell files apart | Karthik; Vignesh | READY |
+| R7-10 | Window frame restore (safe on missing screens) | Karthik; Vignesh | READY |
+| R7-11 | Folder as one document (plan) | Karthik; Vignesh | READY |
+| R7-12 | Folder facts | Karthik; Vignesh | READY |
+| R7-13 | Mermaid diagram type detector | Karthik; Vignesh | READY |
+| R7-14 | Mermaid state diagram reader | Karthik; Vignesh | READY |
+| R7-15 | Mermaid mind map reader | Karthik; Vignesh | READY |
+| R7-16 | Mermaid ER diagram reader | Karthik; Vignesh | READY |
+
+Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six PR also adds a section at the end of this file; keep both on merge.
