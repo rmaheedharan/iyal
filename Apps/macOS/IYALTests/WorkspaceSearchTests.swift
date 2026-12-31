@@ -13,6 +13,35 @@ final class WorkspaceSearchTests: XCTestCase {
         })
     }
 
+    /// FINDWS-F1: a cancelled search stops before it reads another file and says it was cancelled, so an old search never delivers late results.
+    func testACancelledSearchStopsAndReadsNoMoreFiles() async {
+        let files = (1...50).map { f("n\($0).md") }
+        let reads = ReadCounter()
+        let task = Task.detached { () -> SearchOutcome in
+            while !Task.isCancelled { await Task.yield() }
+            return WorkspaceSearch.search(files, query: "plan", size: { _ in nil }, read: { _ in reads.bump(); return "plan" })
+        }
+        task.cancel()
+        let outcome = await task.value
+        XCTAssertTrue(outcome.cancelled)
+        XCTAssertEqual(reads.count, 0)
+        XCTAssertTrue(outcome.hits.isEmpty)
+    }
+
+    func testANewSearchAfterACancelledOneDeliversOnlyItsOwnHits() async {
+        let files = [f("a.md"), f("b.md")]
+        let old = Task.detached { () -> SearchOutcome in
+            while !Task.isCancelled { await Task.yield() }
+            return WorkspaceSearch.search(files, query: "old", size: { _ in nil }, read: { _ in "old old" })
+        }
+        old.cancel()
+        let fresh = WorkspaceSearch.search(files, query: "new", size: { _ in nil }, read: { _ in "new" })
+        let stale = await old.value
+        XCTAssertTrue(stale.hits.isEmpty)
+        XCTAssertEqual(fresh.hits.count, 2)
+        XCTAssertFalse(fresh.cancelled)
+    }
+
     func testHitHasFileLineAndUTF16Location() {
         let o = run(["a.md": "# Plan\nline two has PLAN here\n"], "plan")
         XCTAssertEqual(o.hits.map(\.line), [1, 2])
@@ -188,4 +217,11 @@ final class WorkspaceSearchTests: XCTestCase {
         let files = ["Notes/in/a.md", "Notes/in/link.md", "Notes/in/dir/b.md"].map(file)
         XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/in").map(\.relativePath), ["Notes/in/a.md"])
     }
+}
+
+private final class ReadCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    func bump() { lock.lock(); value += 1; lock.unlock() }
+    var count: Int { lock.lock(); defer { lock.unlock() }; return value }
 }
