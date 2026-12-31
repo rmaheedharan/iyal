@@ -10,6 +10,8 @@ struct SvgInventory: Equatable, Sendable {
         let isEditable: Bool
         /// The place among all the start tags, counting from 0.
         let index: Int
+        /// The attributes of the start tag as written (names and values), for the shapes list.
+        let attributes: [String: String]
     }
 
     /// The elements the editor can change.
@@ -31,6 +33,30 @@ struct SvgInventory: Equatable, Sendable {
     }
 
     static func == (lhs: SvgInventory, rhs: SvgInventory) -> Bool { lhs.items == rhs.items && lhs.isTruncated == rhs.isTruncated }
+
+    /// `name="value"` pairs of a start tag (single or double quotes). A broken tail is ignored.
+    static func parseAttributes(_ s: [Unicode.Scalar]) -> [String: String] {
+        var out: [String: String] = [:]
+        var i = 0
+        func spaces() { while i < s.count, s[i].properties.isWhitespace || s[i] == "/" { i += 1 } }
+        while i < s.count, out.count < 200 {
+            spaces()
+            var name = ""
+            while i < s.count, s[i] != "=", !s[i].properties.isWhitespace, s[i] != "/" { name.unicodeScalars.append(s[i]); i += 1 }
+            spaces()
+            guard i < s.count, s[i] == "=" else { continue }
+            i += 1
+            spaces()
+            guard i < s.count, s[i] == "\"" || s[i] == "'" else { break }
+            let quote = s[i]
+            i += 1
+            var value = ""
+            while i < s.count, s[i] != quote { value.unicodeScalars.append(s[i]); i += 1 }
+            i += 1
+            if !name.isEmpty { out[name] = value }
+        }
+        return out
+    }
 
     static func read(_ source: String) -> SvgInventory {
         let s = Array(source.unicodeScalars)
@@ -73,7 +99,7 @@ struct SvgInventory: Equatable, Sendable {
             }
             guard !name.isEmpty else { i += 1; continue }
             if items.count >= maxElements { truncated = true; break }
-            items.append(Item(name: name, isEditable: editableNames.contains(name), index: items.count))
+            let attributeStart = k
             // Skip the attributes, keeping quoted values whole (a `>` inside quotes does not end the tag).
             var quote: Unicode.Scalar?
             while k < s.count {
@@ -88,6 +114,8 @@ struct SvgInventory: Equatable, Sendable {
                 }
                 k += 1
             }
+            items.append(Item(name: name, isEditable: editableNames.contains(name), index: items.count,
+                              attributes: parseAttributes(Array(s[attributeStart..<max(attributeStart, k - 1)]))))
             i = k
             // The text of a script or style element is not markup: skip to its end tag.
             let lower = name.lowercased()
