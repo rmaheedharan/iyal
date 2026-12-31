@@ -17,6 +17,7 @@ cases = [
   "UnlinkedDocumentsTests.hiddenNotesAreNotListed()",
   "UnlinkedDocumentsTests.aNoteTooBigToScanMakesTheAnswerIncomplete()",
   "UnlinkedDocumentsTests.theResultIsSortedAndTheSameForAnyOrder()",
+  "UnlinkedDocumentsTests.aNoteLinkedOnlyByAWikiStyleLinkIsStillListed()",
 ]
 fixtures = []
 required = true

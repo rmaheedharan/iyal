@@ -66,4 +66,10 @@ import Testing
         #expect(UnlinkedDocuments.find(summaries: docs) == UnlinkedDocuments.find(summaries: docs.reversed()))
         #expect(UnlinkedDocuments.find(summaries: docs).unlinked == ["a.md", "m/b.md", "z.md"])
     }
+
+    // Known limit, pinned so that a later wiki-link reader changes this test on purpose.
+    @Test func aNoteLinkedOnlyByAWikiStyleLinkIsStillListed() {
+        let result = UnlinkedDocuments.find(summaries: [doc("a.md", "See [[b]] and [[b.md|the note]]."), doc("b.md")])
+        #expect(result.unlinked == ["a.md", "b.md"])
+    }
 }
