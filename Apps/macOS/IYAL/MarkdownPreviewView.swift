@@ -434,13 +434,21 @@ enum PreviewImageLoader {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &buffer) == 0 else { return nil }
         let opened = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        // The C realpath, like F_GETPATH, keeps `/private/var`; `resolvingSymlinksInPath` turns it back into `/var` and
-        // the prefix would never match for a folder in the temporary directory.
-        guard let resolved = realpath(root.path, nil) else { return nil }
-        defer { free(resolved) }
-        let rootPath = String(cString: resolved)
-        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
-        guard opened.hasPrefix(prefix) else { return nil }
+        // The file must lie under the open folder. This is decided by the identity of the folders (device and inode of the
+        // folder and of every folder above the file), not by comparing spellings: a case-insensitive disk or a path that
+        // `/var` and `/private/var` both name cannot make it fail or pass wrongly (PREVIEW-1-F6).
+        var rootInfo = stat()
+        guard stat(root.path, &rootInfo) == 0, (rootInfo.st_mode & S_IFMT) == S_IFDIR else { return nil }
+        var folder = (opened as NSString).deletingLastPathComponent
+        var inside = false
+        var steps = 0
+        while folder.count > 1, steps < 256 {
+            var info = stat()
+            if stat(folder, &info) == 0, info.st_dev == rootInfo.st_dev, info.st_ino == rootInfo.st_ino { inside = true; break }
+            folder = (folder as NSString).deletingLastPathComponent
+            steps += 1
+        }
+        guard inside else { return nil }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
         guard let data = try? handle.read(upToCount: PreviewImagePath.maxBytes + 1), data.count <= PreviewImagePath.maxBytes else { return nil }
         return data
@@ -490,10 +498,11 @@ private struct PreviewImageView: View {
         }
     }
 
-    private static func make(_ result: PreviewImageResult, source: String) -> (NSImage?, String?, String?) {
+    private static func make(_ result: PreviewImageResult, source: String,
+                             checkedSVG: SvgSanitizer.Result? = nil) -> (NSImage?, String?, String?) {
         switch result {
         case .data(let data):
-            if isSVG(source) { return svgPicture(data) }
+            if isSVG(source) { return svgPicture(data, checked: checkedSVG) }
             if let picture = downsampled(data) { return (picture, nil, nil) }
             return (nil, "Image not readable.", nil)
         case .note(let text):
@@ -501,15 +510,16 @@ private struct PreviewImageView: View {
         }
     }
 
-    private static func isSVG(_ source: String) -> Bool {
+    nonisolated private static func isSVG(_ source: String) -> Bool {
         let path = source.split(whereSeparator: { $0 == "#" || $0 == "?" }).first.map(String.init) ?? source
         return (path as NSString).pathExtension.lowercased() == "svg"
     }
 
     /// SVG-1, SVG-2 (SVG-ALLOW-001): the picture is drawn from the safe copy only; the file on disk is never changed.
-    private static func svgPicture(_ data: Data) -> (NSImage?, String?, String?) {
-        guard let text = String(data: data, encoding: .utf8) else { return (nil, "This SVG can\u{2019}t be read.", nil) }
-        let result = SvgSanitizer.sanitize(text)
+    /// `checked` is the allow-list result when it was already made off the main thread.
+    private static func svgPicture(_ data: Data, checked: SvgSanitizer.Result?) -> (NSImage?, String?, String?) {
+        guard let text = checked == nil ? String(data: data, encoding: .utf8) : "" else { return (nil, "This SVG can\u{2019}t be read.", nil) }
+        let result = checked ?? SvgSanitizer.sanitize(text)
         guard let safe = result.svg else {
             return (nil, SvgSanitizer.refusalText(result.refusal ?? .notSVG), nil)
         }
@@ -570,11 +580,17 @@ private struct PreviewImageView: View {
         note = nil
         let (documentURL, workspaceRoot, source) = (self.documentURL, self.workspaceRoot, self.source)
         // Read the bytes off the main thread; the picture is made here.
-        let result = await Task.detached(priority: .userInitiated) {
-            PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot)
+        // The SVG allow-list also runs here, off the main thread (a big SVG must not stop the window).
+        let (result, checked) = await Task.detached(priority: .userInitiated) { () -> (PreviewImageResult, SvgSanitizer.Result?) in
+            let read = PreviewImageLoader.read(source: source, documentURL: documentURL, workspaceRoot: workspaceRoot)
+            if case .data(let data) = read, Self.isSVG(source) {
+                return (read, String(data: data, encoding: .utf8).map(SvgSanitizer.sanitize)
+                    ?? SvgSanitizer.Result(svg: nil, removed: [], removedCount: 0, refusal: .notSVG))
+            }
+            return (read, nil)
         }.value
         if Task.isCancelled { return }
-        (image, note, caption) = Self.make(result, source: source)
+        (image, note, caption) = Self.make(result, source: source, checkedSVG: checked)
     }
 }
 
