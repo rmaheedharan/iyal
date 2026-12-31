@@ -3566,3 +3566,31 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+[[test]]
+test_id = "ENGINE-LINKSUGGEST-001"
+name = "LinkSuggestionsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkSuggestionsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-005"]
+cases = [
+  "LinkSuggestionsTests.aFileThatDiffersOnlyByCaseIsSuggestedFirst()",
+  "LinkSuggestionsTests.aNameInAnotherUnicodeFormIsTheSameName()",
+  "LinkSuggestionsTests.aTypoGivesTheCloseNamesAndOnlyAtMostThree()",
+  "LinkSuggestionsTests.theSameFolderComesBeforeAnotherFolderForTheSameName()",
+  "LinkSuggestionsTests.nothingIsSuggestedWhenNothingIsClose()",
+  "LinkSuggestionsTests.aShortNameAllowsOnlyOneChange()",
+  "LinkSuggestionsTests.hiddenFilesAndTheMissingPathItselfAreNeverSuggested()",
+  "LinkSuggestionsTests.theAnswerDoesNotDependOnTheListingOrOnDuplicates()",
+  "LinkSuggestionsTests.aHugeNameIsRefusedAndALongOneIsCheap()",
+  "LinkSuggestionsTests.theDistanceIsCountedInLettersAndStopsAtTheLimit()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 2
+evidence = "junit"
+timeout_s = 120
