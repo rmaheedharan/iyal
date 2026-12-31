@@ -511,7 +511,7 @@ final class SourceTextView: NSTextView {
         guard !hasMarkedText() else { return false }
         let ns = textStorage?.mutableString ?? string as NSString
         let next = grow ? selectionExpander.expand(in: ns, current: selectedRange())
-                        : selectionExpander.shrink(current: selectedRange())
+                        : selectionExpander.shrink(in: ns, current: selectedRange())
         guard let next else { NSSound.beep(); return false }
         setSelectedRange(next)
         scrollRangeToVisible(next)
