@@ -2231,7 +2231,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine", "LineEditorTests.testReverseTurnsTheSelectedLinesAround", "LineEditorTests.testReverseDoesNothingForOneLineOrIdenticalLines", "LineEditorTests.testRemoveDuplicatesKeepsTheFirstAndLeavesBlankLines", "LineEditorTests.testRemoveDuplicatesNeedsASecondCopyAndComparesTamilBothWays"]
+cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine", "LineEditorTests.testReverseTurnsTheSelectedLinesAround", "LineEditorTests.testReverseDoesNothingForOneLineOrIdenticalLines", "LineEditorTests.testRemoveDuplicatesKeepsTheFirstAndLeavesBlankLines", "LineEditorTests.testRemoveDuplicatesNeedsASecondCopyAndComparesTamilBothWays", "LineEditorTests.testSortDescendingUsesNaturalOrderBackwards", "LineEditorTests.testTrimTrailingSpacesKeepsHardBreaksAndSkipsFences"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2285,6 +2285,23 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# R6-03 (Aravind): Format > Convert Quotes, only on request.
+[[test]]
+test_id = "APP-QUOTES-001"
+name = "QuoteConverterTests.swift"
+path = "Apps/macOS/IYALTests/QuoteConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["QuoteConverterTests.testDoubleQuotesBecomeCurlyInPairs", "QuoteConverterTests.testApostropheAndSingleQuotes", "QuoteConverterTests.testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay", "QuoteConverterTests.testCodeSpansLinksAddressesAndTagsStay", "QuoteConverterTests.testEscapedQuotesStay", "QuoteConverterTests.testFencedCodeAndFrontMatterAreLeftAlone", "QuoteConverterTests.testOnlySelectedLinesChangeAndTamilStaysWhole", "QuoteConverterTests.testNothingToConvertGivesNoEdit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 
 # FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
 [[test]]
@@ -3224,7 +3241,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007"]
-cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput"]
+cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput", "LinkUpdateFlowTests.testASecondLinkQuestionCancelsTheFirstInsteadOfLeavingItHanging"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3536,24 +3553,24 @@ evidence = "junit"
 timeout_s = 600
 
 [[test]]
-test_id = "ENGINE-UNLINKEDDOCS-001"
-name = "UnlinkedDocumentsTests.swift"
-path = "Packages/DocumentEngine/Tests/MarkdownParserTests/UnlinkedDocumentsTests.swift"
+test_id = "ENGINE-LINKSUGGEST-001"
+name = "LinkSuggestionsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkSuggestionsTests.swift"
 framework = "swift-testing"
 kind = "unit"
 environment = "linux-portable"
-covers = ["AC-WORK-002"]
+covers = ["AC-WORK-005"]
 cases = [
-  "UnlinkedDocumentsTests.aNoteThatAnotherNoteLinksToIsNotListed()",
-  "UnlinkedDocumentsTests.aNoteLinkedFromASubFolderIsNotListed()",
-  "UnlinkedDocumentsTests.aLinkToItselfDoesNotCount()",
-  "UnlinkedDocumentsTests.spacesDotsAndARootSlashResolve()",
-  "UnlinkedDocumentsTests.nameCaseAndUnicodeFormAreIgnoredLikeOnApfs()",
-  "UnlinkedDocumentsTests.excludedNotesAreNotListedButTheirLinksStillCount()",
-  "UnlinkedDocumentsTests.linksToFilesFoldersWebAddressesAndMissingNotesDoNotMakeAnythingLinked()",
-  "UnlinkedDocumentsTests.hiddenNotesAreNotListed()",
-  "UnlinkedDocumentsTests.aNoteTooBigToScanMakesTheAnswerIncomplete()",
-  "UnlinkedDocumentsTests.theResultIsSortedAndTheSameForAnyOrder()",
+  "LinkSuggestionsTests.aFileThatDiffersOnlyByCaseIsSuggestedFirst()",
+  "LinkSuggestionsTests.aNameInAnotherUnicodeFormIsTheSameName()",
+  "LinkSuggestionsTests.aTypoGivesTheCloseNamesAndOnlyAtMostThree()",
+  "LinkSuggestionsTests.theSameFolderComesBeforeAnotherFolderForTheSameName()",
+  "LinkSuggestionsTests.nothingIsSuggestedWhenNothingIsClose()",
+  "LinkSuggestionsTests.aShortNameAllowsOnlyOneChange()",
+  "LinkSuggestionsTests.hiddenFilesAndTheMissingPathItselfAreNeverSuggested()",
+  "LinkSuggestionsTests.theAnswerDoesNotDependOnTheListingOrOnDuplicates()",
+  "LinkSuggestionsTests.aHugeNameIsRefusedAndALongOneIsCheap()",
+  "LinkSuggestionsTests.theDistanceIsCountedInLettersAndStopsAtTheLimit()",
 ]
 fixtures = []
 required = true

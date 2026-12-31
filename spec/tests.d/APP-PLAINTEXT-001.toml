@@ -1,0 +1,18 @@
+[[test]]
+test_id = "APP-PLAINTEXT-001"
+name = "Export Markdown as plain text (R6-15)"
+path = "Apps/macOS/IYALTests/PlainTextExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-IO-004"]
+cases = ["PlainTextExporterTests.testEmphasisIsDroppedAndALinkKeepsItsAddress", "PlainTextExporterTests.testAnImageGivesItsAltText", "PlainTextExporterTests.testSnakeCaseAndEscapesKeepTheirCharacters", "PlainTextExporterTests.testAutolinksAndCodeWithBackticks", "PlainTextExporterTests.testBlocksAreSeparatedByOneBlankLine", "PlainTextExporterTests.testListsKeepTheirMarkersAndTasks", "PlainTextExporterTests.testATableRowIsTabSeparated", "PlainTextExporterTests.testACodeFenceKeepsItsTextAndNoMarks", "PlainTextExporterTests.testQuotesAndRulesAndTamilText", "PlainTextExporterTests.testAnEmptyDocumentGivesNothing",
+  "PlainTextExporterTests.testALoneStarAndASingleTildeStayAsText",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800
