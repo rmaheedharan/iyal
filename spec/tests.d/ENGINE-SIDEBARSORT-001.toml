@@ -6,7 +6,7 @@ path = "Packages/DocumentEngine/Tests/MarkdownParserTests/SidebarSortTests.swift
 framework = "swift-testing"
 kind = "unit"
 environment = "linux-portable"
-covers = ["AC-WORK-002"]
+covers = ["AC-WORK-008"]
 cases = [
   "SidebarSortTests.nameOrderUsesNumbersTheWayPeopleRead()",
   "SidebarSortTests.foldersAlwaysComeFirst()",
