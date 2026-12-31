@@ -220,8 +220,11 @@ struct SidebarRow: View {
                 }
             }
             .help(node.relativePath)
-            // A11Y-1: one label in full words; the dot is never the only signal.
+            // A11Y-1: one label in full words; the dot is never the only signal. The plain name stays the identifier and the row stays a
+            // static text, so the UI tests (which look the row up by its name) and other tools can still find it.
             .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier(node.name)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(AccessibilityText.sidebarRow(
                 name: node.name, kind: .folder, isOpen: model?.expandedFolders.contains(node.id) == true,
                 folderHasChanges: model?.gitMarks.folderHasChanges(node.relativePath) == true))
@@ -237,8 +240,11 @@ struct SidebarRow: View {
                 }
             }
             .help(node.relativePath)
-            // A11Y-1: name, kind, what the Git mark means, and unsaved changes, in full words.
+            // A11Y-1: name, kind, what the Git mark means, and unsaved changes, in full words. The plain name stays the identifier and the row
+            // stays a static text, so the UI tests (which look the row up by its name) and other tools can still find it.
             .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier(node.name)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(AccessibilityText.sidebarRow(
                 name: node.name, kind: .file, mark: model?.gitMarks.mark(forFile: node.relativePath),
                 isEdited: model?.isEdited == true && model?.selection?.relativePath == node.relativePath))
