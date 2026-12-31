@@ -158,13 +158,15 @@ final class EditorTools {
     }
 
     /// Edit > Copy as HTML: the selected Markdown goes on the pasteboard as an HTML fragment, with the Markdown itself as plain text
-    /// (R4-UI-4). Nothing selected, or a selection that cannot be converted, copies nothing and the pasteboard is left as it was.
+    /// (R4-UI-4). With nothing selected the whole file is copied. A text that cannot be converted (empty or over the size limit) copies nothing and the pasteboard is left as it was.
     @discardableResult
     func copySelectionAsHTML() -> Bool {
         guard let textView else { return false }
-        let range = textView.selectedRange()
         let text = textView.string as NSString
-        guard range.length > 0, NSMaxRange(range) <= text.length else { return false }
+        // R5-05: with nothing selected the whole file is copied.
+        var range = textView.selectedRange()
+        if range.length == 0 { range = NSRange(location: 0, length: text.length) }
+        guard NSMaxRange(range) <= text.length else { return false }
         let markdown = text.substring(with: range)
         guard let html = CopyAsHTML.fragment(from: markdown) else { return false }
         let board = NSPasteboard.general
