@@ -28,13 +28,22 @@ class TestCataloguedCasesAreComplete(unittest.TestCase):
     """Every GATE-* entry in spec/tests.toml lists exactly the tests its file defines (R2-2)."""
 
     def test_cases_match_discovery(self):
-        entries = [t for t in tomllib.loads((REPO / "spec/tests.toml").read_text())["test"]
-                   if t["path"].startswith("Tests/Gate/")]
-        self.assertEqual(len(entries), 25)  # +1: GATE-NEG-XCODE-015 (XC-RPATH-001, M1-32)
+        # The merged catalogue: spec/tests.toml plus spec/tests.d/*.toml.
+        sys.path.insert(0, str(REPO / "tooling" / "spec"))
+        import catalog
+        entries = [t for t in catalog.load_catalog(REPO).tests if t["path"].startswith("Tests/Gate/")]
+        self.assertEqual(len(entries), 26)  # +1: GATE-TESTSD-001 (spec/tests.d)
         for t in entries:
             with self.subTest(test=t["test_id"]):
-                module = Path(t["path"]).stem
-                self.assertEqual(sorted(t.get("cases", [])), discovered_cases(module))
+                self.assertEqual(sorted(t.get("cases", [])), discovered_cases(Path(t["path"]).stem))
+
+    def test_a_part_file_entry_that_misses_a_case_fails_the_check(self):
+        sys.path.insert(0, str(REPO / "tooling" / "spec"))
+        import catalog
+        entry = next(t for t in catalog.load_catalog(REPO).tests if t["test_id"] == "GATE-TESTSD-001")
+        short = dict(entry, cases=entry["cases"][:-1])
+        self.assertNotEqual(sorted(short["cases"]), discovered_cases(Path(short["path"]).stem))
+        self.assertEqual(sorted(entry["cases"]), discovered_cases(Path(entry["path"]).stem))
 
 
 class TestAssets(unittest.TestCase):

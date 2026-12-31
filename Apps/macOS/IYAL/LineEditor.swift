@@ -5,7 +5,7 @@
 import Foundation
 
 enum LineCommand: Equatable, Sendable {
-    case moveUp, moveDown, duplicate, delete, sort, join, reverse, removeDuplicates
+    case moveUp, moveDown, duplicate, delete, sort, sortDescending, trimTrailingSpaces, join, reverse, removeDuplicates
 
     var undoTitle: String {
         switch self {
@@ -14,6 +14,8 @@ enum LineCommand: Equatable, Sendable {
         case .duplicate: return "Duplicate Line"
         case .delete: return "Delete Line"
         case .sort: return "Sort Lines"
+        case .sortDescending: return "Sort Lines Descending"
+        case .trimTrailingSpaces: return "Trim Trailing Spaces"
         case .join: return "Join Lines"
         case .reverse: return "Reverse Lines"
         case .removeDuplicates: return "Remove Duplicate Lines"
@@ -71,7 +73,7 @@ enum LineEditor {
             return FormatEdit(range: NSRange(location: from, length: length), replacement: "",
                               selection: NSRange(location: from, length: 0)).minimized(in: ns)
 
-        case .sort:
+        case .sort, .sortDescending:
             // Two or more whole lines, ordered as the user's language orders text (case and accents ignored at first
             // sight). Each line keeps its position's ending, so the end of the file keeps its own state.
             guard lines.count > 1 else { return nil }
@@ -79,7 +81,8 @@ enum LineEditor {
             let sorted = lines.enumerated().map { (index: $0.offset, text: String(decoding: $0.element.content, as: UTF16.self)) }
                 .sorted {
                     let order = $0.text.localizedStandardCompare($1.text)
-                    return order == .orderedSame ? $0.index < $1.index : order == .orderedAscending
+                    if order == .orderedSame { return $0.index < $1.index }
+                    return command == .sortDescending ? order == .orderedDescending : order == .orderedAscending
                 }
                 .map(\.text)
             let rebuilt = zip(sorted, lines).map { text in
@@ -87,6 +90,34 @@ enum LineEditor {
             }.joined()
             guard rebuilt != String(decoding: lines.flatMap { $0.content + $0.ending }, as: UTF16.self) else { return nil }
             return FormatEdit(range: range, replacement: rebuilt, selection: NSRange(location: range.location, length: max(0, rebuilt.utf16.count - (lines.last?.ending.count ?? 0))))
+                .minimized(in: ns)
+
+        case .trimTrailingSpaces:
+            // Spaces and tabs at the end of a line go. A line of text that ends in two or more spaces is a hard line break in
+            // Markdown, so it keeps exactly two (the page looks the same). Lines in fenced code or front matter are not touched.
+            var guarded: Set<Int>?
+            var scanned = false
+            var start = range.location
+            var trimmed = lines
+            for index in lines.indices {
+                let line = lines[index]
+                defer { start += line.content.count + line.ending.count }
+                var content = line.content
+                var trailing = 0
+                while let last = content.last, F.isBlank(last) { content.removeLast(); trailing += 1 }
+                guard trailing > 0 else { continue }
+                let isHardBreak = !content.isEmpty && trailing >= 2 && line.content.suffix(trailing).allSatisfy { $0 == F.space }
+                    && !line.ending.isEmpty
+                if isHardBreak { content += [F.space, F.space] }
+                guard content != line.content else { continue }
+                if !scanned { guarded = AutomaticTextGuard.blockGuardedLineStarts(ns, in: range); scanned = true }
+                guard let guarded, !guarded.contains(start) else { continue }
+                trimmed[index].content = content
+            }
+            let rebuilt = text(trimmed)
+            guard rebuilt != text(lines) else { return nil }
+            return FormatEdit(range: range, replacement: rebuilt,
+                              selection: NSRange(location: range.location, length: max(0, rebuilt.utf16.count - (lines.last?.ending.count ?? 0))))
                 .minimized(in: ns)
 
         case .reverse:

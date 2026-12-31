@@ -1,0 +1,17 @@
+# R5-10 Back and Forward in a window.
+[[test]]
+test_id = "APP-SHELL-NAVHISTORY-001"
+name = "NavigationHistoryFlowTests.swift"
+path = "Apps/macOS/IYALTests/NavigationHistoryFlowTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-008"]
+cases = ["NavigationHistoryFlowTests.testBackAndForwardOpenTheEarlierAndLaterFiles", "NavigationHistoryFlowTests.testOpeningAFileAfterBackDropsTheForwardFiles", "NavigationHistoryFlowTests.testADeletedFileIsSkipped", "NavigationHistoryFlowTests.testANewFolderStartsANewList", "NavigationHistoryFlowTests.testNothingIsWrittenInTheFolder"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "xcresult"
+timeout_s = 1800
