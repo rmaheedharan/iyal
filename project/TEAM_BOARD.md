@@ -771,4 +771,60 @@ Merged into the release branch today: PR 183 (GIT-F2, REL-1226-F4b, F4c), PR 188
 
 | ID | What | Owner | Status | Notes |
 |---|---|---|---|---|
-| AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Owner question Q-keep (keep the conversation after close; recommended no). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
+| AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Q-keep answered 2026-12-31: SAVE on this Mac (AI-CHAT-SAVE-001; contract AI-P09, AI-P11). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
+
+## Update — Backlog refill, round six (Kaviya, 2026-12-31)
+
+Full table with files and tests: `implementation/BACKLOG_REFILL_6.md` (PROPOSED). All items are inside approved requirements; none needs an owner card. New files only; menu wiring is a follow-up after the open PRs merge.
+
+| ID | Item | Owner; review | Status |
+|---|---|---|---|
+| R6-01 | Sort Lines | Aravind; Vignesh | READY |
+| R6-02 | Remove duplicate lines, trim trailing spaces | Aravind; Vignesh | READY |
+| R6-03 | Convert Quotes (opt-in) | Aravind; Vignesh | READY |
+| R6-04 | Hard Wrap and Unwrap paragraphs | Aravind; Vignesh | READY |
+| R6-05 | Move line or list item up and down | Aravind; Vignesh | READY |
+| R6-06 | Expand and Shrink Selection | Aravind; Vignesh | READY |
+| R6-07 | Table: sort, add or delete row and column | Aravind; Vignesh | READY |
+| R6-08 | Images with no alt text list | Aravind; Vignesh | READY |
+| R6-09 | Open tasks across the workspace | Karthik; Vignesh | READY |
+| R6-10 | Heading checker (duplicates, level jumps) | Karthik; Vignesh | READY |
+| R6-11 | Front matter reader (read only) | Karthik; Vignesh | READY |
+| R6-12 | Tag index (after R6-11) | Karthik; Vignesh | READY |
+| R6-13 | Find and Replace planner for the open file | Karthik; Vignesh | READY |
+| R6-14 | Word goal for a document | Aravind; Vignesh | READY |
+| R6-15 | Export as plain text | Aravind; Vignesh | READY |
+| R6-16 | Mermaid sequence and pie readers | Karthik; Vignesh | READY |
+| R6-17 | SVG shapes list (after R3-VIS-5) | Aravind; Vignesh | READY |
+
+Start first: R6-09, R6-01, R6-15. Then R6-11 (R6-12 waits for it), R6-10, R6-04, R6-07.
+
+## Update — Backlog refill, round seven (Kaviya, 2026-12-31)
+
+Full table with files and tests: `implementation/BACKLOG_REFILL_7.md` (PROPOSED). All items are inside approved requirements; none needs an owner card. New files only; menu wiring is a follow-up after the open PRs merge.
+
+| ID | Item | Owner; review | Status |
+|---|---|---|---|
+| R7-01 | Convert list type and renumber | Aravind; Vignesh | READY |
+| R7-02 | Links: inline to reference style and back | Aravind; Vignesh | READY |
+| R7-03 | Copy table as CSV or TSV | Aravind; Vignesh | READY |
+| R7-04 | Tidy Document (preview, applies only on choice) | Aravind; Vignesh | READY |
+| R7-05 | Reading time and counts | Aravind; Vignesh | READY |
+| R7-06 | Paste rich text as Markdown | Aravind; Vignesh, Yazhini (untrusted HTML) | READY |
+| R7-07 | Footnote checker | Karthik; Vignesh | READY |
+| R7-08 | Link statistics | Karthik; Vignesh | READY |
+| R7-09 | Recent menu titles that tell files apart | Karthik; Vignesh | READY |
+| R7-10 | Window frame restore (safe on missing screens) | Karthik; Vignesh | READY |
+| R7-11 | Folder as one document (plan) | Karthik; Vignesh | READY |
+| R7-12 | Folder facts | Karthik; Vignesh | READY |
+| R7-13 | Mermaid diagram type detector | Karthik; Vignesh | READY |
+| R7-14 | Mermaid state diagram reader | Karthik; Vignesh | READY |
+| R7-15 | Mermaid mind map reader | Karthik; Vignesh | READY |
+| R7-16 | Mermaid ER diagram reader | Karthik; Vignesh | READY |
+
+Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six PR also adds a section at the end of this file; keep both on merge.
+
+## Update — owner answers recorded (Kaviya, 2026-12-31)
+
+AI-CHAT-SAVE-001, SEARCH-ZW-001 and ALIGN-SYLLABLE-001 are ACCEPTED (see `project/DECISION_LOG.md`). New backlog item AI-HIST-1 (Karthik; Yazhini and Vignesh review, because it stores user text): local store for the saved AI chat in OS application storage (never in a workspace), a Clear AI History action, no secrets saved, size cap and file protection. Depends on AI-2 panel. TAMIL-FOLD-1 and TAMIL-EDIT-1 (Align Table) are unblocked.
+Also ACCEPTED 2026-12-31: AI-ENGINE-001 (Apple on-device model first; AI-1b and AI-2 unblocked), EXPORT-IMG-001 (EXPORT-2 READY, Yazhini reviews), GIT-NOHISTORY-001 (no Git history items), NEXT-SVG-001 (SVG-0 contract is first in the backlog).

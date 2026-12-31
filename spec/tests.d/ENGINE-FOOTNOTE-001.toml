@@ -1,0 +1,32 @@
+# R7-07 Footnote checker (pure, read only).
+[[test]]
+test_id = "ENGINE-FOOTNOTE-001"
+name = "FootnoteCheckerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FootnoteCheckerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-004"]
+cases = [
+  "FootnoteCheckerTests.aUsedOnlyNoteAndADefinedOnlyNoteGiveTwoFindings()",
+  "FootnoteCheckerTests.aCleanDocumentGivesNothing()",
+  "FootnoteCheckerTests.aNoteDefinedTwiceIsFoundAtTheLaterDefinition()",
+  "FootnoteCheckerTests.aNoteInAFenceOrCodeSpanIsIgnored()",
+  "FootnoteCheckerTests.indentedCodeAndFrontMatterAreIgnored()",
+  "FootnoteCheckerTests.anEscapedMarkIsNotANote()",
+  "FootnoteCheckerTests.caseDoesNotMatterAndTheFirstSpellingIsReported()",
+  "FootnoteCheckerTests.aNoteUsedInsideAnotherDefinitionCounts()",
+  "FootnoteCheckerTests.aDefinitionMayContinueOnIndentedLinesAndAfterABlankLine()",
+  "FootnoteCheckerTests.badLabelsAreNotNotes()",
+  "FootnoteCheckerTests.findingsAreOrderedByLine()",
+  "FootnoteCheckerTests.severalUsesGiveOneFindingAtTheFirstUse()",
+  "FootnoteCheckerTests.tamilLabelsAndCrlfWork()",
+  "FootnoteCheckerTests.aLeadingByteOrderMarkIsIgnored()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
