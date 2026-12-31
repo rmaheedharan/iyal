@@ -705,3 +705,11 @@ approved_by = "human product owner"
 date = "2026-12-30"
 summary = "Quit with a hanging save: alert first (Keep Waiting, Cancel Quit, then Save a Copy and Quit Anyway after the second wait), then the C18-QUIT-001 banner after Cancel Quit. Changes C18-QUIT-001."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AI-XCLINK-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-31"
+summary = "Link the in-repo Swift packages AIPolicy and AIEdits (Packages/DocumentEngine) into the Xcode project as package products of the IYAL app target, so the app can use the local model path (AI-1) and typed edit proposals. One project.pbxproj change: two package product dependencies (AIPolicy, AIEdits) and their two build files; no build setting, entitlement, signing, script or other target changes. Two S-XC-001 approvals, one per package product object (A0000000000000000000080A, A0000000000000000000080C). Gate S-XC-001 stays; any further package or build-time change needs its own approval."
+source = "project/DECISION_LOG.md"

@@ -53,6 +53,13 @@ enum WorkspaceLinkCheck {
         return WorkspaceIndexStore(directory: dir)
     }()
 
+    /// WSINDEX-F1: a workspace the app forgets (Clear Menu) loses its cache too. The cache holds link targets, heading anchors
+    /// and the workspace path, so it must not outlive the entry in the Open Recent menu.
+    static func forget(paths: [String], index: WorkspaceIndexStore? = WorkspaceLinkCheck.sharedIndex) {
+        guard let index else { return }
+        for path in paths { index.delete(root: PathKey.of(URL(fileURLWithPath: path))) }
+    }
+
     /// The identity, size and date of a regular file, read before its content so that a change in between is seen next time.
     static func stamp(of url: URL) -> MarkdownParser.FileStamp? {
         var info = stat()

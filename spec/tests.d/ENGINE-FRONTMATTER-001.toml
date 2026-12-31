@@ -1,0 +1,33 @@
+# R6-11 Front matter reader (pure, read only).
+[[test]]
+test_id = "ENGINE-FRONTMATTER-001"
+name = "FrontMatterReaderTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FrontMatterReaderTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-007"]
+cases = [
+  "FrontMatterReaderTests.titleDateAndTagsAreRead()",
+  "FrontMatterReaderTests.aCrlfBlockWorks()",
+  "FrontMatterReaderTests.anUnterminatedBlockIsNotFrontMatter()",
+  "FrontMatterReaderTests.noBlockOrNotOnTheFirstLine()",
+  "FrontMatterReaderTests.anEmptyBlockIsFrontMatterWithNoEntries()",
+  "FrontMatterReaderTests.aNestedMapIsReturnedAsRawText()",
+  "FrontMatterReaderTests.aBlockListOfTagsIsRead()",
+  "FrontMatterReaderTests.quotesAreRemovedAndCommentsDropped()",
+  "FrontMatterReaderTests.tagsAsACommaStringAreSplit()",
+  "FrontMatterReaderTests.keysAreFoundIgnoringCaseAndTheFirstWins()",
+  "FrontMatterReaderTests.linesThatAreNotEntriesStayInRaw()",
+  "FrontMatterReaderTests.aMapOrBlockScalarValueIsRaw()",
+  "FrontMatterReaderTests.tamilTagsAndTitleAreKept()",
+  "FrontMatterReaderTests.aByteOrderMarkAndDotsCloseAreAccepted()",
+  "FrontMatterReaderTests.anEmptyListAndAnEmptyValueGiveNothing()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
