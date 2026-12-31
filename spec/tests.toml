@@ -73,6 +73,7 @@ cases = [
   "TestAssets.test_good_fixture_hashes_verify",
   "TestAssets.test_real_catalogue_counts",
   "TestAssets.test_real_catalogue_hashes_verify",
+  "TestCataloguedCasesAreComplete.test_a_part_file_entry_that_misses_a_case_fails_the_check",
   "TestCataloguedCasesAreComplete.test_cases_match_discovery",
 ]
 fixtures = []
@@ -2230,7 +2231,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine", "LineEditorTests.testReverseTurnsTheSelectedLinesAround", "LineEditorTests.testReverseDoesNothingForOneLineOrIdenticalLines", "LineEditorTests.testRemoveDuplicatesKeepsTheFirstAndLeavesBlankLines", "LineEditorTests.testRemoveDuplicatesNeedsASecondCopyAndComparesTamilBothWays"]
+cases = ["LineEditorTests.testMoveDownSwapsWithTheNextLineAndKeepsTheCaret", "LineEditorTests.testMoveUpSwapsWithThePreviousLine", "LineEditorTests.testMovingTheFirstLineUpOrTheLastLineDownDoesNothing", "LineEditorTests.testTheEndOfTheFileKeepsItsOwnState", "LineEditorTests.testSeveralLinesMoveTogether", "LineEditorTests.testCRLFLinesKeepTheirEndings", "LineEditorTests.testDuplicateCopiesBelowAndMovesTheCaretToTheCopy", "LineEditorTests.testCRLFFileLastLineWithoutEndingDuplicatesExactly", "LineEditorTests.testDuplicatingTheLastLineWithoutEndingAddsOnlyTheBreakBetween", "LineEditorTests.testDeleteRemovesTheWholeLines", "LineEditorTests.testTamilAndEmojiLines", "LineEditorTests.testBadSelectionDoesNothing", "LineEditorTests.testSortOrdersTheSelectedLines", "LineEditorTests.testSortDoesNothingForOneLineOrSortedLines", "LineEditorTests.testJoinMakesOneLineWithOneSpace", "LineEditorTests.testJoinDropsTheListMarkerOfTheJoinedLine", "LineEditorTests.testReverseTurnsTheSelectedLinesAround", "LineEditorTests.testReverseDoesNothingForOneLineOrIdenticalLines", "LineEditorTests.testRemoveDuplicatesKeepsTheFirstAndLeavesBlankLines", "LineEditorTests.testRemoveDuplicatesNeedsASecondCopyAndComparesTamilBothWays", "LineEditorTests.testSortDescendingUsesNaturalOrderBackwards", "LineEditorTests.testTrimTrailingSpacesKeepsHardBreaksAndSkipsFences"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -2285,16 +2286,16 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-# R6-07 Table column insert, delete and sort
+# R6-03 (Aravind): Format > Convert Quotes, only on request.
 [[test]]
-test_id = "APP-TABLEEDIT-001"
-name = "TableEditorTests.swift"
-path = "Apps/macOS/IYALTests/TableEditorTests.swift"
+test_id = "APP-QUOTES-001"
+name = "QuoteConverterTests.swift"
+path = "Apps/macOS/IYALTests/QuoteConverterTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept"]
+cases = ["QuoteConverterTests.testDoubleQuotesBecomeCurlyInPairs", "QuoteConverterTests.testApostropheAndSingleQuotes", "QuoteConverterTests.testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay", "QuoteConverterTests.testCodeSpansLinksAddressesAndTagsStay", "QuoteConverterTests.testEscapedQuotesStay", "QuoteConverterTests.testFencedCodeAndFrontMatterAreLeftAlone", "QuoteConverterTests.testOnlySelectedLinesChangeAndTamilStaysWhole", "QuoteConverterTests.testNothingToConvertGivesNoEdit"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3183,7 +3184,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-009"]
-cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile"]
+cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile", "GitDiffTests.testTheLineChangeMapOfAChangedAndOfAnUnchangedFile"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3240,7 +3241,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-007"]
-cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput"]
+cases = ["LinkUpdateFlowTests.testAFileOrAFolderThatHoldsTheEditedFileIsBusy", "LinkUpdateFlowTests.testUndoRefusalWords", "LinkUpdateFlowTests.testCommitErrorsMapToTheFileErrors", "LinkUpdateFlowTests.testBackupFoldersAreInsideTheGivenBaseAndNeverTheWorkspace", "LinkUpdateFlowTests.testDiscardOnlyRemovesAFolderDirectlyInsideLinkBackups", "LinkUpdateFlowTests.testThePreviewBecomesTheSheetInput", "LinkUpdateFlowTests.testASecondLinkQuestionCancelsTheFirstInsteadOfLeavingItHanging"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3485,7 +3486,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
-cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached"]
+cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached", "WorkspaceIndexLinkCheckTests.testForgettingAWorkspaceRemovesItsCacheAndOnlyThat"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3493,3 +3494,77 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-AI-LOCALPATH-001"
+name = "LocalModelPathTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/LocalModelPathTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-004", "AC-AI-005", "AC-AI-011", "AC-SEC-004"]
+cases = [
+  "LocalModelPathTests.aLocalAnswerComesBackWhole()",
+  "LocalModelPathTests.aLoopbackAddressCountsAsLocalAndAnyOtherNameDoesNot()",
+  "LocalModelPathTests.aRemoteProviderIsRefusedBeforeItIsCalledWhateverTheSettings()",
+  "LocalModelPathTests.aLocalModelThatIsNotReadyStopsAndNothingGoesToARemoteProvider()",
+  "LocalModelPathTests.aFailingLocalModelEndsWithAnErrorAndNoPartOfTheAnswer()",
+  "LocalModelPathTests.anAnswerPastTheLimitIsRefusedWhole()",
+  "LocalModelPathTests.aStoppedRequestReturnsNothing()",
+  "LocalModelPathTests.aPromptThatIsTooBigIsRefusedBeforeTheModelIsCalled()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "ENGINE-LINECHANGEMAP-001"
+name = "LineChangeMapTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LineChangeMapTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-009"]
+cases = [
+  "LineChangeMapTests.changedAddedAndRemovedLines()",
+  "LineChangeMapTests.moreAddedThanRemovedGivesChangedThenAdded()",
+  "LineChangeMapTests.moreRemovedThanAddedLeavesAPlace()",
+  "LineChangeMapTests.removalsAtTheStartAndAtTheEnd()",
+  "LineChangeMapTests.aNewFileIsAllAdded()",
+  "LineChangeMapTests.binaryNoNewlineCRLFAndRenameNotes()",
+  "LineChangeMapTests.aCutDiffSaysSo()",
+  "LineChangeMapTests.linesInsertedAboveMoveTheMarksDown()",
+  "LineChangeMapTests.typingInAnUnmarkedLineMarksItChanged()",
+  "LineChangeMapTests.editingAnAddedLineKeepsItAdded()",
+  "LineChangeMapTests.removingAnAddedLineLeavesNothingAndRemovingAnOldLineLeavesAPlace()",
+  "LineChangeMapTests.aLineEditIsTheSmallestBlockOfLines()",
+  "LineChangeMapTests.aRealGitRepositoryAndTheMovedMapAgreeWithAFreshOne()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
+evidence = "junit"
+timeout_s = 600
+# R6-07 Table column insert, delete and sort
+[[test]]
+test_id = "APP-TABLEEDIT-001"
+name = "TableEditorTests.swift"
+path = "Apps/macOS/IYALTests/TableEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+

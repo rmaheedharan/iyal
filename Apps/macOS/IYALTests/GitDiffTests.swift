@@ -158,4 +158,18 @@ final class GitDiffTests: XCTestCase {
         }
         XCTAssertEqual(diff.lines.filter { $0.kind == .added }.map(\.text), ["one"])
     }
+
+    func testTheLineChangeMapOfAChangedAndOfAnUnchangedFile() throws {
+        let d = try repo()
+        XCTAssertNil(GitDiff.lineChanges(ofPath: "a.md", in: d), "unchanged: nothing to mark")
+        try write(d, "a.md", "one\nTWO\nதமிழ்\nlast\n")
+        let map = try XCTUnwrap(GitDiff.lineChanges(ofPath: "a.md", in: d))
+        XCTAssertEqual(map.marks, [2: .changed, 4: .added])
+        XCTAssertTrue(map.removedBefore.isEmpty)
+        try write(d, "new.md", "x\ny\n")
+        let fresh = try XCTUnwrap(GitDiff.lineChanges(ofPath: "new.md", untracked: true, in: d))
+        XCTAssertEqual(fresh.marks, [1: .added, 2: .added])
+        let outside = try makeDir()
+        XCTAssertNil(GitDiff.lineChanges(ofPath: "a.md", in: outside), "not a repository")
+    }
 }
