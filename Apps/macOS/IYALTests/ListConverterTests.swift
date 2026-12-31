@@ -38,7 +38,7 @@ final class ListConverterTests: XCTestCase {
     func testNotAListFencesAndPlainLines() {
         XCTAssertNil(run("just text\n", .numbers))
         XCTAssertNil(run("```\n- a\n- b\n```\n", .numbers))
-        XCTAssertEqual(run("- a\n```\n- x\n```\n- b\n", .numbers), "1. a\n```\n- x\n```\n2. b\n")
+        XCTAssertEqual(run("- a\n```\n- x\n```\n- b\n", .numbers), "1. a\n```\n- x\n```\n1. b\n", "a fence with no indent ends the list")
         XCTAssertEqual(run("- a\n\ntext\n- b\n", .numbers), "1. a\n\ntext\n1. b\n", "a plain line ends the list")
     }
 
@@ -53,5 +53,24 @@ final class ListConverterTests: XCTestCase {
         XCTAssertEqual(run(text, .numbers, selection: NSRange(location: 4, length: 3)), "- a\n1. b\n- c\n")
         XCTAssertEqual(run("- தமிழ்\n- வணக்கம்\n", .numbers), "1. தமிழ்\n2. வணக்கம்\n")
         XCTAssertEqual(run("- \n- b\n", .numbers), "1.\n2. b\n")
+    }
+
+    func testCaretOnAParentMovesItsChildrenAndFencedBlocks() {
+        let text = "- a\n  - a1\n  - a2\n\n  ```\n  code\n  ```\n- b\n"
+        XCTAssertEqual(run(text, .numbers, selection: NSRange(location: 1, length: 0)),
+                       "1. a\n   - a1\n   - a2\n\n   ```\n   code\n   ```\n- b\n")
+    }
+
+    func testAFencedBlockInsideTheSelectionMovesWithItsItem() {
+        let text = "- a\n  ```\n  x\n  ```\n- b\n"
+        XCTAssertEqual(run(text, .numbers), "1. a\n   ```\n   x\n   ```\n2. b\n")
+        let flat = "- a\n```\nx\n```\n- b\n"
+        XCTAssertEqual(run(flat, .numbers), "1. a\n```\nx\n```\n1. b\n", "a fence with no indent is not under the item")
+    }
+
+    func testTheTailStopsAtTheNextSiblingAndAtPlainText() {
+        let text = "- a\n  - a1\n- b\n  - b1\n"
+        XCTAssertEqual(run(text, .numbers, selection: NSRange(location: 1, length: 0)), "1. a\n   - a1\n- b\n  - b1\n")
+        XCTAssertEqual(run("- a\n  - a1\n\ntext\n", .numbers, selection: NSRange(location: 1, length: 0)), "1. a\n   - a1\n\ntext\n")
     }
 }

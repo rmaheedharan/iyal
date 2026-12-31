@@ -39,14 +39,27 @@ enum ListConverter {
         guard selection.location != NSNotFound, selection.location >= 0, selection.length >= 0,
               selection.location + selection.length <= ns.length, ns.length > 0 else { return nil }
         let selected = F.selectedLines(ns, selection)
-        guard let guarded = AutomaticTextGuard.blockGuardedLineStarts(ns, in: selected.range) else { return nil }
+        guard let guarded = AutomaticTextGuard.blockGuardedLineStarts(ns, in: NSRange(location: 0, length: ns.length)) else { return nil }
+        var range = selected.range
         var lines = selected.lines
         var stack: [Level] = []
         var position = selected.range.location
+        var previousGuarded = false
+        var blockShift: Int?
         for index in lines.indices {
             let line = lines[index].content
             defer { position += line.count + lines[index].ending.count }
-            if guarded.contains(position) || F.isEmptyOrBlank(line) { continue }
+            if guarded.contains(position) {
+                // A fenced block (or front matter) under an item moves with it, as a whole; one that is not indented under an item ends the list.
+                if !previousGuarded {
+                    if let top = stack.last, indentColumns(line, from: 0) > top.oldIndent { blockShift = top.childShift } else { blockShift = nil; stack = [] }
+                }
+                previousGuarded = true
+                if let blockShift { lines[index].content = shifted(line, by: blockShift) }
+                continue
+            }
+            previousGuarded = false
+            if F.isEmptyOrBlank(line) { continue }
             guard let prefix = ListEditor.parse(line), let marker = prefix.marker else {
                 // A plain line: indented, it belongs to the open item and moves with it; not indented, it ends the list.
                 if let top = stack.last, indentColumns(line, from: 0) > top.oldIndent {
@@ -107,11 +120,39 @@ enum ListConverter {
             let newWidth = newMarker.utf16.count
             stack.append(Level(oldIndent: oldIndent, counter: counter, childShift: shiftBase + (newWidth - oldWidth)))
         }
+        // Children of the last item that lie outside the selection (a caret on a parent item) move with it; their own markers stay.
+        var tailEnd = NSMaxRange(range)
+        var blockOpen = false
+        var blockShiftTail: Int?
+        var pending: [F.Line] = []                  // blank lines that belong to the list only when more of it follows
+        while tailEnd < ns.length, let top = stack.last, top.childShift != 0 {
+            let next = F.selectedLines(ns, NSRange(location: tailEnd, length: 0))
+            guard let line = next.lines.first, next.lines.count == 1 else { break }
+            let isGuarded = guarded.contains(tailEnd)
+            var moved = line
+            if isGuarded {
+                if !blockOpen {
+                    guard indentColumns(line.content, from: 0) > top.oldIndent else { break }
+                    blockShiftTail = top.childShift
+                }
+                blockOpen = true
+                moved.content = shifted(line.content, by: blockShiftTail ?? 0)
+            } else {
+                blockOpen = false
+                if F.isEmptyOrBlank(line.content) { pending.append(line); tailEnd += next.range.length; continue }
+                guard indentColumns(line.content, from: 0) > top.oldIndent else { break }
+                moved.content = shifted(line.content, by: top.childShift)
+            }
+            lines += pending + [moved]
+            pending = []
+            tailEnd += next.range.length
+            range = NSRange(location: range.location, length: tailEnd - range.location)
+        }
         let replacement = String(decoding: lines.flatMap { $0.content + $0.ending }, as: UTF16.self)
-        guard replacement != ns.substring(with: selected.range) else { return nil }
+        guard replacement != ns.substring(with: range) else { return nil }
         let length = max(0, replacement.utf16.count - (lines.last?.ending.count ?? 0))
-        return FormatEdit(range: selected.range, replacement: replacement,
-                          selection: NSRange(location: selected.range.location, length: length)).minimized(in: ns)
+        return FormatEdit(range: range, replacement: replacement,
+                          selection: NSRange(location: range.location, length: length)).minimized(in: ns)
     }
 
     // MARK: Helpers
