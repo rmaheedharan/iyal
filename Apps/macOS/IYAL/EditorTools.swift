@@ -455,6 +455,8 @@ struct EditorCommands: Commands {
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
                 Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Sort Lines Descending") { tools?.perform(.sortDescending) }.disabled(!enabled)
+                Button("Trim Trailing Spaces") { tools?.perform(.trimTrailingSpaces) }.disabled(!enabled)
                 Button("Reverse Lines") { tools?.perform(.reverse) }.disabled(!enabled)
                 Button("Remove Duplicate Lines") { tools?.perform(.removeDuplicates) }.disabled(!enabled)
                 Button("Join Lines") { tools?.perform(.join) }
