@@ -205,6 +205,14 @@ final class EditorTools {
         return textView.shiftHeadings(promote: promote)
     }
 
+    /// Turns the list items in the selection into bullets, numbers or tasks, or fixes their numbers.
+    @discardableResult
+    func convertList(_ conversion: ListConversion) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertList(conversion)
+    }
+
     /// Wraps the selected lines in HTML comments, or takes the comment marks away.
     @discardableResult
     func toggleComment() -> Bool {
@@ -422,6 +430,12 @@ struct EditorCommands: Commands {
             Button("Heading 2") { tools?.apply(.heading(2)) }.keyboardShortcut("2", modifiers: [.command, .option]).disabled(!enabled)
             Button("Heading 3") { tools?.apply(.heading(3)) }.keyboardShortcut("3", modifiers: [.command, .option]).disabled(!enabled)
             Button("Body Text") { tools?.apply(.bodyText) }.keyboardShortcut("0", modifiers: [.command, .option]).disabled(!enabled)
+            Menu("Lists") {
+                Button("Bulleted List") { tools?.convertList(.bullets) }.disabled(!enabled)
+                Button("Numbered List") { tools?.convertList(.numbers) }.disabled(!enabled)
+                Button("Task List") { tools?.convertList(.tasks) }.disabled(!enabled)
+                Button("Renumber List") { tools?.convertList(.renumber) }.disabled(!enabled)
+            }
             Button("Promote Heading") { tools?.shiftHeadings(promote: true) }
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }

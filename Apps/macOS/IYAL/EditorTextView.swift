@@ -340,6 +340,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Lists: Bulleted, Numbered, Task List and Renumber (ListConverter), as one typed change.
+    @discardableResult
+    func convertList(_ conversion: ListConversion) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = ListConverter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                            selection: selectedRange(), to: conversion) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(conversion.undoTitle)
+        return true
+    }
+
     /// Insert > Callout: a GitHub alert (`> [!NOTE]` and so on) around the selection (CalloutInserter), as one typed
     /// change.
     @discardableResult

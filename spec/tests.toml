@@ -2285,6 +2285,23 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# R7-01 Convert list type and renumber
+[[test]]
+test_id = "APP-LISTCONV-001"
+name = "ListConverterTests.swift"
+path = "Apps/macOS/IYALTests/ListConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ListConverterTests.testBulletsToNumbersKeepsTheTextAndCountsFromOne", "ListConverterTests.testNestedItemsMoveWithTheirParentAndRestartAtOne", "ListConverterTests.testNumbersToBulletsAndTasks", "ListConverterTests.testRenumberFixesTheNumbersAndKeepsStartAndDelimiter", "ListConverterTests.testNotAListFencesAndPlainLines", "ListConverterTests.testIndentedTextUnderAnItemMovesAndQuotesAndCRLFStay", "ListConverterTests.testOnlyTheSelectedLinesChangeAndTamilAndEmptyItems"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
 [[test]]
 test_id = "APP-CALLOUT-001"
