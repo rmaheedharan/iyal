@@ -488,12 +488,22 @@ final class WorkspaceModel {
         }
     }
 
+    /// One queue of its own for the Git marks. `GitStatus.status` blocks while its git programs run (up to three per call),
+    /// and a blocked thread of the shared task pool can starve other work (the watcher, saves, tests) on a busy computer.
+    private static let gitMarkQueue = DispatchQueue(label: "iyal.gitmarks", qos: .utility)
+
+    private static func gitStatus(of folder: URL) async -> GitStatusOutcome {
+        await withCheckedContinuation { continuation in
+            gitMarkQueue.async { continuation.resume(returning: GitStatus.status(of: folder)) }
+        }
+    }
+
     /// GITMARK-1: reads `git status` off the main actor after a listing; a newer listing drops an older answer.
     /// A folder that is not a repository, or no git program, simply means no marks.
     private func refreshGitMarks(_ folder: URL, generation: Int) {
         gitMarkTask?.cancel()
         gitMarkTask = Task { [weak self] in
-            let outcome = await Task.detached(priority: .utility) { GitStatus.status(of: folder) }.value
+            let outcome = await Self.gitStatus(of: folder)
             guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
             var index = GitMarkIndex.empty
             if case .ok(_, let changes, _) = outcome { index = GitMarkIndex(changes: changes) }
@@ -540,6 +550,7 @@ final class WorkspaceModel {
     func select(_ file: WorkspaceFile?) {
         commitPendingEdit?()
         guard file != selection else { return }
+        rememberViewPlace()
         if let file, WindowTabs.focusOtherTab(showing: file, from: self) { return }  // TABS-1 T02: one tab per file
         if isSaving {
             if let file { _ = hold(.selectFile(file)) }
@@ -562,6 +573,7 @@ final class WorkspaceModel {
             let opened = try WorkspaceFiles.open(file)
             selection = file
             sidebarSelection = file.relativePath
+            prepareViewPlace(for: file)
             load(opened.text, model: opened.model)
             warnIfHardLinked(file)
         } catch {
@@ -573,6 +585,13 @@ final class WorkspaceModel {
     /// Set by the editor: commits an input method's marked text into `text` (Tamil syllable still being composed).
     /// Save, close and quit call it first, so no typed character is left out of the file.
     @ObservationIgnored var commitPendingEdit: (@MainActor () -> Void)?
+
+    /// DOC-STATE-1: set by the editor, it reads the caret and scroll place now. Nil when no editor is up.
+    @ObservationIgnored var readViewPlace: (@MainActor () -> DocumentViewState?)?
+    /// DOC-STATE-1: the place to show next, once the editor has the text of the file just opened (taken once).
+    @ObservationIgnored var pendingViewPlace: DocumentViewState?
+    /// DOC-STATE-1: where places are kept (the app's own storage). Tests give their own.
+    @ObservationIgnored var viewStateStore: DocumentViewStateStore? = WorkspaceModel.sharedViewStateStore
 
     /// M1-22: every change of the window text is one typed edit in the engine, made when the change happens (one per
     /// key; `adopt` finds the smallest range that differs, on character boundaries). The engine, not the text box,
@@ -1007,6 +1026,7 @@ extension WorkspaceModel {
     }
 
     func closeDocument() {
+        rememberViewPlace()
         selection = nil
         sidebarSelection = nil
         load("")
