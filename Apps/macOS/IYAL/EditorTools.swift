@@ -224,6 +224,13 @@ final class EditorTools {
         return textView.convertLinkStyle(toReference: toReference)
     }
 
+    /// Copies the table at the caret as CSV or TSV.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let textView else { return false }
+        return textView.copyTable(as: format)
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -517,6 +524,8 @@ struct EditorCommands: Commands {
             }
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
+            Button("Copy Table as CSV") { tools?.copyTable(as: .csv) }.disabled(!enabled)
+            Button("Copy Table as TSV") { tools?.copyTable(as: .tsv) }.disabled(!enabled)
             Button("Inline Links to Reference Style") { tools?.convertLinkStyle(toReference: true) }.disabled(!enabled)
             Button("Reference Links to Inline Style") { tools?.convertLinkStyle(toReference: false) }.disabled(!enabled)
                     .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)

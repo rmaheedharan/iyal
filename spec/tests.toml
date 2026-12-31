@@ -3553,6 +3553,23 @@ expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
 
+# R7-03 Copy table as CSV or TSV
+[[test]]
+test_id = "APP-TABLEEXPORT-001"
+name = "TableExporterTests.swift"
+path = "Apps/macOS/IYALTests/TableExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004", "AC-DOC-009"]
+cases = ["TableExporterTests.testCsvQuotesCommasAndQuotesAndSkipsTheDelimiterRow", "TableExporterTests.testTsvUsesTabsAndFlattensCells", "TableExporterTests.testShortRowsArePaddedAndAnyRowOfTheTableWorks", "TableExporterTests.testNotATableAndCodeGiveNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # R7-02 Link style converter
 [[test]]
 test_id = "APP-LINKSTYLE-001"
