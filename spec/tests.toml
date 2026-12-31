@@ -2285,6 +2285,23 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# R7-03 Copy table as CSV or TSV
+[[test]]
+test_id = "APP-TABLEEXPORT-001"
+name = "TableExporterTests.swift"
+path = "Apps/macOS/IYALTests/TableExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004", "AC-DOC-009"]
+cases = ["TableExporterTests.testCsvQuotesCommasAndQuotesAndSkipsTheDelimiterRow", "TableExporterTests.testTsvUsesTabsAndFlattensCells", "TableExporterTests.testShortRowsArePaddedAndAnyRowOfTheTableWorks", "TableExporterTests.testNotATableAndCodeGiveNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
 [[test]]
 test_id = "APP-CALLOUT-001"

@@ -467,6 +467,19 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Edit > Copy Table as CSV / TSV (TableExporter): the table at the caret goes to the pasteboard as plain text. The document is not changed.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let text = TableExporter.export(in: textStorage?.mutableString ?? string as NSString,
+                                              caret: selectedRange().location, as: format) else {
+            NSSound.beep()
+            return false
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult

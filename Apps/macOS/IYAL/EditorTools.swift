@@ -197,6 +197,13 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
+    /// Copies the table at the caret as CSV or TSV.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let textView else { return false }
+        return textView.copyTable(as: format)
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -487,6 +494,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
             Button("Previous Heading") { tools?.goToHeading(next: false) }
                 .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Copy Table as CSV") { tools?.copyTable(as: .csv) }.disabled(!enabled)
+            Button("Copy Table as TSV") { tools?.copyTable(as: .tsv) }.disabled(!enabled)
             Button("Toggle Comment") { tools?.toggleComment() }
                 .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
