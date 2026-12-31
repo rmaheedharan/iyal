@@ -827,3 +827,4 @@ Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six
 ## Update — owner answers recorded (Kaviya, 2026-12-31)
 
 AI-CHAT-SAVE-001, SEARCH-ZW-001 and ALIGN-SYLLABLE-001 are ACCEPTED (see `project/DECISION_LOG.md`). New backlog item AI-HIST-1 (Karthik; Yazhini and Vignesh review, because it stores user text): local store for the saved AI chat in OS application storage (never in a workspace), a Clear AI History action, no secrets saved, size cap and file protection. Depends on AI-2 panel. TAMIL-FOLD-1 and TAMIL-EDIT-1 (Align Table) are unblocked.
+Also ACCEPTED 2026-12-31: AI-ENGINE-001 (Apple on-device model first; AI-1b and AI-2 unblocked), EXPORT-IMG-001 (EXPORT-2 READY, Yazhini reviews), GIT-NOHISTORY-001 (no Git history items), NEXT-SVG-001 (SVG-0 contract is first in the backlog).
