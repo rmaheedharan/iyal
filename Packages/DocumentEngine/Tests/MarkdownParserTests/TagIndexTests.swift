@@ -76,4 +76,19 @@ import Testing
         #expect(TagIndex.index([]).isEmpty)
         #expect(TagIndex.tags(in: "").isEmpty)
     }
+
+    @Test func aWikiStyleHeadingLinkIsNotATag() {
+        #expect(TagIndex.tags(in: "see [[#intro]] and #real\n") == ["real"])
+    }
+
+    @Test func tagsThatCompareEqualAreSortedTheSameEveryTime() {
+        let docs = [doc("a.md", "#tag01 #tag1\n"), doc("b.md", "#tag1 #tag01\n")]
+        let a = TagIndex.index(docs).map(\.tag)
+        let b = TagIndex.index(docs.reversed()).map(\.tag)
+        #expect(a == b)
+    }
+
+    @Test func aLeadingByteOrderMarkIsIgnored() {
+        #expect(TagIndex.tags(in: "\u{FEFF}#one\n") == ["one"])
+    }
 }

@@ -55,29 +55,16 @@ public enum HeadingChecker {
     }
 
     public static func headings(in text: String) -> [Heading] {
-        let lines = splitLines(text)
+        var lines = splitLines(text)
+        if let first = lines.first, first.hasPrefix("\u{FEFF}") { lines[0] = String(first.dropFirst()) }  // a byte order mark is not content
         var result: [Heading] = []
-        var fence: (char: Character, length: Int)?
-        var index = 0
-        if let first = lines.first, first.trimmingCharacters(in: .whitespaces) == "---" {
-            // Front matter: up to the closing line. An unterminated block is not front matter.
-            if let close = lines.dropFirst().firstIndex(where: { ["---", "..."].contains($0.trimmingCharacters(in: .whitespaces)) }) {
-                index = close + 1
-            }
-        }
+        var fence = FenceTracker()
+        var index = MarkdownBlocks.frontMatterLineCount(lines)
         while index < lines.count {
             let line = lines[index]
             let number = index + 1
             defer { index += 1 }
-            if let marker = fenceMarker(line) {
-                if let open = fence {
-                    if marker.char == open.char, marker.length >= open.length, marker.rest.allSatisfy({ $0 == " " || $0 == "\t" }) { fence = nil }
-                } else {
-                    fence = (marker.char, marker.length)
-                }
-                continue
-            }
-            if fence != nil { continue }
+            if fence.consume(line) || fence.isInside { continue }
             if let atx = atxHeading(line) {
                 result.append(Heading(level: atx.level, line: number, text: atx.text, anchor: anchor(of: atx.text)))
             } else if index + 1 < lines.count, let level = setextLevel(lines[index + 1]), isSetextText(line) {
@@ -133,17 +120,6 @@ public enum HeadingChecker {
     }
 
     private static func indent(_ line: String) -> Int { line.prefix { $0 == " " }.count }
-
-    private static func fenceMarker(_ line: String) -> (char: Character, length: Int, rest: Substring)? {
-        guard indent(line) <= 3 else { return nil }
-        let body = line.drop { $0 == " " }
-        guard let char = body.first, char == "`" || char == "~" else { return nil }
-        let run = body.prefix { $0 == char }
-        guard run.count >= 3 else { return nil }
-        let rest = body.dropFirst(run.count)
-        if char == "`", rest.contains("`") { return nil }
-        return (char, run.count, rest)
-    }
 
     private static func atxHeading(_ line: String) -> (level: Int, text: String)? {
         guard indent(line) <= 3 else { return nil }

@@ -79,4 +79,9 @@ import Testing
         #expect(r.headings.count == 2)
         #expect(r.warnings.isEmpty)
     }
+
+    @Test func aLeadingByteOrderMarkIsIgnored() {
+        #expect(HeadingChecker.headings(in: "\u{FEFF}# Title\n").map(\.text) == ["Title"])
+        #expect(HeadingChecker.headings(in: "\u{FEFF}---\na: b\n---\n# T\n").map(\.line) == [4])
+    }
 }

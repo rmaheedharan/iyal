@@ -62,8 +62,8 @@ public enum TaskIndex {
     public static func tasks(in text: String, path: String) -> [Task] {
         let units = Array(text.utf16)
         var result: [Task] = []
-        var fence: (char: UInt16, length: Int)?
-        var inFrontMatter = false
+        var fence = FenceTracker()
+        let frontMatterLines = MarkdownBlocks.frontMatterLineCount(text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: CharacterSet(charactersIn: "\n\r")))
         var inList = false
         var lineNumber = 0
         var start = 0
@@ -71,24 +71,19 @@ public enum TaskIndex {
             var end = start
             while end < units.count, units[end] != 10, units[end] != 13 { end += 1 }
             lineNumber += 1
-            let line = Array(units[start..<end])
+            var line = Array(units[start..<end])
+            if lineNumber == 1, line.first == 0xFEFF { line.removeFirst() }  // a byte order mark is not content
             let next = (end + 1 < units.count && units[end] == 13 && units[end + 1] == 10) ? end + 2 : end + 1
             defer { start = next }
             let trimmed = String(decoding: line, as: UTF16.self).trimmingCharacters(in: .whitespaces)
-            if lineNumber == 1, trimmed == "---" { inFrontMatter = true; if end >= units.count { break }; continue }
-            if inFrontMatter {
-                if trimmed == "---" || trimmed == "..." { inFrontMatter = false }
+            if lineNumber <= frontMatterLines {
                 if end >= units.count { break }
                 continue
             }
             let indent = indentWidth(line)
-            if indent <= 3, let marker = fenceMarker(line, from: indent) {
-                if let open = fence {
-                    if marker.char == open.char, marker.length >= open.length, marker.rest.allSatisfy({ $0 == 32 || $0 == 9 }) { fence = nil }
-                } else {
-                    fence = (marker.char, marker.length)
-                }
-            } else if fence == nil {
+            if fence.consume(String(decoding: line, as: UTF16.self)) {
+                // a fence marker line is not content
+            } else if !fence.isInside {
                 if let item = taskItem(line) {
                     if indent <= 3 || inList {
                         result.append(Task(path: path, line: lineNumber, text: item.text, isDone: item.isDone))
@@ -114,18 +109,6 @@ public enum TaskIndex {
             if unit == 32 { width += 1 } else if unit == 9 { width += 4 - width % 4 } else { break }
         }
         return width
-    }
-
-    private static func fenceMarker(_ line: [UInt16], from _: Int) -> (char: UInt16, length: Int, rest: ArraySlice<UInt16>)? {
-        var start = 0
-        while start < line.count, line[start] == 32 { start += 1 }
-        guard start < line.count, line[start] == 96 || line[start] == 126 else { return nil }
-        let char = line[start]
-        var n = start
-        while n < line.count, line[n] == char { n += 1 }
-        guard n - start >= 3 else { return nil }
-        if char == 96, line[n...].contains(96) { return nil }  // a backtick fence's info text has no backtick
-        return (char, n - start, line[n...])
     }
 
     /// The index just after a list marker and its space, or nil when the line is not a list item.

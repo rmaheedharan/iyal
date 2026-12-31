@@ -20,6 +20,8 @@ cases = [
   "TaskIndexTests.notTasks()",
   "TaskIndexTests.filesWithoutTasksAreNotListedAndAnEmptyIndexIsEmpty()",
   "TaskIndexTests.tamilTextIsKept()",
+  "TaskIndexTests.aFrontMatterThatNeverClosesIsNotFrontMatter()",
+  "TaskIndexTests.aLeadingByteOrderMarkIsIgnored()",
 ]
 fixtures = []
 required = true

@@ -22,6 +22,9 @@ cases = [
   "TagIndexTests.filesForATagWorksWithOrWithoutTheHash()",
   "TagIndexTests.tamilTagsKeepTheirSigns()",
   "TagIndexTests.crlfAndEmptyInput()",
+  "TagIndexTests.aWikiStyleHeadingLinkIsNotATag()",
+  "TagIndexTests.tagsThatCompareEqualAreSortedTheSameEveryTime()",
+  "TagIndexTests.aLeadingByteOrderMarkIsIgnored()",
 ]
 fixtures = []
 required = true

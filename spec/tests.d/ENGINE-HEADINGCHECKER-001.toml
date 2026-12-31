@@ -22,6 +22,7 @@ cases = [
   "HeadingCheckerTests.crlfLineNumbers()",
   "HeadingCheckerTests.tamilHeadingsKeepTheirSignsInTheAnchor()",
   "HeadingCheckerTests.anEmptyHeadingIsListedButNeverADuplicate()",
+  "HeadingCheckerTests.aLeadingByteOrderMarkIsIgnored()",
 ]
 fixtures = []
 required = true

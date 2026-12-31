@@ -38,7 +38,10 @@ public enum TagIndex {
                 if files[key]?.contains(doc.path) != true { files[key, default: []].append(doc.path) }
             }
         }
-        return display.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        return display.keys.sorted {
+            let order = $0.localizedStandardCompare($1)
+            return order == .orderedSame ? $0 < $1 : order == .orderedAscending  // a tie falls back to the plain order, so the result is stable
+        }
             .map { Entry(tag: display[$0]!, files: files[$0]!) }
     }
 
@@ -50,22 +53,14 @@ public enum TagIndex {
     /// The tags of one document, in order of appearance, front matter first. May repeat.
     public static func tags(in text: String) -> [String] {
         var result: [String] = []
-        var body = text
+        var body = text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
         if let fm = FrontMatterReader.read(text) {
             result += fm.tags.map { $0.hasPrefix("#") ? String($0.dropFirst()) : $0 }.filter { !$0.isEmpty }
             body = bodyAfter(line: fm.endLine, in: text)
         }
-        var fence: (char: Character, length: Int)?
+        var fence = FenceTracker()
         for line in lines(of: body) {
-            if let marker = fenceMarker(line) {
-                if let open = fence {
-                    if marker.char == open.char, marker.length >= open.length, marker.rest.allSatisfy({ $0 == " " || $0 == "\t" }) { fence = nil }
-                } else {
-                    fence = (marker.char, marker.length)
-                }
-                continue
-            }
-            if fence != nil || isHeading(line) { continue }
+            if fence.consume(line) || fence.isInside || isHeading(line) { continue }
             result += inlineTags(in: line)
         }
         return result
@@ -97,7 +92,7 @@ public enum TagIndex {
         if i == 0 { return true }
         let before = s[i - 1]
         if before == " " || before == "\t" { return true }
-        if before == "[" { return true }
+        if before == "[" { return !(i >= 2 && s[i - 2] == "[") }  // `[[#heading]]` is a link, not a tag
         if before == "(" { return !(i >= 2 && s[i - 2] == "]") }  // `](#anchor)` is a link target
         return false
     }
@@ -182,16 +177,5 @@ public enum TagIndex {
         guard (1...6).contains(hashes.count) else { return false }
         let rest = body.dropFirst(hashes.count)
         return rest.isEmpty || rest.first == " " || rest.first == "\t"
-    }
-
-    private static func fenceMarker(_ line: String) -> (char: Character, length: Int, rest: Substring)? {
-        guard line.prefix(while: { $0 == " " }).count <= 3 else { return nil }
-        let body = line.drop { $0 == " " }
-        guard let char = body.first, char == "`" || char == "~" else { return nil }
-        let run = body.prefix { $0 == char }
-        guard run.count >= 3 else { return nil }
-        let rest = body.dropFirst(run.count)
-        if char == "`", rest.contains("`") { return nil }
-        return (char, run.count, rest)
     }
 }

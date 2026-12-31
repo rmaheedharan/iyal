@@ -74,4 +74,14 @@ import Testing
     @Test func tamilTextIsKept() {
         #expect(TaskIndex.tasks(in: "- [ ] பால் வாங்க\n", path: "f.md").map(\.text) == ["பால் வாங்க"])
     }
+
+    @Test func aFrontMatterThatNeverClosesIsNotFrontMatter() {
+        let r = TaskIndex.tasks(in: "---\n- [ ] still a task\n", path: "a.md")
+        #expect(r.map(\.line) == [2])
+    }
+
+    @Test func aLeadingByteOrderMarkIsIgnored() {
+        #expect(TaskIndex.tasks(in: "\u{FEFF}- [ ] first\n", path: "a.md").map(\.line) == [1])
+        #expect(TaskIndex.tasks(in: "\u{FEFF}---\ntitle: x\n---\n- [x] b\n", path: "a.md").map(\.line) == [4])
+    }
 }
