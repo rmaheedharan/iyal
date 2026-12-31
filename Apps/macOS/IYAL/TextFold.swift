@@ -11,7 +11,9 @@ enum TextFold {
     static let zeroWidthNonJoiner: Unicode.Scalar = "\u{200C}"
     static let zeroWidthJoiner: Unicode.Scalar = "\u{200D}"
 
-    private static let foldOptions: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+    private static func foldOptions(keepCase: Bool) -> String.CompareOptions {
+        keepCase ? [.diacriticInsensitive, .widthInsensitive] : [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+    }
 
     static func isJoiner(_ s: Unicode.Scalar) -> Bool { s == zeroWidthNonJoiner || s == zeroWidthJoiner }
 
@@ -19,10 +21,11 @@ enum TextFold {
     static func isTamil(_ s: Unicode.Scalar) -> Bool { (0x0B80...0x0BFF).contains(s.value) }
 
     /// `s` folded for matching. Equal folded text means the two strings match.
-    static func fold(_ s: String) -> String {
-        if !needsCareful(s) { return s.folding(options: foldOptions, locale: nil) }
+    /// `keepCase`: letter case is kept (Match Case in Find in Workspace).
+    static func fold(_ s: String, keepCase: Bool = false) -> String {
+        if !needsCareful(s) { return s.folding(options: foldOptions(keepCase: keepCase), locale: nil) }
         var out = ""
-        for ch in s { out += foldCluster(ch) }
+        for ch in s { out += foldCluster(ch, keepCase: keepCase) }
         return out
     }
 
@@ -63,14 +66,14 @@ enum TextFold {
     }
 
     /// Same text as `fold`, with the way back to the original (for hit columns and ranges).
-    static func foldedWithMap(_ s: String) -> Folded {
+    static func foldedWithMap(_ s: String, keepCase: Bool = false) -> Folded {
         var text = ""
         var pieces: [(folded: Int, original: NSRange)] = []
         var foldedLength = 0
         var originalOffset = 0
         for ch in s {
             let originalLength = ch.utf16.count
-            let piece = foldCluster(ch)
+            let piece = foldCluster(ch, keepCase: keepCase)
             let n = piece.utf16.count
             if n > 0 {
                 pieces.append((folded: foldedLength, original: NSRange(location: originalOffset, length: originalLength)))
@@ -88,20 +91,20 @@ enum TextFold {
     // MARK: private
 
     /// True when the quick whole-string fold is not enough: a joiner or a Tamil letter is present.
-    private static func needsCareful(_ s: String) -> Bool {
+    static func needsCareful(_ s: String) -> Bool {
         for u in s.unicodeScalars where isJoiner(u) || isTamil(u) { return true }
         return false
     }
 
     /// One user-visible character, folded. Joiners are dropped first, then the two spellings of a Tamil syllable are
     /// joined into the standard one. Tamil text is kept as it is; other scripts get the usual case/accent/width fold.
-    private static func foldCluster(_ ch: Character) -> String {
+    private static func foldCluster(_ ch: Character, keepCase: Bool) -> String {
         var scalars = String.UnicodeScalarView()
         for u in ch.unicodeScalars where !isJoiner(u) { scalars.append(u) }
         let plain = String(scalars)
         guard let first = plain.unicodeScalars.first else { return "" }
         let composed = plain.precomposedStringWithCanonicalMapping
         if isTamil(first) { return composed }
-        return composed.folding(options: foldOptions, locale: nil)
+        return composed.folding(options: foldOptions(keepCase: keepCase), locale: nil)
     }
 }

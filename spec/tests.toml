@@ -3568,6 +3568,21 @@ owner = "iniya"
 expected_runtime_s = 60
 
 [[test]]
+test_id = "APP-SEARCHFOLD-001"
+name = "WorkspaceSearchFoldTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceSearchFoldTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-IO-001"]
+cases = ["WorkspaceSearchFoldTests.testAWordWithAndWithoutJoinersMatchesBothWays", "WorkspaceSearchFoldTests.testTwoSpellingsOfASyllableMatchBothWays", "WorkspaceSearchFoldTests.testTheHitPointsAtTheOriginalText", "WorkspaceSearchFoldTests.testTwoHitsOnTwoLinesAndCRLF", "WorkspaceSearchFoldTests.testMatchCaseStillWorksNextToTamil", "WorkspaceSearchFoldTests.testWholeWordWithAJoinerInsideTheWord", "WorkspaceSearchFoldTests.testAQueryOfOnlyJoinersFindsNothing", "WorkspaceSearchFoldTests.testLatinSearchIsUnchanged", "WorkspaceSearchFoldTests.testBigTamilFileStaysInTheBudget"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+[[test]]
 test_id = "ENGINE-LINKSUGGEST-001"
 name = "LinkSuggestionsTests.swift"
 path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkSuggestionsTests.swift"
