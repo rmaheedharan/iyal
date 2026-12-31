@@ -16,6 +16,7 @@ extension WorkspaceModel {
         commitPendingEdit?()
         isChangingFiles = true
         let source = node.url
+        let unsaved = isEdited && selection?.relativePath == id  // the copy has the saved text only
         fileTask = Task { [weak self] in
             await self?.waitForRunningSave()
             let result = await Task.detached(priority: .userInitiated) {
@@ -23,11 +24,11 @@ extension WorkspaceModel {
                     try WorkspaceFileOperations().duplicate(source, inside: root)
                 }
             }.value
-            await self?.finishDuplicate(result, sourcePath: id, root: root)
+            await self?.finishDuplicate(result, sourcePath: id, root: root, unsaved: unsaved)
         }
     }
 
-    private func finishDuplicate(_ result: Result<URL, FileOperationError>, sourcePath: String, root: URL) async {
+    private func finishDuplicate(_ result: Result<URL, FileOperationError>, sourcePath: String, root: URL, unsaved: Bool) async {
         defer { changeEnded() }
         guard root == self.root else { return }
         refresh()  // on failure too: the sidebar matches the disk
@@ -47,7 +48,6 @@ extension WorkspaceModel {
         select(WorkspaceFile(relativePath: id, url: url))  // the copy opens
         guard selection?.url == url else { return }
         fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: false, identity: ItemIdentity.of(url)))
-        revealRequest += 1
-        announceNow("Duplicated as \(url.lastPathComponent).")
+        announceNow("Duplicated as \(url.lastPathComponent)." + (unsaved ? " Changes not saved yet are not in the copy." : ""))
     }
 }

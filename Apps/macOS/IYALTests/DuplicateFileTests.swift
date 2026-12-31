@@ -67,6 +67,24 @@ final class DuplicateFileTests: XCTestCase {
         XCTAssertEqual(try names(dir), before)
     }
 
+    /// A named pipe must be refused at once, not waited for (it would hang the app until a writer appears).
+    func testANamedPipeIsRefusedAndDoesNotHang() throws {
+        let dir = try makeDir(["a.md": "a"])
+        let pipe = dir.appendingPathComponent("pipe.md")
+        XCTAssertEqual(mkfifo(pipe.path, 0o600), 0)
+        XCTAssertThrowsError(try WorkspaceFileOperations().duplicate(pipe, inside: dir))
+        XCTAssertEqual(try names(dir), ["a.md", "pipe.md"])
+    }
+
+    func testAPrivateFileStaysPrivate() throws {
+        let dir = try makeDir(["secret.md": "s"])
+        let original = dir.appendingPathComponent("secret.md")
+        XCTAssertEqual(chmod(original.path, 0o600), 0)
+        let copy = try WorkspaceFileOperations().duplicate(original, inside: dir)
+        let mode = try FileManager.default.attributesOfItem(atPath: copy.path)[.posixPermissions] as? Int
+        XCTAssertEqual(mode, 0o600)
+    }
+
     func testAMissingFileThrowsAndLeavesNothing() throws {
         let dir = try makeDir(["a.md": "a"])
         XCTAssertThrowsError(try WorkspaceFileOperations().duplicate(dir.appendingPathComponent("gone.md"), inside: dir))

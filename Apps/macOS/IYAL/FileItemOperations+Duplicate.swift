@@ -13,7 +13,8 @@ extension WorkspaceFileOperations {
         let folder = item.deletingLastPathComponent()
         let dir = try OpenWorkspaceFolder(folder, inside: root)
         defer { dir.close() }
-        let source = openat(dir.fd, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+        // O_NONBLOCK: opening a named pipe must not wait for a writer; the type is checked right after.
+        let source = openat(dir.fd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard source >= 0 else {
             let code = errno
             if code == ENOENT { throw FileOperationError.itemMissing(item: name) }
@@ -35,7 +36,9 @@ extension WorkspaceFileOperations {
                 if code == ENOENT { throw FileOperationError.folderMissing(folder: dir.name) }
                 throw FileOperationError.from(errno: code, item: copyName, folder: dir.name)
             }
-            let copied = fcopyfile(source, target, nil, copyfile_flags_t(COPYFILE_DATA))
+            var copied = fcopyfile(source, target, nil, copyfile_flags_t(COPYFILE_DATA))
+            // The copy keeps the permissions of the original: a private file (0600) stays private.
+            if copied == 0 { copied = fchmod(target, info.st_mode & 0o7777) }
             let code = errno
             Darwin.close(target)
             if copied != 0 {
