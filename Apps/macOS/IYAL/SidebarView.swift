@@ -64,6 +64,11 @@ struct SidebarView: View {
                 if let naming { proxy.scrollTo(naming.id) }
             }
             .onChange(of: model.documentFocusRequest) { focusDocumentText() }
+            .onChange(of: model.revealRequest) {
+                // R5-09: the folders above the file are open now; scroll after they have been drawn.
+                guard let id = model.sidebarSelection else { return }
+                DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) }
+            }
         }
     }
 

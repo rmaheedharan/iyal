@@ -151,6 +151,8 @@ final class WorkspaceModel {
     /// Folder rows that are open in the sidebar, by id. Kept across live updates; a new file's folder is opened
     /// (UXC-FILEOPS-01-T02).
     var expandedFolders: Set<String> = []
+    /// Counts Reveal in Sidebar requests; the sidebar scrolls to the selected row when it changes (R5-09).
+    var revealRequest = 0
     /// The new file whose name is being edited in the sidebar (UXC-FILEOPS-01 section 4), if any.
     var naming: NewFileNaming?
     /// Text of the name field while `naming` is set.

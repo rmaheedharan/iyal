@@ -221,6 +221,10 @@ struct WorkspaceCommands: Commands {
             Button(model?.selectionIsPinned == true ? "Unpin Document" : "Pin Document") { model?.togglePin() }
                 .keyboardShortcut("p", modifiers: [.control, .command])   // Opt+Cmd+P is the preview toggle (Vignesh)
                 .disabled(model?.canTogglePin != true)
+            // R5-09: opens the folders above the open document, selects its row and scrolls to it.
+            Button("Reveal in Sidebar") { model?.revealInSidebar() }
+                .keyboardShortcut("j", modifiers: [.command, .shift])
+                .disabled(model?.canRevealInSidebar != true)
             // FR-DOC-008: lists links that point nowhere; reads only.
             Button("Check Links\u{2026}") { model?.checkLinksShown = true }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
