@@ -99,6 +99,21 @@ enum MermaidSandbox {
     };
     """
 
+    /// Runs before the Mermaid file in the same world: every way to reach the network or open a window is cut, so even a
+    /// fault inside the pinned file cannot send anything out. (User scripts are not held back by the page policy.)
+    static let networkGuardScript = """
+    (function () {
+      const off = function () { throw new Error('The network is off.'); };
+      window.fetch = off; window.XMLHttpRequest = off; window.WebSocket = off; window.EventSource = off;
+      window.open = off; window.importScripts = off;
+      if (navigator.sendBeacon) { navigator.sendBeacon = off; }
+    })();
+    """
+
+    /// A content rule list for the web view: every web address (http, https, ws, wss) is blocked at the network layer.
+    static let blockEverythingRules =
+        "[{\"trigger\":{\"url-filter\":\"^(https?|wss?|ftp)://\"},\"action\":{\"type\":\"block\"}}]"
+
     /// What the picture's size answer means. Anything odd is an error (never a huge view).
     static func size(fromWidth width: Double, height: Double) -> (width: Double, height: Double)? {
         guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
