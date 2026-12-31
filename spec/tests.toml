@@ -2285,16 +2285,16 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-# R6-07 Table column insert, delete and sort
+# R6-04 Hard wrap and join paragraphs
 [[test]]
-test_id = "APP-TABLEEDIT-001"
-name = "TableEditorTests.swift"
-path = "Apps/macOS/IYALTests/TableEditorTests.swift"
+test_id = "APP-REFLOW-001"
+name = "ParagraphReflowTests.swift"
+path = "Apps/macOS/IYALTests/ParagraphReflowTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept"]
+cases = ["ParagraphReflowTests.testWrapsTheCaretsParagraphAtTheWidth", "ParagraphReflowTests.testJoinPutsTheLinesOnOneLine", "ParagraphReflowTests.testStructureIsLeftAlone", "ParagraphReflowTests.testAHardBreakKeepsTheParagraph", "ParagraphReflowTests.testSelectionOfSeveralParagraphsAndFrontMatter", "ParagraphReflowTests.testLongWordGetsItsOwnLineAndTamilIsNotCut", "ParagraphReflowTests.testCRLFAndNoFinalBreakAndAlreadyWrapped", "ParagraphReflowTests.testAWordThatLooksLikeStructureNeverStartsALine", "ParagraphReflowTests.testATableWithoutOuterPipesIsNotAParagraph"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3493,6 +3493,23 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+# R6-07 Table column insert, delete and sort
+[[test]]
+test_id = "APP-TABLEEDIT-001"
+name = "TableEditorTests.swift"
+path = "Apps/macOS/IYALTests/TableEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # R6-06 Expand/Shrink Selection
 [[test]]
 test_id = "APP-SELEXPAND-001"

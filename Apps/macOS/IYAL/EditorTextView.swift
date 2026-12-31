@@ -358,6 +358,19 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName(name)
+    /// Edit > Hard Wrap Paragraphs / Join Paragraph Lines (ParagraphReflow), as one typed change.
+    @discardableResult
+    func reflowParagraphs(join: Bool) -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        guard let edit = join ? ParagraphReflow.joinEdit(in: ns, selection: selectedRange())
+                              : ParagraphReflow.wrapEdit(in: ns, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(join ? "Join Paragraph Lines" : "Hard Wrap Paragraphs")
         return true
     }
 

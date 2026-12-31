@@ -219,6 +219,12 @@ final class EditorTools {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.expandSelection(grow: grow)
+    /// Breaks the plain paragraphs in the selection (or at the caret) at 80 columns, or joins their lines.
+    @discardableResult
+    func reflowParagraphs(join: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.reflowParagraphs(join: join)
     }
 
     /// Wraps the selected lines in HTML comments, or takes the comment marks away.
@@ -507,6 +513,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
             Button("Previous Heading") { tools?.goToHeading(next: false) }
                 .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Hard Wrap Paragraphs") { tools?.reflowParagraphs(join: false) }.disabled(!enabled)
+            Button("Join Paragraph Lines") { tools?.reflowParagraphs(join: true) }.disabled(!enabled)
             Button("Toggle Comment") { tools?.toggleComment() }
                 .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
             Button("Expand Selection") { tools?.expandSelection(grow: true) }
