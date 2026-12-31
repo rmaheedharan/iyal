@@ -41,6 +41,11 @@ public struct DocumentLinks: Sendable, Equatable {
     public let anchors: Set<String>
     public let skipped: Bool
 
+    /// A summary read back from the workspace index (WSINDEX-1); the same fields `init(path:bytes:)` makes.
+    public init(path: String, references: [LinkReference], anchors: Set<String>, skipped: Bool) {
+        self.path = path; self.references = references; self.anchors = anchors; self.skipped = skipped
+    }
+
     public init(path: String, bytes: [UInt8]) {
         self.path = path
         if bytes.count > LinkScanner.maxBytes {
