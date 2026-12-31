@@ -73,6 +73,7 @@ cases = [
   "TestAssets.test_good_fixture_hashes_verify",
   "TestAssets.test_real_catalogue_counts",
   "TestAssets.test_real_catalogue_hashes_verify",
+  "TestCataloguedCasesAreComplete.test_a_part_file_entry_that_misses_a_case_fails_the_check",
   "TestCataloguedCasesAreComplete.test_cases_match_discovery",
 ]
 fixtures = []
@@ -2083,7 +2084,7 @@ path = "Apps/macOS/IYALTests/QuickOpenMatcherTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-IO-001"]
+covers = ["AC-IO-001", "AC-WORK-017", "AC-UX-001"]
 cases = [
   "QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder",
   "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains",
@@ -2094,6 +2095,8 @@ cases = [
   "QuickOpenMatcherTests.testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped",
   "QuickOpenMatcherTests.testAPinnedFileWinsATieButNotABetterMatch",
   "QuickOpenMatcherTests.testTamilNamesInAnotherUnicodeFormCountAsPinned",
+  "QuickOpenMatcherTests.testOnlyAMissingPinRowOffersRemovePinAndOpensNothing",
+  "QuickOpenMatcherTests.testTheChoiceMovesToTheRowThatTookThePlaceOfTheRemovedOne",
 ]
 fixtures = []
 required = true
@@ -3097,6 +3100,7 @@ cases = [
   "FlowchartEditsTests.changingTheDirectionKeepsTheWordGraph()",
   "FlowchartEditsTests.textThatHoldsAnEntityIsReadBackAsItWas()",
   "FlowchartEditsTests.edgeStyleChangesOnlyThatEdgeAndKeepsTheLabel()",
+  "FlowchartEditsTests.theSameEdgeStyleChangesNothing()",
   "FlowchartEditsTests.freshIdsAreNewAndNeverATakenOrKeptWord()",
   "FlowchartEditsTests.duplicateCopiesNodesAndTheirInnerEdgesOnly()",
 ]
@@ -3430,32 +3434,72 @@ owner = "iniya"
 expected_runtime_s = 60
 
 [[test]]
-test_id = "ENGINE-MERMAID-FENCES-001"
-name = "MermaidFenceScannerTests.swift"
-path = "Packages/DocumentEngine/Tests/MarkdownParserTests/MermaidFenceScannerTests.swift"
+test_id = "ENGINE-WSINDEX-001"
+name = "WorkspaceIndexTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/WorkspaceIndexTests.swift"
 framework = "swift-testing"
 kind = "unit"
 environment = "linux-portable"
-covers = ["AC-DIAG-003", "AC-DIAG-006"]
+covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
 cases = [
-  "MermaidFenceScannerTests.aPlainFenceIsFoundWithItsLinesAndSource()",
-  "MermaidFenceScannerTests.tildeLongAndIndentedFencesAreFound()",
-  "MermaidFenceScannerTests.aLongerFenceIsNotClosedByAShorterOne()",
-  "MermaidFenceScannerTests.aMermaidFenceInsideAnotherFenceIsCodeAndNotListed()",
-  "MermaidFenceScannerTests.otherLanguagesAreNotListedAndTheNameIgnoresCase()",
-  "MermaidFenceScannerTests.aFenceThatIsNeverClosedRunsToTheEnd()",
-  "MermaidFenceScannerTests.aBacktickFenceWithABacktickInItsInfoIsNotAFence()",
-  "MermaidFenceScannerTests.fourSpacesOfIndentIsCodeNotAFence()",
-  "MermaidFenceScannerTests.replacingTheSourceKeepsEveryOtherByte()",
-  "MermaidFenceScannerTests.crlfTextKeepsItsLineEndings()",
-  "MermaidFenceScannerTests.anEmptyBlockCanGetASourceAndLoseIt()",
-  "MermaidFenceScannerTests.manyFencesInABigDocumentStayFast()",
-  "MermaidFenceScannerTests.noFencesGivesAnEmptyList()",
+  "WorkspaceIndexTests.aRecordGivesTheSameLinksAsAFreshRead()",
+  "WorkspaceIndexTests.aChangedFileIsReadAgain()",
+  "WorkspaceIndexTests.aFileThatWasYoungWhenReadIsReadAgain()",
+  "WorkspaceIndexTests.anUnreadableFileGivesNothing()",
+  "WorkspaceIndexTests.theStoreKeepsRecordsPerWorkspaceInItsOwnFolderOnly()",
+  "WorkspaceIndexTests.aDamagedOrForeignCacheFileIsIgnored()",
+  "WorkspaceIndexTests.filesThatAreGoneDropOutOfTheCache()",
+  "WorkspaceIndexTests.aCacheMadeByAnotherScannerVersionIsIgnored()",
+  "WorkspaceIndexTests.aRangePastTheEndOfTheFileDoesNotBecomeLinks()",
+  "WorkspaceIndexTests.oldTemporaryFilesAreRemovedWhenTheCacheIsRead()",
 ]
 fixtures = []
 required = true
 profiles = ["pr"]
 owner = "iniya"
-expected_runtime_s = 30
+expected_runtime_s = 5
 evidence = "junit"
-timeout_s = 900
+timeout_s = 600
+
+[[test]]
+test_id = "APP-SHELL-WSINDEX-001"
+name = "WorkspaceIndexLinkCheckTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceIndexLinkCheckTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
+cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 20
+evidence = "xcresult"
+timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-AI-LOCALPATH-001"
+name = "LocalModelPathTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/LocalModelPathTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-004", "AC-AI-005", "AC-AI-011", "AC-SEC-004"]
+cases = [
+  "LocalModelPathTests.aLocalAnswerComesBackWhole()",
+  "LocalModelPathTests.aLoopbackAddressCountsAsLocalAndAnyOtherNameDoesNot()",
+  "LocalModelPathTests.aRemoteProviderIsRefusedBeforeItIsCalledWhateverTheSettings()",
+  "LocalModelPathTests.aLocalModelThatIsNotReadyStopsAndNothingGoesToARemoteProvider()",
+  "LocalModelPathTests.aFailingLocalModelEndsWithAnErrorAndNoPartOfTheAnswer()",
+  "LocalModelPathTests.anAnswerPastTheLimitIsRefusedWhole()",
+  "LocalModelPathTests.aStoppedRequestReturnsNothing()",
+  "LocalModelPathTests.aPromptThatIsTooBigIsRefusedBeforeTheModelIsCalled()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600
