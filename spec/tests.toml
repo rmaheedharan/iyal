@@ -2022,6 +2022,23 @@ expected_runtime_s = 60
 evidence = "xcresult"
 timeout_s = 1800
 
+# OUTLINE-F2 (Aravind): the outline of a big file; same text same list; over the limit gives nothing.
+[[test]]
+test_id = "APP-OUTLINECACHE-001"
+name = "DocumentOutlineCacheTests.swift"
+path = "Apps/macOS/IYALTests/DocumentOutlineCacheTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-011", "AC-NFR-001"]
+cases = ["DocumentOutlineCacheTests.testTheSameTextGivesTheSameList", "DocumentOutlineCacheTests.testAChangedTextGivesANewList", "DocumentOutlineCacheTests.testATextOverTheLimitGivesNoOutlineInsteadOfASlowScan", "DocumentOutlineCacheTests.testTwoHundredThousandLinesAreScannedInsideTheBudget"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # FR-EXP-005 (Aravind): GitHub compatibility notice.
 [[test]]
 test_id = "APP-COMPAT-001"
