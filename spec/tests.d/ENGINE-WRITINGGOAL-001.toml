@@ -1,0 +1,28 @@
+# R6-14 Word and character goal (pure; storage is the app's).
+[[test]]
+test_id = "ENGINE-WRITINGGOAL-001"
+name = "WritingGoalTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/WritingGoalTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-010"]
+cases = [
+  "WritingGoalTests.progressIsThreeTwentyOfFiveHundred()",
+  "WritingGoalTests.noGoalGivesNoProgress()",
+  "WritingGoalTests.overTheGoalTheBarIsCappedButTheTextIsNot()",
+  "WritingGoalTests.reachedFromTheTargetOn()",
+  "WritingGoalTests.aCharacterGoalUsesTheCharacterCount()",
+  "WritingGoalTests.aNegativeCountIsZero()",
+  "WritingGoalTests.goalsAreSetReadAndRemoved()",
+  "WritingGoalTests.aMovedFileKeepsItsGoal()",
+  "WritingGoalTests.goalsSurviveEncodingAndBadDataGivesNone()",
+  "WritingGoalTests.aStoredZeroGoalIsDroppedWhenRead()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
