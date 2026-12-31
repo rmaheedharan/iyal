@@ -117,7 +117,7 @@ public enum MermaidSequence {
     }
 
     static func validID(_ id: String) -> Bool {
-        !id.isEmpty && id.count <= 64 && id.unicodeScalars.allSatisfy { $0.properties.isAlphabetic || $0.properties.numericType != nil || $0 == "_" || $0 == "-" }
+        !id.isEmpty && id.count <= 64 && id.unicodeScalars.allSatisfy { $0.properties.isAlphabetic || $0.properties.numericType != nil || $0 == "_" || $0 == "-" || $0.properties.generalCategory == .nonspacingMark || $0.properties.generalCategory == .spacingMark || $0.properties.generalCategory == .enclosingMark }
     }
 
     private static let arrows: [(String, SequenceDiagram.Arrow, Bool)] = [

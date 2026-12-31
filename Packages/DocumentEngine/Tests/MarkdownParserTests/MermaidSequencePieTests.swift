@@ -102,4 +102,11 @@ import Testing
         _ = MermaidSequence.read(text)
         #expect(text == copy)
     }
+
+    @Test func aTamilNameEndingInAPulliIsAnId() {
+        // "அக்" ends with the pulli U+0BCD (a combining sign), "கணினி" has vowel signs inside.
+        let d = sequence("sequenceDiagram\n  அக்->>கணினி: செய்தி\n")
+        #expect(d?.participants.map(\.id) == ["அக்", "கணினி"])
+        #expect(MermaidSequence.validID("\u{0B85}\u{0B95}\u{0BCD}"))
+    }
 }
