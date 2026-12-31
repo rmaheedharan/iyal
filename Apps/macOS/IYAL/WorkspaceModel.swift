@@ -474,7 +474,9 @@ final class WorkspaceModel {
                 return
             }
             // Same rows: no redraw (a Git command touching only .git, a save of the open file).
-            if listed != self.tree { self.tree = listed }
+            // R5-12: dates matter only while the sidebar is sorted by date; otherwise a save of the open file is no redraw.
+            let byDate = SidebarSortKey(stored: UserDefaults.standard.string(forKey: SidebarSortKey.storageKey)) == .dateModified
+            if listed != self.tree || (byDate && listed.datesDiffer(from: self.tree)) { self.tree = listed }
             if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false
             self.updateNewFileAvailability()
