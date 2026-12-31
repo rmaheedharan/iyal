@@ -659,6 +659,14 @@ summary = "Mermaid flowcharts are drawn with a pinned Mermaid JavaScript file in
 source = "project/DECISION_LOG.md"
 
 [[decision]]
+id = "MMD-DEP-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-30"
+summary = "The owner approved the Mermaid dependency (MMD-RENDER-001): mermaid 13.0.0 from npm, licence MIT, file dist/mermaid.min.js (2,661,855 bytes, SHA-256 bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5; npm tarball SHA-1 196c2ac3a29a977d7751e90b69e96e0421119088). It is kept in Apps/macOS/IYAL/Resources/Mermaid (in two parts, because the gate does not take files over 2 MB) with its licence and is used only if the file in the app has this SHA-256. It runs only in the locked web view (no scripts in the page, strict level, network cut, settings in the diagram cut off)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
 id = "SVG-ALLOW-001"
 status = "ACCEPTED"
 approved_by = "human product owner"
@@ -688,4 +696,12 @@ status = "ACCEPTED"
 approved_by = "human product owner"
 date = "2026-12-29"
 summary = "FR-AI-001, FR-AI-006: the first AI provider is a local model. No remote provider key is needed for the first AI release. Local requests never fall back to a remote provider silently."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "QUIT-ALERT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-30"
+summary = "Quit with a hanging save: alert first (Keep Waiting, Cancel Quit, then Save a Copy and Quit Anyway after the second wait), then the C18-QUIT-001 banner after Cancel Quit. Changes C18-QUIT-001."
 source = "project/DECISION_LOG.md"
