@@ -704,3 +704,29 @@ WRITE-F5 and WRITE-F6 done (Toggle Comment: any line of the selection in code or
 | LINKS-UI-F1 | For the wiring: a folder move must treat any open file inside as busy, also files that were not read; undo must ask about open files inside a moved item | Aravind | READY | Vignesh and Yazhini notes on PR 173 |
 | LINKS-F10 | Writer: atomic swap rename, backup retention, other deferred review points | Karthik | LATER | |
 | TEST-TIME-1 | Wall-time limits in tests fail on a loaded runner: the big-document tests now count thread CPU time (same limits) | Karthik | DONE | PR 158; other timing tests (ParseServiceTests) were fixed in PRs 156 and 160 |
+
+## Update — Backlog refill, round five (Kaviya, 2026-12-31)
+
+Full table with files, lanes and risk: `implementation/BACKLOG_REFILL_5.md`. All items are inside approved requirements; none needs an owner card.
+
+| ID | Item | Owner; review | Status |
+|---|---|---|---|
+| R5-01 | Editor zoom (Cmd+= / Cmd+- / Cmd+0) | Aravind; Vignesh | READY |
+| R5-02 | Wrap Lines on/off | Aravind; Vignesh | READY |
+| R5-03 | Insert > Table of Contents | Aravind; Vignesh | READY |
+| R5-04 | Format > Clear Formatting | Aravind; Vignesh | READY |
+| R5-05 | Copy as HTML and Copy as Rich Text | Aravind; Vignesh | READY |
+| R5-06 | Status bar shows encoding and line endings | Aravind; Vignesh | READY |
+| R5-07 | Highlight current line | Aravind; Vignesh | READY |
+| R5-08 | File > Duplicate | Karthik then Aravind; Vignesh, Yazhini | READY |
+| R5-09 | Go > Reveal in Sidebar | Aravind; Vignesh | READY |
+| R5-10 | Back and Forward between documents | Aravind; Vignesh | READY |
+| R5-11 | Filter the sidebar by name | Aravind; Vignesh | READY |
+| R5-12 | Sidebar sort (name, date, kind) | Aravind; Vignesh | READY |
+| R5-13 | Click a task box in the preview | Aravind; Vignesh | READY |
+| R5-14 | Preview follows the editor caret | Aravind; Vignesh | READY |
+| R5-15 | Mermaid flowchart reader (engine) | Karthik; Vignesh | READY |
+| R5-16 | Draw Mermaid flowcharts in preview and export | Aravind; Vignesh | READY (after R5-15) |
+| R5-17 | SVG picture preview (safe rendering) | Aravind; Vignesh, Yazhini | READY |
+
+Start first: R5-01, R5-09, R5-13 (different files). Then R5-03, R5-04, R5-08, R5-15.
