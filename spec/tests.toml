@@ -2084,7 +2084,7 @@ path = "Apps/macOS/IYALTests/QuickOpenMatcherTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-IO-001"]
+covers = ["AC-IO-001", "AC-WORK-017", "AC-UX-001"]
 cases = [
   "QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder",
   "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains",
@@ -2095,6 +2095,8 @@ cases = [
   "QuickOpenMatcherTests.testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped",
   "QuickOpenMatcherTests.testAPinnedFileWinsATieButNotABetterMatch",
   "QuickOpenMatcherTests.testTamilNamesInAnotherUnicodeFormCountAsPinned",
+  "QuickOpenMatcherTests.testOnlyAMissingPinRowOffersRemovePinAndOpensNothing",
+  "QuickOpenMatcherTests.testTheChoiceMovesToTheRowThatTookThePlaceOfTheRemovedOne",
 ]
 fixtures = []
 required = true
@@ -3165,7 +3167,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-009"]
-cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile"]
+cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile", "GitDiffTests.testTheLineChangeMapOfAChangedAndOfAnUnchangedFile"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3467,7 +3469,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
-cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached"]
+cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached", "WorkspaceIndexLinkCheckTests.testForgettingAWorkspaceRemovesItsCacheAndOnlyThat"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3475,3 +3477,60 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "ENGINE-AI-LOCALPATH-001"
+name = "LocalModelPathTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/LocalModelPathTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-004", "AC-AI-005", "AC-AI-011", "AC-SEC-004"]
+cases = [
+  "LocalModelPathTests.aLocalAnswerComesBackWhole()",
+  "LocalModelPathTests.aLoopbackAddressCountsAsLocalAndAnyOtherNameDoesNot()",
+  "LocalModelPathTests.aRemoteProviderIsRefusedBeforeItIsCalledWhateverTheSettings()",
+  "LocalModelPathTests.aLocalModelThatIsNotReadyStopsAndNothingGoesToARemoteProvider()",
+  "LocalModelPathTests.aFailingLocalModelEndsWithAnErrorAndNoPartOfTheAnswer()",
+  "LocalModelPathTests.anAnswerPastTheLimitIsRefusedWhole()",
+  "LocalModelPathTests.aStoppedRequestReturnsNothing()",
+  "LocalModelPathTests.aPromptThatIsTooBigIsRefusedBeforeTheModelIsCalled()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "ENGINE-LINECHANGEMAP-001"
+name = "LineChangeMapTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LineChangeMapTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-009"]
+cases = [
+  "LineChangeMapTests.changedAddedAndRemovedLines()",
+  "LineChangeMapTests.moreAddedThanRemovedGivesChangedThenAdded()",
+  "LineChangeMapTests.moreRemovedThanAddedLeavesAPlace()",
+  "LineChangeMapTests.removalsAtTheStartAndAtTheEnd()",
+  "LineChangeMapTests.aNewFileIsAllAdded()",
+  "LineChangeMapTests.binaryNoNewlineCRLFAndRenameNotes()",
+  "LineChangeMapTests.aCutDiffSaysSo()",
+  "LineChangeMapTests.linesInsertedAboveMoveTheMarksDown()",
+  "LineChangeMapTests.typingInAnUnmarkedLineMarksItChanged()",
+  "LineChangeMapTests.editingAnAddedLineKeepsItAdded()",
+  "LineChangeMapTests.removingAnAddedLineLeavesNothingAndRemovingAnOldLineLeavesAPlace()",
+  "LineChangeMapTests.aLineEditIsTheSmallestBlockOfLines()",
+  "LineChangeMapTests.aRealGitRepositoryAndTheMovedMapAgreeWithAFreshOne()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
+evidence = "junit"
+timeout_s = 600
