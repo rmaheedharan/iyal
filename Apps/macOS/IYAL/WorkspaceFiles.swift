@@ -21,6 +21,10 @@ struct WorkspaceFile: Hashable, Sendable, Identifiable {
 }
 
 /// One row of the sidebar tree (UXC-SHELL-01 section 5). Read-only snapshot; never written back to disk.
+extension WorkspaceNode {
+    fileprivate var flattenedDates: [Date?] { [modified] + (children ?? []).flatMap { $0.flattenedDates } }
+}
+
 struct WorkspaceNode: Hashable, Sendable, Identifiable {
     enum Kind: Hashable, Sendable {
         case folder
@@ -42,6 +46,23 @@ struct WorkspaceNode: Hashable, Sendable, Identifiable {
     /// The modified date, for Sort By > Date Modified (R5-12). Never written anywhere.
     var modified: Date?
 
+    /// Two rows are the same row when everything but the modified date is the same: a save of the open file changes only
+    /// the date, and that must not redraw the sidebar (UXC-SHELL-01-S24). The model compares dates itself when the
+    /// sidebar is sorted by date (`WorkspaceTree.datesDiffer`).
+    static func == (a: WorkspaceNode, b: WorkspaceNode) -> Bool {
+        a.kind == b.kind && a.name == b.name && a.relativePath == b.relativePath && a.url == b.url
+            && a.isUnreadable == b.isUnreadable && a.children == b.children
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(kind)
+        hasher.combine(name)
+        hasher.combine(relativePath)
+        hasher.combine(url)
+        hasher.combine(isUnreadable)
+        hasher.combine(children)
+    }
+
     var id: String { kind == .accessNeeded ? relativePath + "/\u{0}access-needed" : relativePath }
     var isMarkdown: Bool { kind == .file && WorkspaceFiles.markdownExtensions.contains(url.pathExtension.lowercased()) }
     var file: WorkspaceFile? { kind == .file ? WorkspaceFile(relativePath: relativePath, url: url) : nil }
@@ -50,6 +71,12 @@ struct WorkspaceNode: Hashable, Sendable, Identifiable {
 /// Result of listing a workspace root.
 struct WorkspaceTree: Sendable, Equatable {
     var nodes: [WorkspaceNode]
+
+    /// Whether any row's modified date differs from `other`'s. `==` ignores dates (see `WorkspaceNode.==`).
+    func datesDiffer(from other: WorkspaceTree) -> Bool {
+        let mine = nodes.flatMap { $0.flattenedDates }, theirs = other.nodes.flatMap { $0.flattenedDates }
+        return mine != theirs
+    }
     /// The root itself could not be listed (UXC-SHELL-01-P15).
     var rootUnreadable: Bool
 

@@ -63,3 +63,16 @@ final class SidebarSortAppTests: XCTestCase {
         XCTAssertEqual(names, ["a.md", "archive", "b.md", "c.txt", "docs", "docs/x.md", "docs/y.md"])
     }
 }
+
+extension SidebarSortAppTests {
+    /// A save of the open file changes only its date: the rows are still the same rows (no sidebar redraw).
+    func testADateChangeAloneIsTheSameTreeButIsSeenByTheDateCheck() throws {
+        let (dir, tree) = try makeTree()
+        let file = dir.appendingPathComponent("a.md")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 9_999_999)], ofItemAtPath: file.path)
+        let again = WorkspaceFiles.listTree(in: dir)
+        XCTAssertEqual(tree, again)
+        XCTAssertTrue(tree.datesDiffer(from: again))
+        XCTAssertFalse(tree.datesDiffer(from: tree))
+    }
+}
