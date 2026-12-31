@@ -500,8 +500,8 @@ struct EditorCommands: Commands {
                 tools?.refresh()
             }
             // R5-02 (FR-DOC-002, AC-DOC-005): the same app setting as Settings > Wrap long lines; the file is not touched.
+            // No shortcut: Opt+Cmd+W is the system's Close All (Vignesh, PR 262).
             Toggle("Wrap Lines", isOn: $wrapLines)
-                .keyboardShortcut("w", modifiers: [.command, .option])  // shortcut-scope: editor view
                 .disabled(!enabled)
             Divider()
             // ZOOM-1: the editor text only; the choice is an app preference.
