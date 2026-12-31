@@ -529,6 +529,8 @@ struct EditorTextView: NSViewRepresentable {
     var tools: EditorTools?
     /// R4-UI-1: the font size from Settings (a bad saved value gives the default). Read here so a change redraws the editor.
     @AppStorage(EditorPreferences.fontSizeKey) private var savedFontSize = EditorPreferences.defaultFontSize
+    /// R4-UI-1: wrap long lines (default on). Off shows a horizontal scroll bar instead.
+    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
     private var fontSize: CGFloat { CGFloat(EditorPreferences.clamp(savedFontSize.isFinite ? savedFontSize : EditorPreferences.defaultFontSize,
                                                                    to: EditorPreferences.fontSizeRange)) }
 
@@ -612,11 +614,25 @@ struct EditorTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        Self.applyWrap(wrapLines, to: textView, in: scroll)
         if textView.font?.pointSize != fontSize {
             textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         }
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
         if let place = takePlace() { Self.show(place, in: textView, of: scroll) }
+    }
+
+    /// R4-UI-1: wrapping on follows the view width; off lets lines run on and shows the horizontal scroll bar. Changes no text.
+    static func applyWrap(_ wrap: Bool, to textView: NSTextView, in scroll: NSScrollView) {
+        guard let container = textView.textContainer, container.widthTracksTextView != wrap else { return }
+        scroll.hasHorizontalScroller = !wrap
+        textView.isHorizontallyResizable = !wrap
+        textView.autoresizingMask = wrap ? [.width] : []
+        container.widthTracksTextView = wrap
+        container.containerSize = NSSize(width: wrap ? max(scroll.contentSize.width, 1) : CGFloat.greatestFiniteMagnitude,
+                                         height: CGFloat.greatestFiniteMagnitude)
+        if wrap { textView.setFrameSize(NSSize(width: scroll.contentSize.width, height: textView.frame.height)) }
+        textView.needsLayout = true
     }
 
     /// DOC-STATE-1: puts the caret and the scroll place back (the place is only a hint: both are clamped).

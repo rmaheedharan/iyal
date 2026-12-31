@@ -34,6 +34,8 @@ struct AutosaveSettingsView: View {
     /// R4-UI-1: editor text size (9 to 36 pt). Saved as an app setting, never in the workspace.
     @AppStorage(EditorPreferences.fontSizeKey) private var fontSize = EditorPreferences.defaultFontSize
 
+    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
+
     var body: some View {
         Form {
             Toggle("Save changes automatically", isOn: $settings.isOn)
@@ -42,6 +44,8 @@ struct AutosaveSettingsView: View {
                 Text("Editor text size: \(Int(EditorPreferences.clamp(fontSize.isFinite ? fontSize : EditorPreferences.defaultFontSize, to: EditorPreferences.fontSizeRange))) pt")
             }
             .accessibilityIdentifier("editor-font-size")
+            Toggle("Wrap long lines", isOn: $wrapLines)
+                .accessibilityIdentifier("editor-wrap")
             Button("Reset Text Size") { fontSize = EditorPreferences.defaultFontSize }
                 .disabled(fontSize == EditorPreferences.defaultFontSize)
                 .accessibilityIdentifier("editor-font-reset")
