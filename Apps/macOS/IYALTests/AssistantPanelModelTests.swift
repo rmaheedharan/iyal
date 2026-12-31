@@ -191,6 +191,19 @@ final class AssistantPanelModelTests: XCTestCase {
         XCTAssertTrue(model.isPromptTooLong)
     }
 
+    func testAReadOnlyFileDisablesSendAndSaysSo() async {
+        let model = await ready(FakeAssistantProvider(result: .failure(AssistantFailure(kind: .didNotFit)), delay: .milliseconds(1)))
+        model.prompt = "Fix typos"
+        XCTAssertTrue(model.canSend(contextBytes: 5))
+        model.documentIsReadOnly = true
+        XCTAssertFalse(model.canSend(contextBytes: 5))
+        XCTAssertEqual(model.sendHint(contextBytes: 5), "This file is read only.")
+        model.send(contextBytes: 5)
+        XCTAssertFalse(model.isBusy)
+        model.documentIsReadOnly = false
+        XCTAssertTrue(model.canSend(contextBytes: 5))
+    }
+
     func testElapsedTimeShowsAfterTenSecondsInStepsOfFive() {
         let start = Date(timeIntervalSince1970: 1000)
         func text(_ seconds: Double) -> String? { AssistantText.elapsed(since: start, now: start.addingTimeInterval(seconds)) }

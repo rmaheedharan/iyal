@@ -308,6 +308,7 @@ struct WorkspaceView: View {
             }
         }
         .focusedSceneValue(\.assistantPanel, assistant)
+        .onChange(of: model.visibleAutosaveProblem == .readOnly, initial: true) { _, readOnly in assistant.documentIsReadOnly = readOnly }  // AI-S08
         .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
         .sheet(item: Binding(get: { model.linkUpdateSheet },
                              set: { if $0 == nil { model.answerLinkUpdate(.cancel) } })) { state in
