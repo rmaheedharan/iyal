@@ -3386,6 +3386,10 @@ cases = [
   "LocalModelPathTests.aModelThatGoesQuietIsStoppedByTheIdleLimit()",
   "LocalModelPathTests.aModelThatNeverEndsIsStoppedByTheTotalLimitEvenWhileItTalks()",
   "LocalModelPathTests.everyErrorHasFixedWordsForThePerson()",
+  "LocalModelPathTests.aSlowFirstPieceGetsTheLongerFirstPieceLimit()",
+  "LocalModelPathTests.aFirstPieceThatNeverComesIsStoppedByTheFirstPieceLimit()",
+  "LocalModelPathTests.afterTheFirstPieceTheIdleLimitCountsAgain()",
+  "LocalModelPathTests.theDefaultsGiveTheFirstPieceMoreTimeThanTheOthers()",
 ]
 fixtures = []
 required = true

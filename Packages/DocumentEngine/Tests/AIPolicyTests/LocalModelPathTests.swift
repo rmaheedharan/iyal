@@ -115,6 +115,32 @@ import Testing
         }
     }
 
+    @Test func aSlowFirstPieceGetsTheLongerFirstPieceLimit() async throws {
+        // The model needs 0.3 s to load, longer than the idle limit (0.1 s) but inside the first-piece limit (120 s, so a loaded machine cannot make this test fail): the answer arrives.
+        let loading = FakeAIProvider(provider: device, script: .waitThenPieces(.milliseconds(300), ["ok"]))
+        let answer = try await LocalModelRunner(model: loading, totalSeconds: 3600, idleSeconds: 0.1, firstPieceSeconds: 120).run(prompt, scope: .document)
+        #expect(answer == Array("ok".utf8))
+    }
+
+    @Test func aFirstPieceThatNeverComesIsStoppedByTheFirstPieceLimit() async {
+        let silent = FakeAIProvider(provider: device, script: .hangAfter([]))
+        await #expect(throws: AIRunError.timedOut) {
+            try await LocalModelRunner(model: silent, totalSeconds: 3600, idleSeconds: 5, firstPieceSeconds: 0.15).run(prompt, scope: .document)
+        }
+    }
+
+    @Test func afterTheFirstPieceTheIdleLimitCountsAgain() async {
+        let hang = FakeAIProvider(provider: device, script: .hangAfter(["a"]))
+        await #expect(throws: AIRunError.timedOut) {
+            try await LocalModelRunner(model: hang, totalSeconds: 3600, idleSeconds: 0.15, firstPieceSeconds: 3600).run(prompt, scope: .document)
+        }
+    }
+
+    @Test func theDefaultsGiveTheFirstPieceMoreTimeThanTheOthers() {
+        #expect(LocalModelRunner.defaultFirstPieceSeconds > LocalModelRunner.defaultIdleSeconds)
+        #expect(LocalModelRunner.defaultFirstPieceSeconds < LocalModelRunner.defaultTotalSeconds)
+    }
+
     @Test func aModelThatNeverEndsIsStoppedByTheTotalLimitEvenWhileItTalks() async {
         let slow = FakeAIProvider(provider: device, script: .dripForever(every: .milliseconds(20), piece: "x"))
         await #expect(throws: AIRunError.timedOut) {
