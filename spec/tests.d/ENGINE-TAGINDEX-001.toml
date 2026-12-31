@@ -1,0 +1,32 @@
+# R6-12 Tag index (pure, read only).
+[[test]]
+test_id = "ENGINE-TAGINDEX-001"
+name = "TagIndexTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/TagIndexTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-001"]
+cases = [
+  "TagIndexTests.aTagInProseIsCounted()",
+  "TagIndexTests.aHeadingIsNotATag()",
+  "TagIndexTests.aUrlFragmentIsNotATag()",
+  "TagIndexTests.codeAndFencesAreIgnored()",
+  "TagIndexTests.anUnclosedBacktickIsNotCode()",
+  "TagIndexTests.frontMatterTagsCountAndTheBodyOfFrontMatterIsNotScanned()",
+  "TagIndexTests.tagsAreTheSameIgnoringCaseAndFirstSpellingIsShown()",
+  "TagIndexTests.eachFileIsListedOnceAndInTheOrderGiven()",
+  "TagIndexTests.tagsAreSortedAndOnlyDigitsIsNotATag()",
+  "TagIndexTests.aTrailingDashOrSlashIsNotPartOfTheTag()",
+  "TagIndexTests.entitiesAndMidWordHashesAreNotTags()",
+  "TagIndexTests.filesForATagWorksWithOrWithoutTheHash()",
+  "TagIndexTests.tamilTagsKeepTheirSigns()",
+  "TagIndexTests.crlfAndEmptyInput()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
