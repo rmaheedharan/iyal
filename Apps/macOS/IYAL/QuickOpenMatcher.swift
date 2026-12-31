@@ -17,13 +17,25 @@ struct QuickOpenMatcher: Sendable {
 
     /// Files that match `query`, best first. An empty query lists pinned files first (in the user's order, AC-WORK-017),
     /// then the rest in their given order. With a query, a pinned file comes before an unpinned file of the same score.
-    /// `pinned`: workspace-relative paths, in the user's order.
-    static func rank(_ files: [WorkspaceFile], query: String, pinned: [String] = []) -> [Match] {
+    /// `pinned`: workspace-relative paths, in the user's order. `recent`: workspace-relative paths, newest first; with an
+    /// empty query they come after the pins.
+    static func rank(_ files: [WorkspaceFile], query: String, pinned: [String] = [], recent: [String] = []) -> [Match] {
         let q = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         var pinIndex: [String: Int] = [:]
         for (i, p) in pinned.enumerated() where pinIndex[p.precomposedStringWithCanonicalMapping] == nil { pinIndex[p.precomposedStringWithCanonicalMapping] = i }
         func pin(_ f: WorkspaceFile) -> Int { pinIndex[f.relativePath.precomposedStringWithCanonicalMapping] ?? Int.max }
         if q.isEmpty {
+            // QOPEN-2: pinned files, then the recently opened ones (newest first, at most 10), then the rest.
+            var recentIndex: [String: Int] = [:]
+            for (i, p) in recent.enumerated() where recentIndex[p.precomposedStringWithCanonicalMapping] == nil { recentIndex[p.precomposedStringWithCanonicalMapping] = i }
+            if !recentIndex.isEmpty {
+                func rec(_ f: WorkspaceFile) -> Int { recentIndex[f.relativePath.precomposedStringWithCanonicalMapping] ?? Int.max }
+                let pins = files.filter { pin($0) != Int.max }.sorted { pin($0) < pin($1) }
+                let recents = Array(files.filter { pin($0) == Int.max && rec($0) != Int.max }.sorted { rec($0) < rec($1) }.prefix(RecentFiles.maxCount))
+                let shown = Set(recents.map(\.id))
+                let rest = files.filter { pin($0) == Int.max && !shown.contains($0.id) }
+                return (pins + recents + rest).prefix(maxResults).map { Match(file: $0, score: 0) }
+            }
             if pinIndex.isEmpty { return files.prefix(maxResults).map { Match(file: $0, score: 0) } }
             let first = files.filter { pin($0) != Int.max }.sorted { pin($0) < pin($1) }
             let rest = files.filter { pin($0) == Int.max }
@@ -63,5 +75,34 @@ struct QuickOpenMatcher: Sendable {
         var i = needle.startIndex
         for c in hay where i < needle.endIndex && c == needle[i] { i = needle.index(after: i) }
         return i == needle.endIndex
+    }
+
+    // MARK: rows with a missing pin (QUICKOPEN-KEY-1)
+
+    /// A row of the list: a file, or a pin whose file is gone.
+    enum Row: Equatable, Sendable {
+        case file(WorkspaceFile)
+        case missingPin(String)
+
+        /// Remove Pin is offered only for a missing pin.
+        var canRemovePin: Bool {
+            if case .missingPin = self { return true }
+            return false
+        }
+
+        /// A missing pin opens nothing (Return does nothing for it).
+        var opensFile: Bool { !canRemovePin }
+    }
+
+    /// The rows in the order they show: the matching files, then the missing pins (the order of the pins is kept).
+    static func rows(matches: [Match], missing: [String]) -> [Row] {
+        matches.map { Row.file($0.file) } + missing.map { Row.missingPin($0) }
+    }
+
+    /// Where the choice goes after the row at `removedAt` is removed and `newCount` rows are left: the row that took
+    /// its place, or the last one; nil when no row is left. The keyboard keeps working.
+    static func choiceAfterRemoval(removedAt: Int, newCount: Int) -> Int? {
+        guard newCount > 0 else { return nil }
+        return min(max(removedAt, 0), newCount - 1)
     }
 }

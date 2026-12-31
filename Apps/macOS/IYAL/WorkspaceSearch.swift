@@ -29,6 +29,25 @@ struct SearchOutcome: Equatable, Sendable {
     var cancelled = false
 
     var fileCount: Int { Set(hits.map(\.file)).count }
+
+    /// The hits of each file, in the order of the files, with the count (FINDWS-2: "notes.md, 4").
+    var groups: [(file: WorkspaceFile, hits: [SearchHit])] {
+        var order: [WorkspaceFile] = []
+        var byFile: [WorkspaceFile: [SearchHit]] = [:]
+        for hit in hits {
+            if byFile[hit.file] == nil { order.append(hit.file) }
+            byFile[hit.file, default: []].append(hit)
+        }
+        return order.map { ($0, byFile[$0] ?? []) }
+    }
+}
+
+/// The two switches of Find in Workspace (FINDWS-2). Both are off by default. The search stays plain text, no pattern.
+struct SearchOptions: Equatable, Sendable {
+    /// Capital and small letters are different.
+    var matchCase = false
+    /// A match must not touch a letter, a digit, a combining sign or an underscore on either side.
+    var wholeWord = false
 }
 
 enum WorkspaceSearch {
@@ -42,7 +61,9 @@ enum WorkspaceSearch {
     /// Searches `files` for `query` (a plain string, not a pattern). Case and accents are ignored. A blank query finds
     /// nothing. `live` gives the text the window holds for the open file. Order: the order of `files`, then position in the file. Stops early when the task is cancelled.
     static func search(_ files: [WorkspaceFile], query: String,
+                       options: SearchOptions = SearchOptions(),
                        live: (WorkspaceFile) -> String? = { _ in nil },
+                       size: (WorkspaceFile) -> Int? = { WorkspaceSearch.byteSize($0) },
                        read: (WorkspaceFile) throws -> String = { try WorkspaceFiles.read($0) }) -> SearchOutcome {
         var out = SearchOutcome()
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,16 +71,19 @@ enum WorkspaceSearch {
         for file in files {
             if Task.isCancelled { out.cancelled = true; break }
             let text: String
+            let typed = live(file)
+            // A file that is too big is skipped before it is read (FINDWS-F2), not after the whole file is in memory.
+            if typed == nil, let bytes = size(file), bytes > maxFileBytes { out.skippedFiles += 1; continue }
             do {
                 // The open file is searched as typed (unsaved text), not as the bytes on disk.
-                text = try live(file) ?? read(file)
+                text = try typed ?? read(file)
             } catch {
                 out.skippedFiles += 1
                 continue
             }
             if text.utf8.count > maxFileBytes || text.utf8.contains(0) { out.skippedFiles += 1; continue }
             let room = maxHits - out.hits.count
-            let found = hits(in: text, file: file, needle: needle, limit: min(maxHitsPerFile, room))
+            let found = hits(in: text, file: file, needle: needle, options: options, limit: min(maxHitsPerFile, room))
             out.hits += found.hits
             if found.more || out.hits.count >= maxHits { out.truncated = true }
             if out.hits.count >= maxHits { break }
@@ -67,18 +91,48 @@ enum WorkspaceSearch {
         return out
     }
 
+    /// The files inside `folder` (a path relative to the workspace root, such as "Notes/Ideas"), for Find in Folder
+    /// (FINDWS-3). A blank folder means the whole workspace. A path with `..` or `.` parts matches nothing. A file
+    /// whose real place (after links) is outside the folder is left out, so a link cannot lead the search out of it.
+    static func scoped(_ files: [WorkspaceFile], toFolder folder: String?) -> [WorkspaceFile] {
+        guard let folder, !folder.isEmpty else { return files }
+        let parts = folder.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        guard !parts.isEmpty, !parts.contains(".."), !parts.contains(".") else { return [] }
+        let prefix = parts.joined(separator: "/") + "/"
+        var realFolder: String?
+        return files.filter { file in
+            guard file.relativePath.hasPrefix(prefix) else { return false }
+            let folderURL = parts.reduce(file.root) { $0.appendingPathComponent($1, isDirectory: true) }
+            if realFolder == nil { realFolder = folderURL.resolvingSymlinksInPath().path }
+            guard let real = realFolder else { return false }
+            return file.url.resolvingSymlinksInPath().path.hasPrefix(real + "/")
+        }
+    }
+
+    /// The size of the file in bytes, as the file system reports it (the final target of a link), or nil when unknown.
+    /// Only a cheap first check: the safe read still decides what may be opened.
+    static func byteSize(_ file: WorkspaceFile) -> Int? {
+        let target = file.url.resolvingSymlinksInPath()
+        return (try? target.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+    }
+
     /// The matches of `needle` in one text. `more` is true when the limit stopped the scan.
-    static func hits(in text: String, file: WorkspaceFile, needle: String, limit: Int) -> (hits: [SearchHit], more: Bool) {
+    static func hits(in text: String, file: WorkspaceFile, needle: String, options: SearchOptions = SearchOptions(), limit: Int) -> (hits: [SearchHit], more: Bool) {
         let ns = text as NSString
-        let options: NSString.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        var compare: NSString.CompareOptions = [.diacriticInsensitive]
+        if !options.matchCase { compare.insert(.caseInsensitive) }
         var hits: [SearchHit] = []
         var from = 0
         var line = 1
         var lineStart = 0   // UTF-16 offset where `line` begins
         var scanned = 0     // line breaks are counted up to here
         while from < ns.length {
-            let r = ns.range(of: needle, options: options, range: NSRange(location: from, length: ns.length - from))
+            let r = ns.range(of: needle, options: compare, range: NSRange(location: from, length: ns.length - from))
             if r.location == NSNotFound || r.length == 0 { break }
+            if options.wholeWord, !isWholeWord(ns, r) {
+                from = r.location + 1   // look again just after the start: a whole word may overlap this one
+                continue
+            }
             if hits.count >= limit { return (hits, true) }
             // Count the line breaks between the last position and this match (CRLF, LF and CR each end one line).
             var i = scanned
@@ -99,6 +153,26 @@ enum WorkspaceSearch {
             from = r.location + r.length
         }
         return (hits, false)
+    }
+
+    /// True when the characters just before and just after `r` are not part of a word.
+    static func isWholeWord(_ ns: NSString, _ r: NSRange) -> Bool {
+        if r.location > 0, isWordUnit(ns.character(at: r.location - 1)) { return false }
+        let end = r.location + r.length
+        if end < ns.length, isWordUnit(ns.character(at: end)) { return false }
+        return true
+    }
+
+    /// Letters, digits, combining signs (Tamil vowel signs and the pulli are combining signs), underscore. A surrogate half counts as a word part.
+    private static func isWordUnit(_ u: unichar) -> Bool {
+        if u == 0x5F { return true }
+        if (0xD800...0xDFFF).contains(u) { return true }
+        guard let scalar = Unicode.Scalar(UInt32(u)) else { return false }
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+             .decimalNumber, .letterNumber, .otherNumber, .nonspacingMark, .spacingMark, .enclosingMark: return true
+        default: return false
+        }
     }
 
     private static func snippet(_ ns: NSString, lineStart: Int, lineEnd: Int, match: NSRange) -> (String, NSRange) {

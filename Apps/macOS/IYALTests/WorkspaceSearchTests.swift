@@ -6,8 +6,8 @@ import XCTest
 final class WorkspaceSearchTests: XCTestCase {
     private let root = URL(fileURLWithPath: "/tmp/ws", isDirectory: true)
     private func f(_ rel: String) -> WorkspaceFile { WorkspaceFile(relativePath: rel, url: root.appendingPathComponent(rel)) }
-    private func run(_ texts: [String: String], _ query: String) -> SearchOutcome {
-        WorkspaceSearch.search(texts.keys.sorted().map(f), query: query, read: { file in
+    private func run(_ texts: [String: String], _ query: String, _ options: SearchOptions = SearchOptions()) -> SearchOutcome {
+        WorkspaceSearch.search(texts.keys.sorted().map(f), query: query, options: options, size: { _ in nil }, read: { file in
             guard let t = texts[file.relativePath] else { throw CocoaError(.fileReadNoSuchFile) }
             return t
         })
@@ -90,5 +90,102 @@ final class WorkspaceSearchTests: XCTestCase {
         let o = run(["bin.md": "hit\u{0}hit", "big.md": big, "ok.md": "hit"], "hit")
         XCTAssertEqual(o.skippedFiles, 2)
         XCTAssertEqual(o.hits.map(\.file.relativePath), ["ok.md"])
+    }
+
+    // FINDWS-F2: a file that the file system reports as too big is skipped without being read.
+    func testABigFileIsSkippedBeforeItIsRead() {
+        var readNames: [String] = []
+        let o = WorkspaceSearch.search([f("big.md"), f("ok.md")], query: "hi",
+                                       size: { $0.relativePath == "big.md" ? WorkspaceSearch.maxFileBytes + 1 : 10 },
+                                       read: { file in readNames.append(file.relativePath); return "hi there" })
+        XCTAssertEqual(readNames, ["ok.md"])
+        XCTAssertEqual(o.skippedFiles, 1)
+        XCTAssertEqual(o.hits.count, 1)
+    }
+
+    func testTheOpenFileIsNotSkippedBySizeBecauseItsTypedTextIsUsed() {
+        let o = WorkspaceSearch.search([f("a.md")], query: "typed", live: { _ in "typed words" },
+                                       size: { _ in WorkspaceSearch.maxFileBytes + 1 }, read: { _ in XCTFail("not read"); return "" })
+        XCTAssertEqual(o.hits.count, 1)
+        XCTAssertEqual(o.skippedFiles, 0)
+    }
+
+    // FINDWS-2: Match Case and Whole Word (both off by default), results grouped by file.
+    func testMatchCaseSeparatesCapitalAndSmallLetters() {
+        let t = ["a.md": "Note note NOTE"]
+        XCTAssertEqual(run(t, "note").hits.count, 3)
+        XCTAssertEqual(run(t, "note", SearchOptions(matchCase: true)).hits.count, 1)
+        XCTAssertEqual(run(t, "Note", SearchOptions(matchCase: true)).hits.map(\.location), [0])
+    }
+
+    func testWholeWordSkipsMatchesInsideWords() {
+        let t = ["a.md": "cat concat cat_x cats (cat) cat."]
+        XCTAssertEqual(run(t, "cat").hits.count, 6)
+        XCTAssertEqual(run(t, "cat", SearchOptions(wholeWord: true)).hits.map(\.location), [0, 23, 28])
+    }
+
+    func testWholeWordFindsAMatchThatOverlapsARejectedOne() {
+        XCTAssertEqual(run(["a.md": "aaa aa"], "aa", SearchOptions(wholeWord: true)).hits.map(\.location), [4])
+    }
+
+    func testWholeWordWorksWithTamilLetters() {
+        // A Tamil word followed by a vowel sign or a letter is a longer word.
+        let word = "\u{0BA4}\u{0BAE}\u{0BBF}\u{0BB4}\u{0BCD}"   // tamil with pulli
+        let t = ["a.md": word + " " + word + "\u{0BA4}" + " x" + word + " (" + word + ")"]
+        XCTAssertEqual(run(t, word, SearchOptions(wholeWord: true)).hits.count, 2)
+        let part = "\u{0BA4}\u{0BAE}"
+        XCTAssertEqual(run(["a.md": word], part, SearchOptions(wholeWord: true)).hits.count, 0)
+    }
+
+    func testWholeWordAndMatchCaseTogetherAndAccentsStillIgnored() {
+        let t = ["a.md": "Caf\u{00E9} cafe CAFE"]
+        XCTAssertEqual(run(t, "cafe", SearchOptions(matchCase: true, wholeWord: true)).hits.map(\.location), [5])
+        XCTAssertEqual(run(t, "cafe", SearchOptions(wholeWord: true)).hits.count, 3)
+    }
+
+    func testResultsAreGroupedByFileWithACount() {
+        let o = run(["a.md": "x x", "b.md": "no", "c.md": "x\nx\nx"], "x")
+        XCTAssertEqual(o.groups.map(\.file.relativePath), ["a.md", "c.md"])
+        XCTAssertEqual(o.groups.map(\.hits.count), [2, 3])
+        XCTAssertEqual(o.hits.count, 5)
+        XCTAssertEqual(o.fileCount, 2)
+    }
+
+    // FINDWS-3: Find in Folder limits the search to one folder; a link cannot lead out of it.
+    func testScopeKeepsOnlyFilesInsideTheFolder() {
+        let files = ["Notes/Ideas/a.md", "Notes/Ideas/deep/b.md", "Notes/Ideas2/c.md", "Notes/d.md", "e.md"].map(f)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/Ideas").map(\.relativePath), ["Notes/Ideas/a.md", "Notes/Ideas/deep/b.md"])
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: nil).count, 5)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "").count, 5)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/Ideas/").count, 2)
+    }
+
+    func testScopeWithDotsOrAMissingFolderMatchesNothing() {
+        let files = ["Notes/a.md"].map(f)
+        XCTAssertTrue(WorkspaceSearch.scoped(files, toFolder: "Notes/../Notes").isEmpty)
+        XCTAssertTrue(WorkspaceSearch.scoped(files, toFolder: "./Notes").isEmpty)
+        XCTAssertTrue(WorkspaceSearch.scoped(files, toFolder: "Other").isEmpty)
+    }
+
+    func testScopeWorksWithTamilFolderNames() {
+        let dir = "\u{0BA4}\u{0BAE}\u{0BBF}\u{0BB4}\u{0BCD}"
+        let files = [dir + "/a.md", "x/b.md"].map(f)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: dir).map(\.relativePath), [dir + "/a.md"])
+    }
+
+    func testScopeLeavesOutALinkThatLeadsOutsideTheFolder() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("scope-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: base) }
+        let inside = base.appendingPathComponent("Notes/in"), outside = base.appendingPathComponent("Notes/out")
+        try fm.createDirectory(at: inside, withIntermediateDirectories: true)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        try "x".write(to: inside.appendingPathComponent("a.md"), atomically: true, encoding: .utf8)
+        try "x".write(to: outside.appendingPathComponent("b.md"), atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(at: inside.appendingPathComponent("link.md"), withDestinationURL: outside.appendingPathComponent("b.md"))
+        try fm.createSymbolicLink(at: inside.appendingPathComponent("dir"), withDestinationURL: outside)
+        func file(_ rel: String) -> WorkspaceFile { WorkspaceFile(relativePath: rel, url: base.appendingPathComponent(rel)) }
+        let files = ["Notes/in/a.md", "Notes/in/link.md", "Notes/in/dir/b.md"].map(file)
+        XCTAssertEqual(WorkspaceSearch.scoped(files, toFolder: "Notes/in").map(\.relativePath), ["Notes/in/a.md"])
     }
 }

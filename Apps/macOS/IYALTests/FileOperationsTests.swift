@@ -376,23 +376,28 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertEqual(model.fileHistory.undoTitle, "Can\u{2019}t Undo Move")
     }
 
-    /// V03, V06, L01, L02, V05: Move To... asks first when documents link to the item and names them; the move keeps
-    /// the open document's edits; the new parent opens and the row stays selected. A folder outside the workspace is refused.
-    func testMoveNamesLinksThenMovesAndUndoPutsItBack() async throws {
+    /// Waits until the "Update links?" sheet shows (the move task waits for the answer, so `fileTask` cannot be awaited).
+    private func waitForLinkSheet(_ model: WorkspaceModel) async throws {
+        for _ in 0..<400 where model.linkUpdateSheet == nil { try await Task.sleep(nanoseconds: 25_000_000) }
+        XCTAssertNotNil(model.linkUpdateSheet)
+    }
+
+    /// V03, V06, L01, L05, L06, V05: Move To... names the links first; Don't Update moves and changes no document; the
+    /// move keeps the open document's edits; the new parent opens and the row stays selected. A folder outside the
+    /// workspace is refused.
+    func testMoveAsksAboutLinksThenMovesAndUndoPutsItBack() async throws {
         let dir = try makeDir(["a.md": "a", "other.md": "[a](a.md)"], folders: ["docs"])
         let model = await openModel(dir)
+        model.linkBackupBase = try makeDir()
         model.selectRow("a.md")
         model.text = "a!"
         model.moveRow("a.md", to: dir.appendingPathComponent("docs"))
-        await model.fileTask?.value
-        let sheet = try XCTUnwrap(model.fileSheet)
-        XCTAssertEqual(sheet.title, "Move \u{201C}a.md\u{201D} to \u{201C}docs\u{201D}?")
-        XCTAssertTrue(sheet.text.contains("1 document links to this."))
-        XCTAssertTrue(sheet.text.contains("other.md"))
-        XCTAssertTrue(sheet.text.contains("IYAL does not change the links."))
-        XCTAssertEqual(sheet.buttons.map(\.title), ["Move", "Cancel"])
+        try await waitForLinkSheet(model)
+        let sheet = try XCTUnwrap(model.linkUpdateSheet)
+        XCTAssertEqual(sheet.content.title, "Update links to \u{201C}a.md\u{201D}?")
+        XCTAssertTrue(sheet.content.message.hasPrefix("1 link in 1 document points to this."))
         XCTAssertEqual(try entries(dir), ["a.md", "docs", "other.md"])  // nothing moved yet
-        model.answerFileSheet(0)
+        model.answerLinkUpdate(.dontUpdate)
         await settle(model)
 
         XCTAssertEqual(try entries(dir), ["docs", "docs/a.md", "other.md"])
@@ -414,6 +419,46 @@ final class FileOperationsTests: XCTestCase {
         XCTAssertNil(model.fileSheet)
         XCTAssertEqual(model.errorMessage, "IYAL can only move items inside the workspace. Use Finder to move them out.")
         XCTAssertEqual(try entries(outside), [])
+    }
+
+    /// L05, L06, L16, L17: Update Links moves the item and rewrites the link in one step; one Undo puts back both.
+    func testMoveWithUpdateLinksRewritesTheDocumentAndOneUndoPutsBothBack() async throws {
+        let dir = try makeDir(["a.md": "a", "other.md": "[a](a.md)"], folders: ["docs"])
+        let model = await openModel(dir)
+        model.linkBackupBase = try makeDir()
+        model.moveRow("a.md", to: dir.appendingPathComponent("docs"))
+        try await waitForLinkSheet(model)
+        model.answerLinkUpdate(.update)
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["docs", "docs/a.md", "other.md"])
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("other.md"), encoding: .utf8), "[a](docs/a.md)")
+        XCTAssertEqual(model.fileHistory.undoTitle, "Undo Move and Update Links")
+
+        model.undoFileAction()
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["a.md", "docs", "other.md"])
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("other.md"), encoding: .utf8), "[a](a.md)")
+        XCTAssertFalse(model.fileHistory.canRedo)  // Redo is not offered for this step
+    }
+
+    /// L14: the moved file has unsaved edits, so Update Links is refused; Don't Update still moves it.
+    func testUpdateLinksIsRefusedWhileTheMovedFileHasUnsavedEdits() async throws {
+        let dir = try makeDir(["a.md": "a", "other.md": "[a](a.md)"], folders: ["docs"])
+        let model = await openModel(dir)
+        model.linkBackupBase = try makeDir()
+        model.selectRow("a.md")
+        model.text = "a!"
+        model.moveRow("a.md", to: dir.appendingPathComponent("docs"))
+        try await waitForLinkSheet(model)
+        model.answerLinkUpdate(.update)
+        for _ in 0..<400 where model.linkUpdateSheet?.busyDocument == nil { try await Task.sleep(nanoseconds: 25_000_000) }
+        XCTAssertEqual(model.linkUpdateSheet?.busyDocument, "a.md")
+        XCTAssertEqual(try entries(dir), ["a.md", "docs", "other.md"])  // nothing written
+        model.answerLinkUpdate(.dontUpdate)
+        await settle(model)
+        XCTAssertEqual(try entries(dir), ["docs", "docs/a.md", "other.md"])
+        XCTAssertEqual(model.text, "a!")
+        XCTAssertEqual(try String(contentsOf: dir.appendingPathComponent("other.md"), encoding: .utf8), "[a](a.md)")
     }
 
     /// V04, FILEOPS-CLASH-001: a clash asks; Cancel is the default and changes nothing; Keep Both moves with a new name.

@@ -264,6 +264,22 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// PREVIEW-12: a click on a task box in the preview. One character changes, as a typed change (Undo works); the
+    /// caret and the selection stay where they were.
+    @discardableResult
+    func toggleTaskBox(index: Int, expectedText: String) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TaskToggle.toggle(string, index: index, expectedText: expectedText) else {
+            NSSound.beep()
+            return false
+        }
+        let selection = selectedRange()
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(selection)
+        undoManager?.setActionName("Toggle Task")
+        return true
+    }
+
     /// Format > Toggle Task: task boxes of the list items in the selection (ListEditor). True when it changed the text.
     @discardableResult
     func toggleTasks() -> Bool {
@@ -337,6 +353,22 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName("Insert Callout")
+        return true
+    }
+
+    /// Format > Transformations: upper case, lower case or capitalized words for the selected text (TextTransformer), as
+    /// one typed change.
+    @discardableResult
+    func transformSelection(_ transform: TextTransformer.Transform) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TextTransformer.edit(in: textStorage?.mutableString ?? string as NSString,
+                                              selection: selectedRange(), transform: transform) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Change Case")
         return true
     }
 
@@ -489,6 +521,10 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// DOC-STATE-1: gives the model a way to read the caret and scroll place.
+    var registerPlace: (@escaping @MainActor () -> DocumentViewState?) -> Void = { _ in }
+    /// DOC-STATE-1: the place to show now, if the model has one (asked once; nil afterwards).
+    var takePlace: @MainActor () -> DocumentViewState? = { nil }
     /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
     var tools: EditorTools?
 
@@ -541,6 +577,11 @@ struct EditorTextView: NSViewRepresentable {
             textView.setSelectedRange(range)
             textView.scrollRangeToVisible(range)
         }
+        registerPlace { [weak textView] in
+            guard let textView, let scroll = textView.enclosingScrollView else { return nil }
+            return DocumentViewState(caret: textView.selectedRange().location,
+                                     scrollY: Double(scroll.contentView.bounds.origin.y))
+        }
         context.coordinator.observeTextKitSwitch(of: textView)
         tools?.attach(textView)
 
@@ -550,6 +591,11 @@ struct EditorTextView: NSViewRepresentable {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = textView
+        // ZOOM-1: View > Zoom In/Out set the magnification; the saved choice is applied here, 50% to 300%.
+        scroll.allowsMagnification = true
+        scroll.minMagnification = EditorZoom.minimum
+        scroll.maxMagnification = EditorZoom.maximum
+        scroll.magnification = EditorZoom.saved()
         context.coordinator.textView = textView
         context.coordinator.load(text, into: textView)
         return scroll
@@ -563,6 +609,16 @@ struct EditorTextView: NSViewRepresentable {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
+        if let place = takePlace() { Self.show(place, in: textView, of: scroll) }
+    }
+
+    /// DOC-STATE-1: puts the caret and the scroll place back (the place is only a hint: both are clamped).
+    static func show(_ place: DocumentViewState, in textView: NSTextView, of scroll: NSScrollView) {
+        let place = place.clamped(to: textView.string as NSString)
+        textView.setSelectedRange(NSRange(location: place.caret, length: 0))
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: 0, y: place.scrollY))
+        scroll.reflectScrolledClipView(clip)
     }
 
     /// TEXTSUBST-001 / M1-33: each automatic change follows the user's choice, except where `guarded` (the caret is in

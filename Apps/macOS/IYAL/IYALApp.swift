@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         holdAutosaves(true)
         let reply = decideQuit()
         if reply == .terminateCancel { holdAutosaves(false) }
+        if reply == .terminateNow { WindowTabs.quitApproved() }  // TABS-1: closing windows is not a change of tabs
         return reply
     }
 
@@ -101,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quitTask = nil
             let mayQuit = !toBeSaved.contains(where: \.isEdited)
             if !mayQuit { holdAutosaves(false) }
+            if mayQuit { WindowTabs.quitApproved() }
             replyToQuit(mayQuit)
         }
         return .terminateLater
@@ -113,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             for model in models { await model.waitForSaves() }
             quitTask = nil
             if !models.contains(where: \.isEdited) {
+                WindowTabs.quitApproved()
                 replyToQuit(true)
                 return
             }
@@ -127,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Every terminal session ends before the app goes away (A05, C03): hang-up, a short wait, then SIGKILL to
     /// programs that ignore the hang-up (V-CORE-T2-N1). The app would exit before a later timer could fire.
     func applicationWillTerminate(_ notification: Notification) {
+        for coordinator in registry.open { coordinator.model.rememberViewPlace() }  // DOC-STATE-1
         TerminalPanelModel.endAllForQuit(TerminalPanelModel.openPanels, stopNewShells: true)
     }
 }
@@ -207,6 +211,9 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)
             OpenRecentMenu(model: model)
+            Button("Open in New Tab") { model?.openSelectionInNewTab() }  // UXC-TABS-01-T02
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(!(model?.canOpenInNewTab ?? false))
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
@@ -230,6 +237,9 @@ struct WorkspaceCommands: Commands {
                 .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
             // PREVIEW-9 (FR-EXP-003): the same preview as one safe HTML page the user names. Reads only.
             Button("Export as HTML\u{2026}") { model?.exportPreviewAsHTML() }
+                .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
+            // DOCX-F1 (FR-EXP-004): the document as a Word file the user names (headings, lists, tables, code, local pictures). Reads only.
+            Button("Export as Word Document\u{2026}") { model?.exportAsWordDocument() }
                 .disabled(model?.selectionIsMarkdown != true || model?.selection == nil)
         }
         CommandGroup(after: .textEditing) {

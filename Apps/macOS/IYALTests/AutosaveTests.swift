@@ -114,6 +114,40 @@ final class AutosaveTests: XCTestCase {
         try FileManager.default.attributesOfItem(atPath: f.file.path)[.modificationDate] as? Date
     }
 
+    /// REL-1226-F4c: a second look at the disk cancels the first one, and a slow first answer that arrives last is dropped.
+    func testASecondLookAtTheDiskCancelsTheFirstAndAStaleAnswerIsDropped() async throws {
+        final class Gate: @unchecked Sendable {
+            private let lock = NSLock()
+            private var open = false
+            private var calls = 0
+            func release() { lock.lock(); open = true; lock.unlock() }
+            var isOpen: Bool { lock.lock(); defer { lock.unlock() }; return open }
+            func nextCall() -> Int { lock.lock(); defer { lock.unlock() }; calls += 1; return calls }
+        }
+        let f = try await makeFixture()
+        let gate = Gate()
+        // The first look is slow and says "read-only"; the second is quick and finds nothing.
+        f.model.autosaveObstacle = { _ in
+            if gate.nextCall() == 1 {
+                while !gate.isOpen { usleep(1_000) }
+                return .readOnly
+            }
+            return nil
+        }
+        // The document must be edited: an unedited document has no problem to look at again (`updateAutosave` clears it).
+        f.model.text = "AB"
+        f.model.autosaveProblem = .failed(reason: "test")
+        f.model.recheckAutosaveProblem()
+        let first = try XCTUnwrap(f.model.autosaveCheckTask)
+        f.model.recheckAutosaveProblem()
+        XCTAssertTrue(first.isCancelled)
+        let second = try XCTUnwrap(f.model.autosaveCheckTask)
+        await second.value
+        gate.release()
+        await first.value  // the stale answer arrives last
+        XCTAssertEqual(f.model.autosaveProblem, .failed(reason: "test"), "the old answer must not replace the new state")
+    }
+
     // MARK: When it runs (T01, S01, S02)
 
     func testOneWriteTwoSecondsAfterTheLastEdit() async throws {
@@ -394,6 +428,24 @@ final class AutosaveTests: XCTestCase {
             XCTAssertEqual(f.model.externalChange, .deleted, point)
             XCTAssertTrue(f.model.isEdited, point)
         }
+    }
+
+    /// REL-1226-F4b: Cmd+S that joins a running autosave is the same write, so it keeps `onlyIfExists`: a file that was
+    /// deleted meanwhile is not put back.
+    func testSaveThatJoinsARunningAutosaveDoesNotPutADeletedFileBack() async throws {
+        let remove: @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        let f = try await makeFixture()
+        let file = f.file
+        f.model.makeSafeSave = { SafeSave(beforeSwap: { _ in try remove(file) }) }
+        f.model.text = "AB"
+        f.time.advance(2)
+        XCTAssertTrue(f.model.isSaving)
+        f.model.save()  // joins the autosave that runs
+        await f.model.waitForSaves()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: f.dir.path), [])
+        XCTAssertEqual(f.model.externalChange, .deleted)
+        XCTAssertTrue(f.model.isEdited)
+        XCTAssertNotNil(f.model.errorTitle, "Cmd+S gets its alert, because the save it joined did not write")
     }
 
     // MARK: Failed writes (B05, B08, AC-NFR-004, S13, S14)

@@ -8,7 +8,13 @@ struct QuickOpenView: View {
     @State private var chosen: WorkspaceFile.ID?
     @FocusState private var fieldFocused: Bool
 
-    private var matches: [QuickOpenMatcher.Match] { QuickOpenMatcher.rank(model.files, query: query, pinned: model.pinned.paths) }
+    private var matches: [QuickOpenMatcher.Match] { QuickOpenMatcher.rank(model.files, query: query, pinned: model.pinned.paths, recent: recentPaths) }
+
+    /// The recently opened files of this folder, newest first (QOPEN-2). Kept in the app's own storage, not in the folder.
+    private var recentPaths: [String] {
+        guard let root = model.root, let list = RecentFilesStore.shared?.recent(for: root) else { return [] }
+        return list.present(existing: Set(model.files.map(\.relativePath)))
+    }
 
     /// Pins whose file is not there, shown only while nothing is typed.
     private var missing: [String] { query.trimmingCharacters(in: .whitespaces).isEmpty ? model.missingPins : [] }
@@ -23,9 +29,10 @@ struct QuickOpenView: View {
                     if let id = chosen, missingPath(for: id) != nil { return }   // a missing pin opens nothing
                     open(chosen.flatMap { id in matches.first { $0.file.id == id }?.file } ?? matches.first?.file)
                 }
-                // PIN-F3: Command-Delete removes the chosen missing pin (the keyboard way of the Remove Pin button).
-                .onKeyPress(keys: [.delete], phases: .down) { press in
-                    guard press.modifiers.contains(.command), let id = chosen, let path = missingPath(for: id) else { return .ignored }
+                // PIN-F3, QUICKOPEN-KEY-1: Delete (or Command-Delete) removes the chosen missing pin, the keyboard way of the
+                // Remove Pin button. Missing pins show only while the field is empty, so Delete has no text to remove.
+                .onKeyPress(keys: [.delete, .deleteForward], phases: .down) { press in
+                    guard let id = chosen, let path = missingPath(for: id), query.isEmpty || press.modifiers.contains(.command) else { return .ignored }
                     removeMissing(path, id: id)
                     return .handled
                 }
@@ -75,7 +82,10 @@ struct QuickOpenView: View {
             }
         }
         .frame(width: 460, height: 360)
-        .onAppear { fieldFocused = true }
+        .onAppear {
+            fieldFocused = true
+            if let root = model.root, let open = model.selection { RecentFilesStore.shared?.noteOpened(open.relativePath, in: root) }
+        }
         .onChange(of: query) { _, _ in chosen = matches.first?.file.id }
         .onExitCommand { model.quickOpenShown = false }
     }
@@ -94,7 +104,7 @@ struct QuickOpenView: View {
         let at = rows.firstIndex(of: id) ?? 0
         model.removePin(path)
         let after = rowIDs()
-        chosen = after.isEmpty ? nil : after[min(at, after.count - 1)]
+        chosen = QuickOpenMatcher.choiceAfterRemoval(removedAt: at, newCount: after.count).map { after[$0] }
     }
 
     /// The rows in the order they show: files, then missing pins.
@@ -109,6 +119,9 @@ struct QuickOpenView: View {
 
     private func open(_ file: WorkspaceFile?) {
         model.quickOpenShown = false
-        if let file { model.select(file) }
+        if let file {
+            model.select(file)
+            if let root = model.root, model.selection == file { RecentFilesStore.shared?.noteOpened(file.relativePath, in: root) }
+        }
     }
 }

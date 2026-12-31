@@ -33,9 +33,34 @@ final class EditorTools {
     /// How long the status bar waits after the last change before it counts again.
     @ObservationIgnored var delay: Duration = .milliseconds(150)
 
+    /// ZOOM-1: the percent shown in the status bar for a moment after a change; nil when not changing.
+    private(set) var zoomPercentShown: Int?
+    @ObservationIgnored private var zoomHide: Task<Void, Never>?
+
+    /// The current zoom of the attached editor (1 = actual size).
+    var zoom: Double { Double(textView?.enclosingScrollView?.magnification ?? CGFloat(EditorZoom.actualSize)) }
+
+    func zoomIn() { setZoom(EditorZoom.zoomedIn(from: zoom)) }
+    func zoomOut() { setZoom(EditorZoom.zoomedOut(from: zoom)) }
+    func zoomReset() { setZoom(EditorZoom.actualSize) }
+
+    private func setZoom(_ value: Double) {
+        guard let scroll = textView?.enclosingScrollView else { return }
+        let z = EditorZoom.clamped(value)
+        scroll.magnification = z
+        EditorZoom.save(z)
+        zoomPercentShown = EditorZoom.percent(z)
+        zoomHide?.cancel()
+        zoomHide = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { self?.zoomPercentShown = nil }
+        }
+    }
+
     func attach(_ view: SourceTextView) {
         textView = view
         hasEditor = true
+        if let scroll = view.enclosingScrollView { scroll.magnification = EditorZoom.saved() }
         refresh()
     }
 
@@ -85,6 +110,13 @@ final class EditorTools {
         return textView.toggleTasks()
     }
 
+    /// PREVIEW-12: the preview's task box number `index` was clicked.
+    @discardableResult
+    func toggleTaskBox(index: Int, expectedText: String) -> Bool {
+        guard let textView else { return false }
+        return textView.toggleTaskBox(index: index, expectedText: expectedText)
+    }
+
     /// Lines up the columns of the table at the caret.
     @discardableResult
     func alignTable() -> Bool {
@@ -115,6 +147,14 @@ final class EditorTools {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.insertCallout(kind: kind)
+    }
+
+    /// Changes the case of the selected text.
+    @discardableResult
+    func transformSelection(_ transform: TextTransformer.Transform) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.transformSelection(transform)
     }
 
     /// Puts today's date (or date and time) at the caret as plain text.
@@ -281,6 +321,8 @@ extension FocusedValues {
 /// The bar under the editor. The position is a button: it opens Go to Line.
 struct EditorStatusBar: View {
     let tools: EditorTools
+    /// STATUS-ENC: encoding and line ending of the open file, for example "UTF-8, LF".
+    var format: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -291,6 +333,14 @@ struct EditorStatusBar: View {
                     .help("Go to Line\u{2026} (\u{2318}L)")
                     .accessibilityLabel("\(tools.positionText). Go to line")
                 Spacer()
+                if let format {
+                    Text(format)
+                        .accessibilityLabel("File format: \(format)")
+                }
+                if let percent = tools.zoomPercentShown {
+                    Text("\(percent)%")
+                        .accessibilityLabel("Zoom \(percent) percent")
+                }
                 Text(tools.countsText)
                     .accessibilityLabel(tools.countsText)
             }
@@ -383,6 +433,11 @@ struct EditorCommands: Commands {
             Button("Toggle Task") { tools?.toggleTasks() }
                 .keyboardShortcut("x", modifiers: [.command, .option]).disabled(!enabled)
             Divider()
+            Menu("Transformations") {
+                Button("Make Upper Case") { tools?.transformSelection(.upperCase) }.disabled(!enabled)
+                Button("Make Lower Case") { tools?.transformSelection(.lowerCase) }.disabled(!enabled)
+                Button("Capitalize Words") { tools?.transformSelection(.capitalizeWords) }.disabled(!enabled)
+            }
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
                     .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)
@@ -391,6 +446,8 @@ struct EditorCommands: Commands {
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
                 Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Reverse Lines") { tools?.perform(.reverse) }.disabled(!enabled)
+                Button("Remove Duplicate Lines") { tools?.perform(.removeDuplicates) }.disabled(!enabled)
                 Button("Join Lines") { tools?.perform(.join) }
                     .keyboardShortcut("j", modifiers: .control).disabled(!enabled)
                 Button("Delete Line") { tools?.perform(.delete) }
@@ -441,6 +498,11 @@ struct EditorCommands: Commands {
                 showStatusBar.toggle()
                 tools?.refresh()
             }
+            Divider()
+            // ZOOM-1: the editor text only; the choice is an app preference.
+            Button("Zoom In") { tools?.zoomIn() }.keyboardShortcut("=", modifiers: .command).disabled(!enabled)
+            Button("Zoom Out") { tools?.zoomOut() }.keyboardShortcut("-", modifiers: .command).disabled(!enabled)
+            Button("Actual Size") { tools?.zoomReset() }.keyboardShortcut("0", modifiers: .command).disabled(!enabled)
         }
     }
 }

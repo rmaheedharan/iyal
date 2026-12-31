@@ -641,3 +641,67 @@ approved_by = "human product owner"
 date = "2026-12-27"
 summary = "Links to a renamed or moved file (AC-WORK-007, UXC-FILEOPS-01 Q3), changing FILEOPS-LINKS-001: IYAL asks first, shows a preview of the link changes (document, line, old and new link), and after the person agrees it updates the links in those documents. The update is one reversible step (one undo restores every document). Links in fenced code (Mermaid included), front matter and code spans are never changed. If the person does not agree, IYAL renames or moves the file and changes no other document, as before. FILEOPS-LINKS-001 no longer applies where it says IYAL does not rewrite links."
 source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "TABS-WINDOW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-29"
+summary = "FR-WS-004, AC-WORK-016: several open documents use native macOS window tabs (one window per document, merged by the system). Nila writes the contract next; the model and window work run alone because they touch WorkspaceModel.swift and WorkspaceView.swift."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "MMD-RENDER-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-29"
+summary = "Mermaid flowcharts are drawn with a pinned Mermaid JavaScript file in a locked-down web view (CORE1-MMD-001 path). Offline, no remote loading. The final pinned file and its checks still go to the owner as a dependency approval before merge."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "MMD-DEP-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-30"
+summary = "The owner approved the Mermaid dependency (MMD-RENDER-001): mermaid 13.0.0 from npm, licence MIT, file dist/mermaid.min.js (2,661,855 bytes, SHA-256 bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5; npm tarball SHA-1 196c2ac3a29a977d7751e90b69e96e0421119088). It is kept in Apps/macOS/IYAL/Resources/Mermaid (in two parts, because the gate does not take files over 2 MB) with its licence and is used only if the file in the app has this SHA-256. It runs only in the locked web view (no scripts in the page, strict level, network cut, settings in the diagram cut off)."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "SVG-ALLOW-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-29"
+summary = "FR-DIAG-005, AC-SVG-001, AC-SVG-002: SVG preview uses a safe allow-list. Only a short list of shapes, text and styles is shown; scripts, links, remote files and anything else are left out of the picture. The file is not changed."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "GIT-READONLY-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-29"
+summary = "FR-WS-008: Git in the app is status and diff only. No commit, no staging, no writes to .git from the app."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "REPLACE-WS-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-29"
+summary = "Replace in Workspace is not added now. FR-WS-007 stays search only."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "AI-LOCAL-FIRST-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-29"
+summary = "FR-AI-001, FR-AI-006: the first AI provider is a local model. No remote provider key is needed for the first AI release. Local requests never fall back to a remote provider silently."
+source = "project/DECISION_LOG.md"
+
+[[decision]]
+id = "QUIT-ALERT-001"
+status = "ACCEPTED"
+approved_by = "human product owner"
+date = "2026-12-30"
+summary = "Quit with a hanging save: alert first (Keep Waiting, Cancel Quit, then Save a Copy and Quit Anyway after the second wait), then the C18-QUIT-001 banner after Cancel Quit. Changes C18-QUIT-001."
+source = "project/DECISION_LOG.md"

@@ -120,16 +120,42 @@ enum GitStatus {
          "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "HOME": NSHomeDirectory()]
     }
 
-    /// Looks at the repository that holds `folder`. Blocking: call it off the main actor.
-    static func status(of folder: URL, git: URL? = nil, timeLimit: TimeInterval = timeLimit) -> GitStatusOutcome {
-        guard let exe = git ?? findGit() else { return .gitMissing }
-        // One deadline for the whole look, however many git runs it takes (Yazhini: soft timeout).
-        let deadline = Date().addingTimeInterval(timeLimit)
+    /// `GIT_CEILING_DIRECTORIES` for a run: git does not climb into the home folder (or above it) to look for a
+    /// repository. A workspace without a repository of its own then says "not a repository" instead of showing the
+    /// home folder's dotfiles repository (GIT-F2, Yazhini N5). The folder that git starts in is never excluded, so a
+    /// workspace that is the home folder, or a repository below it, works as before. Both spellings of the path are
+    /// listed (`/var` and `/private/var`), because git compares paths as text.
+    static func ceilingEnvironment(home: String) -> [String: String] {
+        var paths = [home]
+        if let real = realpath(home, nil) { paths.append(String(cString: real)); free(real) }
+        var seen = Set<String>()
+        let list = paths.filter { $0.hasPrefix("/") && !$0.contains(":") && seen.insert($0).inserted }
+        return list.isEmpty ? [:] : ["GIT_CEILING_DIRECTORIES": list.joined(separator: ":")]
+    }
+
+    /// A repository that is safe to ask: the git program, the arguments after `-C <folder>`, the environment that
+    /// switches off every filter of the repository's configuration, and the folder's place inside the repository.
+    struct Prepared {
+        let exe: URL
+        let base: [String]
+        let environment: [String: String]
+        let prefix: String
+    }
+
+    enum Preparation {
+        case ready(Prepared)
+        case refused(GitStatusOutcome)
+    }
+
+    /// The checks that come before every git run on a folder (shared by status and diff): is git there, is the folder in a
+    /// repository (not climbing into the home folder), and are the repository's filters switched off. Uses `deadline`.
+    static func prepare(folder: URL, git: URL?, deadline: Date, home: String) -> Preparation {
+        guard let exe = git ?? findGit() else { return .refused(.gitMissing) }
         func left() -> TimeInterval { max(0.5, deadline.timeIntervalSinceNow) }
         let base = ["-C", folder.path] + safeArguments
-        let top = run(exe, base + ["rev-parse", "--show-prefix"], timeLimit: left())
-        switch top {
-        case .failure(let f): return f.notARepository ? .notARepository : .failed(f.message)
+        let ceiling = ceilingEnvironment(home: home)
+        switch run(exe, base + ["rev-parse", "--show-prefix"], extraEnvironment: ceiling, timeLimit: left()) {
+        case .failure(let f): return .refused(f.notARepository ? .notARepository : .failed(f.message))
         case .success(let out):
             let prefix = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             // `filter.<name>.clean` and `.process` of the repository's configuration run a program while git compares
@@ -138,17 +164,29 @@ enum GitStatus {
             // Exit 1 means "no such setting": nothing to switch off. Any other failure (a timeout, a broken config
             // file) means the settings are unknown, so git is not run at all (Yazhini N6).
             var filterEnvironment: [String: String] = [:]
-            switch run(exe, base + ["config", "--null", "--name-only", "--get-regexp", #"^filter\..*\.(clean|smudge|process)$"#], timeLimit: left()) {
+            switch run(exe, base + ["config", "--null", "--name-only", "--get-regexp", #"^filter\..*\.(clean|smudge|process)$"#], extraEnvironment: ceiling, timeLimit: left()) {
             case .success(let names): filterEnvironment = filterOverrides(String(decoding: names, as: UTF8.self))
             case .failure(let f):
-                if f.exitCode != 1 { return .failed("This repository's settings could not be checked.") }
+                if f.exitCode != 1 { return .refused(.failed("This repository's settings could not be checked.")) }
             }
-            let result = run(exe, base + ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignore-submodules=all"],
-                             extraEnvironment: filterEnvironment, timeLimit: left())
+            return .ready(Prepared(exe: exe, base: base, environment: filterEnvironment.merging(ceiling) { a, _ in a }, prefix: prefix))
+        }
+    }
+
+    /// Looks at the repository that holds `folder`. Blocking: call it off the main actor. `home` is the folder that
+    /// git does not climb into (see `ceilingEnvironment`).
+    static func status(of folder: URL, git: URL? = nil, timeLimit: TimeInterval = timeLimit, home: String = NSHomeDirectory()) -> GitStatusOutcome {
+        // One deadline for the whole look, however many git runs it takes (Yazhini: soft timeout).
+        let deadline = Date().addingTimeInterval(timeLimit)
+        switch prepare(folder: folder, git: git, deadline: deadline, home: home) {
+        case .refused(let outcome): return outcome
+        case .ready(let p):
+            let result = run(p.exe, p.base + ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignore-submodules=all"],
+                             extraEnvironment: p.environment, timeLimit: max(0.5, deadline.timeIntervalSinceNow))
             switch result {
             case .failure(let f): return .failed(f.message)
             case .success(let data):
-                let parsed = parse(data, prefix: prefix)
+                let parsed = parse(data, prefix: p.prefix)
                 return .ok(branch: parsed.branch, changes: parsed.changes, truncated: parsed.truncated)
             }
         }
@@ -192,7 +230,7 @@ enum GitStatus {
 
     struct RunFailure: Error { let message: String; let notARepository: Bool; var exitCode: Int32? = nil }
 
-    private static func run(_ exe: URL, _ args: [String], extraEnvironment: [String: String] = [:], timeLimit: TimeInterval) -> Result<Data, RunFailure> {
+    static func run(_ exe: URL, _ args: [String], extraEnvironment: [String: String] = [:], timeLimit: TimeInterval) -> Result<Data, RunFailure> {
         let out = Pipe(), err = Pipe()
         // git starts in its own process group, so a stop reaches git's own child programs too (GIT-F1-N).
         guard let pid = spawn(exe.path, args, environment: environment().merging(extraEnvironment) { _, new in new },

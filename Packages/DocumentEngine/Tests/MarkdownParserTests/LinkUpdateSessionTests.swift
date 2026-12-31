@@ -154,6 +154,29 @@ import Testing
         #expect(t.snapshot() == before)
     }
 
+    // LINKS-UI-F2: an open file inside a moved folder is busy, also when the file was not read for the preview.
+    @Test func anOpenFileThatWasNotReadStillMakesAFolderBusyAndStopsTheUndo() throws {
+        let t = try setup(); defer { t.clean() }
+        try t.write("notes/data.txt", "plain text, not Markdown\n")
+        let before = t.snapshot()
+        let session = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes", to: "ideas")])
+        #expect(!session.documentPaths.contains("notes/data.txt"))
+        #expect(throws: LinkRewriteWriteError.editInProgress("notes")) {
+            try session.commit(backupDirectory: t.backup, isBeingEdited: { _ in false }, openFiles: ["notes/data.txt"])
+        }
+        #expect(t.snapshot() == before)
+        // The same files elsewhere do not matter.
+        let receipt = try session.commit(backupDirectory: t.backup, isBeingEdited: { _ in false }, openFiles: ["index.md", "notesx/a.md"])
+        let after = t.snapshot()
+        // Undo asks about the place the files have now.
+        #expect(throws: LinkRewriteWriteError.editInProgress("ideas")) {
+            try LinkUpdateSession.undo(receipt, isBeingEdited: { _ in false }, openFiles: ["ideas/data.txt"])
+        }
+        #expect(t.snapshot() == after)
+        try LinkUpdateSession.undo(receipt, isBeingEdited: { _ in false }, openFiles: ["index.md"])
+        #expect(t.snapshot() == before)
+    }
+
     @Test func theSessionCanBePassedBetweenThreads() async throws {
         let t = try setup(); defer { t.clean() }
         let session = try LinkUpdateSession.prepare(root: t.root, moves: [LinkMove(from: "notes/a.md", to: "notes/alpha.md")])
