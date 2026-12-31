@@ -69,6 +69,9 @@ struct MarkdownPreviewPane: View {
     var openFile: (URL) -> Void = { _ in }
     /// PREVIEW-12: a task box of the document itself (not in a quote) was clicked: its number and its text.
     var toggleTask: ((Int, String) -> Void)?
+    /// R5-14: the caret place (UTF-16 offset) of the editor; nil switches following off. When it changes, the preview shows
+    /// the heading of the caret's section. A preview the user scrolled by hand is only moved when the caret moves again.
+    var followCaret: Int?
     @State private var document = PreviewDocument(blocks: [], truncated: false)
 
     var body: some View {
@@ -97,6 +100,12 @@ struct MarkdownPreviewPane: View {
                     .padding(20)
                     .frame(maxWidth: 720, alignment: .leading)
                     .frame(maxWidth: .infinity)
+                }
+                .onChange(of: followCaret) {
+                    guard let caret = followCaret, let source = text,
+                          PreviewSync.shouldFollow(settingOn: true, userIsScrolling: false),
+                          let index = PreviewSync.blockIndex(caret: caret, text: source, blocks: document.blocks) else { return }
+                    withAnimation { proxy.scrollTo("top-\(index)", anchor: .top) }
                 }
                 .environment(\.openURL, OpenURLAction { url in
                     // `#section` links scroll to the heading; a file link opens in IYAL; web links go to the system.
