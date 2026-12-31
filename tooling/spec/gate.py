@@ -387,6 +387,23 @@ class Git:
         res = self.run("show", spec, check=False)
         return res.stdout if res.returncode == 0 else None
 
+    def list_entries(self, ref: str, directory: str) -> list[tuple[str, str]]:
+        """Sorted (mode, path) pairs of the files directly inside `directory` at a ref (":0" = the index).
+
+        A failing git command raises EnvMissing: the caller must not treat it as "no files".
+        """
+        if ref == ":0":
+            out = self.run("ls-files", "-s", "-z", "--", directory).stdout
+        else:
+            out = self.run("ls-tree", "-r", "-z", ref, "--", directory).stdout
+        entries = []
+        for rec in (r for r in out.split(b"\0") if r):
+            head, _, path = rec.decode("utf-8", errors="surrogateescape").partition("\t")
+            if "/" in path[len(directory) + 1:]:
+                continue
+            entries.append((head.split()[0], path))
+        return sorted(entries, key=lambda e: e[1])
+
     def head(self) -> str | None:
         res = self.run("rev-parse", "--verify", "-q", "HEAD", check=False)
         return res.stdout.decode().strip() or None
