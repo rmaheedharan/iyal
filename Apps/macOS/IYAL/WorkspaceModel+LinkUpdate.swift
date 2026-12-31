@@ -69,6 +69,8 @@ extension WorkspaceModel {
     /// Waits for the person's answer to the "Update links?" sheet.
     func askLinkUpdate(_ content: LinkUpdateSheetContent, busyDocument: String? = nil) async -> LinkUpdateAnswer {
         await withCheckedContinuation { continuation in
+            // A second question while one is still open: the older one is answered with Cancel, so its caller never hangs.
+            linkUpdateContinuation?.resume(returning: .cancel)
             linkUpdateContinuation = continuation
             linkSheetCount += 1
             linkUpdateSheet = LinkUpdateSheetState(id: linkSheetCount, content: content, busyDocument: busyDocument)
