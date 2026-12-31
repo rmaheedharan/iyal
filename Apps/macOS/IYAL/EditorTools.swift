@@ -406,6 +406,7 @@ struct EditorCommands: Commands {
     @FocusedValue(\.editorTools) private var tools
     @FocusedValue(\.workspaceModel) private var model
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
 
     private var enabled: Bool { tools?.hasEditor == true && model?.selectionIsMarkdown == true }
 
@@ -498,6 +499,8 @@ struct EditorCommands: Commands {
                 showStatusBar.toggle()
                 tools?.refresh()
             }
+            // R5-07: a soft band behind the caret line; an app setting, drawn only.
+            Toggle("Highlight Current Line", isOn: $highlightLine).disabled(!enabled)
             Divider()
             // ZOOM-1: the editor text only; the choice is an app preference.
             Button("Zoom In") { tools?.zoomIn() }.keyboardShortcut("=", modifiers: .command).disabled(!enabled)
