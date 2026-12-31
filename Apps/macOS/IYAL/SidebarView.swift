@@ -8,10 +8,13 @@
 // New Markdown file (SHIP-11 part b): UXC-FILEOPS-01 M01 (context menus), T02 (folders open by the model), section 4
 // steps 3 to 6 (inline name field), N03, N04, NR01..NR07, A01, A04, A07. FR-WS-003, AC-WORK-007.
 import AppKit
+import MarkdownParser
 import SwiftUI
 
 struct SidebarView: View {
     @Bindable var model: WorkspaceModel
+    /// R5-12: View > Sort By. An app setting, kept in the app's own preferences, never in the folder.
+    @AppStorage(SidebarSortKey.storageKey) private var sortSetting = SidebarSortKey.default.rawValue
 
     var body: some View {
         // Redraw when a file pick is held or cancelled, so the edited file stays selected (UXC-EDIT-01-L01).
@@ -20,7 +23,7 @@ struct SidebarView: View {
             List(selection: Binding(get: { model.sidebarSelection }, set: { model.selectRow($0) })) {
                 if let root = model.root, !model.isLoading, !model.tree.rootUnreadable, !model.tree.nodes.isEmpty {
                     Section {
-                        SidebarRows(nodes: model.tree.nodes, model: model)
+                        SidebarRows(nodes: model.tree.nodes.sortedForSidebar(SidebarSortKey(stored: sortSetting)), model: model)
                     } header: {
                         Text(root.lastPathComponent)
                     } footer: {
