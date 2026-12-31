@@ -3430,6 +3430,50 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+[[test]]
+test_id = "ENGINE-WSINDEX-001"
+name = "WorkspaceIndexTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/WorkspaceIndexTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
+cases = [
+  "WorkspaceIndexTests.aRecordGivesTheSameLinksAsAFreshRead()",
+  "WorkspaceIndexTests.aChangedFileIsReadAgain()",
+  "WorkspaceIndexTests.aFileThatWasYoungWhenReadIsReadAgain()",
+  "WorkspaceIndexTests.anUnreadableFileGivesNothing()",
+  "WorkspaceIndexTests.theStoreKeepsRecordsPerWorkspaceInItsOwnFolderOnly()",
+  "WorkspaceIndexTests.aDamagedOrForeignCacheFileIsIgnored()",
+  "WorkspaceIndexTests.filesThatAreGoneDropOutOfTheCache()",
+  "WorkspaceIndexTests.aCacheMadeByAnotherScannerVersionIsIgnored()",
+  "WorkspaceIndexTests.aRangePastTheEndOfTheFileDoesNotBecomeLinks()",
+  "WorkspaceIndexTests.oldTemporaryFilesAreRemovedWhenTheCacheIsRead()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "APP-SHELL-WSINDEX-001"
+name = "WorkspaceIndexLinkCheckTests.swift"
+path = "Apps/macOS/IYALTests/WorkspaceIndexLinkCheckTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
+cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 20
+evidence = "xcresult"
+timeout_s = 1800
 # R4-UI-2 (Aravind, FR-EXP-003, FR-EXP-004): the file name suggested for PDF, HTML and DOCX export.
 [[test]]
 test_id = "APP-EXPORTNAME-001"
