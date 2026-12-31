@@ -53,4 +53,25 @@ final class DocumentTidyTests: XCTestCase {
         XCTAssertEqual(result?.tidy.changes, 1)
         XCTAssertEqual(result.map { (text as NSString).replacingCharacters(in: $0.edit.range, with: $0.edit.replacement) }, "தமிழ்\n\nவணக்கம்\n")
     }
+
+    func testATabAfterSpacesMovesToTheNextTabStopAndKeepsNesting() {
+        XCTAssertEqual(tidy("- a\n  \t- b\n").text, "- a\n    - b\n")
+        XCTAssertEqual(tidy("- a\n \t- b\n").text, "- a\n    - b\n")
+        XCTAssertEqual(tidy("- a\n    \t- b\n").text, "- a\n        - b\n")
+    }
+
+    func testItemLikeLinesInIndentedCodeKeepTheirTabs() {
+        let code = "Paragraph\n\n\t- not a list item, code\n\t- more code\n"
+        XCTAssertEqual(tidy(code).text, code)
+        XCTAssertEqual(tidy(code).changes, 0)
+        let afterList = "- a\n\n\t- b\n"
+        XCTAssertEqual(tidy(afterList).text, "- a\n\n    - b\n", "a list is still open after a blank line")
+    }
+
+    func testTooLongTextIsNotTidiedAndIsReportedAsTooLong() {
+        let long = String(repeating: "a", count: DocumentStatistics.maxUnits + 1)
+        XCTAssertNil(DocumentTidy.tidy(long))
+        XCTAssertTrue(DocumentTidy.isTooLong(long as NSString))
+        XCTAssertFalse(DocumentTidy.isTooLong("short" as NSString))
+    }
 }
