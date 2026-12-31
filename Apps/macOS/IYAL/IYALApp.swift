@@ -214,6 +214,13 @@ struct WorkspaceCommands: Commands {
             Button("Open in New Tab") { model?.openSelectionInNewTab() }  // UXC-TABS-01-T02
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!(model?.canOpenInNewTab ?? false))
+            // R5-10: Back and Forward between the documents opened in this window.
+            Button("Back") { model?.goBack() }
+                .keyboardShortcut("[", modifiers: [.command, .option])
+                .disabled(model?.navigationHistory.canGoBack != true)
+            Button("Forward") { model?.goForward() }
+                .keyboardShortcut("]", modifiers: [.command, .option])
+                .disabled(model?.navigationHistory.canGoForward != true)
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
