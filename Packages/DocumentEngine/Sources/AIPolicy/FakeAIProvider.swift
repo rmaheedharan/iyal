@@ -11,6 +11,8 @@ public final class FakeAIProvider: AIModelProvider, @unchecked Sendable {
         case failAfter([String], message: String)
         /// These pieces, then no end until the request is stopped.
         case hangAfter([String])
+        /// This piece again and again, with this wait between them, until the request is stopped.
+        case dripForever(every: Duration, piece: String)
     }
 
     public let provider: AIProvider
@@ -38,6 +40,9 @@ public final class FakeAIProvider: AIModelProvider, @unchecked Sendable {
                 case .failAfter(let pieces, let message):
                     for p in pieces { continuation.yield(p) }
                     continuation.finish(throwing: Failure(description: message))
+                case .dripForever(let every, let piece):
+                    while !Task.isCancelled { continuation.yield(piece); try? await Task.sleep(for: every) }
+                    continuation.finish(throwing: CancellationError())
                 case .hangAfter(let pieces):
                     for p in pieces { continuation.yield(p) }
                     while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }

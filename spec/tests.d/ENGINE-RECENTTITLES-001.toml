@@ -1,0 +1,27 @@
+# R7-09 Recent menu titles (pure).
+[[test]]
+test_id = "ENGINE-RECENTTITLES-001"
+name = "RecentTitlesTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/RecentTitlesTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-017"]
+cases = [
+  "RecentTitlesTests.twoFilesWithOneNameGetTheirFolders()",
+  "RecentTitlesTests.uniqueNamesHaveNoSuffix()",
+  "RecentTitlesTests.aRootFileShowsTheRootName()",
+  "RecentTitlesTests.sameFolderNamesAddMoreOfThePath()",
+  "RecentTitlesTests.aTamilFolderNameWorks()",
+  "RecentTitlesTests.theTooltipIsTheFullPathAndOrderIsKept()",
+  "RecentTitlesTests.caseAndCompositionAreIgnoredWhenComparingNames()",
+  "RecentTitlesTests.threeFilesWithOneNameAndEmptyList()",
+  "RecentTitlesTests.onlyTheClashingNamesGetSuffixes()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
