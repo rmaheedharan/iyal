@@ -467,6 +467,23 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Links: Inline Links to Reference Style, and back (LinkStyleConverter), as one typed change.
+    @discardableResult
+    func convertLinkStyle(toReference: Bool) -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        guard let edit = toReference ? LinkStyleConverter.toReferenceEdit(in: ns, selection: selectedRange())
+                                     : LinkStyleConverter.toInlineEdit(in: ns, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        let keep = selectedRange()
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(NSRange(location: min(keep.location, (string as NSString).length), length: 0))
+        undoManager?.setActionName(toReference ? "Links to Reference Style" : "Links to Inline Style")
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult
