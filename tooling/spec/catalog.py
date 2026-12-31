@@ -141,8 +141,12 @@ def load_catalog(repo: Path) -> Catalog:
             cat.data[name] = load_toml_bytes(p.read_bytes(), f"spec/{name}")
     parts_dir = repo / TESTS_DIR
     if parts_dir.is_dir():
-        _merge_test_parts(cat, [(f"{TESTS_DIR}/{f.name}", f.read_bytes())
-                                for f in sorted(parts_dir.glob("*.toml")) if f.is_file()])
+        parts = []
+        for f in sorted(parts_dir.glob("*.toml")):
+            if f.is_symlink() or not f.is_file():
+                raise CatalogError(f"{TESTS_DIR}/{f.name}: a test part file must be a regular file, not a link")
+            parts.append((f"{TESTS_DIR}/{f.name}", f.read_bytes()))
+        _merge_test_parts(cat, parts)
     return cat
 
 
@@ -159,16 +163,19 @@ def load_catalog_at_ref(repo: Path, ref: str, git) -> Catalog | None:
             except CatalogError:
                 cat.data[name] = {}
     if found:
+        # Fail closed: a base part file that cannot be read, a link, or a failing listing is an error
+        # (CatalogError / EnvMissing), never an empty list that would hide a removed test.
         parts = []
-        for rel in git.list_files(ref, TESTS_DIR):
-            if rel.endswith(".toml"):
-                raw = git.show_bytes(ref, rel)
-                if raw is not None:
-                    parts.append((f"{ref}:{rel}", raw))
-        try:
-            _merge_test_parts(cat, parts)
-        except CatalogError:
-            cat.data["tests.toml"] = {}
+        for mode, rel in git.list_entries(ref, TESTS_DIR):
+            if not rel.endswith(".toml"):
+                continue
+            if mode == "120000":
+                raise CatalogError(f"{ref}:{rel}: a test part file must be a regular file, not a link")
+            raw = git.show_bytes(ref, rel)
+            if raw is None:
+                raise CatalogError(f"{ref}:{rel}: the part file cannot be read")
+            parts.append((f"{ref}:{rel}", raw))
+        _merge_test_parts(cat, parts)
     return cat if found else None
 
 

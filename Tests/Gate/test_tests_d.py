@@ -74,12 +74,40 @@ class TestTestsD(unittest.TestCase):
         base = catalog.load_catalog_at_ref(d, "HEAD", gate.Git(d))
         self.assertEqual([t["test_id"] for t in base.tests], ["T-A", "T-B"])
 
-    def test_the_index_listing_finds_the_part_files(self):
+    def test_the_listing_finds_the_part_files_at_a_ref_and_in_the_index(self):
         d = make_repo(block("T-A"), {"a.toml": block("T-B")})
         commit(d)
         git = gate.Git(d)
-        self.assertEqual(git.list_files("HEAD", "spec/tests.d"), ["spec/tests.d/a.toml"])
-        self.assertEqual(git.list_files(":0", "spec/tests.d"), ["spec/tests.d/a.toml"])
+        want = [("100644", "spec/tests.d/a.toml")]
+        self.assertEqual(git.list_entries("HEAD", "spec/tests.d"), want)
+        self.assertEqual(git.list_entries(":0", "spec/tests.d"), want)
+
+    def test_a_failing_listing_is_an_error_not_an_empty_list(self):
+        d = make_repo(block("T-A"), {})
+        commit(d)
+        with self.assertRaises(gate.EnvMissing):
+            gate.Git(d).list_entries("no-such-ref", "spec/tests.d")
+
+    def test_a_broken_part_file_at_the_base_fails_closed(self):
+        d = make_repo(block("T-A"), {"a.toml": "[[test]\n"})
+        commit(d)
+        with self.assertRaises(catalog.CatalogError):
+            catalog.load_catalog_at_ref(d, "HEAD", gate.Git(d))
+
+    def test_a_linked_part_file_is_refused_in_the_working_tree(self):
+        d = make_repo(block("T-A"), {})
+        (d / "elsewhere.toml").write_text(block("T-X"))
+        (d / "spec" / "tests.d" / "a.toml").symlink_to(d / "elsewhere.toml")
+        with self.assertRaises(catalog.CatalogError):
+            catalog.load_catalog(d)
+
+    def test_a_linked_part_file_is_refused_at_the_base(self):
+        d = make_repo(block("T-A"), {})
+        (d / "elsewhere.toml").write_text(block("T-X"))
+        (d / "spec" / "tests.d" / "a.toml").symlink_to(d / "elsewhere.toml")
+        commit(d)
+        with self.assertRaises(catalog.CatalogError):
+            catalog.load_catalog_at_ref(d, "HEAD", gate.Git(d))
 
     def test_the_real_catalogue_still_loads(self):
         cat = catalog.load_catalog(GATE_ROOT)

@@ -73,6 +73,7 @@ cases = [
   "TestAssets.test_good_fixture_hashes_verify",
   "TestAssets.test_real_catalogue_counts",
   "TestAssets.test_real_catalogue_hashes_verify",
+  "TestCataloguedCasesAreComplete.test_a_part_file_entry_that_misses_a_case_fails_the_check",
   "TestCataloguedCasesAreComplete.test_cases_match_discovery",
 ]
 fixtures = []
