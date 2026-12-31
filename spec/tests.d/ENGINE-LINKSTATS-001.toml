@@ -1,0 +1,30 @@
+# R7-08 Link statistics (pure, read only).
+[[test]]
+test_id = "ENGINE-LINKSTATS-001"
+name = "LinkStatisticsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LinkStatisticsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-001"]
+cases = [
+  "LinkStatisticsTests.aHubWithThreeIncomingLinksIsFirst()",
+  "LinkStatisticsTests.aLinkToAMissingFileIsNotCounted()",
+  "LinkStatisticsTests.aSelfLinkIsIgnored()",
+  "LinkStatisticsTests.webLinksAnchorsAndImagesDoNotCount()",
+  "LinkStatisticsTests.filesWithNoLinksOutAreListedByPath()",
+  "LinkStatisticsTests.linksInSubfoldersResolveFromTheirFolder()",
+  "LinkStatisticsTests.twoLinksFromOneFileCountTwiceButAsOneFile()",
+  "LinkStatisticsTests.referenceDefinitionsCount()",
+  "LinkStatisticsTests.onlyTheTopTenAreListed()",
+  "LinkStatisticsTests.canonicalSpellingOfNamesMatches()",
+  "LinkStatisticsTests.emptyWorkspace()",
+  "LinkStatisticsTests.aSkippedDocumentIsNotListed()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
