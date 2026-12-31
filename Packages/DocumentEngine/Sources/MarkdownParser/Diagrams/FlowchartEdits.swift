@@ -129,6 +129,9 @@ public enum FlowchartEditor {
             summary = label == nil ? "Removed the label of edge \(index + 1)." : "Labelled edge \(index + 1)."
         case let .styleEdge(index, style, head):
             guard index >= 0, index < work.edges.count else { throw FlowchartEditError.noSuchEdge(index) }
+            if work.edges[index].link.style == style, work.edges[index].link.head == head {
+                return FlowchartEditReport(summary: "Edge \(index + 1) already has this line.", changedNothing: true, lineNumbersToCheck: [], before: before)
+            }
             var seen = 0
             outer: for i in work.statements.indices {
                 guard case .chain(let first, var steps) = work.statements[i].kind else { continue }
