@@ -3512,6 +3512,11 @@ cases = [
   "LocalModelPathTests.anAnswerPastTheLimitIsRefusedWhole()",
   "LocalModelPathTests.aStoppedRequestReturnsNothing()",
   "LocalModelPathTests.aPromptThatIsTooBigIsRefusedBeforeTheModelIsCalled()",
+  "LocalModelPathTests.theOutputLimitCanOnlyGetSmaller()",
+  "LocalModelPathTests.aHugePieceIsRefusedBeforeItIsCopied()",
+  "LocalModelPathTests.aModelThatGoesQuietIsStoppedByTheIdleLimit()",
+  "LocalModelPathTests.aModelThatNeverEndsIsStoppedByTheTotalLimitEvenWhileItTalks()",
+  "LocalModelPathTests.everyErrorHasFixedWordsForThePerson()",
 ]
 fixtures = []
 required = true
