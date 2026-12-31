@@ -153,6 +153,8 @@ final class WorkspaceModel {
     var expandedFolders: Set<String> = []
     /// Counts Reveal in Sidebar requests; the sidebar scrolls to the selected row when it changes (R5-09).
     var revealRequest = 0
+    /// R5-10: the files opened in this window, for Back and Forward. In memory only.
+    var navigationHistory = NavigationHistory()
     /// The new file whose name is being edited in the sidebar (UXC-FILEOPS-01 section 4), if any.
     var naming: NewFileNaming?
     /// Text of the name field while `naming` is set.
@@ -425,6 +427,7 @@ final class WorkspaceModel {
         selection = nil
         sidebarSelection = nil
         expandedFolders = []
+        navigationHistory = NavigationHistory()  // R5-10: a new folder starts a new list
         naming = nil
         load("")
         // Watch first, then list: a change made while the first listing runs is not missed.
@@ -476,7 +479,9 @@ final class WorkspaceModel {
                 return
             }
             // Same rows: no redraw (a Git command touching only .git, a save of the open file).
-            if listed != self.tree { self.tree = listed }
+            // R5-12: dates matter only while the sidebar is sorted by date; otherwise a save of the open file is no redraw.
+            let byDate = SidebarSortKey(stored: UserDefaults.standard.string(forKey: SidebarSortKey.storageKey)) == .dateModified
+            if listed != self.tree || (byDate && listed.datesDiffer(from: self.tree)) { self.tree = listed }
             if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false
             self.updateNewFileAvailability()
@@ -539,6 +544,7 @@ final class WorkspaceModel {
             // Shown normally, opens to a placeholder (UXC-SHELL-01-S06); never read or written.
             selection = file
             sidebarSelection = file.relativePath
+            navigationHistory.record(file.relativePath)
             load("")
             return
         }
@@ -546,6 +552,7 @@ final class WorkspaceModel {
             let opened = try WorkspaceFiles.open(file)
             selection = file
             sidebarSelection = file.relativePath
+            navigationHistory.record(file.relativePath)  // R5-10
             prepareViewPlace(for: file)
             load(opened.text, model: opened.model)
             warnIfHardLinked(file)
@@ -1114,6 +1121,8 @@ extension WorkspaceModel {
 
     /// Clear Menu (P06).
     func clearRecentFolders() {
+        let forgotten = recentFolders.map(\.path)
+        Task.detached(priority: .utility) { WorkspaceLinkCheck.forget(paths: forgotten) }   // WSINDEX-F1
         do {
             try recentStore?.clear()
         } catch {
