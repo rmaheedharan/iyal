@@ -1,0 +1,16 @@
+[[test]]
+test_id = "APP-SVGINFO-001"
+name = "SVG facts: size, viewBox, previewable, scripts removed (R3-VIS-4)"
+path = "Apps/macOS/IYALTests/SvgInfoTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-SVG-001", "AC-SVG-002"]
+cases = ["SvgInfoTests.testWidthAndHeightInPixelsAreRead", "SvgInfoTests.testUnitsAreChangedToPixels", "SvgInfoTests.testAViewBoxWithoutWidthGivesASize", "SvgInfoTests.testOneLengthAndAViewBoxKeepTheShape", "SvgInfoTests.testNoSizeAtAllGivesNoSizeButStillPreviews", "SvgInfoTests.testBrokenXMLIsNotPreviewableAndDoesNotCrash", "SvgInfoTests.testScriptsAreReportedAsRemoved", "SvgInfoTests.testBadViewBoxesAreIgnored", "SvgInfoTests.testAnOversizedFileIsNotPreviewable"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800
