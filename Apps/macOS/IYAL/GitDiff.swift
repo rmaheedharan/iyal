@@ -40,15 +40,24 @@ enum GitDiff {
         case .ready(let p):
             // The path is literal text, never a pattern. A rename names both sides, so git can pair them.
             // A repository without a commit has no HEAD: the staged state is compared with nothing instead (GIT-1-F2).
-            var hasHead = true
+            // The empty tree is compared with the working files, so a staged file that was edited again shows both (GIT-1-F4).
+            var base = "HEAD"
             if case .failure(let f) = GitStatus.run(p.exe, p.base + ["rev-parse", "--verify", "--quiet", "HEAD"], extraEnvironment: p.environment,
                                                     timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
-                if f.exitCode == 1 { hasHead = false } else { return .failed(f.message) }
+                guard f.exitCode == 1 else { return .failed(f.message) }
+                switch GitStatus.run(p.exe, p.base + ["hash-object", "-t", "tree", "/dev/null"], extraEnvironment: p.environment,
+                                     timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
+                case .failure(let e): return .failed(e.message)
+                case .success(let data):
+                    let id = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !id.isEmpty, id.allSatisfy({ $0.isHexDigit }) else { return .failed("git could not be used.") }
+                    base = id
+                }
             }
             var paths = [change.path]
             if let old = change.originalPath { paths.append(old) }
             let args = ["--literal-pathspecs"] + p.base + ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=3", "-M",
-                                                          "--ignore-submodules=all"] + (hasHead ? ["HEAD"] : ["--cached"]) + ["--"] + paths
+                                                          "--ignore-submodules=all", base, "--"] + paths
             switch GitStatus.run(p.exe, args, extraEnvironment: p.environment, timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
             case .failure(let f): return .failed(f.message)
             case .success(let data):
