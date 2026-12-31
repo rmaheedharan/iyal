@@ -27,6 +27,8 @@ final class EditorTools {
     /// Words in the selection, when something is selected.
     private(set) var selectedWords: Int?
     private(set) var selectedCharacters: Int?
+    private(set) var reading: ReadingTime?
+    private(set) var selectedReading: ReadingTime?
 
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -72,6 +74,7 @@ final class EditorTools {
         statistics = nil
         selectedWords = nil
         selectedCharacters = nil
+        selectedReading = nil
         line = 1
         column = 1
     }
@@ -271,6 +274,8 @@ final class EditorTools {
             self.statistics = result.statistics
             self.selectedWords = result.selectedWords
             self.selectedCharacters = result.selectedCharacters
+            self.reading = result.reading
+            self.selectedReading = result.selectedReading
         }
     }
 
@@ -280,6 +285,9 @@ final class EditorTools {
         var statistics: DocumentStatistics?
         var selectedWords: Int?
         var selectedCharacters: Int?
+        /// R7-05: reading time of the document, and of the selection when there is one (shown as a tooltip on the counts).
+        var reading: ReadingTime?
+        var selectedReading: ReadingTime?
     }
 
     /// Selections longer than this are not counted word by word.
@@ -292,16 +300,29 @@ final class EditorTools {
         result.line = place.line
         result.column = place.column
         result.statistics = DocumentStatistics.count(text)
+        result.reading = ReadingTime.measure(text)
         if selection.length > 0, selection.length <= maxSelectionUnits,
            selection.location + selection.length <= ns.length {
             let selected = ns.substring(with: selection)
             result.selectedWords = DocumentStatistics.wordCount(selected)
             result.selectedCharacters = selected.count
+            result.selectedReading = ReadingTime.measure(selected)
         }
         return result
     }
 
     var positionText: String { "Line \(line), Column \(column)" }
+
+    /// The tooltip of the counts: reading time, sentences and paragraphs of the prose (front matter and fenced code left out).
+    var readingHelp: String {
+        func describe(_ r: ReadingTime) -> String {
+            "\(r.summary). \(r.sentences.formatted()) sentences, \(r.paragraphs.formatted()) paragraphs."
+        }
+        var parts: [String] = []
+        if let selectedReading { parts.append("Selection: " + describe(selectedReading)) }
+        if let reading { parts.append((selectedReading == nil ? "" : "Document: ") + describe(reading)) }
+        return parts.joined(separator: "\n")
+    }
 
     var countsText: String {
         guard let statistics else { return "" }
@@ -342,6 +363,7 @@ struct EditorStatusBar: View {
                         .accessibilityLabel("Zoom \(percent) percent")
                 }
                 Text(tools.countsText)
+                    .help(tools.readingHelp)
                     .accessibilityLabel(tools.countsText)
             }
             .font(.caption)

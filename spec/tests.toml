@@ -2285,6 +2285,23 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# R7-05 Reading time and counts
+[[test]]
+test_id = "APP-READTIME-001"
+name = "ReadingTimeTests.swift"
+path = "Apps/macOS/IYALTests/ReadingTimeTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ReadingTimeTests.testNoWordsGivesLessThanOneMinute", "ReadingTimeTests.testTwentyWordsIsOneMinuteAndTimeRoundsUp", "ReadingTimeTests.testFrontMatterAndFencesAreNotProse", "ReadingTimeTests.testSentencesParagraphsAndNumbers", "ReadingTimeTests.testTamilWordsAndCharacters"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
 [[test]]
 test_id = "APP-CALLOUT-001"
