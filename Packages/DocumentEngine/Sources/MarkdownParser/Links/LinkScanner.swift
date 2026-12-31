@@ -18,6 +18,10 @@ public struct LinkReference: Sendable, Equatable {
     public let line: Int
     /// The destination was written inside `<...>`.
     public let angleBrackets: Bool
+
+    public init(kind: Kind, destination: String, range: Range<Int>, line: Int, angleBrackets: Bool) {
+        self.kind = kind; self.destination = destination; self.range = range; self.line = line; self.angleBrackets = angleBrackets
+    }
 }
 
 public enum LinkScanner {
