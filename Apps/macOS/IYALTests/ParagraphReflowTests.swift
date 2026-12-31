@@ -55,4 +55,21 @@ final class ParagraphReflowTests: XCTestCase {
         XCTAssertNil(ParagraphReflow.wrapEdit(in: wrapped as NSString, selection: NSRange(location: 0, length: 0), width: 80))
         XCTAssertNil(ParagraphReflow.wrapEdit(in: "\n" as NSString, selection: NSRange(location: 0, length: 0)))
     }
+
+    func testAWordThatLooksLikeStructureNeverStartsALine() {
+        let words = ["aaaa", "bbbb", "-", "cccc", "1.", "dddd", ">", "eeee", "---", "#"]
+        for row in ParagraphReflow.wrap(words, width: 9).dropFirst() {
+            XCTAssertFalse(["-", "1.", ">", "---", "#"].contains(String(row.split(separator: " ").first ?? "")), row)
+        }
+        let text = "aaaa bbbb - cccc\n"
+        XCTAssertNil(ParagraphReflow.joinEdit(in: text as NSString, selection: NSRange(location: 0, length: 0)))
+    }
+
+    func testATableWithoutOuterPipesIsNotAParagraph() {
+        let text = "a | b\n--- | ---\n1 | 2\n"
+        let all = NSRange(location: 0, length: (text as NSString).length)
+        XCTAssertNil(ParagraphReflow.joinEdit(in: text as NSString, selection: all))
+        XCTAssertNil(ParagraphReflow.joinEdit(in: text as NSString, selection: NSRange(location: 1, length: 0)))
+        XCTAssertNil(ParagraphReflow.wrapEdit(in: text as NSString, selection: all, width: 20))
+    }
 }

@@ -2,11 +2,11 @@
 // paragraphs in the selection, or on the caret's paragraph when nothing is selected. Pure text in, one edit out (`FormatEdit`).
 //
 // A plain paragraph is a run of non-blank lines that are not Markdown structure. Left alone, never changed:
-//   - front matter and fenced code, headings, block quotes, list items, tables, indented code (4+ spaces or a tab), HTML lines,
+//   - front matter and fenced code, headings, block quotes, list items, tables (any line with a pipe), indented code (4+ spaces or a tab), HTML lines,
 //     thematic breaks, link reference definitions, `$$` maths lines;
 //   - a paragraph with a hard line break (two or more trailing spaces, or a trailing backslash), because wrapping it would change
 //     where the break is.
-// Wrapping splits at blanks only, so a word, a link address or a Tamil letter with its marks is never cut. Width counts
+// Wrapping splits at blanks only, and a word such as `-`, `1.` or `>` never starts a new line (it would become a list or a quote), so a word, a link address or a Tamil letter with its marks is never cut. Width counts
 // characters as the user sees them (a letter with its marks is one). A word longer than the width gets a line of its own.
 // Join puts the lines of the paragraph on one line with single blanks. The line ending style of the paragraph is kept.
 import Foundation
@@ -107,7 +107,10 @@ enum ParagraphReflow {
         for word in words {
             let size = word.count
             if current.isEmpty { current = word; length = size }
-            else if length + 1 + size <= width { current += " " + word; length += 1 + size }
+            else if length + 1 + size <= width || !isPlain(Array(word.utf16)) {
+                // A word that would turn the new line into a list, quote, heading or rule (`-`, `1.`, `>`, `---`) stays on the line before.
+                current += " " + word; length += 1 + size
+            }
             else { rows.append(current); current = word; length = size }
         }
         if !current.isEmpty { rows.append(current) }
@@ -121,6 +124,8 @@ enum ParagraphReflow {
         if i >= 4 || (i < line.count && line[i] == F.tab) { return false }
         let t = String(decoding: line[i...], as: UTF16.self)
         guard let first = t.first else { return false }
+        // A pipe makes it a table row, with or without the outer pipes.
+        if t.contains("|") { return false }
         if "#>|<".contains(first) { return false }
         if t.hasPrefix("$$") || t.hasPrefix("```") || t.hasPrefix("~~~") { return false }
         if t.range(of: #"^([-*+]|\d{1,9}[.)])(\s|$)"#, options: .regularExpression) != nil { return false }
