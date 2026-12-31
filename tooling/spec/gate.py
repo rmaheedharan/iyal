@@ -387,6 +387,17 @@ class Git:
         res = self.run("show", spec, check=False)
         return res.stdout if res.returncode == 0 else None
 
+    def list_files(self, ref: str, directory: str) -> list[str]:
+        """Sorted file paths directly inside `directory` at a ref (":0" = the index)."""
+        if ref == ":0":
+            res = self.run("ls-files", "-z", "--", directory, check=False)
+        else:
+            res = self.run("ls-tree", "-r", "--name-only", "-z", ref, "--", directory, check=False)
+        if res.returncode != 0:
+            return []
+        names = [p.decode("utf-8", errors="surrogateescape") for p in res.stdout.split(b"\0") if p]
+        return sorted(n for n in names if "/" not in n[len(directory) + 1:])
+
     def head(self) -> str | None:
         res = self.run("rev-parse", "--verify", "-q", "HEAD", check=False)
         return res.stdout.decode().strip() or None

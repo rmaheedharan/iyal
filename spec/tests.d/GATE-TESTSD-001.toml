@@ -1,0 +1,25 @@
+[[test]]
+test_id = "GATE-TESTSD-001"
+name = "test_tests_d.py"
+path = "Tests/Gate/test_tests_d.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004"]
+cases = [
+  "TestTestsD.test_blocks_from_both_places_are_one_list",
+  "TestTestsD.test_a_duplicate_id_across_the_two_places_is_found",
+  "TestTestsD.test_a_part_file_may_hold_only_test_tables",
+  "TestTestsD.test_a_broken_part_file_is_a_catalog_error",
+  "TestTestsD.test_other_files_in_the_folder_are_not_read",
+  "TestTestsD.test_the_base_compare_sees_blocks_in_both_places",
+  "TestTestsD.test_the_index_listing_finds_the_part_files",
+  "TestTestsD.test_the_real_catalogue_still_loads",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
