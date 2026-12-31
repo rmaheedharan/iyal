@@ -467,6 +467,32 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Edit > Tidy Document... (DocumentTidy): says how many clean-ups it would make and changes the text only when the user chooses
+    /// "Tidy". One typed change, so one undo. Never runs by itself.
+    @discardableResult
+    func tidyDocument() -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let alert = NSAlert()
+        guard let result = DocumentTidy.edit(in: ns) else {
+            alert.messageText = "Nothing to tidy"
+            alert.informativeText = "The document has no extra blank lines, tabs in lists or odd line breaks."
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+            return false
+        }
+        alert.messageText = result.tidy.changes == 1 ? "Tidy Document: 1 change" : "Tidy Document: \(result.tidy.changes) changes"
+        alert.informativeText = result.tidy.summary.joined(separator: "\n")
+        alert.addButton(withTitle: "Tidy")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        let keep = selectedRange()
+        insertText(result.edit.replacement, replacementRange: result.edit.range)
+        setSelectedRange(NSRange(location: min(keep.location, (string as NSString).length), length: 0))
+        undoManager?.setActionName("Tidy Document")
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult

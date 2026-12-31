@@ -197,6 +197,14 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
+    /// Counts the clean-ups of Tidy Document and asks before it changes anything.
+    @discardableResult
+    func tidyDocument() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.tidyDocument()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -487,6 +495,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
             Button("Previous Heading") { tools?.goToHeading(next: false) }
                 .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Tidy Document\u{2026}") { tools?.tidyDocument() }.disabled(!enabled)
             Button("Toggle Comment") { tools?.toggleComment() }
                 .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
