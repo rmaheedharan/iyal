@@ -6,7 +6,7 @@ path = "Packages/DocumentEngine/Tests/MarkdownParserTests/NavigationHistoryTests
 framework = "swift-testing"
 kind = "unit"
 environment = "linux-portable"
-covers = ["AC-WORK-016"]
+covers = ["AC-WORK-008"]
 cases = [
   "NavigationHistoryTests.nothingOpenedMeansNowhereToGo()",
   "NavigationHistoryTests.backAndForwardWalkTheList()",

@@ -1,4 +1,4 @@
-// covers: AC-WORK-016
+// covers: AC-WORK-008
 // Back and Forward in a window (R5-10, FR-WS-004): opening files fills the list, Back and Forward open the files, a deleted
 // file is skipped, and nothing is written in the folder.
 import XCTest
