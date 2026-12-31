@@ -29,9 +29,10 @@ struct QuickOpenView: View {
                     if let id = chosen, missingPath(for: id) != nil { return }   // a missing pin opens nothing
                     open(chosen.flatMap { id in matches.first { $0.file.id == id }?.file } ?? matches.first?.file)
                 }
-                // PIN-F3: Command-Delete removes the chosen missing pin (the keyboard way of the Remove Pin button).
-                .onKeyPress(keys: [.delete], phases: .down) { press in
-                    guard press.modifiers.contains(.command), let id = chosen, let path = missingPath(for: id) else { return .ignored }
+                // PIN-F3, QUICKOPEN-KEY-1: Delete (or Command-Delete) removes the chosen missing pin, the keyboard way of the
+                // Remove Pin button. Missing pins show only while the field is empty, so Delete has no text to remove.
+                .onKeyPress(keys: [.delete, .deleteForward], phases: .down) { press in
+                    guard let id = chosen, let path = missingPath(for: id), query.isEmpty || press.modifiers.contains(.command) else { return .ignored }
                     removeMissing(path, id: id)
                     return .handled
                 }
@@ -103,7 +104,7 @@ struct QuickOpenView: View {
         let at = rows.firstIndex(of: id) ?? 0
         model.removePin(path)
         let after = rowIDs()
-        chosen = after.isEmpty ? nil : after[min(at, after.count - 1)]
+        chosen = QuickOpenMatcher.choiceAfterRemoval(removedAt: at, newCount: after.count).map { after[$0] }
     }
 
     /// The rows in the order they show: files, then missing pins.

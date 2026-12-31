@@ -1112,6 +1112,8 @@ extension WorkspaceModel {
 
     /// Clear Menu (P06).
     func clearRecentFolders() {
+        let forgotten = recentFolders.map(\.path)
+        Task.detached(priority: .utility) { WorkspaceLinkCheck.forget(paths: forgotten) }   // WSINDEX-F1
         do {
             try recentStore?.clear()
         } catch {
