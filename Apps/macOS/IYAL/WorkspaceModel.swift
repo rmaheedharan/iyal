@@ -151,6 +151,11 @@ final class WorkspaceModel {
     /// Folder rows that are open in the sidebar, by id. Kept across live updates; a new file's folder is opened
     /// (UXC-FILEOPS-01-T02).
     var expandedFolders: Set<String> = []
+    /// R5-11: what is typed in the sidebar filter. View state of this window only; never written anywhere.
+    var sidebarFilter = ""
+    /// Counts Filter Sidebar requests (Cmd+Opt+F); the sidebar moves the cursor to the field when it changes.
+    var sidebarFilterFocusRequest = 0
+    var isFilteringSidebar: Bool { !sidebarFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// The new file whose name is being edited in the sidebar (UXC-FILEOPS-01 section 4), if any.
     var naming: NewFileNaming?
     /// Text of the name field while `naming` is set.

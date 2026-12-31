@@ -222,6 +222,10 @@ struct WorkspaceCommands: Commands {
             Button("Open in New Tab") { model?.openSelectionInNewTab() }  // UXC-TABS-01-T02
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!(model?.canOpenInNewTab ?? false))
+            // R5-11: moves the cursor to the filter at the top of the sidebar.
+            Button("Filter Sidebar") { model?.sidebarFilterFocusRequest += 1 }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(model?.root == nil || model?.files.isEmpty != false)
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)

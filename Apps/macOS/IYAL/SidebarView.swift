@@ -15,6 +15,13 @@ struct SidebarView: View {
     @Bindable var model: WorkspaceModel
     /// R5-12: View > Sort By. An app setting, kept in the app's own preferences, never in the folder.
     @AppStorage(SidebarSortKey.storageKey) private var sortSetting = SidebarSortKey.default.rawValue
+    /// R5-11: the filter field at the top. Cmd+Opt+F focuses it; Escape clears it.
+    @FocusState private var filterFocused: Bool
+
+    /// The rows to show: sorted (R5-12), then reduced to the matches while a filter is typed (R5-11).
+    private var shownNodes: [WorkspaceNode] {
+        model.tree.nodes.sortedForSidebar(SidebarSortKey(stored: sortSetting)).filtered(by: model.sidebarFilter)
+    }
 
     var body: some View {
         // Redraw when a file pick is held or cancelled, so the edited file stays selected (UXC-EDIT-01-L01).
@@ -23,7 +30,7 @@ struct SidebarView: View {
             List(selection: Binding(get: { model.sidebarSelection }, set: { model.selectRow($0) })) {
                 if let root = model.root, !model.isLoading, !model.tree.rootUnreadable, !model.tree.nodes.isEmpty {
                     Section {
-                        SidebarRows(nodes: model.tree.nodes.sortedForSidebar(SidebarSortKey(stored: sortSetting)), model: model)
+                        SidebarRows(nodes: shownNodes, model: model, openAll: model.isFilteringSidebar)
                     } header: {
                         Text(root.lastPathComponent)
                     } footer: {
@@ -62,6 +69,8 @@ struct SidebarView: View {
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 400)
             .overlay { emptyState }
+            .safeAreaInset(edge: .top, spacing: 0) { filterField }
+            .onChange(of: model.sidebarFilterFocusRequest) { filterFocused = true }
             .onChange(of: model.naming) { _, naming in
                 // UXC-FILEOPS-01-T02: the new row scrolls into view.
                 if let naming { proxy.scrollTo(naming.id) }
@@ -112,10 +121,38 @@ struct SidebarView: View {
                     .keyboardShortcut(.defaultAction)
                 Button("Open Privacy Settings") { openPrivacySettings() }
             }
+        } else if model.isFilteringSidebar, shownNodes.isEmpty {
+            ContentUnavailableView.search(text: model.sidebarFilter)  // R5-11: no match
         } else if model.tree.nodes.isEmpty {
             // UXC-SHELL-01-P13.
             ContentUnavailableView("No Files", systemImage: "folder",
                                    description: Text("This folder is empty."))
+        }
+    }
+
+    /// R5-11: no change to the folder; only the rows on screen. Folders that hold a match stay open while it is typed.
+    @ViewBuilder
+    private var filterField: some View {
+        if model.root != nil, !model.tree.rootUnreadable, !model.tree.nodes.isEmpty {
+            HStack(spacing: 4) {
+                Image(systemName: "line.3.horizontal.decrease").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Filter", text: $model.sidebarFilter)
+                    .textFieldStyle(.plain)
+                    .focused($filterFocused)
+                    .accessibilityLabel("Filter files by name")
+                    .onKeyPress(.escape) {
+                        guard !model.sidebarFilter.isEmpty else { return .ignored }
+                        model.sidebarFilter = ""
+                        return .handled
+                    }
+                if model.isFilteringSidebar {
+                    Button { model.sidebarFilter = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear filter")
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
         }
     }
 
@@ -154,12 +191,14 @@ func presentMovePanel(for model: WorkspaceModel, row id: String?) {
 struct SidebarRows: View {
     let nodes: [WorkspaceNode]
     let model: WorkspaceModel
+    /// R5-11: while a filter is typed, every folder that is shown is open (it holds a match).
+    var openAll = false
 
     var body: some View {
         ForEach(nodes) { node in
             if let children = node.children {
                 DisclosureGroup(isExpanded: Binding(
-                    get: { model.expandedFolders.contains(node.id) },
+                    get: { openAll || model.expandedFolders.contains(node.id) },
                     set: { open in
                         if open {
                             _ = model.expandedFolders.insert(node.id)
@@ -167,7 +206,7 @@ struct SidebarRows: View {
                             _ = model.expandedFolders.remove(node.id)
                         }
                     })) {
-                    SidebarRows(nodes: children, model: model)
+                    SidebarRows(nodes: children, model: model, openAll: openAll)
                 } label: {
                     SidebarRow(node: node, model: model).tag(node.id)
                 }

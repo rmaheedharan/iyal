@@ -1,0 +1,17 @@
+# R5-11 Filter the sidebar by name.
+[[test]]
+test_id = "APP-SHELL-SIDEBARFILTER-001"
+name = "SidebarFilterTests.swift"
+path = "Apps/macOS/IYALTests/SidebarFilterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-002", "AC-IO-001"]
+cases = ["SidebarFilterTests.testAnEmptyOrBlankFilterShowsEverything", "SidebarFilterTests.testMatchingFilesStayAndTheirFoldersStayOpenAboveThem", "SidebarFilterTests.testCaseAndAccentsAreIgnoredAndTheTreeOrderIsKept", "SidebarFilterTests.testAFolderWithoutAMatchGoesAway", "SidebarFilterTests.testTamilNamesMatch", "SidebarFilterTests.testNoMatchGivesNoRowsAndTheFolderIsUntouched", "SidebarFilterTests.testTheFilterIsViewStateOfTheWindow"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
