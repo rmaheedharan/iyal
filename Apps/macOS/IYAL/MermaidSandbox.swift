@@ -92,7 +92,9 @@ enum MermaidSandbox {
         const svg = out.querySelector('svg');
         if (!svg) { return { ok: false, message: 'No picture was made.' }; }
         const box = svg.getBoundingClientRect();
-        return { ok: true, width: Math.ceil(box.width), height: Math.ceil(box.height) };
+        const markup = svg.outerHTML;
+        out.innerHTML = '';
+        return { ok: true, width: Math.ceil(box.width), height: Math.ceil(box.height), svg: markup };
       } catch (e) {
         return { ok: false, message: String((e && e.message) || e).slice(0, 300) };
       }
