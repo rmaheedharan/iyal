@@ -1,6 +1,7 @@
 // Check Links (FR-DOC-008): lists the links of the workspace's Markdown files that point nowhere. Read only: it
-// lists names, reads documents one at a time (only each document's links and heading anchors are kept, not its text)
-// and never writes or keeps an index. The checking itself is the pure
+// lists names, reads documents one at a time (only each document's links and heading anchors are kept, not its text).
+// WSINDEX-1: the links of a file that did not change are taken from a cache in the app's own storage (never in the
+// workspace); with the cache gone or damaged the result is the same, only slower. The checking itself is the pure
 // `LinkChecker` of the DocumentEngine package; this file only gathers the paths and the text.
 import Foundation
 import MarkdownParser
@@ -46,8 +47,33 @@ enum WorkspaceLinkCheck {
 
     /// Walks `root`, listing every path and reading each Markdown file one at a time. `live` gives the text the window
     /// holds for the open file (unsaved typing counts). A link to a folder is not followed (SYMLINK-001).
-    static func gather(root: URL, live: (String) -> String?, timeLimit: TimeInterval) -> Gathered {
+    /// WSINDEX-1: the cache of every workspace, in the app's storage folder. Nil when that folder cannot be found.
+    static let sharedIndex: WorkspaceIndexStore? = {
+        guard let dir = try? WorkspaceBookmarkStore.appStorageDirectory() else { return nil }
+        return WorkspaceIndexStore(directory: dir)
+    }()
+
+    /// WSINDEX-F1: a workspace the app forgets (Clear Menu) loses its cache too. The cache holds link targets, heading anchors
+    /// and the workspace path, so it must not outlive the entry in the Open Recent menu.
+    static func forget(paths: [String], index: WorkspaceIndexStore? = WorkspaceLinkCheck.sharedIndex) {
+        guard let index else { return }
+        for path in paths { index.delete(root: PathKey.of(URL(fileURLWithPath: path))) }
+    }
+
+    /// The identity, size and date of a regular file, read before its content so that a change in between is seen next time.
+    static func stamp(of url: URL) -> MarkdownParser.FileStamp? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else { return nil }
+        let modified = Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1_000_000_000
+        return MarkdownParser.FileStamp(size: Int64(info.st_size), modified: modified, device: UInt64(bitPattern: Int64(info.st_dev)), inode: UInt64(info.st_ino))
+    }
+
+    static func gather(root: URL, live: (String) -> String?, timeLimit: TimeInterval,
+                       index: WorkspaceIndexStore? = WorkspaceLinkCheck.sharedIndex) -> Gathered {
         var g = Gathered()
+        let cached = index?.load(root: PathKey.of(root)) ?? [:]
+        var keep: [IndexedDocument] = []
+        defer { if g.complete { index?.save(root: PathKey.of(root), documents: keep) } }   // a cut run would drop files that are still there
         let deadline = Date().addingTimeInterval(timeLimit)
         let rootPath = PathKey.of(root)
         guard let walker = FileManager.default.enumerator(
@@ -70,14 +96,25 @@ enum WorkspaceLinkCheck {
                 continue
             }
             if let text = live(relative) { g.summaries.append(DocumentLinks(path: relative, bytes: Array(text.utf8))); continue }
-            if let data = try? Data(contentsOf: url) { g.summaries.append(DocumentLinks(path: relative, bytes: [UInt8](data))) } else { g.unreadable += 1 }
+            // Not live text: the cache may answer. The unsaved text of the open file is never cached.
+            if let stamp = stamp(of: url),
+               let found = WorkspaceIndex.links(path: relative, stamp: stamp, cached: cached[relative], now: Date().timeIntervalSince1970,
+                                                read: { (try? Data(contentsOf: url)).map { [UInt8]($0) } }) {
+                g.summaries.append(found.links)
+                keep.append(found.record)
+            } else if let data = try? Data(contentsOf: url) {
+                g.summaries.append(DocumentLinks(path: relative, bytes: [UInt8](data)))
+            } else {
+                g.unreadable += 1
+            }
         }
         return g
     }
 
     /// Checks every Markdown file under `root`.
-    static func run(root: URL, live: (String) -> String? = { _ in nil }, timeLimit: TimeInterval = timeLimit) -> LinkCheckOutcome {
-        let g = gather(root: root, live: live, timeLimit: timeLimit)
+    static func run(root: URL, live: (String) -> String? = { _ in nil }, timeLimit: TimeInterval = timeLimit,
+                    index: WorkspaceIndexStore? = WorkspaceLinkCheck.sharedIndex) -> LinkCheckOutcome {
+        let g = gather(root: root, live: live, timeLimit: timeLimit, index: index)
         var out = LinkCheckOutcome()
         let checked = LinkChecker.check(summaries: g.summaries, existing: g.existing, opaque: g.opaque)
         out.result.diagnostics = checked.diagnostics
@@ -90,8 +127,9 @@ enum WorkspaceLinkCheck {
 
     /// The links that point at `target` (a workspace path of a file or folder): "Linked From".
     static func backlinks(root: URL, to target: String, live: (String) -> String? = { _ in nil },
-                          timeLimit: TimeInterval = timeLimit) -> BacklinkOutcome {
-        let g = gather(root: root, live: live, timeLimit: timeLimit)
+                          timeLimit: TimeInterval = timeLimit,
+                          index: WorkspaceIndexStore? = WorkspaceLinkCheck.sharedIndex) -> BacklinkOutcome {
+        let g = gather(root: root, live: live, timeLimit: timeLimit, index: index)
         return BacklinkOutcome(links: LinkChecker.backlinks(to: target, in: g.summaries), unreadable: g.unreadable, complete: g.complete)
     }
 

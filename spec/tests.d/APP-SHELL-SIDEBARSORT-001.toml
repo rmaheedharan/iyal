@@ -1,0 +1,17 @@
+# R5-12 Sort By in the sidebar.
+[[test]]
+test_id = "APP-SHELL-SIDEBARSORT-001"
+name = "SidebarSortAppTests.swift"
+path = "Apps/macOS/IYALTests/SidebarSortAppTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-008"]
+cases = ["SidebarSortAppTests.testTheListingCarriesTheModifiedDate", "SidebarSortAppTests.testNameOrderIsTheListingOrder", "SidebarSortAppTests.testDateOrderIsNewestFirstWithFoldersFirstAndInsideFolders", "SidebarSortAppTests.testKindOrderPutsMarkdownFirst", "SidebarSortAppTests.testADateChangeAloneIsTheSameTreeButIsSeenByTheDateCheck", "SidebarSortAppTests.testSortingChangesNothingInTheFolder"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800
