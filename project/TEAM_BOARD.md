@@ -773,6 +773,32 @@ Merged into the release branch today: PR 183 (GIT-F2, REL-1226-F4b, F4c), PR 188
 |---|---|---|---|---|
 | AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Owner question Q-keep (keep the conversation after close; recommended no). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
 
+## Update — Backlog refill, round six (Kaviya, 2026-12-31)
+
+Full table with files and tests: `implementation/BACKLOG_REFILL_6.md` (PROPOSED). All items are inside approved requirements; none needs an owner card. New files only; menu wiring is a follow-up after the open PRs merge.
+
+| ID | Item | Owner; review | Status |
+|---|---|---|---|
+| R6-01 | Sort Lines | Aravind; Vignesh | READY |
+| R6-02 | Remove duplicate lines, trim trailing spaces | Aravind; Vignesh | READY |
+| R6-03 | Convert Quotes (opt-in) | Aravind; Vignesh | READY |
+| R6-04 | Hard Wrap and Unwrap paragraphs | Aravind; Vignesh | READY |
+| R6-05 | Move line or list item up and down | Aravind; Vignesh | READY |
+| R6-06 | Expand and Shrink Selection | Aravind; Vignesh | READY |
+| R6-07 | Table: sort, add or delete row and column | Aravind; Vignesh | READY |
+| R6-08 | Images with no alt text list | Aravind; Vignesh | READY |
+| R6-09 | Open tasks across the workspace | Karthik; Vignesh | READY |
+| R6-10 | Heading checker (duplicates, level jumps) | Karthik; Vignesh | READY |
+| R6-11 | Front matter reader (read only) | Karthik; Vignesh | READY |
+| R6-12 | Tag index (after R6-11) | Karthik; Vignesh | READY |
+| R6-13 | Find and Replace planner for the open file | Karthik; Vignesh | READY |
+| R6-14 | Word goal for a document | Aravind; Vignesh | READY |
+| R6-15 | Export as plain text | Aravind; Vignesh | READY |
+| R6-16 | Mermaid sequence and pie readers | Karthik; Vignesh | READY |
+| R6-17 | SVG shapes list (after R3-VIS-5) | Aravind; Vignesh | READY |
+
+Start first: R6-09, R6-01, R6-15. Then R6-11 (R6-12 waits for it), R6-10, R6-04, R6-07.
+
 ## Update — Backlog refill, round seven (Kaviya, 2026-12-31)
 
 Full table with files and tests: `implementation/BACKLOG_REFILL_7.md` (PROPOSED). All items are inside approved requirements; none needs an owner card. New files only; menu wiring is a follow-up after the open PRs merge.
