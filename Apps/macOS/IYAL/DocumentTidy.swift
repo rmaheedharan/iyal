@@ -32,7 +32,8 @@ struct DocumentTidy: Equatable, Sendable {
     /// nil when the text is too long to tidy (`DocumentStatistics.maxUnits`) or its lines cannot be told apart safely.
     static func tidy(_ text: String) -> DocumentTidy? {
         let ns = text as NSString
-        guard ns.length > 0, ns.length <= DocumentStatistics.maxUnits else { return DocumentTidy(text: text) }
+        guard ns.length > 0 else { return DocumentTidy(text: text) }
+        guard ns.length <= DocumentStatistics.maxUnits else { return nil }
         guard let guarded = AutomaticTextGuard.blockGuardedLineStarts(ns, in: NSRange(location: 0, length: ns.length)) else { return nil }
         let all = F.selectedLines(ns, NSRange(location: 0, length: ns.length))
         var lines = all.lines
@@ -79,18 +80,25 @@ struct DocumentTidy: Equatable, Sendable {
             i = j
         }
         // 2. Tabs in front of list items, and 3. lone CR.
-        for index in lines.indices where keep[index] && !frozen[index] {
+        // A list item is only fixed while a list is open: an item-like line that follows a paragraph with a blank line and starts with a tab
+        // may be indented code. A list opens at an item with at most three blanks in front and closes at an unindented line of other text.
+        var inList = false
+        for index in lines.indices where keep[index] {
+            if frozen[index] { inList = false; continue }
             let content = lines[index].content
-            if content.first == F.tab, ListEditor.parse(content)?.marker != nil {
-                var out: [UInt16] = []
-                var k = 0
-                while k < content.count, content[k] == F.tab || content[k] == F.space {
-                    if content[k] == F.tab { out += [F.space, F.space, F.space, F.space] } else { out.append(F.space) }
-                    k += 1
-                }
-                lines[index].content = out + Array(content[k...])
+            if F.isEmptyOrBlank(content) { continue }
+            let isItem = ListEditor.parse(content)?.marker != nil
+            let lead = content.prefix { $0 == F.tab || $0 == F.space }
+            if isItem, lead.contains(F.tab), inList {
+                // A tab moves to the next multiple of four columns, so `  \t-` is four columns, as an editor shows it.
+                var column = 0
+                for unit in lead { column = unit == F.tab ? (column / 4 + 1) * 4 : column + 1 }
+                lines[index].content = [UInt16](repeating: F.space, count: column) + Array(content[lead.count...])
                 result.listTabs += 1
             }
+            if isItem {
+                if !lead.contains(F.tab) ? lead.count <= 3 || inList : inList { inList = true }
+            } else if lead.isEmpty { inList = false }
         }
         if let target {
             for index in lines.indices where keep[index] && !frozen[index] && lines[index].ending == [F.cr] {
@@ -103,6 +111,9 @@ struct DocumentTidy: Equatable, Sendable {
         result.text = String(decoding: rebuilt, as: UTF16.self)
         return result
     }
+
+    /// True when the text is too long to tidy (the dialog says so instead of "nothing to tidy").
+    static func isTooLong(_ ns: NSString) -> Bool { ns.length > DocumentStatistics.maxUnits }
 
     static func edit(in ns: NSString) -> (edit: FormatEdit, tidy: DocumentTidy)? {
         guard let tidy = tidy(ns as String), tidy.changes > 0, tidy.text != ns as String else { return nil }

@@ -475,6 +475,13 @@ final class SourceTextView: NSTextView {
         let ns = textStorage?.mutableString ?? string as NSString
         let alert = NSAlert()
         guard let result = DocumentTidy.edit(in: ns) else {
+            if DocumentTidy.isTooLong(ns) {
+                alert.messageText = "The document is too long to tidy"
+                alert.informativeText = "Tidy Document works on files up to about 5 million characters."
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+                return false
+            }
             alert.messageText = "Nothing to tidy"
             alert.informativeText = "The document has no extra blank lines, tabs in lists or odd line breaks."
             alert.addButton(withTitle: "OK")
@@ -488,7 +495,12 @@ final class SourceTextView: NSTextView {
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
         let keep = selectedRange()
         insertText(result.edit.replacement, replacementRange: result.edit.range)
-        setSelectedRange(NSRange(location: min(keep.location, (string as NSString).length), length: 0))
+        // The caret stays at the same place in the text: before the change it does not move, after it it moves by the length difference.
+        let edit = result.edit.range
+        let delta = result.edit.replacement.utf16.count - edit.length
+        var place = keep.location
+        if place >= NSMaxRange(edit) { place += delta } else if place > edit.location { place = edit.location + result.edit.replacement.utf16.count }
+        setSelectedRange(NSRange(location: max(0, min(place, (string as NSString).length)), length: 0))
         undoManager?.setActionName("Tidy Document")
         return true
     }
