@@ -1,4 +1,5 @@
 import AppKit
+import MarkdownParser
 import SwiftUI
 
 /// Quit guard (UXC-EDIT-01-L04): each window with unsaved edits asks Save / Don't Save / Cancel, one after another.
@@ -130,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Every terminal session ends before the app goes away (A05, C03): hang-up, a short wait, then SIGKILL to
     /// programs that ignore the hang-up (V-CORE-T2-N1). The app would exit before a later timer could fire.
     func applicationWillTerminate(_ notification: Notification) {
+        for coordinator in registry.open { coordinator.model.rememberViewPlace() }  // DOC-STATE-1
         TerminalPanelModel.endAllForQuit(TerminalPanelModel.openPanels, stopNewShells: true)
     }
 }
@@ -180,8 +182,15 @@ struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspaceModel) private var model
     @FocusedValue(\.editorTools) private var editorTools  // NEXT-06
     @FocusedValue(\.sidebarFocused) private var sidebarFocused
+    @AppStorage(SidebarSortKey.storageKey) private var sidebarSort = SidebarSortKey.default.rawValue  // R5-12
 
     var body: some Commands {
+        CommandGroup(after: .sidebar) {
+            // R5-12: the order of the sidebar rows. Folders always stay first.
+            Picker("Sort By", selection: $sidebarSort) {
+                ForEach(SidebarSortKey.allCases, id: \.rawValue) { key in Text(key.title).tag(key.rawValue) }
+            }
+        }
         CommandGroup(replacing: .newItem) {
             // UXC-FILEOPS-01-M01 (SHIP-11): Cmd+N is New Markdown File, in the selected row's folder (T01).
             // Disabled, with a tooltip, when that folder can't be changed (N05).
@@ -198,6 +207,10 @@ struct WorkspaceCommands: Commands {
             // M03..M05: the items stay in the menu and are greyed when they cannot apply (T05). Return renames in the
             // sidebar (no menu shortcut, so Return keeps working in text). Cmd+Delete moves to the Trash only while the
             // sidebar has focus, so it never takes Cmd+Delete from the text.
+            // R5-08: Cmd+D copies the selected file, only while the sidebar has focus (Cmd+D is not taken from the text).
+            Button("Duplicate") { model?.duplicateRow(model?.sidebarSelection) }
+                .keyboardShortcut("d", modifiers: .command)
+                .disabled(sidebarFocused != true || model?.canDuplicate != true)
             Button("Rename") { model?.renameRow(model?.sidebarSelection) }
                 .disabled(model?.canChange(row: model?.sidebarSelection) != true)
             Button("Move To\u{2026}") { if let model { presentMovePanel(for: model, row: model.sidebarSelection) } }
@@ -213,6 +226,13 @@ struct WorkspaceCommands: Commands {
             Button("Open in New Tab") { model?.openSelectionInNewTab() }  // UXC-TABS-01-T02
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!(model?.canOpenInNewTab ?? false))
+            // R5-10: Back and Forward between the documents opened in this window.
+            Button("Back") { model?.goBack() }
+                .keyboardShortcut("[", modifiers: [.command, .option])
+                .disabled(model?.navigationHistory.canGoBack != true)
+            Button("Forward") { model?.goForward() }
+                .keyboardShortcut("]", modifiers: [.command, .option])
+                .disabled(model?.navigationHistory.canGoForward != true)
             Button("Open Quickly\u{2026}") { model?.quickOpenShown = true }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(model?.root == nil || model?.files.isEmpty != false)

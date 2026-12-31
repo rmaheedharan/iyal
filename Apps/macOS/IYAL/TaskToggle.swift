@@ -64,10 +64,30 @@ enum TaskToggle {
         let all = items(in: source)
         guard all.indices.contains(index) else { return nil }
         let item = all[index]
-        // The preview shows a footnote mark `[^id]` as a raised number, so only the text before the first mark is compared.
-        let probe = item.text.components(separatedBy: "[^").first ?? item.text
-        guard expectedText.hasPrefix(probe) else { return nil }
+        // The preview shows a footnote mark `[^id]` as raised digits, so both texts are compared without the marks.
+        guard withoutFootnoteMarks(expectedText).hasPrefix(withoutFootnoteMarks(item.text)) else { return nil }
         return Edit(range: NSRange(location: item.boxOffset, length: 1), replacement: item.isChecked ? " " : "x")
+    }
+
+    private static let raisedDigits: Set<Character> = ["\u{2070}", "\u{00B9}", "\u{00B2}", "\u{00B3}", "\u{2074}", "\u{2075}",
+                                                         "\u{2076}", "\u{2077}", "\u{2078}", "\u{2079}"]
+
+    /// The text without `[^id]` marks (as written) and without raised digits (as the preview shows them).
+    static func withoutFootnoteMarks(_ text: String) -> String {
+        var out = ""
+        var rest = Substring(text)
+        while let start = rest.range(of: "[^") {
+            let after = rest[start.upperBound...]
+            if let close = after.firstIndex(of: "]"), !after[..<close].contains(where: { $0.isWhitespace }) {
+                out += rest[..<start.lowerBound]
+                rest = after[after.index(after: close)...]
+            } else {
+                out += rest[..<start.upperBound]
+                rest = after
+            }
+        }
+        out += rest
+        return String(out.filter { !raisedDigits.contains($0) })
     }
 
     static func applying(_ edit: Edit, to source: String) -> String {
