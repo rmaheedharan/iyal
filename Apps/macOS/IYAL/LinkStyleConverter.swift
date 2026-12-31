@@ -21,7 +21,7 @@ enum LinkStyleConverter {
         guard let context = Context(ns, selection) else { return nil }
         var definitions = context.definitions
         var order: [String] = []                     // new labels, in the order they are made
-        var maxNumber = definitions.keys.compactMap { Int($0) }.max() ?? 0
+        var maxNumber = max(definitions.keys.compactMap { Int($0) }.max() ?? 0, context.reservedNumber)
         func label(for definition: Definition) -> String {
             if let existing = definitions.first(where: { $0.value == definition })?.key { return existing }
             maxNumber += 1
@@ -46,7 +46,7 @@ enum LinkStyleConverter {
             if let lastLine, parseDefinition(String(decoding: lastLine.content, as: UTF16.self)) == nil { text += lineBreak }
             for name in order {
                 let d = definitions[name]!
-                text += "[\(name)]: \(d.url)" + (d.title.map { " \"\($0)\"" } ?? "") + lineBreak
+                text += "[\(name)]: \(destination(d.url) ?? d.url)" + (titleSuffix(d.title) ?? "") + lineBreak
             }
         }
         return finish(ns, text)
@@ -89,6 +89,8 @@ enum LinkStyleConverter {
         var definitions: [String: Definition]
         var definitionLines: [Int: String]
         var lineBreak: String
+        /// The biggest number used by a line that looks like a definition, also when it is not one this reader understands.
+        var reservedNumber = 0
 
         init?(_ ns: NSString, _ selection: NSRange) {
             guard selection.location != NSNotFound, selection.location >= 0, selection.length >= 0,
@@ -108,6 +110,7 @@ enum LinkStyleConverter {
                 if lineBreak == "\n", line.ending == [F.cr, F.lf] { lineBreak = "\r\n" }
                 let text = String(decoding: line.content, as: UTF16.self)
                 if !guarded.contains(position) {
+                    if let number = definitionNumber(text) { reservedNumber = max(reservedNumber, number) }
                     if let (name, d) = parseDefinition(text) {
                         if definitions[name.lowercased()] == nil { definitions[name.lowercased()] = d }
                         definitionLines[index] = name.lowercased()
@@ -125,6 +128,22 @@ enum LinkStyleConverter {
         guard text != ns as String else { return nil }
         let whole = NSRange(location: 0, length: ns.length)
         return FormatEdit(range: whole, replacement: text, selection: NSRange(location: 0, length: 0)).minimized(in: ns)
+    }
+
+    // MARK: Output forms
+
+    /// The address as it is written in a link or definition: in `<...>` when it holds blanks or brackets. nil when it cannot be written.
+    static func destination(_ url: String) -> String? {
+        guard !url.contains(where: { $0 == "<" || $0 == ">" || $0 == "\n" }) else { return nil }
+        return url.contains(where: { $0 == " " || $0 == "\t" || $0 == "(" || $0 == ")" }) ? "<\(url)>" : url
+    }
+
+    /// The title with its leading blank (` "t"`), "" for no title, nil when the title cannot be written.
+    static func titleSuffix(_ title: String?) -> String? {
+        guard let title else { return "" }
+        if !title.contains("\"") { return " \"\(title)\"" }
+        if !title.contains("'") { return " '\(title)'" }
+        return nil
     }
 
     // MARK: Definitions
@@ -151,10 +170,25 @@ enum LinkStyleConverter {
         guard !url.isEmpty else { return nil }
         while j < c.count, c[j] == " " || c[j] == "\t" { j += 1 }
         if j == c.count { return (name, Definition(url: url, title: nil)) }
-        guard c[j] == "\"", c.last == "\"", c.count - 1 > j else { return nil }
+        // The title stands in "double", 'single' quotes or (brackets).
+        let open = c[j]
+        let closer: Character = open == "(" ? ")" : open
+        guard open == "\"" || open == "'" || open == "(", c.last == closer, c.count - 1 > j else { return nil }
         let title = String(c[(j + 1)..<(c.count - 1)])
-        guard !title.contains("\"") else { return nil }
+        guard !title.contains(closer) else { return nil }
         return (name, Definition(url: url, title: title))
+    }
+
+    private static func definitionNumber(_ line: String) -> Int? {
+        let c = Array(line)
+        var i = 0
+        while i < c.count, i < 3, c[i] == " " { i += 1 }
+        guard i < c.count, c[i] == "[" else { return nil }
+        var j = i + 1
+        var digits = ""
+        while j < c.count, c[j].isASCII, c[j].isNumber, digits.count < 9 { digits.append(c[j]); j += 1 }
+        guard !digits.isEmpty, j + 1 < c.count, c[j] == "]", c[j + 1] == ":" else { return nil }
+        return Int(digits)
     }
 
     // MARK: Scanning
@@ -255,9 +289,10 @@ enum LinkStyleConverter {
                     name = inside.isEmpty ? text : inside
                     end = second + 1
                 }
-                if let name, !text.contains("["), !(i > 0 && c[i - 1] == "!"), let d = definitions[name.lowercased()] {
+                if let name, !text.contains("["), !(i > 0 && c[i - 1] == "!"), let d = definitions[name.lowercased()],
+                   let address = destination(d.url), let title = titleSuffix(d.title) {
                     used.insert(name.lowercased())
-                    out += "[\(text)](\(d.url)" + (d.title.map { " \"\($0)\"" } ?? "") + ")"
+                    out += "[\(text)](\(address)\(title))"
                     i = end
                 } else {
                     out.append(c[i]); i += 1
@@ -281,6 +316,8 @@ enum LinkStyleConverter {
                     if close + 1 < c.count, c[close + 1] == "[", let second = closingBracket(c, from: close + 1) {
                         let inside = String(c[(close + 2)..<second])
                         found.insert((inside.isEmpty ? text : inside).lowercased())
+                    } else if !(close + 1 < c.count && c[close + 1] == "(") {
+                        found.insert(text.lowercased())          // a shortcut reference: [docs]
                     }
                     i += 1
                 } else { i += 1 }

@@ -53,4 +53,21 @@ final class LinkStyleConverterTests: XCTestCase {
         XCTAssertEqual(ref, "[தமிழ்][1]\r\n\r\n[1]: https://x.org\r\n")
         XCTAssertEqual(toInline(ref!), "[தமிழ்](https://x.org)\r\n")
     }
+
+    func testAShortcutReferenceKeepsItsDefinition() {
+        let text = "See [a][1] and [docs].\n\n[1]: https://x.org\n[docs]: https://d.org\n"
+        XCTAssertEqual(toInline(text), "See [a](https://x.org) and [docs].\n\n[docs]: https://d.org\n")
+        XCTAssertEqual(toInline("[docs][] and [docs]\n\n[docs]: https://d.org\n"), "[docs](https://d.org) and [docs]\n\n[docs]: https://d.org\n")
+    }
+
+    func testAnAddressWithBlanksIsWrittenInAngleBrackets() {
+        XCTAssertEqual(toInline("[f][1]\n\n[1]: <my file.md>\n"), "[f](<my file.md>)\n")
+    }
+
+    func testNewNumbersNeverClashWithDefinitionsWithOtherTitleStyles() {
+        let text = "[a](https://new.org)\n\n[1]: https://old.org 'single'\n[2]: https://two.org (paren)\n"
+        XCTAssertEqual(toRef(text), "[a][3]\n\n[1]: https://old.org 'single'\n[2]: https://two.org (paren)\n[3]: https://new.org\n")
+        XCTAssertEqual(toInline("[a][1]\n\n[1]: https://old.org 'it said \"hi\"'\n"), "[a](https://old.org 'it said \"hi\"')\n")
+        XCTAssertEqual(toInline("[a][1]\n\n[1]: u 'single'\n"), "[a](u \"single\")\n")
+    }
 }
