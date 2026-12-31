@@ -34,10 +34,22 @@ final class TableOfContentsInserterTests: XCTestCase {
         XCTAssertNil(insert("# Only level one\n", at: 0))
     }
 
-    func testCodeAndFrontMatterHeadingsAreSkippedAndRepeatsAreNumbered() {
-        let text = "---\ntitle: x\n---\n```\n## not\n```\n## A\n## A\n"
-        let result = insert(text, at: 0)
-        XCTAssertEqual(result?.hasPrefix("- [A](#a)\n- [A](#a-1)\n---\n"), true)
+    func testCodeHeadingsAreSkippedAndRepeatsAreNumbered() {
+        let text = "```\n## not\n```\n## A\n## A\n"
+        XCTAssertEqual(insert(text, at: 0), "- [A](#a)\n- [A](#a-1)\n\n```\n## not\n```\n## A\n## A\n")
+    }
+
+    func testAtTheTopOfAFileTheListGoesAfterTheFrontMatter() {
+        let text = "---\ntitle: x\n---\n## A\n"
+        XCTAssertEqual(insert(text, at: 0), "---\ntitle: x\n---\n- [A](#a)\n\n## A\n")
+        XCTAssertEqual(insert(text, at: 5), "---\ntitle: x\n---\n- [A](#a)\n\n## A\n", "a caret inside the front matter too")
+        XCTAssertEqual(TableOfContentsInserter.frontMatterEnd("---\nunclosed\n## A\n" as NSString), 0)
+        XCTAssertEqual(TableOfContentsInserter.frontMatterEnd("text\n---\n" as NSString), 0)
+    }
+
+    func testALineRightAfterTheCaretIsSeparatedByABlankLine() {
+        XCTAssertEqual(insert("text\n## A\n", at: 0), "- [A](#a)\n\ntext\n## A\n")
+        XCTAssertEqual(insert("## A\n", at: 5), "## A\n- [A](#a)\n", "at the end nothing is added")
     }
 
     func testTamilHeadingStaysWhole() {

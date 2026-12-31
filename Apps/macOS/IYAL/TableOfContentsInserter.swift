@@ -10,9 +10,34 @@ enum TableOfContentsInserter {
               selection.location + selection.length <= ns.length else { return nil }
         let toc = TableOfContentsBuilder.build(from: ns as String)
         guard !toc.isEmpty else { return nil }
-        let atLineStart = selection.location == 0 || ns.character(at: selection.location - 1) == 0x0A || ns.character(at: selection.location - 1) == 0x0D
-        let replacement = (atLineStart ? "" : "\n") + toc
-        return FormatEdit(range: selection, replacement: replacement,
-                          selection: NSRange(location: selection.location + replacement.utf16.count, length: 0))
+        var range = selection
+        // Front matter stays the first thing in the file: a caret inside it, or before it, puts the list right after it.
+        let front = frontMatterEnd(ns)
+        if range.location < front { range = NSRange(location: front, length: 0) }
+        let beforeChar: unichar? = range.location > 0 ? ns.character(at: range.location - 1) : nil
+        let atLineStart = beforeChar == nil || beforeChar == 0x0A || beforeChar == 0x0D
+        let end = NSMaxRange(range)
+        let nextChar: unichar? = end < ns.length ? ns.character(at: end) : nil
+        // A line right after the list would read as part of its last item: keep one blank line between them.
+        let needsBlankAfter = nextChar != nil && nextChar != 0x0A && nextChar != 0x0D
+        let replacement = (atLineStart ? "" : "\n") + toc + (needsBlankAfter ? "\n" : "")
+        let caret = range.location + (atLineStart ? 0 : 1) + (toc as NSString).length
+        return FormatEdit(range: range, replacement: replacement, selection: NSRange(location: caret, length: 0))
+    }
+
+    /// The offset just after the front matter block (`---` ... `---` or `...` at the very top), or 0 when there is none.
+    static func frontMatterEnd(_ ns: NSString) -> Int {
+        guard ns.length >= 4 else { return 0 }
+        let first = ns.lineRange(for: NSRange(location: 0, length: 0))
+        guard ns.substring(with: first).trimmingCharacters(in: .whitespacesAndNewlines) == "---" else { return 0 }
+        var position = NSMaxRange(first)
+        while position < ns.length {
+            let line = ns.lineRange(for: NSRange(location: position, length: 0))
+            let text = ns.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines)
+            position = NSMaxRange(line)
+            if text == "---" || text == "..." { return position }
+            if line.length == 0 { break }
+        }
+        return 0
     }
 }
