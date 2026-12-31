@@ -3167,7 +3167,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-009"]
-cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile"]
+cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile", "GitDiffTests.testTheLineChangeMapOfAChangedAndOfAnUnchangedFile"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3469,7 +3469,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-006", "AC-WORK-010", "AC-WORK-011"]
-cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached"]
+cases = ["WorkspaceIndexLinkCheckTests.testTheResultIsTheSameWithTheCacheWithoutItAndAfterDeletingIt", "WorkspaceIndexLinkCheckTests.testAChangedFileIsSeenAndALinkedFromRunUsesTheCacheToo", "WorkspaceIndexLinkCheckTests.testTheOpenFileUsesItsUnsavedTextAndThatTextIsNeverCached", "WorkspaceIndexLinkCheckTests.testForgettingAWorkspaceRemovesItsCacheAndOnlyThat"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3501,6 +3501,37 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "ENGINE-LINECHANGEMAP-001"
+name = "LineChangeMapTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LineChangeMapTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-009"]
+cases = [
+  "LineChangeMapTests.changedAddedAndRemovedLines()",
+  "LineChangeMapTests.moreAddedThanRemovedGivesChangedThenAdded()",
+  "LineChangeMapTests.moreRemovedThanAddedLeavesAPlace()",
+  "LineChangeMapTests.removalsAtTheStartAndAtTheEnd()",
+  "LineChangeMapTests.aNewFileIsAllAdded()",
+  "LineChangeMapTests.binaryNoNewlineCRLFAndRenameNotes()",
+  "LineChangeMapTests.aCutDiffSaysSo()",
+  "LineChangeMapTests.linesInsertedAboveMoveTheMarksDown()",
+  "LineChangeMapTests.typingInAnUnmarkedLineMarksItChanged()",
+  "LineChangeMapTests.editingAnAddedLineKeepsItAdded()",
+  "LineChangeMapTests.removingAnAddedLineLeavesNothingAndRemovingAnOldLineLeavesAPlace()",
+  "LineChangeMapTests.aLineEditIsTheSmallestBlockOfLines()",
+  "LineChangeMapTests.aRealGitRepositoryAndTheMovedMapAgreeWithAFreshOne()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
 
