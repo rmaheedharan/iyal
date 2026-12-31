@@ -191,6 +191,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        model.rememberViewPlace()  // DOC-STATE-1-F1: closing a window keeps the place of its file
         terminal?.closeAll()  // hang-up to every session of this window
         registry?.remove(self)
         WindowTabs.tabsChanged(afterClosing: model)  // TABS-1 R01
@@ -269,6 +270,8 @@ struct WorkspaceView: View {
                                    registerComposing: { [model] in model.isComposing = $0 },
                                    registerReveal: { [outline] in outline.reveal = $0 },
                                    onLoaded: { [outline] in outline.textLoaded() },
+                                   registerPlace: { [model] in model.readViewPlace = $0 },
+                                   takePlace: { [model] in model.takeViewPlace() },
                                    tools: tools)
                     if showStatusBar { EditorStatusBar(tools: tools, format: model.fileFormat) }
                 }
