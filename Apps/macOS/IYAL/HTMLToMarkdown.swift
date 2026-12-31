@@ -5,7 +5,8 @@
 // importer, so nothing is loaded and nothing runs: no network, no script, no style, no image fetch. What it keeps is text and structure.
 //
 // Safety rules:
-//   - Input over `maxUnits` UTF-16 units gives nil (the caller pastes plain text). Nodes (`maxNodes`) and nesting (`maxDepth`) are capped, and
+//   - Input over `maxUnits` UTF-16 units, a table over `maxTableRows` x `maxTableColumns`, or output over `maxOutputUnits` gives nil (the
+//     caller pastes plain text). Nodes (`maxNodes`) and nesting (`maxDepth`) are capped, and
 //     the reader is one pass, so a very large or deeply nested page cannot hang the app. Unclosed or crossed tags are closed at the end.
 //   - `script`, `style`, `head`, `template`, `iframe`, `object`, `embed`, `svg` and comments are dropped with everything inside.
 //     Other unknown tags lose their tag and keep their text.
@@ -21,6 +22,10 @@ enum HTMLToMarkdown {
     static let maxUnits = 2_000_000
     static let maxNodes = 200_000
     static let maxDepth = 64
+    /// Tables and output are capped: a table is padded to its widest row, so unbounded rows and columns could use gigabytes.
+    static let maxTableRows = 500
+    static let maxTableColumns = 50
+    static let maxOutputUnits = 2_000_000
 
     /// nil when the input is too long. An input without readable text gives "".
     static func convert(_ html: String) -> String? {
@@ -29,7 +34,9 @@ enum HTMLToMarkdown {
         let root = parser.parse()
         var renderer = Renderer()
         let blocks = renderer.blocks(root.children, depth: 0)
-        return blocks.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !renderer.overflow else { return nil }
+        let result = blocks.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.utf16.count <= maxOutputUnits ? result : nil
     }
 
     // MARK: Tree
@@ -125,13 +132,19 @@ enum HTMLToMarkdown {
                 let node = Node(tag: name, attributes: attributes)
                 nodes += 1
                 stack.last!.children.append(node)
-                if dropTags.contains(name) && !selfClosing {
-                    // Everything up to the matching close tag is dropped without being read as markup.
+                if dropTags.contains(name) && !voidTags.contains(name) && !selfClosing {
+                    // Everything up to the matching close tag is dropped without being read as markup. Without a close tag only a
+                    // `script` or `style` (raw text to the end) takes the rest of the paste with it; any other tag is dropped alone.
                     let closer = "</" + name
                     if let at = findIgnoringCase(closer, from: i) {
                         i = find(">", from: at).map { $0 + 1 } ?? s.count
-                    } else { i = s.count }
-                    textStart = i
+                        textStart = i
+                        continue
+                    } else if name == "script" || name == "style" {
+                        i = s.count
+                        textStart = i
+                        continue
+                    }
                     continue
                 }
                 if !voidTags.contains(name), !selfClosing, stack.count < maxDepth { stack.append(node) }
@@ -224,6 +237,8 @@ enum HTMLToMarkdown {
         for ch in trimmed {
             switch ch {
             case " ": out += "%20"
+            case "\\": out += "%5C"
+            case "&": out += "&amp;"          // so `&name;` in an address can never be read as a character by the Markdown reader
             case "(": out += "%28"
             case ")": out += "%29"
             case "<": out += "%3C"
@@ -238,16 +253,20 @@ enum HTMLToMarkdown {
     // MARK: Rendering
 
     private struct Renderer {
+        var overflow = false
+        private var produced = 0
         private static let blockTags: Set<String> = ["p", "div", "section", "article", "header", "footer", "main", "nav", "aside", "figure", "figcaption",
             "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "hr", "table", "thead", "tbody", "tfoot", "tr", "dl", "dt", "dd",
             "address", "details", "summary", "form", "fieldset", "center", "body", "html"]
 
         mutating func blocks(_ nodes: [Node], depth: Int) -> [String] {
+            guard !overflow else { return [] }
+            defer { if produced > HTMLToMarkdown.maxOutputUnits { overflow = true } }
             var result: [String] = []
             var inline = ""
             func flush() {
                 let paragraph = Renderer.finishInline(inline)
-                if !paragraph.isEmpty { result.append(paragraph) }
+                if !paragraph.isEmpty { result.append(paragraph); produced += paragraph.utf16.count }
                 inline = ""
             }
             for node in nodes {
@@ -255,7 +274,10 @@ enum HTMLToMarkdown {
                 if !Renderer.blockTags.contains(node.tag) { inline += self.inline(node, depth: depth + 1); continue }
                 flush()
                 if depth >= HTMLToMarkdown.maxDepth { let plain = Renderer.finishInline(Renderer.escape(Renderer.plainText(node))); if !plain.isEmpty { result.append(plain) }; continue }
-                result += block(node, depth: depth + 1)
+                let made = block(node, depth: depth + 1)
+                produced += made.reduce(0) { $0 + $1.utf16.count }
+                result += made
+                if overflow || produced > HTMLToMarkdown.maxOutputUnits { overflow = true; return [] }
             }
             flush()
             return result
@@ -384,6 +406,7 @@ enum HTMLToMarkdown {
             var rows: [[String]] = []
             func collect(_ n: Node) {
                 for child in n.children {
+                    if rows.count > HTMLToMarkdown.maxTableRows { return }
                     if child.tag == "tr" {
                         let cells = child.children.filter { $0.tag == "td" || $0.tag == "th" }.map { cell -> String in
                             let text = finishInline(renderer.inlineChildren(cell, depth: depth + 1))
@@ -396,6 +419,7 @@ enum HTMLToMarkdown {
             collect(node)
             guard let first = rows.first else { return nil }
             let columns = rows.map(\.count).max() ?? first.count
+            guard rows.count <= HTMLToMarkdown.maxTableRows, columns <= HTMLToMarkdown.maxTableColumns else { renderer.overflow = true; return nil }
             func line(_ row: [String]) -> String { "| " + (row + [String](repeating: "", count: columns - row.count)).joined(separator: " | ") + " |" }
             var lines = [line(first), "| " + [String](repeating: "---", count: columns).joined(separator: " | ") + " |"]
             lines += rows.dropFirst().map(line)
@@ -407,9 +431,16 @@ enum HTMLToMarkdown {
         /// Characters that could become Markdown structure inside a line are escaped.
         static func escape(_ text: String) -> String {
             var out = ""
-            for ch in text {
+            let c = Array(text)
+            for (index, ch) in c.enumerated() {
                 switch ch {
                 case "\\", "*", "_", "`", "[", "]", "<", ">", "|", "~": out.append("\\"); out.append(ch)
+                case "&":
+                    // `&amp;` typed in the text must stay those letters, not become `&` when the Markdown is read.
+                    var end = index + 1
+                    while end < c.count, end - index <= 32, c[end].isASCII, c[end].isLetter || c[end].isNumber || (end == index + 1 && c[end] == "#") { end += 1 }
+                    if end < c.count, c[end] == ";", end > index + 1 { out.append("\\") }     // looks like `&name;` or `&#65;`
+                    out.append(ch)
                 default: out.append(ch)
                 }
             }

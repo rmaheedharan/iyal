@@ -55,7 +55,7 @@ final class HTMLToMarkdownTests: XCTestCase {
         XCTAssertEqual(md("<p>- not a list</p>"), "\\- not a list")
         XCTAssertEqual(md("<p>1. not a list</p>"), "1\\. not a list")
         XCTAssertEqual(md("<p>a*b_c [x] `y` &lt;b&gt;</p>"), "a\\*b\\_c \\[x\\] \\`y\\` \\<b\\>")
-        XCTAssertEqual(md("<p>5 &gt; 3 &amp; &copy; &#955; &#x3bb; &fake; &#0;</p>"), "5 \\> 3 & © λ λ &fake; &#0;")
+        XCTAssertEqual(md("<p>5 &gt; 3 &amp; &copy; &#955; &#x3bb; &fake; &#0;</p>"), "5 \\> 3 & © λ λ \\&fake; \\&#0;")
     }
 
     func testBrokenInputDoesNotHangOrCrashAndTamilSurvives() {
@@ -75,5 +75,33 @@ final class HTMLToMarkdownTests: XCTestCase {
         XCTAssertFalse(md(many).isEmpty)
         let lists = String(repeating: "<ul><li>", count: 200) + "x" + String(repeating: "</li></ul>", count: 200)
         XCTAssertTrue(md(lists).contains("x"))
+    }
+
+    func testAddressesWriteAmpersandsAndBackslashesSafely() {
+        XCTAssertEqual(md("<a href=\"https://x.org/p?a=1&b=2\">q</a>"), "[q](https://x.org/p?a=1&amp;b=2)")
+        XCTAssertEqual(md("<a href=\"https://x.org/a\\\">q</a>"), "[q](https://x.org/a%5C)")
+        XCTAssertEqual(md("<a href=\"https://x.org/p?a=1&amp;b=2\">q</a>"), "[q](https://x.org/p?a=1&amp;b=2)")
+    }
+
+    func testEntityLikeTextStaysAsTheLettersTyped() {
+        XCTAssertEqual(md("<p>&amp;amp; and &amp;#65; and AT&amp;T and 5 &amp; 6</p>"), "\\&amp; and \\&#65; and AT&T and 5 & 6")
+        XCTAssertEqual(md("<img alt=\"a &amp;lt; b\" src=\"x.png\">"), "![a \\&lt; b](x.png)")
+    }
+
+    func testAVoidDropTagKeepsTheRestOfThePaste() {
+        XCTAssertEqual(md("<embed src=\"x\"><p>rest</p>"), "rest")
+        XCTAssertEqual(md("<p>a</p><svg><p>rest</p>"), "a\n\nrest")
+        XCTAssertEqual(md("<p>a</p><script>never closed <p>x</p>"), "a")
+    }
+
+    func testBigTablesAndBigOutputFallBackToPlainText() {
+        let rows = String(repeating: "<tr><td>a</td></tr>", count: HTMLToMarkdown.maxTableRows + 1)
+        XCTAssertNil(HTMLToMarkdown.convert("<table>" + rows + "</table>"))
+        let cells = String(repeating: "<td>a</td>", count: HTMLToMarkdown.maxTableColumns + 1)
+        XCTAssertNil(HTMLToMarkdown.convert("<table><tr>" + cells + "</tr></table>"))
+        let ok = String(repeating: "<td>a</td>", count: HTMLToMarkdown.maxTableColumns)
+        XCTAssertNotNil(HTMLToMarkdown.convert("<table><tr>" + ok + "</tr></table>"))
+        let big = String(repeating: "<p>" + String(repeating: "word ", count: 2_000) + "</p>", count: 400)
+        XCTAssertNil(HTMLToMarkdown.convert(big), "output over maxOutputUnits")
     }
 }
