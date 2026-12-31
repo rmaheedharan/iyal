@@ -197,18 +197,20 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
-    /// Pastes the HTML on the pasteboard as Markdown (or the plain text when there is no HTML).
-    @discardableResult
-    func pasteAsMarkdown() -> Bool {
-        guard let textView else { return false }
-        textView.window?.makeFirstResponder(textView)
-        return textView.pasteAsMarkdown()
     /// Turns straight quotes into curly quotes and a double hyphen into an en dash on the selected lines. Only on request.
     @discardableResult
     func convertQuotes() -> Bool {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.convertQuotes()
+    }
+
+    /// Pastes the HTML on the pasteboard as Markdown (or the plain text when there is no HTML).
+    @discardableResult
+    func pasteAsMarkdown() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.pasteAsMarkdown()
     }
 
     /// Moves the heading lines in the selection one level up (`promote`) or down.

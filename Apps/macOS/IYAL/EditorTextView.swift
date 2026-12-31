@@ -467,6 +467,20 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = QuoteConverter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Convert Quotes")
+        return true
+    }
+
     /// Edit > Paste as Markdown (HTMLToMarkdown): the HTML on the pasteboard goes in as Markdown. The HTML is untrusted and is only read as text
     /// (nothing is loaded or run). Without HTML, or when it is too long, the plain text is pasted. The normal paste is not changed.
     @discardableResult
@@ -479,17 +493,6 @@ final class SourceTextView: NSTextView {
         guard let text else { NSSound.beep(); return false }
         insertText(text, replacementRange: selectedRange())
         undoManager?.setActionName("Paste as Markdown")
-    /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
-    @discardableResult
-    func convertQuotes() -> Bool {
-        guard isEditable, !hasMarkedText(),
-              let edit = QuoteConverter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
-            NSSound.beep()
-            return false
-        }
-        insertText(edit.replacement, replacementRange: edit.range)
-        setSelectedRange(edit.selection)
-        undoManager?.setActionName("Convert Quotes")
         return true
     }
 
