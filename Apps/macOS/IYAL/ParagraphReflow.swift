@@ -53,6 +53,7 @@ enum ParagraphReflow {
         // Group the lines into paragraphs and rewrite the plain ones.
         var out = ""
         var changed = false
+        let maths = mathLineStarts(ns, upTo: NSMaxRange(range))
         var position = range.location
         var group: [F.Line] = []
         var groupStart = position
@@ -63,7 +64,7 @@ enum ParagraphReflow {
             group = []
         }
         for line in lines {
-            let lineIsPlain = !F.isEmptyOrBlank(line.content) && !guarded.contains(position) && isPlain(line.content)
+            let lineIsPlain = !F.isEmptyOrBlank(line.content) && !guarded.contains(position) && !maths.contains(position) && isPlain(line.content)
             if lineIsPlain {
                 if group.isEmpty { groupStart = position }
                 group.append(line)
@@ -87,8 +88,8 @@ enum ParagraphReflow {
             let text = String(decoding: line.content, as: UTF16.self)
             let isLast = index == group.count - 1
             if !isLast, text.hasSuffix("  ") || text.hasSuffix("\\") || text.hasSuffix("\t") { return nil }
-            words += text.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
         }
+        words = tokens(group.map { String(decoding: $0.content, as: UTF16.self) }.joined(separator: " "))
         guard !words.isEmpty else { return nil }
         let indent = String(decoding: group[0].content.prefix { $0 == F.space }.prefix(3), as: UTF16.self)
         // Use the paragraph's own break; the last line keeps its (maybe missing) ending.
@@ -98,6 +99,52 @@ enum ParagraphReflow {
         var result = rows.map { indent + $0 }.joined(separator: lineBreak.isEmpty ? "\n" : lineBreak)
         result += String(decoding: group.last!.ending, as: UTF16.self)
         return result
+    }
+
+    /// Words split at blanks. A code span (`` `a  b` ``) is one unbreakable word with its blanks as typed.
+    static func tokens(_ text: String) -> [String] {
+        let c = Array(text)
+        var result: [String] = []
+        var current = ""
+        var i = 0
+        while i < c.count {
+            if c[i] == "`" {
+                var n = 0
+                while i + n < c.count, c[i + n] == "`" { n += 1 }
+                var k = i + n
+                var close: Int?
+                while k < c.count {
+                    if c[k] == "`" {
+                        var m = 0
+                        while k + m < c.count, c[k + m] == "`" { m += 1 }
+                        if m == n { close = k + m; break }
+                        k += m
+                    } else { k += 1 }
+                }
+                if let close { current += String(c[i..<close]); i = close } else { current += String(c[i..<(i + n)]); i += n }
+            } else if c[i] == " " || c[i] == "\t" {
+                if !current.isEmpty { result.append(current); current = "" }
+                i += 1
+            } else { current.append(c[i]); i += 1 }
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    /// The start positions of the lines from the top of the text to `end` that lie inside a `$$` maths block (the `$$` lines included).
+    private static func mathLineStarts(_ ns: NSString, upTo end: Int) -> Set<Int> {
+        var inside = Set<Int>()
+        var open = false
+        var position = 0
+        let all = F.selectedLines(ns, NSRange(location: 0, length: min(ns.length, end)))
+        for line in all.lines {
+            let trimmed = String(decoding: line.content, as: UTF16.self).trimmingCharacters(in: .whitespaces)
+            let toggles = trimmed == "$$" || (trimmed.hasPrefix("$$") && !trimmed.dropFirst(2).contains("$$"))
+            if open || toggles { inside.insert(position) }
+            if toggles { open.toggle() }
+            position += line.content.count + line.ending.count
+        }
+        return inside
     }
 
     static func wrap(_ words: [String], width: Int) -> [String] {

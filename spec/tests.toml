@@ -2286,16 +2286,16 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-# R6-03 (Aravind): Format > Convert Quotes, only on request.
+# R6-04 Hard wrap and join paragraphs
 [[test]]
-test_id = "APP-QUOTES-001"
-name = "QuoteConverterTests.swift"
-path = "Apps/macOS/IYALTests/QuoteConverterTests.swift"
+test_id = "APP-REFLOW-001"
+name = "ParagraphReflowTests.swift"
+path = "Apps/macOS/IYALTests/ParagraphReflowTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["QuoteConverterTests.testDoubleQuotesBecomeCurlyInPairs", "QuoteConverterTests.testApostropheAndSingleQuotes", "QuoteConverterTests.testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay", "QuoteConverterTests.testCodeSpansLinksAddressesAndTagsStay", "QuoteConverterTests.testEscapedQuotesStay", "QuoteConverterTests.testFencedCodeAndFrontMatterAreLeftAlone", "QuoteConverterTests.testOnlySelectedLinesChangeAndTamilStaysWhole", "QuoteConverterTests.testNothingToConvertGivesNoEdit"]
+cases = ["ParagraphReflowTests.testWrapsTheCaretsParagraphAtTheWidth", "ParagraphReflowTests.testJoinPutsTheLinesOnOneLine", "ParagraphReflowTests.testStructureIsLeftAlone", "ParagraphReflowTests.testAHardBreakKeepsTheParagraph", "ParagraphReflowTests.testSelectionOfSeveralParagraphsAndFrontMatter", "ParagraphReflowTests.testLongWordGetsItsOwnLineAndTamilIsNotCut", "ParagraphReflowTests.testCRLFAndNoFinalBreakAndAlreadyWrapped", "ParagraphReflowTests.testAWordThatLooksLikeStructureNeverStartsALine", "ParagraphReflowTests.testATableWithoutOuterPipesIsNotAParagraph", "ParagraphReflowTests.testACodeSpanIsOneWordAndKeepsItsBlanks", "ParagraphReflowTests.testLinesInsideAMathBlockAreNotReflowed"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3496,6 +3496,57 @@ expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
 
+# R6-07 Table column insert, delete and sort
+[[test]]
+test_id = "APP-TABLEEDIT-001"
+name = "TableEditorTests.swift"
+path = "Apps/macOS/IYALTests/TableEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept", "TableEditorTests.testOnlyDecimalNumbersSortAsNumbers"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R6-06 Expand/Shrink Selection
+[[test]]
+test_id = "APP-SELEXPAND-001"
+name = "SelectionExpanderTests.swift"
+path = "Apps/macOS/IYALTests/SelectionExpanderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["SelectionExpanderTests.testTheSelectionGrowsStepByStepToTheWholeText", "SelectionExpanderTests.testASectionStopsBeforeTheNextHeadingOfTheSameOrAHigherLevel", "SelectionExpanderTests.testATamilWordWithCombiningSignsIsSelectedWhole", "SelectionExpanderTests.testShrinkGoesBackTheSameStepsAndStopsAtTheFirstRange", "SelectionExpanderTests.testMovingTheSelectionStartsTheHistoryAgain", "SelectionExpanderTests.testNothingBiggerThanTheWholeTextAndBadRanges", "SelectionExpanderTests.testACaretInABlankLineGrowsToTheSectionAndEmojiStayWhole", "SelectionExpanderTests.testShrinkChecksTheSavedRangeAgainstTheCurrentText", "SelectionExpanderTests.testTamilSentencesAndFencedCodeLines"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R6-03 (Aravind): Format > Convert Quotes, only on request.
+[[test]]
+test_id = "APP-QUOTES-001"
+name = "QuoteConverterTests.swift"
+path = "Apps/macOS/IYALTests/QuoteConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["QuoteConverterTests.testDoubleQuotesBecomeCurlyInPairs", "QuoteConverterTests.testApostropheAndSingleQuotes", "QuoteConverterTests.testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay", "QuoteConverterTests.testCodeSpansLinksAddressesAndTagsStay", "QuoteConverterTests.testEscapedQuotesStay", "QuoteConverterTests.testFencedCodeAndFrontMatterAreLeftAlone", "QuoteConverterTests.testOnlySelectedLinesChangeAndTamilStaysWhole", "QuoteConverterTests.testNothingToConvertGivesNoEdit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 [[test]]
 test_id = "ENGINE-AI-LOCALPATH-001"
 name = "LocalModelPathTests.swift"
@@ -3648,23 +3699,6 @@ owner = "iniya"
 expected_runtime_s = 2
 evidence = "junit"
 timeout_s = 120
-# R6-06 Expand/Shrink Selection
-[[test]]
-test_id = "APP-SELEXPAND-001"
-name = "SelectionExpanderTests.swift"
-path = "Apps/macOS/IYALTests/SelectionExpanderTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-009"]
-cases = ["SelectionExpanderTests.testTheSelectionGrowsStepByStepToTheWholeText", "SelectionExpanderTests.testASectionStopsBeforeTheNextHeadingOfTheSameOrAHigherLevel", "SelectionExpanderTests.testATamilWordWithCombiningSignsIsSelectedWhole", "SelectionExpanderTests.testShrinkGoesBackTheSameStepsAndStopsAtTheFirstRange", "SelectionExpanderTests.testMovingTheSelectionStartsTheHistoryAgain", "SelectionExpanderTests.testNothingBiggerThanTheWholeTextAndBadRanges", "SelectionExpanderTests.testACaretInABlankLineGrowsToTheSectionAndEmojiStayWhole"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-
-
 # R7-05 Reading time and counts
 [[test]]
 test_id = "APP-READTIME-001"
@@ -3692,40 +3726,6 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
 cases = ["ListConverterTests.testBulletsToNumbersKeepsTheTextAndCountsFromOne", "ListConverterTests.testNestedItemsMoveWithTheirParentAndRestartAtOne", "ListConverterTests.testNumbersToBulletsAndTasks", "ListConverterTests.testRenumberFixesTheNumbersAndKeepsStartAndDelimiter", "ListConverterTests.testNotAListFencesAndPlainLines", "ListConverterTests.testIndentedTextUnderAnItemMovesAndQuotesAndCRLFStay", "ListConverterTests.testOnlyTheSelectedLinesChangeAndTamilAndEmptyItems", "ListConverterTests.testCaretOnAParentMovesItsChildrenAndFencedBlocks", "ListConverterTests.testAFencedBlockInsideTheSelectionMovesWithItsItem", "ListConverterTests.testTheTailStopsAtTheNextSiblingAndAtPlainText"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-
-
-# R6-04 Hard wrap and join paragraphs
-[[test]]
-test_id = "APP-REFLOW-001"
-name = "ParagraphReflowTests.swift"
-path = "Apps/macOS/IYALTests/ParagraphReflowTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-009"]
-cases = ["ParagraphReflowTests.testWrapsTheCaretsParagraphAtTheWidth", "ParagraphReflowTests.testJoinPutsTheLinesOnOneLine", "ParagraphReflowTests.testStructureIsLeftAlone", "ParagraphReflowTests.testAHardBreakKeepsTheParagraph", "ParagraphReflowTests.testSelectionOfSeveralParagraphsAndFrontMatter", "ParagraphReflowTests.testLongWordGetsItsOwnLineAndTamilIsNotCut", "ParagraphReflowTests.testCRLFAndNoFinalBreakAndAlreadyWrapped", "ParagraphReflowTests.testAWordThatLooksLikeStructureNeverStartsALine", "ParagraphReflowTests.testATableWithoutOuterPipesIsNotAParagraph"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-
-
-# R6-07 Table column insert, delete and sort
-[[test]]
-test_id = "APP-TABLEEDIT-001"
-name = "TableEditorTests.swift"
-path = "Apps/macOS/IYALTests/TableEditorTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-009"]
-cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept"]
 fixtures = []
 required = true
 profiles = ["pr"]

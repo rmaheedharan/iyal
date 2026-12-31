@@ -23,8 +23,14 @@ struct SelectionExpander {
         return next
     }
 
-    mutating func shrink(current: NSRange) -> NSRange? {
+    /// One step back. The saved range must still lie inside the text and inside `current` (the text may have changed since); otherwise the
+    /// history is cleared and nil is returned.
+    mutating func shrink(in ns: NSString, current: NSRange) -> NSRange? {
         guard last == current, let previous = history.popLast() else { history = []; last = nil; return nil }
+        guard previous.location >= 0, previous.length >= 0, NSMaxRange(previous) <= ns.length, Self.contains(current, previous) else {
+            history = []; last = nil
+            return nil
+        }
         last = history.isEmpty ? nil : previous
         return previous
     }
@@ -42,7 +48,7 @@ struct SelectionExpander {
         return nil
     }
 
-    private static func contains(_ outer: NSRange, _ inner: NSRange) -> Bool {
+    static func contains(_ outer: NSRange, _ inner: NSRange) -> Bool {
         outer.location <= inner.location && NSMaxRange(inner) <= NSMaxRange(outer)
     }
 
@@ -151,7 +157,8 @@ struct SelectionExpander {
             i += 1
         }
         let tail = NSRange(location: start, length: end - start)
-        return contains(tail, current) && tail.length > 0 ? tail : nil
+        // A last piece that has no end mark and is the whole paragraph is left to the line and paragraph steps.
+        return contains(tail, current) && tail.length > 0 && tail != para ? tail : nil
     }
 
     // MARK: Section

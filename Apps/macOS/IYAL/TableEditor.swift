@@ -71,8 +71,13 @@ enum TableEditor {
 
     static func compare(_ a: String, _ b: String) -> ComparisonResult {
         if a.isEmpty || b.isEmpty { return a.isEmpty == b.isEmpty ? .orderedSame : (a.isEmpty ? .orderedAscending : .orderedDescending) }
-        if let x = Double(a), let y = Double(b) { return x == y ? .orderedSame : (x < y ? .orderedAscending : .orderedDescending) }
+        if isPlainNumber(a), isPlainNumber(b), let x = Double(a), let y = Double(b) { return x == y ? .orderedSame : (x < y ? .orderedAscending : .orderedDescending) }
         return a.localizedStandardCompare(b)
+    }
+
+    /// Only decimal numbers sort as numbers: `nan`, `inf`, `0x10` and `1_000` are text.
+    static func isPlainNumber(_ cell: String) -> Bool {
+        cell.range(of: #"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$"#, options: .regularExpression) != nil
     }
 
     private static func padded(_ block: Block) -> [[String]] {
