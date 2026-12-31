@@ -388,6 +388,20 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Table of Contents: a list of links to the headings (levels 2 to 4) at the caret (TableOfContentsInserter), as one typed change.
+    @discardableResult
+    func insertTableOfContents() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TableOfContentsInserter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Table of Contents")
+        return true
+    }
+
     /// Insert > Math Block: the selected lines between two `$$` lines, or the marks taken away again (MathBlockInserter),
     /// as one typed change.
     @discardableResult

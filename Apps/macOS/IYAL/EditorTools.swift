@@ -157,6 +157,14 @@ final class EditorTools {
         return textView.transformSelection(transform)
     }
 
+    /// Puts a list of links to the headings at the caret (one undo step). Beeps when there are no headings of level 2 to 4.
+    @discardableResult
+    func insertTableOfContents() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertTableOfContents()
+    }
+
     /// Puts today's date (or date and time) at the caret as plain text.
     @discardableResult
     func insertDate(style: DateInserter.Style) -> Bool {
@@ -474,6 +482,7 @@ struct EditorCommands: Commands {
             Button("Footnote") { tools?.insertFootnote() }.disabled(!enabled)
             Button("Collapsible Section") { tools?.insertDetails() }.disabled(!enabled)
             Button("Math Block") { tools?.insertMathBlock() }.disabled(!enabled)
+            Button("Table of Contents") { tools?.insertTableOfContents() }.disabled(!enabled)
             Button("Date") { tools?.insertDate(style: .date) }.disabled(!enabled)
             Button("Date and Time") { tools?.insertDate(style: .dateTime) }.disabled(!enabled)
             Menu("Callout") {

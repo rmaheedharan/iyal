@@ -3489,3 +3489,19 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# R5-03 (Aravind): Insert > Table of Contents at the caret.
+[[test]]
+test_id = "APP-TOCINSERT-001"
+name = "TableOfContentsInserterTests.swift"
+path = "Apps/macOS/IYALTests/TableOfContentsInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009", "AC-DOC-011"]
+cases = ["TableOfContentsInserterTests.testTheListIsTypedAtTheCaretOnItsOwnLines", "TableOfContentsInserterTests.testAMidLineCaretStartsANewLine", "TableOfContentsInserterTests.testASelectionIsReplacedAndTheCaretEndsAfterTheList", "TableOfContentsInserterTests.testNoHeadingsGivesNoEdit", "TableOfContentsInserterTests.testCodeAndFrontMatterHeadingsAreSkippedAndRepeatsAreNumbered", "TableOfContentsInserterTests.testTamilHeadingStaysWhole", "TableOfContentsInserterTests.testABadSelectionGivesNoEdit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
