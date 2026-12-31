@@ -67,4 +67,12 @@ final class SvgInventoryTests: XCTestCase {
         XCTAssertTrue(inv.isTruncated)
         XCTAssertEqual(inv.items.count, SvgInventory.maxElements)
     }
+
+    func testAHugeCommentIsSkippedQuickly() {
+        let svg = "<svg><!--" + String(repeating: "x", count: 2_000_000) + "--><rect/></svg>"
+        let start = Date()
+        let inv = SvgInventory.read(svg)
+        XCTAssertEqual(inv.items.map(\.name), ["svg", "rect"])
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5.0)
+    }
 }

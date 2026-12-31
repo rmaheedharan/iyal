@@ -10,6 +10,8 @@ struct SvgInventory: Equatable, Sendable {
         let isEditable: Bool
         /// The place among all the start tags, counting from 0.
         let index: Int
+        /// The attributes of the start tag as written (names and values), for the shapes list.
+        let attributes: [String: String]
     }
 
     /// The elements the editor can change.
@@ -32,34 +34,62 @@ struct SvgInventory: Equatable, Sendable {
 
     static func == (lhs: SvgInventory, rhs: SvgInventory) -> Bool { lhs.items == rhs.items && lhs.isTruncated == rhs.isTruncated }
 
+    /// `name="value"` pairs of a start tag (single or double quotes). A broken tail is ignored.
+    static func parseAttributes(_ s: [Unicode.Scalar]) -> [String: String] {
+        var out: [String: String] = [:]
+        var i = 0
+        func spaces() { while i < s.count, s[i].properties.isWhitespace || s[i] == "/" { i += 1 } }
+        while i < s.count, out.count < 200 {
+            spaces()
+            var name = ""
+            while i < s.count, s[i] != "=", !s[i].properties.isWhitespace, s[i] != "/" { name.unicodeScalars.append(s[i]); i += 1 }
+            spaces()
+            guard i < s.count, s[i] == "=" else { continue }
+            i += 1
+            spaces()
+            guard i < s.count, s[i] == "\"" || s[i] == "'" else { break }
+            let quote = s[i]
+            i += 1
+            var value = ""
+            while i < s.count, s[i] != quote { value.unicodeScalars.append(s[i]); i += 1 }
+            i += 1
+            if !name.isEmpty { out[name] = value }
+        }
+        return out
+    }
+
     static func read(_ source: String) -> SvgInventory {
         let s = Array(source.unicodeScalars)
         var items: [Item] = []
         var i = 0
         var truncated = false
 
-        func has(_ text: String, at index: Int) -> Bool {
-            let t = Array(text.unicodeScalars)
+        // The markers are made once. (Made again for every position they made a big comment very slow.)
+        func has(_ t: [Unicode.Scalar], at index: Int) -> Bool {
             guard index + t.count <= s.count else { return false }
             for k in 0..<t.count where s[index + k] != t[k] { return false }
             return true
         }
-        func skip(past marker: String, from index: Int) -> Int {
+        func skip(past marker: [Unicode.Scalar], from index: Int) -> Int {
             var k = index
             while k < s.count {
-                if has(marker, at: k) { return k + marker.unicodeScalars.count }
+                if has(marker, at: k) { return k + marker.count }
                 k += 1
             }
             return s.count
         }
+        let commentOpen = Array("<!--".unicodeScalars), commentClose = Array("-->".unicodeScalars)
+        let cdataOpen = Array("<![CDATA[".unicodeScalars), cdataClose = Array("]]>".unicodeScalars)
+        let piOpen = Array("<?".unicodeScalars), piClose = Array("?>".unicodeScalars)
+        let declOpen = Array("<!".unicodeScalars), closeTagOpen = Array("</".unicodeScalars), gt = Array(">".unicodeScalars)
 
         while i < s.count {
             guard s[i] == "<" else { i += 1; continue }
-            if has("<!--", at: i) { i = skip(past: "-->", from: i + 4); continue }
-            if has("<![CDATA[", at: i) { i = skip(past: "]]>", from: i + 9); continue }
-            if has("<?", at: i) { i = skip(past: "?>", from: i + 2); continue }
-            if has("<!", at: i) { i = skip(past: ">", from: i + 2); continue }
-            if has("</", at: i) { i = skip(past: ">", from: i + 2); continue }
+            if has(commentOpen, at: i) { i = skip(past: commentClose, from: i + 4); continue }
+            if has(cdataOpen, at: i) { i = skip(past: cdataClose, from: i + 9); continue }
+            if has(piOpen, at: i) { i = skip(past: piClose, from: i + 2); continue }
+            if has(declOpen, at: i) { i = skip(past: gt, from: i + 2); continue }
+            if has(closeTagOpen, at: i) { i = skip(past: gt, from: i + 2); continue }
             // A start tag: read the name.
             var k = i + 1
             var name = ""
@@ -69,7 +99,7 @@ struct SvgInventory: Equatable, Sendable {
             }
             guard !name.isEmpty else { i += 1; continue }
             if items.count >= maxElements { truncated = true; break }
-            items.append(Item(name: name, isEditable: editableNames.contains(name), index: items.count))
+            let attributeStart = k
             // Skip the attributes, keeping quoted values whole (a `>` inside quotes does not end the tag).
             var quote: Unicode.Scalar?
             while k < s.count {
@@ -84,12 +114,15 @@ struct SvgInventory: Equatable, Sendable {
                 }
                 k += 1
             }
+            items.append(Item(name: name, isEditable: editableNames.contains(name), index: items.count,
+                              attributes: parseAttributes(Array(s[attributeStart..<max(attributeStart, k - 1)]))))
             i = k
             // The text of a script or style element is not markup: skip to its end tag.
             let lower = name.lowercased()
             if lower == "script" || lower == "style", !(k >= 2 && s[k - 2] == "/") {
                 var end = k
-                while end < s.count, !has("</\(name)", at: end) { end += 1 }
+                let endTag = Array("</\(name)".unicodeScalars)
+                while end < s.count, !has(endTag, at: end) { end += 1 }
                 i = end
             }
         }
