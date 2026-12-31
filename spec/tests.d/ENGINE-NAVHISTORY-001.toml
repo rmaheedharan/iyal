@@ -1,0 +1,27 @@
+# R5-10 Back and Forward: the list (pure).
+[[test]]
+test_id = "ENGINE-NAVHISTORY-001"
+name = "NavigationHistoryTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/NavigationHistoryTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-008"]
+cases = [
+  "NavigationHistoryTests.nothingOpenedMeansNowhereToGo()",
+  "NavigationHistoryTests.backAndForwardWalkTheList()",
+  "NavigationHistoryTests.openingTheCurrentFileAgainAddsNothing()",
+  "NavigationHistoryTests.openingAFileAfterBackDropsTheForwardFiles()",
+  "NavigationHistoryTests.onlyTheLastFiftyAreKept()",
+  "NavigationHistoryTests.aDeletedFileIsSkippedAndRemoved()",
+  "NavigationHistoryTests.forwardSkipsDeletedFilesToo()",
+  "NavigationHistoryTests.whenNothingEarlierIsAvailableNothingChanges()",
+  "NavigationHistoryTests.tamilPathsWork()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120

@@ -477,6 +477,17 @@ final class SourceTextView: NSTextView {
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = QuoteConverter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Convert Quotes")
         return true
     }
 
@@ -776,12 +787,25 @@ struct EditorTextView: NSViewRepresentable {
                 }
             }
             let caret = textView.selectedRange()
+            // L15: remember where the user was reading; keep it when the text above that place did not change.
+            let scrollView = textView.enclosingScrollView
+            let oldOrigin = scrollView?.contentView.bounds.origin
+            let oldText = textView.string
+            let topOffset = scrollView.map {
+                textView.characterIndexForInsertion(at: NSPoint(x: 0, y: $0.contentView.bounds.minY))
+            } ?? 0
             textView.string = text
             lastStyled = nil
             textView.lineBreak = LineBreakStyle.detect(in: text)
             let length = (text as NSString).length
             let location = min(caret.location, length)
             textView.setSelectedRange(NSRange(location: location, length: min(caret.length, length - location)))
+            if let scrollView, let oldOrigin, ReloadPosition.keepsScroll(old: oldText, new: text, topOffset: topOffset) {
+                textView.layoutSubtreeIfNeeded()
+                let maxY = max(0, textView.frame.height - scrollView.contentView.bounds.height)
+                scrollView.contentView.scroll(to: NSPoint(x: oldOrigin.x, y: min(oldOrigin.y, maxY)))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
             textView.undoManager?.removeAllActions()
             refreshTextChangePolicy(of: textView)
             lastSyncedText = text

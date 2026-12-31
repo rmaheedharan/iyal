@@ -93,3 +93,16 @@ enum GitDiff {
         return .ok(cut ? UnifiedDiff(lines: parsed.lines, isBinary: false, truncated: true) : parsed)
     }
 }
+
+extension GitDiff {
+    /// GIT-GUTTER-1: which lines of one file changed against HEAD, as a map for the editor's side bar. Read only (the same
+    /// `git diff` as the Changes list). Nil when there is nothing to mark: the folder is not a repository, git is missing,
+    /// the file is unchanged, binary, or a conflict. Blocking: call it off the main actor.
+    static func lineChanges(ofPath path: String, untracked: Bool = false, in folder: URL, git: URL? = nil,
+                            home: String = NSHomeDirectory()) -> LineChangeMap? {
+        let change = GitChange(path: path, originalPath: nil, index: .none, workingTree: .modified, group: untracked ? .untracked : .changed)
+        guard case .ok(let diff) = diff(of: change, in: folder, git: git, home: home) else { return nil }
+        let map = LineChangeMap.make(from: diff)
+        return map.isEmpty && !map.truncated ? nil : map
+    }
+}

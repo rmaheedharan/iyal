@@ -66,4 +66,19 @@ final class WorkspaceIndexLinkCheckTests: XCTestCase {
         let saved = WorkspaceLinkCheck.run(root: ws, index: store)
         XCTAssertTrue(saved.result.diagnostics.isEmpty, "the typed text did not leak into the cache")
     }
+
+    // WSINDEX-F1: a forgotten workspace loses its cache.
+    func testForgettingAWorkspaceRemovesItsCacheAndOnlyThat() throws {
+        let one = try makeDir("one"), two = try makeDir("two"), storage = try makeDir("app")
+        try write(one, "a.md", "# A\n")
+        try write(two, "a.md", "# A\n")
+        let store = WorkspaceIndexStore(directory: storage)
+        _ = WorkspaceLinkCheck.run(root: one, index: store)
+        _ = WorkspaceLinkCheck.run(root: two, index: store)
+        XCTAssertEqual(try files(storage).count, 2)
+        WorkspaceLinkCheck.forget(paths: [one.path], index: store)
+        XCTAssertEqual(try files(storage).count, 1)
+        WorkspaceLinkCheck.forget(paths: [one.path], index: store)   // again: nothing to remove, no failure
+        XCTAssertEqual(try files(storage).count, 1)
+    }
 }

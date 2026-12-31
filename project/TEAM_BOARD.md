@@ -798,3 +798,28 @@ Full table with files and tests: `implementation/BACKLOG_REFILL_6.md` (PROPOSED)
 | R6-17 | SVG shapes list (after R3-VIS-5) | Aravind; Vignesh | READY |
 
 Start first: R6-09, R6-01, R6-15. Then R6-11 (R6-12 waits for it), R6-10, R6-04, R6-07.
+
+## Update — Backlog refill, round seven (Kaviya, 2026-12-31)
+
+Full table with files and tests: `implementation/BACKLOG_REFILL_7.md` (PROPOSED). All items are inside approved requirements; none needs an owner card. New files only; menu wiring is a follow-up after the open PRs merge.
+
+| ID | Item | Owner; review | Status |
+|---|---|---|---|
+| R7-01 | Convert list type and renumber | Aravind; Vignesh | READY |
+| R7-02 | Links: inline to reference style and back | Aravind; Vignesh | READY |
+| R7-03 | Copy table as CSV or TSV | Aravind; Vignesh | READY |
+| R7-04 | Tidy Document (preview, applies only on choice) | Aravind; Vignesh | READY |
+| R7-05 | Reading time and counts | Aravind; Vignesh | READY |
+| R7-06 | Paste rich text as Markdown | Aravind; Vignesh, Yazhini (untrusted HTML) | READY |
+| R7-07 | Footnote checker | Karthik; Vignesh | READY |
+| R7-08 | Link statistics | Karthik; Vignesh | READY |
+| R7-09 | Recent menu titles that tell files apart | Karthik; Vignesh | READY |
+| R7-10 | Window frame restore (safe on missing screens) | Karthik; Vignesh | READY |
+| R7-11 | Folder as one document (plan) | Karthik; Vignesh | READY |
+| R7-12 | Folder facts | Karthik; Vignesh | READY |
+| R7-13 | Mermaid diagram type detector | Karthik; Vignesh | READY |
+| R7-14 | Mermaid state diagram reader | Karthik; Vignesh | READY |
+| R7-15 | Mermaid mind map reader | Karthik; Vignesh | READY |
+| R7-16 | Mermaid ER diagram reader | Karthik; Vignesh | READY |
+
+Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six PR also adds a section at the end of this file; keep both on merge.

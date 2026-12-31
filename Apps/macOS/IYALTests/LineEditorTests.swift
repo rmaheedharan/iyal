@@ -136,4 +136,18 @@ final class LineEditorTests: XCTestCase {
         XCTAssertNil(run(.removeDuplicates, "‸only"))
         XCTAssertEqual(run(.removeDuplicates, "⟦\u{0BCA}\n\u{0BC6}\u{0BBE}\nx⟧"), "⟦\u{0BCA}\nx⟧")
     }
+
+    func testSortDescendingUsesNaturalOrderBackwards() {
+        XCTAssertEqual(run(.sortDescending, "⟦a2\na10\nb\n⟧"), "⟦b\na10\na2⟧\n")
+        XCTAssertNil(run(.sortDescending, "⟦b\na10\na2⟧"), "already in order")
+        XCTAssertNil(run(.sortDescending, "‸one"))
+    }
+
+    func testTrimTrailingSpacesKeepsHardBreaksAndSkipsFences() {
+        XCTAssertEqual(run(.trimTrailingSpaces, "⟦a \nb\t\nc   \nd  ⟧"), "⟦a\nb\nc  \nd⟧")
+        XCTAssertEqual(run(.trimTrailingSpaces, "⟦   \nx⟧"), "⟦\nx⟧")
+        XCTAssertNil(run(.trimTrailingSpaces, "⟦a\nb⟧"))
+        XCTAssertNil(run(.trimTrailingSpaces, "⟦```\ncode   \n```⟧"), "fenced code is not touched")
+        XCTAssertEqual(run(.trimTrailingSpaces, "‸caret line  \u{20}\nnext"), "⟦caret line  ⟧\nnext")
+    }
 }
