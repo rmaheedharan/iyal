@@ -13,6 +13,8 @@ public final class FakeAIProvider: AIModelProvider, @unchecked Sendable {
         case hangAfter([String])
         /// This piece again and again, with this wait between them, until the request is stopped.
         case dripForever(every: Duration, piece: String)
+        /// Nothing for this long (a model that is still loading), then these pieces, then the end.
+        case waitThenPieces(Duration, [String])
     }
 
     public let provider: AIProvider
@@ -35,6 +37,11 @@ public final class FakeAIProvider: AIModelProvider, @unchecked Sendable {
             let task = Task {
                 switch script {
                 case .pieces(let pieces):
+                    for p in pieces { continuation.yield(p) }
+                    continuation.finish()
+                case .waitThenPieces(let delay, let pieces):
+                    try? await Task.sleep(for: delay)
+                    if Task.isCancelled { continuation.finish(throwing: CancellationError()); return }
                     for p in pieces { continuation.yield(p) }
                     continuation.finish()
                 case .failAfter(let pieces, let message):

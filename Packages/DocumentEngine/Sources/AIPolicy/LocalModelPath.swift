@@ -65,22 +65,27 @@ public struct LocalModelRunner: Sendable {
     public static let maxOutputBytes = 1024 * 1024
     public static let maxPromptBytes = 8 * 1024 * 1024
 
-    /// The whole request, and the time between two pieces (a model that sends one piece an hour is stopped).
+    /// The whole request, the wait for the FIRST piece (a local model may still be loading), and the time between two later pieces
+    /// (a model that sends one piece an hour is stopped).
     public static let defaultTotalSeconds: Double = 120
+    public static let defaultFirstPieceSeconds: Double = 90
     public static let defaultIdleSeconds: Double = 30
 
     public let model: any AIModelProvider
     public let maxOutputBytes: Int
     public let totalSeconds: Double
     public let idleSeconds: Double
+    public let firstPieceSeconds: Double
 
     /// `maxOutputBytes` can only make the limit smaller, never bigger than 1 MiB (AI-1-F1).
     public init(model: any AIModelProvider, maxOutputBytes: Int = LocalModelRunner.maxOutputBytes,
-                totalSeconds: Double = LocalModelRunner.defaultTotalSeconds, idleSeconds: Double = LocalModelRunner.defaultIdleSeconds) {
+                totalSeconds: Double = LocalModelRunner.defaultTotalSeconds, idleSeconds: Double = LocalModelRunner.defaultIdleSeconds,
+                firstPieceSeconds: Double = LocalModelRunner.defaultFirstPieceSeconds) {
         self.model = model
         self.maxOutputBytes = min(max(1, maxOutputBytes), LocalModelRunner.maxOutputBytes)
         self.totalSeconds = max(0.01, totalSeconds)
         self.idleSeconds = max(0.01, idleSeconds)
+        self.firstPieceSeconds = max(0.01, firstPieceSeconds)
     }
 
     /// Runs one local request and returns the whole answer as UTF-8 bytes, or an error. Never returns a part.
@@ -109,7 +114,7 @@ public struct LocalModelRunner: Sendable {
                         // The size of the piece is looked at before it is copied (AI-1-F3).
                         if piece.utf8.count > limit - answer.count { throw AIRunError.outputTooLarge(limit: limit) }
                         answer.append(contentsOf: Array(piece.utf8))
-                        lastPiece.set(clock.now)
+                        lastPiece.piece(at: clock.now)
                     }
                 } catch let error as AIRunError {
                     throw error
@@ -122,11 +127,14 @@ public struct LocalModelRunner: Sendable {
                 if Task.isCancelled { throw AIRunError.cancelled }
                 return answer
             }
-            let total = totalSeconds, idle = idleSeconds
+            let total = totalSeconds, idle = idleSeconds, first = firstPieceSeconds
             group.addTask {
                 // The watch: the first of the two limits that runs out ends the request.
                 while !Task.isCancelled {
-                    let deadline = min(started + .seconds(total), lastPiece.get() + .seconds(idle))
+                    // Before the first piece the longer first-piece limit counts (a slow model load); after it, the idle limit.
+                    let seen = lastPiece.get()
+                    let quiet = seen.pieces == 0 ? first : idle
+                    let deadline = min(started + .seconds(total), seen.time + .seconds(quiet))
                     if clock.now >= deadline { throw AIRunError.timedOut }
                     do { try await Task.sleep(until: deadline, clock: clock) } catch { throw AIRunError.cancelled }
                 }
@@ -139,11 +147,12 @@ public struct LocalModelRunner: Sendable {
     }
 }
 
-/// The time of the last piece, read by the watch while the reader sets it.
+/// The time of the last piece and how many came, read by the watch while the reader sets them.
 private final class Stamp: @unchecked Sendable {
     private let lock = NSLock()
-    private var value: ContinuousClock.Instant
-    init(_ value: ContinuousClock.Instant) { self.value = value }
-    func set(_ v: ContinuousClock.Instant) { lock.lock(); value = v; lock.unlock() }
-    func get() -> ContinuousClock.Instant { lock.lock(); defer { lock.unlock() }; return value }
+    private var time: ContinuousClock.Instant
+    private var count = 0
+    init(_ value: ContinuousClock.Instant) { self.time = value }
+    func piece(at v: ContinuousClock.Instant) { lock.lock(); time = v; count += 1; lock.unlock() }
+    func get() -> (time: ContinuousClock.Instant, pieces: Int) { lock.lock(); defer { lock.unlock() }; return (time, count) }
 }
