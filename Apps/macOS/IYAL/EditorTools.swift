@@ -239,6 +239,14 @@ final class EditorTools {
         return textView.tidyDocument()
     }
 
+    /// Pastes the HTML on the pasteboard as Markdown (or the plain text when there is no HTML).
+    @discardableResult
+    func pasteAsMarkdown() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.pasteAsMarkdown()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -532,6 +540,7 @@ struct EditorCommands: Commands {
             }
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
+            Button("Paste as Markdown") { tools?.pasteAsMarkdown() }.disabled(!enabled)
             Button("Tidy Document\u{2026}") { tools?.tidyDocument() }.disabled(!enabled)
             Button("Copy Table as CSV") { tools?.copyTable(as: .csv) }.disabled(!enabled)
             Button("Copy Table as TSV") { tools?.copyTable(as: .tsv) }.disabled(!enabled)
