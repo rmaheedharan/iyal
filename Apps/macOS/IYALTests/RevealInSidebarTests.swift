@@ -1,4 +1,4 @@
-// covers: AC-WORK-002
+// covers: AC-WORK-008
 // Reveal in Sidebar (R5-09, FR-WS-002): the folders above the open document open, its row is selected, and
 // the sidebar is asked to scroll to it. Nothing in the folder changes.
 import XCTest
