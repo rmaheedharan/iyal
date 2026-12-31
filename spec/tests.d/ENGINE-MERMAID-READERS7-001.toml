@@ -1,0 +1,33 @@
+[[test]]
+test_id = "ENGINE-MERMAID-READERS7-001"
+name = "MermaidReaders7Tests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/MermaidReaders7Tests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-003"]
+cases = [
+  "MermaidReaders7Tests.aCommentFirstLineIsSkippedAndGraphIsAFlowchart()",
+  "MermaidReaders7Tests.anEmptyFenceIsEmpty()",
+  "MermaidReaders7Tests.aLeadingConfigBlockIsSkipped()",
+  "MermaidReaders7Tests.eachKnownTypeIsFound()",
+  "MermaidReaders7Tests.theBadgeSentenceIsPlain()",
+  "MermaidReaders7Tests.fourStatesAndFiveTransitionsAreCounted()",
+  "MermaidReaders7Tests.compositeStatesForksAndNotesAreUnsupported()",
+  "MermaidReaders7Tests.threeLevelsReadAsATree()",
+  "MermaidReaders7Tests.tabsMixedWithSpacesAreUnsupported()",
+  "MermaidReaders7Tests.tamilTextIsKept()",
+  "MermaidReaders7Tests.aSecondRootIconsAndEmptyTextAreUnsupported()",
+  "MermaidReaders7Tests.aVeryDeepMindmapIsRefused()",
+  "MermaidReaders7Tests.twoEntitiesAndOneRelationAreCounted()",
+  "MermaidReaders7Tests.attributesWithKeysAndCommentsAreRead()",
+  "MermaidReaders7Tests.badMarksKeysAndUnclosedBlocksAreUnsupported()",
+  "MermaidReaders7Tests.aBareEntityNameIsDeclared()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900

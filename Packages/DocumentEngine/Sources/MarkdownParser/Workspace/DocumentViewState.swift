@@ -20,6 +20,19 @@ public struct DocumentViewState: Sendable, Equatable, Codable {
     }
 }
 
+extension DocumentViewState {
+    /// Like `clamped(toLength:)`, and a caret that falls between the two halves of a surrogate pair (one character
+    /// such as an emoji) moves to the start of that character (DOC-STATE-1-F3).
+    public func clamped(to text: NSString) -> DocumentViewState {
+        var place = clamped(toLength: text.length)
+        let c = place.caret
+        if c > 0, c < text.length, UTF16.isTrailSurrogate(text.character(at: c)), UTF16.isLeadSurrogate(text.character(at: c - 1)) {
+            place.caret = c - 1
+        }
+        return place
+    }
+}
+
 public final class DocumentViewStateStore: @unchecked Sendable {
     public static let maxEntries = 500
     public static let maxFileBytes = 1_000_000

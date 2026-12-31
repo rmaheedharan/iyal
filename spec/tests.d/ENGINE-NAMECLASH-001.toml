@@ -1,0 +1,24 @@
+[[test]]
+test_id = "ENGINE-NAMECLASH-001"
+name = "NameClashTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/NameClashTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "NameClashTests.aNameThatDiffersOnlyByCaseClashes()",
+  "NameClashTests.aComposedAndADecomposedLetterClash()",
+  "NameClashTests.caseAndFormTogetherClashToo()",
+  "NameClashTests.tamilNamesInAnotherFormClash()",
+  "NameClashTests.theSameItemIsNotAClashWithItself()",
+  "NameClashTests.theMostExactClashIsReportedWhateverTheOrder()",
+  "NameClashTests.differentNamesAndEmptyFoldersDoNotClash()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 2
+evidence = "junit"
+timeout_s = 120

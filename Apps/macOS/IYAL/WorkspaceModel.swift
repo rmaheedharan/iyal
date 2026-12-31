@@ -151,6 +151,15 @@ final class WorkspaceModel {
     /// Folder rows that are open in the sidebar, by id. Kept across live updates; a new file's folder is opened
     /// (UXC-FILEOPS-01-T02).
     var expandedFolders: Set<String> = []
+    /// Counts Reveal in Sidebar requests; the sidebar scrolls to the selected row when it changes (R5-09).
+    var revealRequest = 0
+    /// R5-11: what is typed in the sidebar filter. View state of this window only; never written anywhere.
+    var sidebarFilter = ""
+    /// Counts Filter Sidebar requests (Cmd+Opt+F); the sidebar moves the cursor to the field when it changes.
+    var sidebarFilterFocusRequest = 0
+    var isFilteringSidebar: Bool { !sidebarFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// R5-10: the files opened in this window, for Back and Forward. In memory only.
+    var navigationHistory = NavigationHistory()
     /// The new file whose name is being edited in the sidebar (UXC-FILEOPS-01 section 4), if any.
     var naming: NewFileNaming?
     /// Text of the name field while `naming` is set.
@@ -423,6 +432,7 @@ final class WorkspaceModel {
         selection = nil
         sidebarSelection = nil
         expandedFolders = []
+        navigationHistory = NavigationHistory()  // R5-10: a new folder starts a new list
         naming = nil
         load("")
         // Watch first, then list: a change made while the first listing runs is not missed.
@@ -452,7 +462,19 @@ final class WorkspaceModel {
         list(clearing: true)
     }
 
-    private func list(clearing: Bool) {
+    /// R5-12 follow-up: the sidebar was switched to Date Modified. While it was sorted another way, a changed date was not a redraw, so the
+    /// dates held by the tree may be old; list again and take the new dates.
+    func sidebarSortChanged(to key: SidebarSortKey) {
+        guard key == .dateModified else { return }
+        list(clearing: false, includeDates: true)
+    }
+
+    /// R5-11 follow-up: a row that is about to be named (new file, new folder) must be seen, so a filter that would hide it is cleared.
+    func showAllRowsForNaming() {
+        if !sidebarFilter.isEmpty { sidebarFilter = "" }
+    }
+
+    private func list(clearing: Bool, includeDates: Bool = false) {
         guard let folder = root else { return }
         loadGeneration += 1
         let generation = loadGeneration
@@ -474,7 +496,9 @@ final class WorkspaceModel {
                 return
             }
             // Same rows: no redraw (a Git command touching only .git, a save of the open file).
-            if listed != self.tree { self.tree = listed }
+            // R5-12: dates matter only while the sidebar is sorted by date; otherwise a save of the open file is no redraw.
+            let byDate = includeDates || SidebarSortKey(stored: UserDefaults.standard.string(forKey: SidebarSortKey.storageKey)) == .dateModified
+            if listed != self.tree || (byDate && listed.datesDiffer(from: self.tree)) { self.tree = listed }
             if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false
             self.updateNewFileAvailability()
@@ -537,6 +561,7 @@ final class WorkspaceModel {
             // Shown normally, opens to a placeholder (UXC-SHELL-01-S06); never read or written.
             selection = file
             sidebarSelection = file.relativePath
+            navigationHistory.record(file.relativePath)
             load("")
             return
         }
@@ -544,6 +569,7 @@ final class WorkspaceModel {
             let opened = try WorkspaceFiles.open(file)
             selection = file
             sidebarSelection = file.relativePath
+            navigationHistory.record(file.relativePath)  // R5-10
             prepareViewPlace(for: file)
             load(opened.text, model: opened.model)
             warnIfHardLinked(file)
@@ -1112,6 +1138,8 @@ extension WorkspaceModel {
 
     /// Clear Menu (P06).
     func clearRecentFolders() {
+        let forgotten = recentFolders.map(\.path)
+        Task.detached(priority: .utility) { WorkspaceLinkCheck.forget(paths: forgotten) }   // WSINDEX-F1
         do {
             try recentStore?.clear()
         } catch {
@@ -1244,6 +1272,7 @@ extension WorkspaceModel {
             expandedFolders.insert(path)
             path = (path as NSString).deletingLastPathComponent
         }
+        showAllRowsForNaming()  // a filter must not hide the row that is being named
         select(WorkspaceFile(relativePath: id, url: url))  // S20: the empty document opens (step 4)
         guard selection?.url == url else { return }  // could not open it; the error says why
         fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: false, identity: ItemIdentity.of(url)))  // N06
