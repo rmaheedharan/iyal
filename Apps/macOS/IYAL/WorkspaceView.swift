@@ -274,6 +274,8 @@ struct WorkspaceView: View {
                                    tools: tools)
                     if showStatusBar { EditorStatusBar(tools: tools, format: model.fileFormat) }
                 }
+            } else if let file = model.selection, SvgFileLoader.isSvg(file.url) {
+                SvgFileView(url: file.url, root: model.root)  // R5-17: a picked .svg is shown from its safe copy
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
                 ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",

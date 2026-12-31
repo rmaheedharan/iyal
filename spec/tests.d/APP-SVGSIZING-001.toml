@@ -1,0 +1,16 @@
+[[test]]
+test_id = "APP-SVGSIZING-001"
+name = "SVG preview size: fit the width, no upscaling, safe default (R4-VIS-2)"
+path = "Apps/macOS/IYALTests/SvgPreviewSizingTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-SVG-001"]
+cases = ["SvgPreviewSizingTests.testABigPictureIsMadeToFitTheWidthAndKeepsItsShape", "SvgPreviewSizingTests.testASmallPictureIsNeverMadeBigger", "SvgPreviewSizingTests.testAMissingOrZeroSizeUsesTheDefault", "SvgPreviewSizingTests.testATallPictureObeysTheMaximumHeight", "SvgPreviewSizingTests.testAnUnusableAvailableWidthKeepsTheNaturalWidthWithinTheHeightLimit", "SvgPreviewSizingTests.testAnAbsurdSizeIsCappedAndThenFitted", "SvgPreviewSizingTests.testTheWidthOfTheColumnIsNeverPassed"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800
