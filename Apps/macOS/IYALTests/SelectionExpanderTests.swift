@@ -3,6 +3,7 @@ import XCTest
 @testable import IYAL
 
 final class SelectionExpanderTests: XCTestCase {
+    private var length: Int { (text as NSString).length }
     private let text = "# Title\n\nFirst sentence here. Second one!\nStill second.\n\n## Part\n\nBody word.\n\n## Next\n\nEnd\n"
 
     private func at(_ marker: String, in text: String, offset: Int = 0) -> NSRange {
@@ -52,16 +53,32 @@ final class SelectionExpanderTests: XCTestCase {
         let a = expander.expand(in: text as NSString, current: caret)!
         let b = expander.expand(in: text as NSString, current: a)!
         let c = expander.expand(in: text as NSString, current: b)!
-        XCTAssertEqual(expander.shrink(current: c), b)
-        XCTAssertEqual(expander.shrink(current: b), a)
-        XCTAssertEqual(expander.shrink(current: a), caret)
-        XCTAssertNil(expander.shrink(current: caret))
+        XCTAssertEqual(expander.shrink(current: c, textLength: length), b)
+        XCTAssertEqual(expander.shrink(current: b, textLength: length), a)
+        XCTAssertEqual(expander.shrink(current: a, textLength: length), caret)
+        XCTAssertNil(expander.shrink(current: caret, textLength: length))
+    }
+
+    func testShrinkDropsTheHistoryWhenTheTextChanged() {
+        var expander = SelectionExpander()
+        let a = expander.expand(in: text as NSString, current: at("sentence", in: text, offset: 3))!
+        XCTAssertNil(expander.shrink(current: a, textLength: length + 5), "the text got longer, the saved range may not fit")
+        let b = expander.expand(in: text as NSString, current: at("sentence", in: text, offset: 3))!
+        XCTAssertNil(expander.shrink(current: b, textLength: 2), "a much shorter text, the saved range is outside it")
+        XCTAssertNil(expander.shrink(current: b, textLength: length), "the history was dropped, nothing is left to undo")
+    }
+
+    func testExpandingAfterTheTextChangedStartsAgain() {
+        var expander = SelectionExpander()
+        let a = expander.expand(in: text as NSString, current: at("sentence", in: text, offset: 3))!
+        _ = expander.expand(in: (text + "more") as NSString, current: a)
+        XCTAssertNil(expander.shrink(current: a, textLength: length + 4), "a is not the last result of the new text")
     }
 
     func testMovingTheSelectionStartsTheHistoryAgain() {
         var expander = SelectionExpander()
         let a = expander.expand(in: text as NSString, current: at("sentence", in: text, offset: 3))!
-        XCTAssertNil(expander.shrink(current: NSRange(location: 0, length: 0)), "a selection that is not the last result")
+        XCTAssertNil(expander.shrink(current: NSRange(location: 0, length: 0), textLength: length), "a selection that is not the last result")
         _ = a
     }
 

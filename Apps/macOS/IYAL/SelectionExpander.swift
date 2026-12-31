@@ -14,19 +14,31 @@ struct SelectionExpander {
     private(set) var history: [NSRange] = []
     /// What the last expansion produced. A different selection means the user moved on, and the history starts again.
     private(set) var last: NSRange?
+    /// The text length when the history was made. If the text is longer or shorter now, the saved ranges may not fit, so they are dropped.
+    private var textLength: Int?
 
     mutating func expand(in ns: NSString, current: NSRange) -> NSRange? {
-        if let last, last != current { history = []; self.last = nil }
+        if let last, last != current || textLength != ns.length { reset() }
         guard let next = Self.nextRange(in: ns, from: current) else { return nil }
         history.append(current)
         last = next
+        textLength = ns.length
         return next
     }
 
-    mutating func shrink(current: NSRange) -> NSRange? {
-        guard last == current, let previous = history.popLast() else { history = []; last = nil; return nil }
+    /// One step back. `textLength` is the length of the text now: if it is not the length the history was made for, or a saved range does
+    /// not fit in it, the history is dropped and nothing is returned (so the caller never gets a range outside the text).
+    mutating func shrink(current: NSRange, textLength length: Int) -> NSRange? {
+        guard last == current, textLength == length, let previous = history.popLast(),
+              previous.location >= 0, previous.length >= 0, NSMaxRange(previous) <= length else { reset(); return nil }
         last = history.isEmpty ? nil : previous
         return previous
+    }
+
+    private mutating func reset() {
+        history = []
+        last = nil
+        textLength = nil
     }
 
     // MARK: Steps
