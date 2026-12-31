@@ -1,0 +1,34 @@
+# R6-13 Replace plan for one document (pure).
+[[test]]
+test_id = "ENGINE-FINDREPLACEPLAN-001"
+name = "FindReplacePlannerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FindReplacePlannerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-009"]
+cases = [
+  "FindReplacePlannerTests.anEmptySearchGivesNothing()",
+  "FindReplacePlannerTests.wholeWordSkipsCatInsideCatalog()",
+  "FindReplacePlannerTests.withoutWholeWordEveryOccurrenceCounts()",
+  "FindReplacePlannerTests.caseIsIgnoredUnlessAsked()",
+  "FindReplacePlannerTests.aLongerReplacementKeepsTheOtherRangesRight()",
+  "FindReplacePlannerTests.aShorterOrEmptyReplacementKeepsThemRightToo()",
+  "FindReplacePlannerTests.matchesDoNotOverlap()",
+  "FindReplacePlannerTests.eachMatchHasLineAndContext()",
+  "FindReplacePlannerTests.lineNumbersHandleCrAndCrlf()",
+  "FindReplacePlannerTests.contextIsShortened()",
+  "FindReplacePlannerTests.tamilWordsAreWholeWordsWithTheirSigns()",
+  "FindReplacePlannerTests.rangesAreUtf16UnitsAfterEmoji()",
+  "FindReplacePlannerTests.applyToAnotherTextChangesNothing()",
+  "FindReplacePlannerTests.noMatchLeavesTheTextSame()",
+  "FindReplacePlannerTests.specialCharactersAreOrdinaryText()",
+  "FindReplacePlannerTests.applyRefusesATextWhereTheMatchIsNoLongerThere()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
