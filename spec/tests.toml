@@ -2285,6 +2285,23 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# R6-07 Table column insert, delete and sort
+[[test]]
+test_id = "APP-TABLEEDIT-001"
+name = "TableEditorTests.swift"
+path = "Apps/macOS/IYALTests/TableEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
 [[test]]
 test_id = "APP-CALLOUT-001"
