@@ -3553,6 +3553,23 @@ expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
 
+# R7-02 Link style converter
+[[test]]
+test_id = "APP-LINKSTYLE-001"
+name = "LinkStyleConverterTests.swift"
+path = "Apps/macOS/IYALTests/LinkStyleConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["LinkStyleConverterTests.testInlineBecomesReferenceWithDefinitionsAtTheEnd", "LinkStyleConverterTests.testTheSameAddressSharesOneNumberAndNumbersContinue", "LinkStyleConverterTests.testImagesCodeFencesAndEscapesStay", "LinkStyleConverterTests.testSelectionOnlyChangesItsLines", "LinkStyleConverterTests.testReferenceBecomesInlineWithTitleAndDropsUnusedDefinitions", "LinkStyleConverterTests.testDefinitionStaysWhenAnotherLineStillUsesIt", "LinkStyleConverterTests.testCRLFAndTamilAndRoundTrip", "LinkStyleConverterTests.testAShortcutReferenceKeepsItsDefinition", "LinkStyleConverterTests.testAnAddressWithBlanksIsWrittenInAngleBrackets", "LinkStyleConverterTests.testNewNumbersNeverClashWithDefinitionsWithOtherTitleStyles"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 [[test]]
 test_id = "ENGINE-LINKSUGGEST-001"
 name = "LinkSuggestionsTests.swift"

@@ -216,6 +216,14 @@ final class EditorTools {
         return textView.convertQuotes()
     }
 
+    /// Changes the links in the selection (or the whole document) between inline and reference style.
+    @discardableResult
+    func convertLinkStyle(toReference: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertLinkStyle(toReference: toReference)
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -509,6 +517,8 @@ struct EditorCommands: Commands {
             }
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
+            Button("Inline Links to Reference Style") { tools?.convertLinkStyle(toReference: true) }.disabled(!enabled)
+            Button("Reference Links to Inline Style") { tools?.convertLinkStyle(toReference: false) }.disabled(!enabled)
                     .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)
                 Button("Move Line Down") { tools?.perform(.moveDown) }
                     .keyboardShortcut(.downArrow, modifiers: [.control, .command]).disabled(!enabled)
