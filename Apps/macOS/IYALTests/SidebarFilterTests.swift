@@ -1,4 +1,4 @@
-// covers: AC-WORK-002
+// covers: AC-WORK-008
 // covers: AC-IO-001
 // Filter the sidebar by name (R5-11, FR-WS-002, FR-WS-007): the rows follow the Open Quickly match, folders with a match stay,
 // an empty filter shows everything, and the folder is not changed.
