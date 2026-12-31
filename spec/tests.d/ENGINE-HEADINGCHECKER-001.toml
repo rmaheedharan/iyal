@@ -1,0 +1,32 @@
+# R6-10 Headings index and duplicate heading check (pure, read only).
+[[test]]
+test_id = "ENGINE-HEADINGCHECKER-001"
+name = "HeadingCheckerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/HeadingCheckerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-011"]
+cases = [
+  "HeadingCheckerTests.headingsHaveLevelLineAndAnchor()",
+  "HeadingCheckerTests.twoSetupHeadingsGiveOneWarningWithBothLines()",
+  "HeadingCheckerTests.caseAndPunctuationDoNotHideADuplicate()",
+  "HeadingCheckerTests.aLevelJumpIsReportedButGoingBackUpIsNot()",
+  "HeadingCheckerTests.theFirstHeadingNeverJumps()",
+  "HeadingCheckerTests.aCleanFileGivesNoWarning()",
+  "HeadingCheckerTests.fencesAndFrontMatterAreSkipped()",
+  "HeadingCheckerTests.anUnterminatedFrontMatterIsNotFrontMatter()",
+  "HeadingCheckerTests.setextHeadingsCount()",
+  "HeadingCheckerTests.notHeadings()",
+  "HeadingCheckerTests.aClosingRunOfHashesIsDropped()",
+  "HeadingCheckerTests.crlfLineNumbers()",
+  "HeadingCheckerTests.tamilHeadingsKeepTheirSignsInTheAnchor()",
+  "HeadingCheckerTests.anEmptyHeadingIsListedButNeverADuplicate()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
