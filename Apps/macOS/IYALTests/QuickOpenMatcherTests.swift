@@ -1,4 +1,6 @@
 // covers: AC-IO-001
+// covers: AC-WORK-017
+// covers: AC-UX-001
 // Quick Open ranking (P1: search filenames). Pure text; no disk.
 import XCTest
 @testable import IYAL
@@ -67,5 +69,20 @@ final class QuickOpenMatcherTests: XCTestCase {
             XCTAssertEqual(id.scheme, "iyal-missing-pin")
         }
         XCTAssertNotEqual(QuickOpenView.missingID("a.md"), f("a.md").id)
+    }
+
+    // QUICKOPEN-KEY-1: a missing pin is a row of its own kind; only it can be removed; others keep their order.
+    func testOnlyAMissingPinRowOffersRemovePinAndOpensNothing() {
+        let rows = QuickOpenMatcher.rows(matches: QuickOpenMatcher.rank([f("a.md"), f("b.md")], query: "", pinned: ["b.md"]), missing: ["gone.md", "also gone.md"])
+        XCTAssertEqual(rows, [.file(f("b.md")), .file(f("a.md")), .missingPin("gone.md"), .missingPin("also gone.md")])
+        XCTAssertEqual(rows.map(\.canRemovePin), [false, false, true, true])
+        XCTAssertEqual(rows.map(\.opensFile), [true, true, false, false])
+    }
+
+    func testTheChoiceMovesToTheRowThatTookThePlaceOfTheRemovedOne() {
+        XCTAssertEqual(QuickOpenMatcher.choiceAfterRemoval(removedAt: 1, newCount: 3), 1)
+        XCTAssertEqual(QuickOpenMatcher.choiceAfterRemoval(removedAt: 2, newCount: 2), 1)
+        XCTAssertNil(QuickOpenMatcher.choiceAfterRemoval(removedAt: 0, newCount: 0))
+        XCTAssertEqual(QuickOpenMatcher.choiceAfterRemoval(removedAt: -1, newCount: 2), 0)
     }
 }
