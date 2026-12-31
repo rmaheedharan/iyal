@@ -467,6 +467,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Edit > Paste as Markdown (HTMLToMarkdown): the HTML on the pasteboard goes in as Markdown. The HTML is untrusted and is only read as text
+    /// (nothing is loaded or run). Without HTML, or when it is too long, the plain text is pasted. The normal paste is not changed.
+    @discardableResult
+    func pasteAsMarkdown() -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let board = NSPasteboard.general
+        var text: String?
+        if let html = board.string(forType: .html), let converted = HTMLToMarkdown.convert(html), !converted.isEmpty { text = converted }
+        if text == nil, let plain = board.string(forType: .string), !plain.isEmpty { text = plain }
+        guard let text else { NSSound.beep(); return false }
+        insertText(text, replacementRange: selectedRange())
+        undoManager?.setActionName("Paste as Markdown")
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult

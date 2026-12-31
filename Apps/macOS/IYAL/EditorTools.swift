@@ -197,6 +197,14 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
+    /// Pastes the HTML on the pasteboard as Markdown (or the plain text when there is no HTML).
+    @discardableResult
+    func pasteAsMarkdown() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.pasteAsMarkdown()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -487,6 +495,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
             Button("Previous Heading") { tools?.goToHeading(next: false) }
                 .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Paste as Markdown") { tools?.pasteAsMarkdown() }.disabled(!enabled)
             Button("Toggle Comment") { tools?.toggleComment() }
                 .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
