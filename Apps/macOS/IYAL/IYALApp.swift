@@ -199,6 +199,10 @@ struct WorkspaceCommands: Commands {
             // M03..M05: the items stay in the menu and are greyed when they cannot apply (T05). Return renames in the
             // sidebar (no menu shortcut, so Return keeps working in text). Cmd+Delete moves to the Trash only while the
             // sidebar has focus, so it never takes Cmd+Delete from the text.
+            // R5-08: Cmd+D copies the selected file, only while the sidebar has focus (Cmd+D is not taken from the text).
+            Button("Duplicate") { model?.duplicateRow(model?.sidebarSelection) }
+                .keyboardShortcut("d", modifiers: .command)
+                .disabled(sidebarFocused != true || model?.canDuplicate != true)
             Button("Rename") { model?.renameRow(model?.sidebarSelection) }
                 .disabled(model?.canChange(row: model?.sidebarSelection) != true)
             Button("Move To\u{2026}") { if let model { presentMovePanel(for: model, row: model.sidebarSelection) } }
