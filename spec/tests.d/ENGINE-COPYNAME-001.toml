@@ -1,0 +1,30 @@
+# R5-08 Duplicate file: the copy name (pure).
+[[test]]
+test_id = "ENGINE-COPYNAME-001"
+name = "CopyNameTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/CopyNameTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-007"]
+cases = [
+  "CopyNameTests.theFirstCopyIsNameCopy()",
+  "CopyNameTests.nextCopiesAreNumberedFromTwo()",
+  "CopyNameTests.aGapIsFilledFirst()",
+  "CopyNameTests.copyingACopyDoesNotStackTheWord()",
+  "CopyNameTests.caseAndUnicodeFormCountAsTaken()",
+  "CopyNameTests.aNameWithoutAnExtensionOrWithOnlyALeadingDot()",
+  "CopyNameTests.aFolderKeepsItsWholeNameAsTheStem()",
+  "CopyNameTests.onlyTheLastExtensionMoves()",
+  "CopyNameTests.tamilNamesWork()",
+  "CopyNameTests.aStemThatIsOnlyCopyIsKept()",
+  "CopyNameTests.nilWhenTheNumbersRunOut()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
+
