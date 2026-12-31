@@ -197,18 +197,20 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
-    /// Changes the links in the selection (or the whole document) between inline and reference style.
-    @discardableResult
-    func convertLinkStyle(toReference: Bool) -> Bool {
-        guard let textView else { return false }
-        textView.window?.makeFirstResponder(textView)
-        return textView.convertLinkStyle(toReference: toReference)
     /// Turns straight quotes into curly quotes and a double hyphen into an en dash on the selected lines. Only on request.
     @discardableResult
     func convertQuotes() -> Bool {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.convertQuotes()
+    }
+
+    /// Changes the links in the selection (or the whole document) between inline and reference style.
+    @discardableResult
+    func convertLinkStyle(toReference: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertLinkStyle(toReference: toReference)
     }
 
     /// Moves the heading lines in the selection one level up (`promote`) or down.
