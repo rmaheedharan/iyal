@@ -23,6 +23,7 @@ cases = [
   "FindReplacePlannerTests.applyToAnotherTextChangesNothing()",
   "FindReplacePlannerTests.noMatchLeavesTheTextSame()",
   "FindReplacePlannerTests.specialCharactersAreOrdinaryText()",
+  "FindReplacePlannerTests.applyRefusesATextWhereTheMatchIsNoLongerThere()",
 ]
 fixtures = []
 required = true

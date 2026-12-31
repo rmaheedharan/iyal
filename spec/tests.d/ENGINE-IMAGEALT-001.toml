@@ -22,6 +22,8 @@ cases = [
   "ImageAltScannerTests.rangesAreUtf16AfterEmojiAndTamil()",
   "ImageAltScannerTests.crlfAndEmpty()",
   "ImageAltScannerTests.notImages()",
+  "ImageAltScannerTests.suggestionsAreSafeInsideTheBrackets()",
+  "ImageAltScannerTests.aFixedImageStillHasOneImage()",
 ]
 fixtures = []
 required = true

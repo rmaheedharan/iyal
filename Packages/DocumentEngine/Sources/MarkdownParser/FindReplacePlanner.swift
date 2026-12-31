@@ -71,13 +71,16 @@ public enum FindReplacePlanner {
         return Plan(replacements: found, replacement: replacement)
     }
 
-    /// The text with every planned replacement made. `text` must be the text the plan was made for.
-    public static func apply(_ plan: Plan, to text: String) -> String {
+    /// The text with every planned replacement made, or nil when `text` is not the text the plan was made for: a range is out of
+    /// bounds, or the text at a range is no longer the matched text. Nothing is changed in that case.
+    public static func apply(_ plan: Plan, to text: String) -> String? {
         let ns = text as NSString
         var out = ""
         var cursor = 0
         for r in plan.replacements {
-            guard r.range.location >= cursor, NSMaxRange(r.range) <= ns.length else { return text }  // not the planned text
+            guard r.range.location >= cursor, NSMaxRange(r.range) <= ns.length else { return nil }
+            let current = ns.substring(with: r.range)
+            guard Array(current.unicodeScalars) == Array(r.matched.unicodeScalars) else { return nil }
             out += ns.substring(with: NSRange(location: cursor, length: r.range.location - cursor))
             out += plan.replacement
             cursor = NSMaxRange(r.range)

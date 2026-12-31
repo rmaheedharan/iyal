@@ -36,7 +36,7 @@ import Testing
         let p = plan(text, "a", "LONGER")
         #expect(p.replacements.map(\.range.location) == [0, 4, 8])
         #expect(p.replacements.map(\.resultRange.location) == [0, 9, 18])
-        let result = FindReplacePlanner.apply(p, to: text)
+        let result = FindReplacePlanner.apply(p, to: text) ?? ""
         #expect(result == "LONGER b LONGER b LONGER")
         for r in p.replacements { #expect((result as NSString).substring(with: r.resultRange) == "LONGER") }
     }
@@ -88,7 +88,14 @@ import Testing
 
     @Test func applyToAnotherTextChangesNothing() {
         let p = plan("a cat here", "cat")
-        #expect(FindReplacePlanner.apply(p, to: "ab") == "ab")
+        #expect(FindReplacePlanner.apply(p, to: "ab") == nil)
+    }
+
+    @Test func applyRefusesATextWhereTheMatchIsNoLongerThere() {
+        let p = plan("a cat here", "cat")
+        #expect(FindReplacePlanner.apply(p, to: "a dog here") == nil)
+        #expect(FindReplacePlanner.apply(p, to: "a cat here") != nil)
+        #expect(FindReplacePlanner.apply(p, to: "a cAt here") == nil)
     }
 
     @Test func noMatchLeavesTheTextSame() {

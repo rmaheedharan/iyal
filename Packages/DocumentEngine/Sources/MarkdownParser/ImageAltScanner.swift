@@ -78,13 +78,23 @@ public enum ImageAltScanner {
 
     /// The suggested alt text for an address.
     public static func suggestedAlt(forURL url: String) -> String {
+        let lower = url.trimmingCharacters(in: .whitespaces).lowercased()
+        if ["data:", "javascript:", "blob:"].contains(where: lower.hasPrefix) { return "image" }  // no file name in it, only content
         var name = url
         if let cut = name.firstIndex(where: { $0 == "?" || $0 == "#" }) { name = String(name[..<cut]) }
         name = String(name.split(separator: "/", omittingEmptySubsequences: true).last ?? "")
         name = name.removingPercentEncoding ?? name
         if let dot = name.lastIndex(of: "."), dot != name.startIndex { name = String(name[..<dot]) }
         name = name.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ")
-        let squeezed = name.split(whereSeparator: { $0 == " " || $0 == "\t" }).joined(separator: " ")
+        // The alt goes inside `![ ]`, so nothing in it may end or change the image: no brackets, backslash, angle brackets, backtick,
+        // and no control character (a decoded `%0A` is a line break). Each becomes a space, and the spaces are squeezed.
+        let unsafe: Set<Unicode.Scalar> = ["[", "]", "\\", "<", ">", "`", "\u{2028}", "\u{2029}"]
+        var safe = String.UnicodeScalarView()
+        for scalar in name.unicodeScalars {
+            let bad = unsafe.contains(scalar) || scalar.properties.generalCategory == .control || scalar.properties.generalCategory == .format
+            safe.append(bad || scalar == "\t" ? " " : scalar)
+        }
+        let squeezed = String(String(safe).split(separator: " ").joined(separator: " ").prefix(80))
         return squeezed.isEmpty ? "image" : squeezed
     }
 

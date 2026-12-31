@@ -82,4 +82,21 @@ import Testing
     @Test func notImages() {
         #expect(ImageAltScanner.scan("![](  )\n[](a.png)\n! [](a.png)\n![unclosed(a.png)\n").isEmpty)
     }
+
+    @Test func suggestionsAreSafeInsideTheBrackets() {
+        #expect(ImageAltScanner.suggestedAlt(forURL: "a%5Db%5Bc.png") == "a b c")
+        #expect(ImageAltScanner.suggestedAlt(forURL: "a%0Ab.png") == "a b")
+        #expect(ImageAltScanner.suggestedAlt(forURL: "a%0D%0Ab%09c.png") == "a b c")
+        #expect(ImageAltScanner.suggestedAlt(forURL: "x%5Cy%60z%3Ct%3E.png") == "x y z t")
+        #expect(ImageAltScanner.suggestedAlt(forURL: "data:image/png;base64,AAAA") == "image")
+        #expect(ImageAltScanner.suggestedAlt(forURL: "DATA:image/png;base64,AAAA") == "image")
+        #expect(ImageAltScanner.suggestedAlt(forURL: String(repeating: "a", count: 300) + ".png").count == 80)
+    }
+
+    @Test func aFixedImageStillHasOneImage() {
+        let text = "![](a%5Db%0Ac.png)\n"
+        let fixed = ImageAltScanner.applyingAll(ImageAltScanner.scan(text), to: text)
+        #expect(fixed == "![a b c](a%5Db%0Ac.png)\n")
+        #expect(ImageAltScanner.scan(fixed).isEmpty)
+    }
 }
