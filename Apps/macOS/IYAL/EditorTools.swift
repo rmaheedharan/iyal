@@ -197,18 +197,20 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
-    /// Counts the clean-ups of Tidy Document and asks before it changes anything.
-    @discardableResult
-    func tidyDocument() -> Bool {
-        guard let textView else { return false }
-        textView.window?.makeFirstResponder(textView)
-        return textView.tidyDocument()
     /// Turns straight quotes into curly quotes and a double hyphen into an en dash on the selected lines. Only on request.
     @discardableResult
     func convertQuotes() -> Bool {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.convertQuotes()
+    }
+
+    /// Counts the clean-ups of Tidy Document and asks before it changes anything.
+    @discardableResult
+    func tidyDocument() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.tidyDocument()
     }
 
     /// Moves the heading lines in the selection one level up (`promote`) or down.

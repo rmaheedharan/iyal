@@ -467,6 +467,20 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = QuoteConverter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Convert Quotes")
+        return true
+    }
+
     /// Edit > Tidy Document... (DocumentTidy): says how many clean-ups it would make and changes the text only when the user chooses
     /// "Tidy". One typed change, so one undo. Never runs by itself.
     @discardableResult
@@ -490,17 +504,6 @@ final class SourceTextView: NSTextView {
         insertText(result.edit.replacement, replacementRange: result.edit.range)
         setSelectedRange(NSRange(location: min(keep.location, (string as NSString).length), length: 0))
         undoManager?.setActionName("Tidy Document")
-    /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
-    @discardableResult
-    func convertQuotes() -> Bool {
-        guard isEditable, !hasMarkedText(),
-              let edit = QuoteConverter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
-            NSSound.beep()
-            return false
-        }
-        insertText(edit.replacement, replacementRange: edit.range)
-        setSelectedRange(edit.selection)
-        undoManager?.setActionName("Convert Quotes")
         return true
     }
 
