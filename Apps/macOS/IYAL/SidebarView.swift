@@ -71,6 +71,7 @@ struct SidebarView: View {
             .overlay { emptyState }
             .safeAreaInset(edge: .top, spacing: 0) { filterField }
             .onChange(of: model.sidebarFilterFocusRequest) { filterFocused = true }
+            .onChange(of: sortSetting) { _, stored in model.sidebarSortChanged(to: SidebarSortKey(stored: stored)) }
             .onChange(of: model.naming) { _, naming in
                 // UXC-FILEOPS-01-T02: the new row scrolls into view.
                 if let naming { proxy.scrollTo(naming.id) }
