@@ -98,6 +98,14 @@ import Testing
         #expect(n == before)
     }
 
+    @Test func theSameEdgeStyleChangesNothing() throws {
+        var m = try model()
+        let before = m
+        let current = m.edges[1].link
+        let r = try FlowchartEditor.apply(.styleEdge(index: 1, style: current.style, head: current.head), to: &m)
+        #expect(r.changedNothing && m == before && written(m) == written(before))
+    }
+
     @Test func freshIdsAreNewAndNeverATakenOrKeptWord() throws {
         var m = try FlowchartParser.parse("flowchart TD\n  a --> B\n  style C fill:#f9f\n  %% D note\n")
         #expect(FlowchartEditor.freshId(in: m) == "E")   // a and B are used (any case), C and D are named by kept lines
