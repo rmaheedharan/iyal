@@ -197,17 +197,19 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
-    /// Copies the table at the caret as CSV or TSV.
-    @discardableResult
-    func copyTable(as format: TableExportFormat) -> Bool {
-        guard let textView else { return false }
-        return textView.copyTable(as: format)
     /// Turns straight quotes into curly quotes and a double hyphen into an en dash on the selected lines. Only on request.
     @discardableResult
     func convertQuotes() -> Bool {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.convertQuotes()
+    }
+
+    /// Copies the table at the caret as CSV or TSV.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let textView else { return false }
+        return textView.copyTable(as: format)
     }
 
     /// Moves the heading lines in the selection one level up (`promote`) or down.

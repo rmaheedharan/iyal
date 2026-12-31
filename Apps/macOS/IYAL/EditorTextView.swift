@@ -467,16 +467,6 @@ final class SourceTextView: NSTextView {
         return true
     }
 
-    /// Edit > Copy Table as CSV / TSV (TableExporter): the table at the caret goes to the pasteboard as plain text. The document is not changed.
-    @discardableResult
-    func copyTable(as format: TableExportFormat) -> Bool {
-        guard let text = TableExporter.export(in: textStorage?.mutableString ?? string as NSString,
-                                              caret: selectedRange().location, as: format) else {
-            NSSound.beep()
-            return false
-        }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
     /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
     @discardableResult
     func convertQuotes() -> Bool {
@@ -488,6 +478,19 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName("Convert Quotes")
+        return true
+    }
+
+    /// Edit > Copy Table as CSV / TSV (TableExporter): the table at the caret goes to the pasteboard as plain text. The document is not changed.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let text = TableExporter.export(in: textStorage?.mutableString ?? string as NSString,
+                                              caret: selectedRange().location, as: format) else {
+            NSSound.beep()
+            return false
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
         return true
     }
 
