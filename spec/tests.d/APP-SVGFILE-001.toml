@@ -1,0 +1,27 @@
+[[test]]
+test_id = "APP-SVGFILE-001"
+name = "SvgFileLoaderTests.swift"
+path = "Apps/macOS/IYALTests/SvgFileLoaderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-SVG-001"]
+cases = [
+  "SvgFileLoaderTests.testAPlainSvgGivesAPicture",
+  "SvgFileLoaderTests.testAScriptIsLeftOutAndTheCaptionSaysSo",
+  "SvgFileLoaderTests.testTextThatIsNotSvgGivesANote",
+  "SvgFileLoaderTests.testBytesThatAreNotUtf8GiveANote",
+  "SvgFileLoaderTests.testABigFileGivesATooBigNoteWithoutBeingParsed",
+  "SvgFileLoaderTests.testLoadReadsAFileAndMissingFilesGiveANote",
+  "SvgFileLoaderTests.testALinkNamedSvgIsNotFollowedEvenToAFileOutsideTheFolder",
+  "SvgFileLoaderTests.testAFileInsideALinkedFolderThatLeavesTheOpenFolderIsRefused",
+  "SvgFileLoaderTests.testANamedPipeCalledSvgReturnsAtOnceInsteadOfHanging",
+  "SvgFileLoaderTests.testOnlySvgNamesAreTaken",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800

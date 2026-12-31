@@ -1,0 +1,29 @@
+# R7-10 Safe window frame restore (pure).
+[[test]]
+test_id = "ENGINE-WINDOWFRAME-001"
+name = "WindowFrameRestoreTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/WindowFrameRestoreTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-016"]
+cases = [
+  "WindowFrameRestoreTests.aGoodFrameIsReturnedUnchanged()",
+  "WindowFrameRestoreTests.aFrameOnAMissingSecondScreenMovesToTheMainScreen()",
+  "WindowFrameRestoreTests.aFrameLargerThanTheScreenIsShrunk()",
+  "WindowFrameRestoreTests.aFrameThatSticksOutIsMovedBackInside()",
+  "WindowFrameRestoreTests.aFrameAcrossTwoScreensSideBySideIsGood()",
+  "WindowFrameRestoreTests.aTooSmallFrameGetsTheMinimumSize()",
+  "WindowFrameRestoreTests.theMinimumNeverMakesTheFrameLargerThanTheScreen()",
+  "WindowFrameRestoreTests.theScreenWithTheMostOverlapIsChosen()",
+  "WindowFrameRestoreTests.noScreensOnlyEnforcesTheMinimum()",
+  "WindowFrameRestoreTests.nonFiniteNumbersGiveAFrameOnTheMainScreen()",
+  "WindowFrameRestoreTests.aFrameInTheGapBetweenScreensMovesIn()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120

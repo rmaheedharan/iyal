@@ -1,0 +1,26 @@
+# R7-12 Folder facts (pure, read only).
+[[test]]
+test_id = "ENGINE-FOLDERFACTS-001"
+name = "FolderFactsTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FolderFactsTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-001"]
+cases = [
+  "FolderFactsTests.countsForThreeFilesAndOneSubfolder()",
+  "FolderFactsTests.aSymbolicLinkIsCountedOnceAndAddsNothing()",
+  "FolderFactsTests.aFolderLooksOnlyAtItsOwnContents()",
+  "FolderFactsTests.anEmptyFolderHasNoNewestChange()",
+  "FolderFactsTests.aFileWithoutAWordCountAddsNoWords()",
+  "FolderFactsTests.extensionsAreNotCaseSensitiveAndNoExtensionIsOther()",
+  "FolderFactsTests.aPathListedTwiceIsCountedOnce()",
+  "FolderFactsTests.negativeSizesAreIgnoredAndTamilPathsWork()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120

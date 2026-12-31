@@ -1,0 +1,16 @@
+[[test]]
+test_id = "APP-SHELL-QUITHANG-001"
+name = "QuitHangTests.swift"
+path = "Apps/macOS/IYALTests/QuitHangTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-006", "AC-DOC-010"]
+cases = ["QuitHangTests.testASaveThatEndsInTimeQuitsWithNoAlert", "QuitHangTests.testAHangingSaveShowsTheFirstAlertAndCancelQuitKeepsTheEditsAndShowsTheBanner", "QuitHangTests.testTheSecondAlertOffersQuitAnywayAndItEndsTheApp", "QuitHangTests.testTheSaveEndingWhileTheAlertShowsClosesItAndQuits", "QuitHangTests.testSaveACopyAsksForTheCopyAndKeepsTheAlert"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 20
+evidence = "xcresult"
+timeout_s = 1800

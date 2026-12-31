@@ -1,0 +1,24 @@
+[[test]]
+test_id = "ENGINE-AI-LOOPBACKCHAT-001"
+name = "LoopbackChatTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/LoopbackChatTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-004", "AC-SEC-004"]
+cases = [
+  "LoopbackChatTests.anAddressIsMadeOnlyForALiteralLoopbackAddress()",
+  "LoopbackChatTests.theBodyHoldsTheTwoTextsAndAsksForAStream()",
+  "LoopbackChatTests.theAnswerIsReadPieceByPieceAndEndsWithDone()",
+  "LoopbackChatTests.anyChunkSizeGivesTheSameAnswerEvenInsideACharacter()",
+  "LoopbackChatTests.commentsEmptyPiecesAndOtherFieldsAreIgnored()",
+  "LoopbackChatTests.aLastLineWithoutANewlineIsReadWhenTheConnectionEnds()",
+  "LoopbackChatTests.badJsonBadUtf8AndALongLineEndTheReadWithOneErrorAndNoText()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 2
+evidence = "junit"
+timeout_s = 120
