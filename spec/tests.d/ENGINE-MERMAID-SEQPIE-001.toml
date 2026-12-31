@@ -18,6 +18,7 @@ cases = [
   "MermaidSequencePieTests.badPieValuesAndLinesMakeTheBlockUnsupported()",
   "MermaidSequencePieTests.tamilLabelsAndSecondTitleLine()",
   "MermaidSequencePieTests.theReadersNeverChangeTheirInput()",
+  "MermaidSequencePieTests.aTamilNameEndingInAPulliIsAnId()",
 ]
 fixtures = []
 required = true
