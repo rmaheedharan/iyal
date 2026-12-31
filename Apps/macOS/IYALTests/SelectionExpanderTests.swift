@@ -52,16 +52,16 @@ final class SelectionExpanderTests: XCTestCase {
         let a = expander.expand(in: text as NSString, current: caret)!
         let b = expander.expand(in: text as NSString, current: a)!
         let c = expander.expand(in: text as NSString, current: b)!
-        XCTAssertEqual(expander.shrink(current: c), b)
-        XCTAssertEqual(expander.shrink(current: b), a)
-        XCTAssertEqual(expander.shrink(current: a), caret)
-        XCTAssertNil(expander.shrink(current: caret))
+        XCTAssertEqual(expander.shrink(in: text as NSString, current: c), b)
+        XCTAssertEqual(expander.shrink(in: text as NSString, current: b), a)
+        XCTAssertEqual(expander.shrink(in: text as NSString, current: a), caret)
+        XCTAssertNil(expander.shrink(in: text as NSString, current: caret))
     }
 
     func testMovingTheSelectionStartsTheHistoryAgain() {
         var expander = SelectionExpander()
         let a = expander.expand(in: text as NSString, current: at("sentence", in: text, offset: 3))!
-        XCTAssertNil(expander.shrink(current: NSRange(location: 0, length: 0)), "a selection that is not the last result")
+        XCTAssertNil(expander.shrink(in: text as NSString, current: NSRange(location: 0, length: 0)), "a selection that is not the last result")
         _ = a
     }
 
@@ -79,5 +79,29 @@ final class SelectionExpanderTests: XCTestCase {
         let caret = NSRange(location: 3, length: 0)
         let next = SelectionExpander.nextRange(in: emoji as NSString, from: caret)
         XCTAssertEqual(next.map { (emoji as NSString).substring(with: $0) }?.isEmpty, false)
+    }
+
+    func testShrinkChecksTheSavedRangeAgainstTheCurrentText() {
+        var expander = SelectionExpander()
+        let a = expander.expand(in: text as NSString, current: at("sentence", in: text, offset: 3))!
+        let b = expander.expand(in: text as NSString, current: a)!
+        XCTAssertNil(expander.shrink(in: "x" as NSString, current: b), "the text became shorter than the saved range")
+        XCTAssertNil(expander.shrink(in: text as NSString, current: a), "the history was cleared")
+    }
+
+    func testTamilSentencesAndFencedCodeLines() {
+        let tamil = "வணக்கம் உலகம். நன்றி!\n"
+        let caret = NSRange(location: (tamil as NSString).range(of: "நன்றி").location + 1, length: 0)
+        var expander = SelectionExpander()
+        let word = expander.expand(in: tamil as NSString, current: caret)!
+        let sentence = expander.expand(in: tamil as NSString, current: word)!
+        XCTAssertEqual((tamil as NSString).substring(with: word), "நன்றி")
+        XCTAssertEqual((tamil as NSString).substring(with: sentence), "நன்றி!")
+        let code = "```\nlet a = 1\nlet b = 2\n```\n"
+        let inCode = NSRange(location: (code as NSString).range(of: "let b").location + 1, length: 0)
+        var e2 = SelectionExpander()
+        let w = e2.expand(in: code as NSString, current: inCode)!
+        XCTAssertEqual((code as NSString).substring(with: w), "let")
+        XCTAssertEqual(e2.expand(in: code as NSString, current: w).map { (code as NSString).substring(with: $0) }, "let b = 2")
     }
 }

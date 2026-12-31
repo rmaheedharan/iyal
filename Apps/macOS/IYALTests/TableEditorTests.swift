@@ -73,4 +73,13 @@ final class TableEditorTests: XCTestCase {
         let out = apply(TableEditor.sortEdit(in: text as NSString, caret: caret(text, in: "| b"), descending: false), to: text)
         XCTAssertEqual(out, "| A   |\r\n| --- |\r\n| a   |\r\n| b   |\r\n")
     }
+
+    func testOnlyDecimalNumbersSortAsNumbers() {
+        XCTAssertEqual(TableEditor.compare("2", "10"), .orderedAscending)
+        XCTAssertEqual(TableEditor.compare("-1.5", "+2e1"), .orderedAscending)
+        XCTAssertEqual(TableEditor.compare(".5", "1."), .orderedAscending)
+        for text in ["nan", "inf", "-inf", "0x10", "1_000", "infinity", "1e", "--1"] { XCTAssertFalse(TableEditor.isPlainNumber(text), text) }
+        XCTAssertEqual(TableEditor.compare("nan", "inf"), "nan".localizedStandardCompare("inf"))
+        XCTAssertEqual(TableEditor.compare("0x10", "9"), "0x10".localizedStandardCompare("9"))
+    }
 }

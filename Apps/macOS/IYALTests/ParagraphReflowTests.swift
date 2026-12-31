@@ -72,4 +72,20 @@ final class ParagraphReflowTests: XCTestCase {
         XCTAssertNil(ParagraphReflow.joinEdit(in: text as NSString, selection: NSRange(location: 1, length: 0)))
         XCTAssertNil(ParagraphReflow.wrapEdit(in: text as NSString, selection: all, width: 20))
     }
+
+    func testACodeSpanIsOneWordAndKeepsItsBlanks() {
+        XCTAssertEqual(ParagraphReflow.tokens("a `x  y z` b"), ["a", "`x  y z`", "b"])
+        XCTAssertEqual(ParagraphReflow.tokens("``a ` b`` c `open"), ["``a ` b``", "c", "`open"])
+        let text = "see `a  b` and\nmore\n"
+        let out = apply(ParagraphReflow.joinEdit(in: text as NSString, selection: NSRange(location: 0, length: 0)), to: text)
+        XCTAssertEqual(out, "see `a  b` and more\n")
+    }
+
+    func testLinesInsideAMathBlockAreNotReflowed() {
+        let text = "$$\na + b\n= c\n$$\n\nplain one\nplain two\n"
+        let all = NSRange(location: 0, length: (text as NSString).length)
+        let out = apply(ParagraphReflow.joinEdit(in: text as NSString, selection: all), to: text)
+        XCTAssertEqual(out, "$$\na + b\n= c\n$$\n\nplain one plain two\n")
+        XCTAssertNil(ParagraphReflow.joinEdit(in: text as NSString, selection: NSRange(location: 3, length: 0)), "the caret is inside the block")
+    }
 }
