@@ -57,4 +57,10 @@ final class PlainTextExporterTests: XCTestCase {
     func testAnEmptyDocumentGivesNothing() {
         XCTAssertEqual(plain(""), "")
     }
+
+    func testALoneStarAndASingleTildeStayAsText() {
+        XCTAssertEqual(PlainTextExporter.inline("a * b"), "a * b")
+        XCTAssertEqual(PlainTextExporter.inline("about ~5 minutes"), "about ~5 minutes")
+        XCTAssertEqual(PlainTextExporter.inline("**bold** and ~~gone~~ and *it*"), "bold and gone and it")
+    }
 }

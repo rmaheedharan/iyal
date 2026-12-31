@@ -6,7 +6,9 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-IO-004"]
-cases = ["PlainTextExporterTests.testEmphasisIsDroppedAndALinkKeepsItsAddress", "PlainTextExporterTests.testAnImageGivesItsAltText", "PlainTextExporterTests.testSnakeCaseAndEscapesKeepTheirCharacters", "PlainTextExporterTests.testAutolinksAndCodeWithBackticks", "PlainTextExporterTests.testBlocksAreSeparatedByOneBlankLine", "PlainTextExporterTests.testListsKeepTheirMarkersAndTasks", "PlainTextExporterTests.testATableRowIsTabSeparated", "PlainTextExporterTests.testACodeFenceKeepsItsTextAndNoMarks", "PlainTextExporterTests.testQuotesAndRulesAndTamilText", "PlainTextExporterTests.testAnEmptyDocumentGivesNothing"]
+cases = ["PlainTextExporterTests.testEmphasisIsDroppedAndALinkKeepsItsAddress", "PlainTextExporterTests.testAnImageGivesItsAltText", "PlainTextExporterTests.testSnakeCaseAndEscapesKeepTheirCharacters", "PlainTextExporterTests.testAutolinksAndCodeWithBackticks", "PlainTextExporterTests.testBlocksAreSeparatedByOneBlankLine", "PlainTextExporterTests.testListsKeepTheirMarkersAndTasks", "PlainTextExporterTests.testATableRowIsTabSeparated", "PlainTextExporterTests.testACodeFenceKeepsItsTextAndNoMarks", "PlainTextExporterTests.testQuotesAndRulesAndTamilText", "PlainTextExporterTests.testAnEmptyDocumentGivesNothing",
+  "PlainTextExporterTests.testALoneStarAndASingleTildeStayAsText",
+]
 fixtures = []
 required = true
 profiles = ["pr"]

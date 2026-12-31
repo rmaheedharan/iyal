@@ -104,7 +104,20 @@ enum PlainTextExporter {
                 }
             }
             // Emphasis marks.
-            if ch == "*" || ch == "~" { i += 1; continue }
+            // A `*` run is a mark unless spaces (or the ends) are on both sides (`a * b` keeps its star).
+            // `~~` is strikethrough; a single `~` is plain text (`~5 minutes`).
+            if ch == "*" || ch == "~" {
+                var n = 0
+                while i + n < c.count, c[i + n] == ch { n += 1 }
+                let before: Character? = i > 0 ? c[i - 1] : nil
+                let after: Character? = i + n < c.count ? c[i + n] : nil
+                let spaceBefore = before.map { $0.isWhitespace } ?? true
+                let spaceAfter = after.map { $0.isWhitespace } ?? true
+                let isMark = ch == "*" ? !(spaceBefore && spaceAfter) : n >= 2
+                if !isMark { out += String(repeating: String(ch), count: n) }
+                i += n
+                continue
+            }
             if ch == "_" {
                 let before: Character? = i > 0 ? c[i - 1] : nil
                 let after: Character? = i + 1 < c.count ? c[i + 1] : nil
