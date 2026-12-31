@@ -462,7 +462,19 @@ final class WorkspaceModel {
         list(clearing: true)
     }
 
-    private func list(clearing: Bool) {
+    /// R5-12 follow-up: the sidebar was switched to Date Modified. While it was sorted another way, a changed date was not a redraw, so the
+    /// dates held by the tree may be old; list again and take the new dates.
+    func sidebarSortChanged(to key: SidebarSortKey) {
+        guard key == .dateModified else { return }
+        list(clearing: false, includeDates: true)
+    }
+
+    /// R5-11 follow-up: a row that is about to be named (new file, new folder) must be seen, so a filter that would hide it is cleared.
+    func showAllRowsForNaming() {
+        if !sidebarFilter.isEmpty { sidebarFilter = "" }
+    }
+
+    private func list(clearing: Bool, includeDates: Bool = false) {
         guard let folder = root else { return }
         loadGeneration += 1
         let generation = loadGeneration
@@ -485,7 +497,7 @@ final class WorkspaceModel {
             }
             // Same rows: no redraw (a Git command touching only .git, a save of the open file).
             // R5-12: dates matter only while the sidebar is sorted by date; otherwise a save of the open file is no redraw.
-            let byDate = SidebarSortKey(stored: UserDefaults.standard.string(forKey: SidebarSortKey.storageKey)) == .dateModified
+            let byDate = includeDates || SidebarSortKey(stored: UserDefaults.standard.string(forKey: SidebarSortKey.storageKey)) == .dateModified
             if listed != self.tree || (byDate && listed.datesDiffer(from: self.tree)) { self.tree = listed }
             if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false
@@ -1260,6 +1272,7 @@ extension WorkspaceModel {
             expandedFolders.insert(path)
             path = (path as NSString).deletingLastPathComponent
         }
+        showAllRowsForNaming()  // a filter must not hide the row that is being named
         select(WorkspaceFile(relativePath: id, url: url))  // S20: the empty document opens (step 4)
         guard selection?.url == url else { return }  // could not open it; the error says why
         fileHistory.record(FileEntry(kind: .created, before: url, after: url, isFolder: false, identity: ItemIdentity.of(url)))  // N06

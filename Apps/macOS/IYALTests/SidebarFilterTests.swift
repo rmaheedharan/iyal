@@ -72,4 +72,30 @@ final class SidebarFilterTests: XCTestCase {
         model.sidebarFilter = "plan"
         XCTAssertTrue(model.isFilteringSidebar)
     }
+
+    /// A new file or folder is named in its own row, so a filter that would hide it is cleared first.
+    @MainActor
+    func testANewFileClearsTheFilterSoItsRowShows() async throws {
+        let (dir, _) = try makeTree()
+        let model = WorkspaceModel()
+        model.open(folder: dir)
+        await model.loadTask?.value
+        await model.availabilityTask?.value
+        model.sidebarFilter = "roadmap"
+        model.newMarkdownFile(forRow: nil)
+        await model.fileTask?.value
+        XCTAssertFalse(model.isFilteringSidebar)
+        XCTAssertNotNil(model.naming)
+    }
+
+    @MainActor
+    func testClearingForNamingKeepsAnEmptyFilterAlone() {
+        let model = WorkspaceModel()
+        model.showAllRowsForNaming()
+        XCTAssertEqual(model.sidebarFilter, "")
+        model.sidebarFilter = "x"
+        model.showAllRowsForNaming()
+        XCTAssertEqual(model.sidebarFilter, "")
+    }
 }
+
