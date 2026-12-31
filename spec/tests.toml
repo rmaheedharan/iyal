@@ -3474,3 +3474,20 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+[[test]]
+test_id = "APP-PREVIEWSYNC-001"
+name = "The preview follows the caret to the heading of its section (R5-14)"
+path = "Apps/macOS/IYALTests/PreviewSyncTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-005"]
+cases = ["PreviewSyncTests.testTheCaretInASectionShowsThatHeading", "PreviewSyncTests.testBeforeTheFirstHeadingShowsTheTop", "PreviewSyncTests.testARepeatedTitleGetsItsOwnBlock", "PreviewSyncTests.testAHeadingInsideCodeIsNotASection", "PreviewSyncTests.testTamilHeadingsAreFound", "PreviewSyncTests.testAnEmptyDocumentHasNoTarget", "PreviewSyncTests.testFollowingStopsWhileTheUserScrollsOrTheSettingIsOff"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800
