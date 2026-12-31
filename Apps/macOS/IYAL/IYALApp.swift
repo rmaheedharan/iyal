@@ -1,4 +1,5 @@
 import AppKit
+import MarkdownParser
 import SwiftUI
 
 /// Quit guard (UXC-EDIT-01-L04): each window with unsaved edits asks Save / Don't Save / Cancel, one after another.
@@ -181,8 +182,15 @@ struct WorkspaceCommands: Commands {
     @FocusedValue(\.workspaceModel) private var model
     @FocusedValue(\.editorTools) private var editorTools  // NEXT-06
     @FocusedValue(\.sidebarFocused) private var sidebarFocused
+    @AppStorage(SidebarSortKey.storageKey) private var sidebarSort = SidebarSortKey.default.rawValue  // R5-12
 
     var body: some Commands {
+        CommandGroup(after: .sidebar) {
+            // R5-12: the order of the sidebar rows. Folders always stay first.
+            Picker("Sort By", selection: $sidebarSort) {
+                ForEach(SidebarSortKey.allCases, id: \.rawValue) { key in Text(key.title).tag(key.rawValue) }
+            }
+        }
         CommandGroup(replacing: .newItem) {
             // UXC-FILEOPS-01-M01 (SHIP-11): Cmd+N is New Markdown File, in the selected row's folder (T01).
             // Disabled, with a tooltip, when that folder can't be changed (N05).

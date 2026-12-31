@@ -39,6 +39,8 @@ struct WorkspaceNode: Hashable, Sendable, Identifiable {
     var isUnreadable = false
     /// Folders: children (possibly empty). Files: nil, so the outline shows no disclosure triangle.
     var children: [WorkspaceNode]?
+    /// The modified date, for Sort By > Date Modified (R5-12). Never written anywhere.
+    var modified: Date?
 
     var id: String { kind == .accessNeeded ? relativePath + "/\u{0}access-needed" : relativePath }
     var isMarkdown: Bool { kind == .file && WorkspaceFiles.markdownExtensions.contains(url.pathExtension.lowercased()) }
@@ -90,7 +92,7 @@ enum WorkspaceFiles {
         }
     }
 
-    private static let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
+    private static let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]
 
     private static func children(of dir: URL, relative: String) throws -> [WorkspaceNode] {
         let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys, options: [])
@@ -103,7 +105,8 @@ enum WorkspaceFiles {
             let values = try? url.resourceValues(forKeys: Set(keys))
             let isLink = values?.isSymbolicLink == true
             if values?.isDirectory == true && !isLink {
-                var node = WorkspaceNode(kind: .folder, name: name, relativePath: rel, url: url, children: [])
+                var node = WorkspaceNode(kind: .folder, name: name, relativePath: rel, url: url, children: [],
+                                         modified: values?.contentModificationDate)
                 do {
                     node.children = try children(of: url, relative: rel)
                 } catch {
@@ -112,7 +115,8 @@ enum WorkspaceFiles {
                 }
                 folders.append(node)
             } else {
-                files.append(WorkspaceNode(kind: .file, name: name, relativePath: rel, url: url))
+                files.append(WorkspaceNode(kind: .file, name: name, relativePath: rel, url: url,
+                                           modified: values?.contentModificationDate))
             }
         }
         let order: (WorkspaceNode, WorkspaceNode) -> Bool = {
