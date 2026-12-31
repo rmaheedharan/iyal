@@ -41,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // UXC-AUTOSAVE-01-T02: the edits are on disk before the Mac sleeps.
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(flushAutosaves), name: NSWorkspace.willSleepNotification, object: nil)
+        // UXC-QUIT-01-D03: temporary save folders that a dropped save left behind are removed.
+        Task.detached(priority: .utility) { StagingCleanup.sweep() }
     }
 
     /// UXC-AUTOSAVE-01-T02: another app comes to the front (it may read or change the file).
