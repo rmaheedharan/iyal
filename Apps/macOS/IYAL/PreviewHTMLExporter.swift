@@ -3,20 +3,25 @@
 // Reads the preview blocks only; nothing in the document changes. The page has no script, no remote file and no
 // picture data: a Content-Security-Policy meta tag forbids everything except its own inline style. Every piece of
 // text is escaped. Only web links (http, https, mailto) and `#section` links are kept; other links show as plain
-// text. Pictures are written as their alt text, because the page is saved in another folder. Foundation only, so the
-// tests run on Linux.
+// text. A picture is its alt text, unless the caller gives a `HTMLPictureEmbedder` (EXPORT-2): then a local picture is
+// written into the page as data, within size limits. Foundation only, so the tests run on Linux.
 import Foundation
 
 enum PreviewHTML {
     // MARK: Page
 
     /// The whole page for a document. `title` is the file name.
-    static func page(for document: PreviewDocument, title: String) -> String {
+    /// `pictures`: when given, local pictures are written into the page as data (EXPORT-2); otherwise a picture is its alt text.
+    static func page(for document: PreviewDocument, title: String, pictures: HTMLPictureEmbedder? = nil) -> String {
+        let content = body(for: document.blocks, pictures: pictures)
+        // The page rule gets `img-src data:` only when a picture is really in the page.
+        let imageRule = (pictures?.embedded ?? 0) > 0 ? "; img-src data:" : ""
         var out = "<!DOCTYPE html>\n<html lang=\"\(language(of: document.blocks))\">\n<head>\n<meta charset=\"utf-8\">\n"
-        out += "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n"
+        out += "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\(imageRule)\">\n"
         out += "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         out += "<title>\(escape(title))</title>\n<style>\n\(stylesheet)\n</style>\n</head>\n<body>\n<main>\n"
-        out += body(for: document.blocks)
+        out += content
+        if let note = pictures?.summaryNote { out += "<p class=\"note\">\(escape(note))</p>\n" }
         if document.truncated {
             out += "<p class=\"note\">This document is longer than the export limit. The end is not shown.</p>\n"
         }
@@ -45,17 +50,17 @@ enum PreviewHTML {
     }
 
     /// The HTML of a list of blocks. Top level headings get the same anchors as the preview and GitHub.
-    static func body(for blocks: [PreviewBlock]) -> String {
+    static func body(for blocks: [PreviewBlock], pictures: HTMLPictureEmbedder? = nil) -> String {
         var ids: [Int: String] = [:]
         for (key, index) in PreviewAnchors.index(of: blocks) { ids[index] = key }
         var out = ""
-        for (i, block) in blocks.enumerated() { out += render(block, id: ids[i]) }
+        for (i, block) in blocks.enumerated() { out += render(block, id: ids[i], pictures: pictures) }
         return out
     }
 
     // MARK: Blocks
 
-    private static func render(_ block: PreviewBlock, id: String? = nil) -> String {
+    private static func render(_ block: PreviewBlock, id: String? = nil, pictures: HTMLPictureEmbedder? = nil) -> String {
         switch block {
         case .heading(let level, let text):
             let n = min(max(level, 1), 6)
@@ -65,16 +70,20 @@ enum PreviewHTML {
             return "<h\(n) id=\"\(escape(id))\">\(inline(text))\(anchor)</h\(n)>\n"
         case .paragraph(let text):
             return "<p>\(inline(text))</p>\n"
-        case .image(let alt, _, _):
+        case .image(let alt, let source, let title):
+            if let pictures, case .success(let uri) = pictures.dataURI(for: source) {
+                let titleAttribute = (title?.isEmpty == false) ? " title=\"\(escape(title ?? ""))\"" : ""
+                return "<p class=\"image\"><img src=\"\(uri)\" alt=\"\(escape(alt))\"\(titleAttribute)></p>\n"
+            }
             return "<p class=\"image\">[Picture: \(escape(alt.isEmpty ? "no description" : alt))]</p>\n"
         case .list(let items):
             return renderList(items)
         case .quote(let blocks):
-            return "<blockquote>\n\(blocks.map { render($0) }.joined())</blockquote>\n"
+            return "<blockquote>\n\(blocks.map { render($0, pictures: pictures) }.joined())</blockquote>\n"
         case .callout(let kind, let blocks):
             let name = kind.rawValue.capitalized
             return "<div class=\"callout \(kind.rawValue.lowercased())\">\n<p class=\"callout-title\">\(name)</p>\n"
-                + "\(blocks.map { render($0) }.joined())</div>\n"
+                + "\(blocks.map { render($0, pictures: pictures) }.joined())</div>\n"
         case .code(let language, let text):
             return "<pre><code\(languageClass(language))>\(escape(text))</code></pre>\n"
         case .diagram(let source):
@@ -383,6 +392,7 @@ enum PreviewHTML {
     .callout-title { font-weight: 600; margin-bottom: 0; }
     .list .item { margin: 0.2em 0; } .marker { display: inline-block; min-width: 1.4em; }
     .image, .note { font-style: italic; opacity: 0.75; }
+    .image img { max-width: 100%; height: auto; font-style: normal; }
     .footnotes { font-size: 0.9em; }
     nav.toc li.toc-more { opacity: 0.7; font-style: italic; }
     nav.toc ul { list-style: none; padding-left: 0; margin: 1em 0; }

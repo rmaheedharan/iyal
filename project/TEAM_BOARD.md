@@ -823,3 +823,9 @@ Full table with files and tests: `implementation/BACKLOG_REFILL_7.md` (PROPOSED)
 | R7-16 | Mermaid ER diagram reader | Karthik; Vignesh | READY |
 
 Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six PR also adds a section at the end of this file; keep both on merge.
+
+## EXPORT-2 (2026-12-31)
+
+| ID | Item | Owner; reviewer | State | Branch | Evidence |
+|---|---|---|---|---|---|
+| EXPORT-2 | HTML export writes local pictures into the page as data (decision EXPORT-IMG-001, owner 2026-12-31; the decision text is in PR 297). Types: png, jpeg, gif, webp, svg (svg only after SvgSanitizer). Limits proposed here: 2 MB per picture, 8 MB in all, 50 pictures; over a limit the picture stays as its alt text and the page says so once. No web, data or file source is read. The page rule gets `img-src data:` only when a picture is in the page. FR-EXP-003, AC-DOC-003, AC-DOC-004, SVG-ALLOW-001 | Karthik; Yazhini | IN REVIEW | `m0/export-pictures` into `release/2026-12-31` | `HTMLPictureEmbedderTests` 12 of 12 and the existing `PreviewHTMLExporterTests` 12 of 12 pass on Linux. The Mac glue (`PreviewHTMLExport+Mac.swift`) compiles first on the Mac CI. Owner: confirm the limits |
