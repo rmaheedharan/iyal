@@ -1,0 +1,30 @@
+# R6-09 Task list across the workspace (pure, read only).
+[[test]]
+test_id = "ENGINE-TASKINDEX-001"
+name = "TaskIndexTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/TaskIndexTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-001"]
+cases = [
+  "TaskIndexTests.threeOpenAndTwoDoneOverTwoFiles()",
+  "TaskIndexTests.eachTaskHasItsFileLineAndText()",
+  "TaskIndexTests.aTaskInAFenceIsNotCounted()",
+  "TaskIndexTests.aLongerFenceNeedsALongerClose()",
+  "TaskIndexTests.frontMatterIsSkipped()",
+  "TaskIndexTests.aDashesLineThatIsNotFirstIsNotFrontMatter()",
+  "TaskIndexTests.blockQuoteLinesAreNotCounted()",
+  "TaskIndexTests.nestedTasksCountButAnIndentedCodeBlockDoesNot()",
+  "TaskIndexTests.crlfAndLoneCrGiveTheRightLineNumbers()",
+  "TaskIndexTests.notTasks()",
+  "TaskIndexTests.filesWithoutTasksAreNotListedAndAnEmptyIndexIsEmpty()",
+  "TaskIndexTests.tamilTextIsKept()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
