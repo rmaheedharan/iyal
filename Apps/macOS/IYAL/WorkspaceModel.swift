@@ -153,6 +153,11 @@ final class WorkspaceModel {
     var expandedFolders: Set<String> = []
     /// Counts Reveal in Sidebar requests; the sidebar scrolls to the selected row when it changes (R5-09).
     var revealRequest = 0
+    /// R5-11: what is typed in the sidebar filter. View state of this window only; never written anywhere.
+    var sidebarFilter = ""
+    /// Counts Filter Sidebar requests (Cmd+Opt+F); the sidebar moves the cursor to the field when it changes.
+    var sidebarFilterFocusRequest = 0
+    var isFilteringSidebar: Bool { !sidebarFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// R5-10: the files opened in this window, for Back and Forward. In memory only.
     var navigationHistory = NavigationHistory()
     /// The new file whose name is being edited in the sidebar (UXC-FILEOPS-01 section 4), if any.
