@@ -3553,6 +3553,23 @@ expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
 
+# R7-04 Tidy Document (preview first)
+[[test]]
+test_id = "APP-TIDY-001"
+name = "DocumentTidyTests.swift"
+path = "Apps/macOS/IYALTests/DocumentTidyTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentTidyTests.testACleanFileHasZeroChanges", "DocumentTidyTests.testBlankRunsOfThreeOrMoreBecomeOne", "DocumentTidyTests.testTabsInFrontOfListItemsBecomeSpaces", "DocumentTidyTests.testFencesFrontMatterIndentedCodeAndRawHTMLAreNotTouched", "DocumentTidyTests.testLoneCRBecomesTheBreakTheFileUsesAndCRCRFilesStay", "DocumentTidyTests.testFinalBreakIsNeverAddedOrRemovedAndCRLFSurvivesBlankRuns", "DocumentTidyTests.testEditCoversTheChangesAndTamilSurvives"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # R7-03 Copy table as CSV or TSV
 [[test]]
 test_id = "APP-TABLEEXPORT-001"

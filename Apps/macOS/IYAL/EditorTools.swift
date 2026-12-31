@@ -231,6 +231,14 @@ final class EditorTools {
         return textView.copyTable(as: format)
     }
 
+    /// Counts the clean-ups of Tidy Document and asks before it changes anything.
+    @discardableResult
+    func tidyDocument() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.tidyDocument()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -524,6 +532,7 @@ struct EditorCommands: Commands {
             }
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
+            Button("Tidy Document\u{2026}") { tools?.tidyDocument() }.disabled(!enabled)
             Button("Copy Table as CSV") { tools?.copyTable(as: .csv) }.disabled(!enabled)
             Button("Copy Table as TSV") { tools?.copyTable(as: .tsv) }.disabled(!enabled)
             Button("Inline Links to Reference Style") { tools?.convertLinkStyle(toReference: true) }.disabled(!enabled)
