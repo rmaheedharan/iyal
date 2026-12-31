@@ -13,6 +13,9 @@ cases = [
   "SvgFileLoaderTests.testBytesThatAreNotUtf8GiveANote",
   "SvgFileLoaderTests.testABigFileGivesATooBigNoteWithoutBeingParsed",
   "SvgFileLoaderTests.testLoadReadsAFileAndMissingFilesGiveANote",
+  "SvgFileLoaderTests.testALinkNamedSvgIsNotFollowedEvenToAFileOutsideTheFolder",
+  "SvgFileLoaderTests.testAFileInsideALinkedFolderThatLeavesTheOpenFolderIsRefused",
+  "SvgFileLoaderTests.testANamedPipeCalledSvgReturnsAtOnceInsteadOfHanging",
   "SvgFileLoaderTests.testOnlySvgNamesAreTaken",
 ]
 fixtures = []

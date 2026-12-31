@@ -22,19 +22,13 @@ enum SvgFileLoader {
         return .picture(safeSvg: safe, caption: SvgSanitizer.caption(for: result))
     }
 
-    static func load(_ url: URL) -> Outcome {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return .note("This SVG can\u{2019}t be read.") }
-        defer { try? handle.close() }
-        let data = (try? handle.read(upToCount: maxFileBytes + 1)) ?? nil
-        guard let data else { return .note("This SVG can\u{2019}t be read.") }
-        return check(data)
-    }
-
     static func isSvg(_ url: URL) -> Bool { url.pathExtension.lowercased() == "svg" }
 }
 
 struct SvgFileView: View {
     let url: URL
+    /// The open folder: the file must really lie inside it.
+    let root: URL?
     @State private var outcome: SvgFileLoader.Outcome?
 
     var body: some View {
@@ -64,7 +58,20 @@ struct SvgFileView: View {
         .task(id: url) {
             outcome = nil
             let target = url
-            outcome = await Task.detached(priority: .userInitiated) { SvgFileLoader.load(target) }.value
+            let rootFolder = root
+            outcome = await Task.detached(priority: .userInitiated) { SvgFileLoader.load(target, insideRoot: rootFolder) }.value
         }
+    }
+}
+
+extension SvgFileLoader {
+    /// Opens the file once with the project's safe open (PREVIEW-1-F5): the last part is never followed (`O_NOFOLLOW`),
+    /// a named pipe or device is refused without waiting (`O_NONBLOCK`, regular file check), and the file must lie inside
+    /// the open folder. Blocking: call it off the main thread.
+    static func load(_ url: URL, insideRoot root: URL?) -> Outcome {
+        guard let root, let data = PreviewImageLoader.readRegularFile(at: url, insideRoot: root) else {
+            return .note("This SVG can\u{2019}t be read.")
+        }
+        return check(data)
     }
 }

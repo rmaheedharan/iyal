@@ -30,14 +30,52 @@ final class SvgFileLoaderTests: XCTestCase {
         XCTAssertEqual(SvgFileLoader.check(data), .note("This SVG is too big to show."))
     }
 
-    func testLoadReadsAFileAndMissingFilesGiveANote() throws {
+    private func makeFolder() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("svgfile-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private static let unreadable = SvgFileLoader.Outcome.note("This SVG can\u{2019}t be read.")
+
+    func testLoadReadsAFileAndMissingFilesGiveANote() throws {
+        let dir = try makeFolder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("a.svg")
         try Data("<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"2\"/></svg>".utf8).write(to: file)
-        guard case .picture = SvgFileLoader.load(file) else { return XCTFail("expected a picture") }
-        XCTAssertEqual(SvgFileLoader.load(dir.appendingPathComponent("none.svg")), .note("This SVG can\u{2019}t be read."))
+        guard case .picture = SvgFileLoader.load(file, insideRoot: dir) else { return XCTFail("expected a picture") }
+        XCTAssertEqual(SvgFileLoader.load(dir.appendingPathComponent("none.svg"), insideRoot: dir), Self.unreadable)
+        XCTAssertEqual(SvgFileLoader.load(file, insideRoot: nil), Self.unreadable)
+    }
+
+    func testALinkNamedSvgIsNotFollowedEvenToAFileOutsideTheFolder() throws {
+        let dir = try makeFolder(), outside = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: dir); try? FileManager.default.removeItem(at: outside) }
+        let target = outside.appendingPathComponent("secret.svg")
+        try Data("<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"2\"/></svg>".utf8).write(to: target)
+        let link = dir.appendingPathComponent("x.svg")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        XCTAssertEqual(SvgFileLoader.load(link, insideRoot: dir), Self.unreadable)
+    }
+
+    func testAFileInsideALinkedFolderThatLeavesTheOpenFolderIsRefused() throws {
+        let dir = try makeFolder(), outside = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: dir); try? FileManager.default.removeItem(at: outside) }
+        try Data("<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"2\"/></svg>".utf8).write(to: outside.appendingPathComponent("a.svg"))
+        try FileManager.default.createSymbolicLink(at: dir.appendingPathComponent("sub"), withDestinationURL: outside)
+        XCTAssertEqual(SvgFileLoader.load(dir.appendingPathComponent("sub/a.svg"), insideRoot: dir), Self.unreadable)
+    }
+
+    func testANamedPipeCalledSvgReturnsAtOnceInsteadOfHanging() throws {
+        let dir = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let pipe = dir.appendingPathComponent("x.svg")
+        XCTAssertEqual(mkfifo(pipe.path, 0o600), 0)
+        let done = expectation(description: "returns")
+        nonisolated(unsafe) var outcome: SvgFileLoader.Outcome?
+        DispatchQueue.global().async { outcome = SvgFileLoader.load(pipe, insideRoot: dir); done.fulfill() }
+        wait(for: [done], timeout: 5)
+        XCTAssertEqual(outcome, Self.unreadable)
     }
 
     func testOnlySvgNamesAreTaken() {
