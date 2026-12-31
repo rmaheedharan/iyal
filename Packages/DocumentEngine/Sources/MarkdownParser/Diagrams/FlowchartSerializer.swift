@@ -80,7 +80,9 @@ public enum FlowchartSerializer {
 
     /// Plain text when it is safe in Mermaid, else in double quotes (a quote inside is written as `#quot;`).
     static func label(_ text: String) -> String {
-        let plain = !text.isEmpty && text.first != " " && text.last != " " && text.unicodeScalars.allSatisfy { scalar in
+        // Text that holds an entity as plain text (`#quot;`, `#35;`) is written in quotes with its `#` escaped, so it is read back as it was.
+        let holdsEntity = text.contains("#quot;") || text.contains("#35;")
+        let plain = !holdsEntity && !text.isEmpty && text.first != " " && text.last != " " && text.unicodeScalars.allSatisfy { scalar in
             if scalar.value > 0x7F { return !isInvisible(scalar) }
             switch scalar {
             case "a"..."z", "A"..."Z", "0"..."9", " ", "_", "-", ".", ",", ":", "!", "?", "'", "+", "*", "/", "%", "&", "=", "~", "@", "$", "^", "#": return true
@@ -88,7 +90,8 @@ public enum FlowchartSerializer {
             }
         }
         if plain { return text }
-        return "\"" + text.replacingOccurrences(of: "\"", with: "#quot;") + "\""
+        let escaped = holdsEntity ? text.replacingOccurrences(of: "#", with: "#35;") : text
+        return "\"" + escaped.replacingOccurrences(of: "\"", with: "#quot;") + "\""
     }
 
     /// Control, bidirectional and invisible characters are not left bare in a label.

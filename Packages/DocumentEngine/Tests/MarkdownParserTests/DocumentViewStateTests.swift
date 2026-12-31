@@ -105,4 +105,12 @@ import Testing
         #expect(DocumentViewState(caret: 5, scrollY: .nan).clamped(toLength: 0) == DocumentViewState(caret: 0, scrollY: 0))
         #expect(DocumentViewState(caret: 7, scrollY: 3).clamped(toLength: 7) == DocumentViewState(caret: 7, scrollY: 3))
     }
+
+    @Test func aCaretInTheMiddleOfAnEmojiMovesToItsStart() {
+        let text = "a😀b" as NSString   // the emoji is two UTF-16 units: positions 1 and 2
+        #expect(DocumentViewState(caret: 2, scrollY: 3).clamped(to: text).caret == 1)
+        #expect(DocumentViewState(caret: 1, scrollY: 3).clamped(to: text).caret == 1)
+        #expect(DocumentViewState(caret: 3, scrollY: 3).clamped(to: text).caret == 3)
+        #expect(DocumentViewState(caret: 99, scrollY: 3).clamped(to: text).caret == 4)
+    }
 }

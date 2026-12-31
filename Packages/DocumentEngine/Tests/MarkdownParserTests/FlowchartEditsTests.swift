@@ -78,6 +78,67 @@ import Testing
         #expect(written(m).contains("    B --> C([Done])"))
     }
 
+    @Test func edgeStyleChangesOnlyThatEdgeAndKeepsTheLabel() throws {
+        var m = try model()
+        let before = m
+        let r = try FlowchartEditor.apply(.styleEdge(index: 1, style: .dotted, head: .none), to: &m)
+        #expect(r.summary == "Changed the line of edge 2.")
+        #expect(m.edges[1].link.style == .dotted && m.edges[1].link.head == FlowArrowHead.none)
+        #expect(m.edges[0] == before.edges[0] && m.edges[2] == before.edges[2])
+        try FlowchartEditor.apply(.labelEdge(index: 1, label: "x"), to: &m)
+        try FlowchartEditor.apply(.styleEdge(index: 1, style: .thick, head: .arrow), to: &m)
+        #expect(m.edges[1].link.label == "x" && m.edges[1].link.style == .thick)
+        let again = try FlowchartParser.parse(written(m))
+        #expect(again.edges == m.edges)
+        #expect(throws: FlowchartEditError.noSuchEdge(9)) { try FlowchartEditor.apply(.styleEdge(index: 9, style: .solid, head: .arrow), to: &m) }
+        // The exact undo brings the first model back.
+        var n = before
+        let u = try FlowchartEditor.apply(.styleEdge(index: 0, style: .thick, head: .none), to: &n)
+        u.undo(&n)
+        #expect(n == before)
+    }
+
+    @Test func theSameEdgeStyleChangesNothing() throws {
+        var m = try model()
+        let before = m
+        let current = m.edges[1].link
+        let r = try FlowchartEditor.apply(.styleEdge(index: 1, style: current.style, head: current.head), to: &m)
+        #expect(r.changedNothing && m == before && written(m) == written(before))
+    }
+
+    @Test func freshIdsAreNewAndNeverATakenOrKeptWord() throws {
+        var m = try FlowchartParser.parse("flowchart TD\n  a --> B\n  style C fill:#f9f\n  %% D note\n")
+        #expect(FlowchartEditor.freshId(in: m) == "E")   // a and B are used (any case), C and D are named by kept lines
+        try FlowchartEditor.apply(.addNode(id: "E", text: nil, shape: .rectangle), to: &m)
+        #expect(FlowchartEditor.freshId(in: m) == "F")
+        // After Z the ids go on with a number.
+        var big = "flowchart TD\n"
+        for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" { big += "  \(c)\n" }
+        #expect(FlowchartEditor.freshId(in: try FlowchartParser.parse(big)) == "A1")
+    }
+
+    @Test func duplicateCopiesNodesAndTheirInnerEdgesOnly() throws {
+        var m = try model()
+        let before = m
+        let r = try FlowchartEditor.apply(.duplicate(ids: ["B", "A"]), to: &m)   // the order of the diagram decides
+        #expect(r.createdIds.count == 2)
+        #expect(m.nodes.count == before.nodes.count + 2)
+        let a2 = r.createdIds[0], b2 = r.createdIds[1]
+        let original = before.edges.first { $0.from == "A" && $0.to == "B" }!
+        #expect(m.edges.contains { $0.from == a2 && $0.to == b2 && $0.link == original.link })
+        #expect(m.edges.count == before.edges.count + 1, "edges that leave the copied set are not copied")
+        let copyOfA = m.nodes.first { $0.id == a2 }!, a = before.nodes.first { $0.id == "A" }!
+        #expect(copyOfA.label == a.label && copyOfA.shape == a.shape)
+        // The text reads again as the same graph, and the lines that were not touched keep their bytes.
+        #expect(try FlowchartParser.parse(written(m)).nodes == m.nodes)
+        #expect(written(m).hasPrefix(written(before).trimmingCharacters(in: .newlines)))
+        r.undo(&m)
+        #expect(m == before)
+        #expect(throws: FlowchartEditError.noSuchNode("Z")) { try FlowchartEditor.apply(.duplicate(ids: ["A", "Z"]), to: &m) }
+        let none = try FlowchartEditor.apply(.duplicate(ids: []), to: &m)
+        #expect(none.changedNothing && m == before)
+    }
+
     @Test func deleteTakesTheEdgesAndKeepsTheOthers() throws {
         var m = try model()
         let r = try FlowchartEditor.apply(.deleteNode(id: "B"), to: &m)
@@ -194,5 +255,17 @@ import Testing
         var f = try model("flowchart TD\n  A --> B\n")
         try FlowchartEditor.apply(.setDirection(.BT), to: &f)
         #expect(written(f) == "flowchart BT\n  A --> B\n")
+    }
+
+    // MMD-F2 (Vignesh, PR 191): text that holds an entity as plain text is read back as it was.
+    @Test func textThatHoldsAnEntityIsReadBackAsItWas() throws {
+        for text in ["use #quot; here", "a #35; b", "#quot;#35;", "mix \"q\" and #quot;", "plain #hash"] {
+            var m = try model("flowchart TD\n  A[Start]\n")
+            try FlowchartEditor.apply(.setNodeText(id: "A", text: text), to: &m)
+            let written1 = written(m)
+            let again = try model(written1)
+            #expect(again.nodes.first { $0.id == "A" }?.label == text, "text: \(text)")
+            #expect(written(again) == written1)
+        }
     }
 }
