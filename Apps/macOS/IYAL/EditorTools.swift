@@ -240,6 +240,14 @@ final class EditorTools {
         return textView.convertList(conversion)
     }
 
+    /// Grows the selection one step (word, sentence, line, paragraph, section, document), or takes one step back.
+    @discardableResult
+    func expandSelection(grow: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.expandSelection(grow: grow)
+    }
+
     /// Wraps the selected lines in HTML comments, or takes the comment marks away.
     @discardableResult
     func toggleComment() -> Bool {
@@ -558,6 +566,10 @@ struct EditorCommands: Commands {
             Button("Join Paragraph Lines") { tools?.reflowParagraphs(join: true) }.disabled(!enabled)
             Button("Toggle Comment") { tools?.toggleComment() }
                 .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
+            Button("Expand Selection") { tools?.expandSelection(grow: true) }
+                .keyboardShortcut(.upArrow, modifiers: [.control, .option]).disabled(!enabled)
+            Button("Shrink Selection") { tools?.expandSelection(grow: false) }
+                .keyboardShortcut(.downArrow, modifiers: [.control, .option]).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(!enabled)

@@ -503,6 +503,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Edit > Expand Selection / Shrink Selection (SelectionExpander): word, sentence, line, paragraph, section, document.
+    private var selectionExpander = SelectionExpander()
+
+    @discardableResult
+    func expandSelection(grow: Bool) -> Bool {
+        guard !hasMarkedText() else { return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let next = grow ? selectionExpander.expand(in: ns, current: selectedRange())
+                        : selectionExpander.shrink(current: selectedRange())
+        guard let next else { NSSound.beep(); return false }
+        setSelectedRange(next)
+        scrollRangeToVisible(next)
+        return true
+    }
+
     /// Format > Promote / Demote Heading: moves the heading lines in the selection one level (HeadingShifter), as one
     /// typed change.
     @discardableResult

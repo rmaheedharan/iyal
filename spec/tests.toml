@@ -3580,6 +3580,23 @@ owner = "iniya"
 expected_runtime_s = 2
 evidence = "junit"
 timeout_s = 120
+# R6-06 Expand/Shrink Selection
+[[test]]
+test_id = "APP-SELEXPAND-001"
+name = "SelectionExpanderTests.swift"
+path = "Apps/macOS/IYALTests/SelectionExpanderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["SelectionExpanderTests.testTheSelectionGrowsStepByStepToTheWholeText", "SelectionExpanderTests.testASectionStopsBeforeTheNextHeadingOfTheSameOrAHigherLevel", "SelectionExpanderTests.testATamilWordWithCombiningSignsIsSelectedWhole", "SelectionExpanderTests.testShrinkGoesBackTheSameStepsAndStopsAtTheFirstRange", "SelectionExpanderTests.testMovingTheSelectionStartsTheHistoryAgain", "SelectionExpanderTests.testNothingBiggerThanTheWholeTextAndBadRanges", "SelectionExpanderTests.testACaretInABlankLineGrowsToTheSectionAndEmojiStayWhole"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 # R7-05 Reading time and counts
 [[test]]
 test_id = "APP-READTIME-001"
