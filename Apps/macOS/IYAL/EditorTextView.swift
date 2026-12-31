@@ -467,6 +467,20 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Clear Formatting: takes the inline marks out of the selected lines (FormatClearer), as one typed change.
+    @discardableResult
+    func clearFormatting() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = FormatClearer.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Clear Formatting")
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult

@@ -197,6 +197,14 @@ final class EditorTools {
         return textView.convertSelectionToTable()
     }
 
+    /// Takes bold, italic, strikethrough and code marks and link addresses out of the selected lines.
+    @discardableResult
+    func clearFormatting() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.clearFormatting()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -426,6 +434,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
                 .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Clear Formatting") { tools?.clearFormatting() }
+                .keyboardShortcut("\\", modifiers: [.control, .command]).disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
