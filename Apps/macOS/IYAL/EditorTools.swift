@@ -203,6 +203,12 @@ final class EditorTools {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.tidyDocument()
+    /// Turns straight quotes into curly quotes and a double hyphen into an en dash on the selected lines. Only on request.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertQuotes()
     }
 
     /// Moves the heading lines in the selection one level up (`promote`) or down.
@@ -434,6 +440,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
                 .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Convert Quotes") { tools?.convertQuotes() }.disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
@@ -454,6 +461,8 @@ struct EditorCommands: Commands {
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
                 Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Sort Lines Descending") { tools?.perform(.sortDescending) }.disabled(!enabled)
+                Button("Trim Trailing Spaces") { tools?.perform(.trimTrailingSpaces) }.disabled(!enabled)
                 Button("Reverse Lines") { tools?.perform(.reverse) }.disabled(!enabled)
                 Button("Remove Duplicate Lines") { tools?.perform(.removeDuplicates) }.disabled(!enabled)
                 Button("Join Lines") { tools?.perform(.join) }

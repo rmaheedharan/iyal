@@ -1,0 +1,28 @@
+[[test]]
+test_id = "ENGINE-MERMAID-SEQPIE-001"
+name = "MermaidSequencePieTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/MermaidSequencePieTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-003", "AC-DIAG-005"]
+cases = [
+  "MermaidSequencePieTests.threeParticipantsAndFourMessagesAreCounted()",
+  "MermaidSequencePieTests.participantsFromMessagesComeInFirstSeenOrder()",
+  "MermaidSequencePieTests.notesOverTwoParticipantsAndLeftOfAreRead()",
+  "MermaidSequencePieTests.aLoopMakesTheWholeBlockUnsupported()",
+  "MermaidSequencePieTests.notASequenceDiagramIsUnsupported()",
+  "MermaidSequencePieTests.commentsBlankLinesAndTamilTextAreFine()",
+  "MermaidSequencePieTests.aPieChartIsRead()",
+  "MermaidSequencePieTests.aTitleOnTheHeaderLineIsRead()",
+  "MermaidSequencePieTests.badPieValuesAndLinesMakeTheBlockUnsupported()",
+  "MermaidSequencePieTests.tamilLabelsAndSecondTitleLine()",
+  "MermaidSequencePieTests.theReadersNeverChangeTheirInput()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900
