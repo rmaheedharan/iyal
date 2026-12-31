@@ -21,8 +21,8 @@ final class QuoteConverterTests: XCTestCase {
     func testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay() {
         XCTAssertEqual(convert("pages 3--5"), "pages 3\u{2013}5")
         XCTAssertEqual(convert("a --- b"), "a --- b")
+        XCTAssertEqual(convert("|---|:--:|"), "|---|:--:|")
         XCTAssertEqual(convert("--"), "--", "a line of hyphens is a setext underline")
-        XCTAssertEqual(convert("--"), "\u{2013}")
     }
 
     func testCodeSpansLinksAddressesAndTagsStay() {
