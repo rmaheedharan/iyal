@@ -3551,3 +3551,18 @@ owner = "iniya"
 expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
+
+[[test]]
+test_id = "APP-TEXTFOLD-001"
+name = "TextFoldTests.swift"
+path = "Apps/macOS/IYALTests/TextFoldTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-IO-001", "AC-WORK-017", "AC-DOC-011"]
+cases = ["TextFoldTests.testJoinersAreIgnored", "TextFoldTests.testTwoSpellingsOfOneSyllableMatchBothWays", "TextFoldTests.testTamilLettersAndSignsAreNeverStripped", "TextFoldTests.testLatinStillIgnoresCaseAccentsAndWidth", "TextFoldTests.testMixedTamilAndLatinFoldsEachPart", "TextFoldTests.testEmptyAndJoinerOnlyTextFoldToNothing", "TextFoldTests.testFoldedMapPointsBackToTheOriginalText", "TextFoldTests.testAJoinerAfterTheHitStaysOutsideAndOneInsideStaysInside", "TextFoldTests.testAHitNeverCutsASyllableInHalf", "TextFoldTests.testRangesOutsideTheTextAreClampedAndEmptyTextIsSafe", "TextFoldTests.testOpenQuicklyFindsTheSameNameWithAndWithoutJoiners", "TextFoldTests.testFoldingIsFastOnLongText"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
