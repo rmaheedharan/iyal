@@ -2083,7 +2083,7 @@ path = "Apps/macOS/IYALTests/QuickOpenMatcherTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
-covers = ["AC-IO-001"]
+covers = ["AC-IO-001", "AC-WORK-017", "AC-UX-001"]
 cases = [
   "QuickOpenMatcherTests.testEmptyQueryKeepsGivenOrder",
   "QuickOpenMatcherTests.testNameBeatsFolderAndPrefixBeatsContains",
@@ -2094,6 +2094,8 @@ cases = [
   "QuickOpenMatcherTests.testPinnedFilesComeFirstInTheUsersOrderWhenNothingIsTyped",
   "QuickOpenMatcherTests.testAPinnedFileWinsATieButNotABetterMatch",
   "QuickOpenMatcherTests.testTamilNamesInAnotherUnicodeFormCountAsPinned",
+  "QuickOpenMatcherTests.testOnlyAMissingPinRowOffersRemovePinAndOpensNothing",
+  "QuickOpenMatcherTests.testTheChoiceMovesToTheRowThatTookThePlaceOfTheRemovedOne",
 ]
 fixtures = []
 required = true
