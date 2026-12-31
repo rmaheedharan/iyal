@@ -54,6 +54,18 @@ final class FormatClearerTests: XCTestCase {
         XCTAssertNil(FormatClearer.edit(in: "x" as NSString, selection: NSRange(location: 5, length: 0)))
     }
 
+    func testMathIsLeftAlone() {
+        XCTAssertEqual(clear("**a** $x_{i}$ and $a*b*c$ **b**"), "a $x_{i}$ and $a*b*c$ b")
+        let block = "$$\nx_{i} * y_{j}\n**not bold**\n$$\n**go**\n"
+        XCTAssertEqual(clear(block), "$$\nx_{i} * y_{j}\n**not bold**\n$$\ngo\n")
+    }
+
+    func testALoneStarBetweenNumbersStays() {
+        XCTAssertEqual(clear("2*3"), "2*3")
+        XCTAssertEqual(clear("compute 2*3 and 4 * 5"), "compute 2*3 and 4 * 5")
+        XCTAssertEqual(clear("a * b and *c*"), "a * b and c")
+    }
+
     func testAnUnclosedMarkIsLeftAsTyped() {
         XCTAssertEqual(clear("a `b and [c](d"), "a `b and [c](d")
     }

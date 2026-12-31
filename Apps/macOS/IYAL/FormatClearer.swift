@@ -16,6 +16,7 @@ enum FormatClearer {
         var changed = false
         var blocks: Set<Int>?
         var scanned = false
+        let mathLines = mathBlockLineStarts(ns, upTo: selected.range.location + selected.range.length)
         var lineStart = selected.range.location
         for index in lines.indices {
             let lineLength = lines[index].content.count + lines[index].ending.count
@@ -27,7 +28,7 @@ enum FormatClearer {
                 blocks = AutomaticTextGuard.blockGuardedLineStarts(ns, in: selected.range)
                 scanned = true
             }
-            guard let blocks, !blocks.contains(lineStart) else { continue }
+            guard let blocks, !blocks.contains(lineStart), !mathLines.contains(lineStart) else { continue }
             lines[index].content = Array(cleared.utf16)
             changed = true
         }
@@ -36,6 +37,22 @@ enum FormatClearer {
         let length = max(0, replacement.utf16.count - (lines.last?.ending.count ?? 0))
         return FormatEdit(range: selected.range, replacement: replacement,
                           selection: NSRange(location: selected.range.location, length: length)).minimized(in: ns)
+    }
+
+    /// The start of every line that is inside a `$$` block, or is a `$$` line itself, before `end`. A block opens and closes on a line that is only `$$`.
+    private static func mathBlockLineStarts(_ ns: NSString, upTo end: Int) -> Set<Int> {
+        var result = Set<Int>()
+        var inside = false
+        var position = 0
+        let limit = min(end, ns.length)
+        while position <= limit, position < ns.length {
+            let range = ns.lineRange(for: NSRange(location: position, length: 0))
+            let text = ns.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines)
+            if text == "$$" { result.insert(range.location); inside.toggle() } else if inside { result.insert(range.location) }
+            if range.length == 0 { break }
+            position = NSMaxRange(range)
+        }
+        return result
     }
 
     /// One line without its inline marks. The start of the line (indent, `#` marks, `-`, `*`, `+`, `1.`, `>` and a task box) is kept as it is.
@@ -87,25 +104,82 @@ enum FormatClearer {
                     out.append(ch)
                     i += 1
                 }
-            case "*", "~":
+            case "$":
+                // Maths ($x_{i}$, $$x$$) is copied as it is, marks and all.
+                var n = 0
+                while i + n < c.count, c[i + n] == "$" { n += 1 }
+                let after = i + n < c.count ? c[i + n] : nil
+                if n <= 2, after != nil, after != " ", let close = closingMath(c, from: i + n, length: n) {
+                    out += String(c[i..<(close + n)])
+                    i = close + n
+                } else {
+                    out += String(repeating: "$", count: n)
+                    i += n
+                }
+            case "*", "~", "_":
+                // A mark is taken out only when it has a partner on the same line: an opener (not inside a word, followed by a
+                // non-blank) and a closer of the same kind and length (after a non-blank). A lone `*` (2*3, a * b) stays.
                 var n = 0
                 while i + n < c.count, c[i + n] == ch { n += 1 }
                 let before = i > 0 ? c[i - 1] : nil, after = i + n < c.count ? c[i + n] : nil
-                let alone = (before == nil || before == " ") && (after == nil || after == " ")
-                if alone || (ch == "~" && n < 2) { out += String(repeating: ch, count: n) } // `a * b`, a single `~`
-                i += n
-            case "_":
-                var n = 0
-                while i + n < c.count, c[i + n] == "_" { n += 1 }
-                let before = i > 0 ? c[i - 1] : nil, after = i + n < c.count ? c[i + n] : nil
-                if isWord(before) && isWord(after) { out += String(repeating: "_", count: n) }  // snake_case stays
-                i += n
+                let kindOK = ch == "~" ? n == 2 : n <= 3
+                if kindOK, !isWord(before), after != nil, after != " ", after != "\t",
+                   let close = closingMark(c, from: i + n, mark: ch, length: n) {
+                    out += inline(Array(c[(i + n)..<close]))
+                    i = close + n
+                } else {
+                    out += String(repeating: ch, count: n)
+                    i += n
+                }
             default:
                 out.append(ch)
                 i += 1
             }
         }
         return out
+    }
+
+    /// The start of the run of `length` `mark` characters that closes a mark opened before `from`: after a non-blank, and for `_` not
+    /// followed by a letter or digit. Escapes and code spans are skipped.
+    private static func closingMark(_ c: [Character], from: Int, mark: Character, length: Int) -> Int? {
+        var i = from
+        while i < c.count {
+            if c[i] == "\\" { i += 2; continue }
+            if c[i] == "`" {
+                var n = 0
+                while i + n < c.count, c[i + n] == "`" { n += 1 }
+                if let close = closingRun(c, from: i + n, length: n) { i = close + n } else { i += n }
+                continue
+            }
+            if c[i] == mark {
+                var n = 0
+                while i + n < c.count, c[i + n] == mark { n += 1 }
+                let before = i > 0 ? c[i - 1] : nil, after = i + n < c.count ? c[i + n] : nil
+                if n == length, i > from, before != " ", before != "\t", !(mark == "_" && isWord(after)) { return i }
+                i += n
+                continue
+            }
+            i += 1
+        }
+        return nil
+    }
+
+    /// The closing `$` run of an inline maths span: the same length, after a non-blank, not followed by a digit.
+    private static func closingMath(_ c: [Character], from: Int, length: Int) -> Int? {
+        var i = from
+        while i < c.count {
+            if c[i] == "\\" { i += 2; continue }
+            if c[i] == "$" {
+                var n = 0
+                while i + n < c.count, c[i + n] == "$" { n += 1 }
+                let before = i > 0 ? c[i - 1] : nil, after = i + n < c.count ? c[i + n] : nil
+                if n == length, i > from, before != " ", !(after?.isNumber ?? false) { return i }
+                i += n
+                continue
+            }
+            i += 1
+        }
+        return nil
     }
 
     private static func closingRun(_ c: [Character], from: Int, length: Int) -> Int? {
