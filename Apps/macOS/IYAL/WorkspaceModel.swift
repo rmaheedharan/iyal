@@ -156,6 +156,8 @@ final class WorkspaceModel {
     /// Counts Filter Sidebar requests (Cmd+Opt+F); the sidebar moves the cursor to the field when it changes.
     var sidebarFilterFocusRequest = 0
     var isFilteringSidebar: Bool { !sidebarFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// R5-10: the files opened in this window, for Back and Forward. In memory only.
+    var navigationHistory = NavigationHistory()
     /// The new file whose name is being edited in the sidebar (UXC-FILEOPS-01 section 4), if any.
     var naming: NewFileNaming?
     /// Text of the name field while `naming` is set.
@@ -428,6 +430,7 @@ final class WorkspaceModel {
         selection = nil
         sidebarSelection = nil
         expandedFolders = []
+        navigationHistory = NavigationHistory()  // R5-10: a new folder starts a new list
         naming = nil
         load("")
         // Watch first, then list: a change made while the first listing runs is not missed.
@@ -544,6 +547,7 @@ final class WorkspaceModel {
             // Shown normally, opens to a placeholder (UXC-SHELL-01-S06); never read or written.
             selection = file
             sidebarSelection = file.relativePath
+            navigationHistory.record(file.relativePath)
             load("")
             return
         }
@@ -551,6 +555,7 @@ final class WorkspaceModel {
             let opened = try WorkspaceFiles.open(file)
             selection = file
             sidebarSelection = file.relativePath
+            navigationHistory.record(file.relativePath)  // R5-10
             prepareViewPlace(for: file)
             load(opened.text, model: opened.model)
             warnIfHardLinked(file)
@@ -1119,6 +1124,8 @@ extension WorkspaceModel {
 
     /// Clear Menu (P06).
     func clearRecentFolders() {
+        let forgotten = recentFolders.map(\.path)
+        Task.detached(priority: .utility) { WorkspaceLinkCheck.forget(paths: forgotten) }   // WSINDEX-F1
         do {
             try recentStore?.clear()
         } catch {
