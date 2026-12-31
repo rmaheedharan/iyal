@@ -17,7 +17,7 @@ final class AssistantUITests: AutosaveUITestCase {
         return prompt
     }
 
-    private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }
+    @MainActor private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id] }
 
     /// AI-P02: Cmd+Return in the prompt sends; the answer is a card and the document is not changed.
     @MainActor func testCommandReturnInThePromptSends() throws {
