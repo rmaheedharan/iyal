@@ -191,6 +191,7 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        model.rememberViewPlace()  // DOC-STATE-1-F1: closing a window keeps the place of its file
         terminal?.closeAll()  // hang-up to every session of this window
         registry?.remove(self)
         WindowTabs.tabsChanged(afterClosing: model)  // TABS-1 R01
@@ -268,9 +269,13 @@ struct WorkspaceView: View {
                                    registerCommit: { [model] in model.commitPendingEdit = $0 },
                                    registerComposing: { [model] in model.isComposing = $0 },
                                    registerReveal: { [outline] in outline.reveal = $0 },
+                                   registerPlace: { [model] in model.readViewPlace = $0 },
+                                   takePlace: { [model] in model.takeViewPlace() },
                                    tools: tools)
                     if showStatusBar { EditorStatusBar(tools: tools, format: model.fileFormat) }
                 }
+            } else if let file = model.selection, SvgFileLoader.isSvg(file.url) {
+                SvgFileView(url: file.url, root: model.root)  // R5-17: a picked .svg is shown from its safe copy
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
                 ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",

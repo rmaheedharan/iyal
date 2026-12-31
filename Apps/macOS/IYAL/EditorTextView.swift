@@ -467,6 +467,20 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = QuoteConverter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Convert Quotes")
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult
@@ -521,6 +535,10 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// DOC-STATE-1: gives the model a way to read the caret and scroll place.
+    var registerPlace: (@escaping @MainActor () -> DocumentViewState?) -> Void = { _ in }
+    /// DOC-STATE-1: the place to show now, if the model has one (asked once; nil afterwards).
+    var takePlace: @MainActor () -> DocumentViewState? = { nil }
     /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
     var tools: EditorTools?
 
@@ -573,6 +591,11 @@ struct EditorTextView: NSViewRepresentable {
             textView.setSelectedRange(range)
             textView.scrollRangeToVisible(range)
         }
+        registerPlace { [weak textView] in
+            guard let textView, let scroll = textView.enclosingScrollView else { return nil }
+            return DocumentViewState(caret: textView.selectedRange().location,
+                                     scrollY: Double(scroll.contentView.bounds.origin.y))
+        }
         context.coordinator.observeTextKitSwitch(of: textView)
         tools?.attach(textView)
 
@@ -582,6 +605,11 @@ struct EditorTextView: NSViewRepresentable {
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         scroll.documentView = textView
+        // ZOOM-1: View > Zoom In/Out set the magnification; the saved choice is applied here, 50% to 300%.
+        scroll.allowsMagnification = true
+        scroll.minMagnification = EditorZoom.minimum
+        scroll.maxMagnification = EditorZoom.maximum
+        scroll.magnification = EditorZoom.saved()
         context.coordinator.textView = textView
         context.coordinator.load(text, into: textView)
         return scroll
@@ -595,6 +623,16 @@ struct EditorTextView: NSViewRepresentable {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
+        if let place = takePlace() { Self.show(place, in: textView, of: scroll) }
+    }
+
+    /// DOC-STATE-1: puts the caret and the scroll place back (the place is only a hint: both are clamped).
+    static func show(_ place: DocumentViewState, in textView: NSTextView, of scroll: NSScrollView) {
+        let place = place.clamped(to: textView.string as NSString)
+        textView.setSelectedRange(NSRange(location: place.caret, length: 0))
+        let clip = scroll.contentView
+        clip.scroll(to: NSPoint(x: 0, y: place.scrollY))
+        scroll.reflectScrolledClipView(clip)
     }
 
     /// TEXTSUBST-001 / M1-33: each automatic change follows the user's choice, except where `guarded` (the caret is in
@@ -739,12 +777,25 @@ struct EditorTextView: NSViewRepresentable {
                 }
             }
             let caret = textView.selectedRange()
+            // L15: remember where the user was reading; keep it when the text above that place did not change.
+            let scrollView = textView.enclosingScrollView
+            let oldOrigin = scrollView?.contentView.bounds.origin
+            let oldText = textView.string
+            let topOffset = scrollView.map {
+                textView.characterIndexForInsertion(at: NSPoint(x: 0, y: $0.contentView.bounds.minY))
+            } ?? 0
             textView.string = text
             lastStyled = nil
             textView.lineBreak = LineBreakStyle.detect(in: text)
             let length = (text as NSString).length
             let location = min(caret.location, length)
             textView.setSelectedRange(NSRange(location: location, length: min(caret.length, length - location)))
+            if let scrollView, let oldOrigin, ReloadPosition.keepsScroll(old: oldText, new: text, topOffset: topOffset) {
+                textView.layoutSubtreeIfNeeded()
+                let maxY = max(0, textView.frame.height - scrollView.contentView.bounds.height)
+                scrollView.contentView.scroll(to: NSPoint(x: oldOrigin.x, y: min(oldOrigin.y, maxY)))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
             textView.undoManager?.removeAllActions()
             refreshTextChangePolicy(of: textView)
             lastSyncedText = text

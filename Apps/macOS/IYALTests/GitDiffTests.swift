@@ -146,4 +146,30 @@ final class GitDiffTests: XCTestCase {
         _ = GitDiff.diff(of: change("a.md"), in: d)
         XCTAssertEqual(snapshot(), before)
     }
+
+    // GIT-1-F2: a repository without a commit has no HEAD.
+    func testARepositoryWithoutACommitShowsTheStagedFile() throws {
+        let d = try makeDir()
+        try git(d, "init", "-q")
+        try write(d, "a.md", "one\n")
+        try git(d, "add", "a.md")
+        guard case .ok(let diff) = GitDiff.diff(of: GitChange(path: "a.md", originalPath: nil, index: .added, workingTree: .none, group: .changed), in: d) else {
+            return XCTFail("not ok")
+        }
+        XCTAssertEqual(diff.lines.filter { $0.kind == .added }.map(\.text), ["one"])
+    }
+
+    func testTheLineChangeMapOfAChangedAndOfAnUnchangedFile() throws {
+        let d = try repo()
+        XCTAssertNil(GitDiff.lineChanges(ofPath: "a.md", in: d), "unchanged: nothing to mark")
+        try write(d, "a.md", "one\nTWO\nதமிழ்\nlast\n")
+        let map = try XCTUnwrap(GitDiff.lineChanges(ofPath: "a.md", in: d))
+        XCTAssertEqual(map.marks, [2: .changed, 4: .added])
+        XCTAssertTrue(map.removedBefore.isEmpty)
+        try write(d, "new.md", "x\ny\n")
+        let fresh = try XCTUnwrap(GitDiff.lineChanges(ofPath: "new.md", untracked: true, in: d))
+        XCTAssertEqual(fresh.marks, [1: .added, 2: .added])
+        let outside = try makeDir()
+        XCTAssertNil(GitDiff.lineChanges(ofPath: "a.md", in: outside), "not a repository")
+    }
 }

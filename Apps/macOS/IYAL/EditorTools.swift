@@ -33,9 +33,34 @@ final class EditorTools {
     /// How long the status bar waits after the last change before it counts again.
     @ObservationIgnored var delay: Duration = .milliseconds(150)
 
+    /// ZOOM-1: the percent shown in the status bar for a moment after a change; nil when not changing.
+    private(set) var zoomPercentShown: Int?
+    @ObservationIgnored private var zoomHide: Task<Void, Never>?
+
+    /// The current zoom of the attached editor (1 = actual size).
+    var zoom: Double { Double(textView?.enclosingScrollView?.magnification ?? CGFloat(EditorZoom.actualSize)) }
+
+    func zoomIn() { setZoom(EditorZoom.zoomedIn(from: zoom)) }
+    func zoomOut() { setZoom(EditorZoom.zoomedOut(from: zoom)) }
+    func zoomReset() { setZoom(EditorZoom.actualSize) }
+
+    private func setZoom(_ value: Double) {
+        guard let scroll = textView?.enclosingScrollView else { return }
+        let z = EditorZoom.clamped(value)
+        scroll.magnification = z
+        EditorZoom.save(z)
+        zoomPercentShown = EditorZoom.percent(z)
+        zoomHide?.cancel()
+        zoomHide = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { self?.zoomPercentShown = nil }
+        }
+    }
+
     func attach(_ view: SourceTextView) {
         textView = view
         hasEditor = true
+        if let scroll = view.enclosingScrollView { scroll.magnification = EditorZoom.saved() }
         refresh()
     }
 
@@ -170,6 +195,14 @@ final class EditorTools {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.convertSelectionToTable()
+    }
+
+    /// Turns straight quotes into curly quotes and a double hyphen into an en dash on the selected lines. Only on request.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertQuotes()
     }
 
     /// Moves the heading lines in the selection one level up (`promote`) or down.
@@ -312,6 +345,10 @@ struct EditorStatusBar: View {
                     Text(format)
                         .accessibilityLabel("File format: \(format)")
                 }
+                if let percent = tools.zoomPercentShown {
+                    Text("\(percent)%")
+                        .accessibilityLabel("Zoom \(percent) percent")
+                }
                 Text(tools.countsText)
                     .accessibilityLabel(tools.countsText)
             }
@@ -397,6 +434,7 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
                 .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Convert Quotes") { tools?.convertQuotes() }.disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
             Button("Numbered List") { tools?.apply(.numberedList) }.disabled(!enabled)
@@ -417,6 +455,8 @@ struct EditorCommands: Commands {
                 Button("Duplicate Line") { tools?.perform(.duplicate) }
                     .keyboardShortcut("d", modifiers: [.command, .shift]).disabled(!enabled)
                 Button("Sort Lines") { tools?.perform(.sort) }.disabled(!enabled)
+                Button("Sort Lines Descending") { tools?.perform(.sortDescending) }.disabled(!enabled)
+                Button("Trim Trailing Spaces") { tools?.perform(.trimTrailingSpaces) }.disabled(!enabled)
                 Button("Reverse Lines") { tools?.perform(.reverse) }.disabled(!enabled)
                 Button("Remove Duplicate Lines") { tools?.perform(.removeDuplicates) }.disabled(!enabled)
                 Button("Join Lines") { tools?.perform(.join) }
@@ -469,6 +509,11 @@ struct EditorCommands: Commands {
                 showStatusBar.toggle()
                 tools?.refresh()
             }
+            Divider()
+            // ZOOM-1: the editor text only; the choice is an app preference.
+            Button("Zoom In") { tools?.zoomIn() }.keyboardShortcut("=", modifiers: .command).disabled(!enabled)
+            Button("Zoom Out") { tools?.zoomOut() }.keyboardShortcut("-", modifiers: .command).disabled(!enabled)
+            Button("Actual Size") { tools?.zoomReset() }.keyboardShortcut("0", modifiers: .command).disabled(!enabled)
         }
     }
 }

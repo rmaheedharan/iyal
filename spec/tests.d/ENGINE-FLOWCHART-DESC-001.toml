@@ -1,0 +1,26 @@
+[[test]]
+test_id = "ENGINE-FLOWCHART-DESC-001"
+name = "FlowchartDescriptionTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FlowchartDescriptionTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-008"]
+cases = [
+  "FlowchartDescriptionTests.aSmallChartIsReadInOrderWithLabels()",
+  "FlowchartDescriptionTests.theSameModelGivesTheSameTextEveryTime()",
+  "FlowchartDescriptionTests.aLoopIsReadOnceAndASelfLoopSaysItself()",
+  "FlowchartDescriptionTests.aLoopWithNoStartIsStillListed()",
+  "FlowchartDescriptionTests.isolatedNodesComeLast()",
+  "FlowchartDescriptionTests.anEmptyChartSaysSo()",
+  "FlowchartDescriptionTests.theTextStartsWithTheCountsAndTheDirection()",
+  "FlowchartDescriptionTests.tamilLabelsAreKept()",
+  "FlowchartDescriptionTests.theModelIsNotChanged()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900

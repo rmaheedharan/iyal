@@ -17,7 +17,11 @@ public enum FlowchartEdit: Sendable, Equatable {
     case connect(from: String, to: String, link: FlowLink)
     /// `index` counts edges in source order (`model.edges`).
     case labelEdge(index: Int, label: String?)
+    /// DIAG-N05: Arrow, Line, Dotted arrow, Thick arrow. `index` counts edges in source order.
+    case styleEdge(index: Int, style: FlowLineStyle, head: FlowArrowHead)
     case deleteNode(id: String)
+    /// DIAG-N09: copies the nodes (text and shape) and the edges that run between them, with new ids made by `freshId`.
+    case duplicate(ids: [String])
     case setDirection(FlowDirection)
 }
 
@@ -40,6 +44,8 @@ public struct FlowchartEditReport: Sendable, Equatable {
     public let lineNumbersToCheck: [Int]
     /// The model before the edit. `undo(_:)` puts it back exactly.
     public let before: FlowchartModel
+    /// The ids the edit made (`duplicate`), in the order of the nodes that were copied.
+    public var createdIds: [String] = []
 
     public func undo(_ model: inout FlowchartModel) { model = before }
 }
@@ -64,6 +70,7 @@ public enum FlowchartEditor {
         var work = model
         var summary = ""
         var check: [Int] = []
+        var created: [String] = []
         switch edit {
         case let .addNode(id, text, shape):
             guard isValidId(id) else { throw FlowchartEditError.invalidId(id) }
@@ -120,12 +127,54 @@ public enum FlowchartEditor {
                 }
             }
             summary = label == nil ? "Removed the label of edge \(index + 1)." : "Labelled edge \(index + 1)."
+        case let .styleEdge(index, style, head):
+            guard index >= 0, index < work.edges.count else { throw FlowchartEditError.noSuchEdge(index) }
+            if work.edges[index].link.style == style, work.edges[index].link.head == head {
+                return FlowchartEditReport(summary: "Edge \(index + 1) already has this line.", changedNothing: true, lineNumbersToCheck: [], before: before)
+            }
+            var seen = 0
+            outer: for i in work.statements.indices {
+                guard case .chain(let first, var steps) = work.statements[i].kind else { continue }
+                for j in steps.indices {
+                    if seen == index {
+                        steps[j].link.style = style
+                        steps[j].link.head = head
+                        work.statements[i].kind = .chain(first: first, steps: steps)
+                        work.statements[i].isDirty = true
+                        break outer
+                    }
+                    seen += 1
+                }
+            }
+            summary = "Changed the line of edge \(index + 1)."
         case let .deleteNode(id):
             guard work.nodes.contains(where: { $0.id == id }) else { throw FlowchartEditError.noSuchNode(id) }
             check = unsupportedLines(mentioning: id, in: work)
             let removedEdges = work.edges.filter { $0.from == id || $0.to == id }.count
             delete(id, from: &work)
             summary = removedEdges == 0 ? "Deleted the node \(id)." : "Deleted the node \(id) and \(removedEdges) edge\(removedEdges == 1 ? "" : "s")."
+        case let .duplicate(ids):
+            let wanted = Set(ids)
+            for id in wanted where !work.nodes.contains(where: { $0.id == id }) { throw FlowchartEditError.noSuchNode(id) }
+            let chosen = work.nodes.filter { wanted.contains($0.id) }   // source order, each once
+            guard !chosen.isEmpty else { return FlowchartEditReport(summary: "Nothing to copy.", changedNothing: true, lineNumbersToCheck: [], before: before) }
+            guard work.nodes.count + chosen.count <= FlowchartParser.maxNodes else { throw FlowchartEditError.tooManyNodes }
+            let inner = work.edges.filter { wanted.contains($0.from) && wanted.contains($0.to) }
+            guard work.edges.count + inner.count <= FlowchartParser.maxEdges else { throw FlowchartEditError.tooManyEdges }
+            var made: [String: String] = [:]
+            var staged = work
+            for node in chosen {
+                guard let id = freshId(in: staged) else { throw FlowchartEditError.tooManyNodes }
+                made[node.id] = id
+                append(FlowNodeRef(id: id, label: node.label, shape: node.shape), steps: [], to: &staged)
+                staged.rebuild()
+            }
+            for edge in inner {
+                append(FlowNodeRef(id: made[edge.from]!), steps: [FlowStep(link: edge.link, node: FlowNodeRef(id: made[edge.to]!))], to: &staged)
+            }
+            work = staged
+            created = chosen.compactMap { made[$0.id] }
+            summary = "Copied \(chosen.count) node\(chosen.count == 1 ? "" : "s") and \(inner.count) edge\(inner.count == 1 ? "" : "s")."
         case let .setDirection(direction):
             if work.direction == direction { return FlowchartEditReport(summary: "The direction is already \(direction.rawValue).", changedNothing: true, lineNumbersToCheck: [], before: before) }
             work.direction = direction
@@ -134,7 +183,25 @@ public enum FlowchartEditor {
         }
         work.rebuild()
         model = work
-        return FlowchartEditReport(summary: summary, changedNothing: false, lineNumbersToCheck: check, before: before)
+        var report = FlowchartEditReport(summary: summary, changedNothing: false, lineNumbersToCheck: check, before: before)
+        report.createdIds = created
+        return report
+    }
+
+    /// DIAG-N06: a new id for a new node: A, B, C ... Z, then A1, B1 ... It is never one that is used (in any case), never
+    /// a word Mermaid keeps, and never a word that a line the editor does not understand mentions (`style`, `click`).
+    /// Nil only when more than a thousand names are taken.
+    public static func freshId(in model: FlowchartModel) -> String? {
+        let used = Set(model.nodes.map { $0.id.lowercased() })
+        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        for round in 0..<40 {
+            for letter in letters {
+                let id = round == 0 ? String(letter) : "\(letter)\(round)"
+                guard isValidId(id), !used.contains(id.lowercased()) else { continue }
+                if unsupportedLines(mentioning: id, in: model).isEmpty { return id }
+            }
+        }
+        return nil
     }
 
     // MARK: helpers

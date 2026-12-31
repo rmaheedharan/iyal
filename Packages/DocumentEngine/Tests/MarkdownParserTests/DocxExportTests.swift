@@ -177,9 +177,9 @@ import FoundationXML
         var md = ""
         for i in 0..<20_000 { md += "[l\(i)]: u\(i).md\n" }
         md += "\n" + String(repeating: "[a][", count: 20_000)
-        let start = Date()
+        let start = threadCPUTime()
         _ = blocks(md)
-        #expect(Date().timeIntervalSince(start) < 5)
+        #expect(threadCPUTime() - start < .seconds(5))
     }
 
     @Test func linksImagesAutolinksAndBareUrls() {
@@ -207,14 +207,14 @@ import FoundationXML
     // MARK: hostile input
 
     @Test func hostileInputStaysFast() {
-        let start = Date()
+        let start = threadCPUTime()
         let cases: [String] = [
             String(repeating: "[", count: 200_000), String(repeating: "*a", count: 100_000), String(repeating: "> ", count: 5000) + "x",
             String(repeating: "- ", count: 5000) + "x", String(repeating: "`", count: 200_001), String(repeating: "![a](", count: 40_000),
             (0..<3000).map { String(repeating: "  ", count: $0 % 20) + "- item\n" }.joined(), String(repeating: "|a", count: 50_000) + "\n" + String(repeating: "|-", count: 50_000) + "\n",
         ]
         for c in cases { _ = try? DocxExport.export(markdown: Array(c.utf8)) }
-        #expect(Date().timeIntervalSince(start) < 60)
+        #expect(threadCPUTime() - start < .seconds(60))
     }
 
     // MARK: the file
@@ -356,11 +356,11 @@ import FoundationXML
     }
 
     @Test func aLongRunOfAnglesDoesNotHang() {
-        let start = Date()
+        let start = threadCPUTime()
         for c in [String(repeating: "<a ", count: 200_000), String(repeating: "<", count: 200_000), "<" + String(repeating: "x", count: 190_000)] {
             _ = try? DocxExport.export(markdown: Array(c.utf8))
         }
-        #expect(Date().timeIntervalSince(start) < 20)
+        #expect(threadCPUTime() - start < .seconds(20))
     }
 
     @Test func anAutolinkAtTheStartOfALineIsALinkNotHtml() {
