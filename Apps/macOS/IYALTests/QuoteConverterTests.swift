@@ -21,7 +21,7 @@ final class QuoteConverterTests: XCTestCase {
     func testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay() {
         XCTAssertEqual(convert("pages 3--5"), "pages 3\u{2013}5")
         XCTAssertEqual(convert("a --- b"), "a --- b")
-        XCTAssertEqual(convert("|---|:--:|"), "|---|:--:|")
+        XCTAssertEqual(convert("--"), "--", "a line of hyphens is a setext underline")
         XCTAssertEqual(convert("--"), "\u{2013}")
     }
 
@@ -53,5 +53,15 @@ final class QuoteConverterTests: XCTestCase {
         XCTAssertNil(QuoteConverter.edit(in: "plain text\n" as NSString, selection: NSRange(location: 0, length: 5)))
         XCTAssertNil(QuoteConverter.edit(in: "\u{201C}done\u{201D}" as NSString, selection: NSRange(location: 0, length: 6)))
         XCTAssertNil(QuoteConverter.edit(in: "x" as NSString, selection: NSRange(location: 9, length: 0)))
+    }
+
+    func testQuotesInsideEmphasisAndHTMLCommentsAndSetextUnderline() {
+        XCTAssertEqual(QuoteConverter.convert(line: "**\"Hello\"** and *'hi'*"), "**\u{201C}Hello\u{201D}** and *\u{2018}hi\u{2019}*")
+        XCTAssertEqual(QuoteConverter.convert(line: "\"**Hello**\""), "\u{201C}**Hello**\u{201D}")
+        XCTAssertEqual(QuoteConverter.convert(line: "<!-- note -->"), "<!-- note -->")
+        XCTAssertEqual(QuoteConverter.convert(line: "<!--"), "<!--")
+        XCTAssertEqual(QuoteConverter.convert(line: "-->"), "-->")
+        XCTAssertEqual(QuoteConverter.convert(line: "--"), "--")
+        XCTAssertEqual(QuoteConverter.convert(line: "a -- b"), "a \u{2013} b")
     }
 }

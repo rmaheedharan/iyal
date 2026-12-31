@@ -42,6 +42,8 @@ enum QuoteConverter {
         let c = Array(line)
         // A table separator line (|---|:--:|) and a rule are not text.
         if !c.isEmpty, c.allSatisfy({ "-|: \t".contains($0) }), line.contains("|") || line.contains("---") { return line }
+        // A line of hyphens alone is a setext underline (or a rule), never an en dash.
+        if !c.isEmpty, c.allSatisfy({ $0 == "-" || $0 == " " || $0 == "\t" }), c.contains("-") { return line }
         var out = ""
         var i = 0
         while i < c.count {
@@ -89,14 +91,17 @@ enum QuoteConverter {
             case "-":
                 var n = 0
                 while i + n < c.count, c[i + n] == "-" { n += 1 }
-                out += n == 2 ? "\u{2013}" : String(repeating: "-", count: n)
+                // `<!--` and `-->` (HTML comments) are not dashes.
+                let opensComment = out.hasSuffix("<!")
+                let closesComment = i + n < c.count && c[i + n] == ">"
+                out += n == 2 && !opensComment && !closesComment ? "\u{2013}" : String(repeating: "-", count: n)
                 i += n
             case "\"":
-                out.append(isOpening(before: i > 0 ? c[i - 1] : nil) ? "\u{201C}" : "\u{201D}")
+                out.append(isOpening(before: i > 0 ? c[i - 1] : nil, after: i + 1 < c.count ? c[i + 1] : nil) ? "\u{201C}" : "\u{201D}")
                 i += 1
             case "'":
                 let before = i > 0 ? c[i - 1] : nil
-                out.append(isOpening(before: before) ? "\u{2018}" : "\u{2019}")
+                out.append(isOpening(before: before, after: i + 1 < c.count ? c[i + 1] : nil) ? "\u{2018}" : "\u{2019}")
                 i += 1
             default:
                 out.append(ch)
@@ -107,9 +112,14 @@ enum QuoteConverter {
     }
 
     /// A quote opens at the start of the line and after a blank, an opening bracket, a dash or another opening quote.
-    private static func isOpening(before: Character?) -> Bool {
+    /// After an emphasis mark (`**"Hello"**`) the next character decides: a quote followed by text opens, one at the end closes.
+    private static func isOpening(before: Character?, after: Character?) -> Bool {
         guard let before else { return true }
         if before.isWhitespace { return true }
+        if "*_~".contains(before) {
+            guard let after else { return false }
+            return !after.isWhitespace && !"*_~.,;:!?)".contains(after)
+        }
         return "([{<>\u{2013}\u{2014}\u{201C}\u{2018}".contains(before)
     }
 
