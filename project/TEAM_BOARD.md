@@ -824,6 +824,12 @@ Full table with files and tests: `implementation/BACKLOG_REFILL_7.md` (PROPOSED)
 
 Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six PR also adds a section at the end of this file; keep both on merge.
 
+## TAMIL-EDIT-1 (2026-12-31)
+
+| ID | Item | Owner; reviewer | State | Branch | Evidence |
+|---|---|---|---|---|---|
+| TAMIL-EDIT-1 | Tamil editing tests: Align Table pads by characters on screen (owner answer Q2, grapheme clusters), list Return, indent, Toggle Comment round trip and Convert to Table keep Tamil text whole, 5,000-row table in budget. FR-DOC-001, FR-DOC-002, AC-DOC-003, AC-DOC-008, AC-DOC-009. The new tests found no bug: the existing code already counts characters, so no production code changed | Karthik; Vignesh | IN REVIEW | `m0/tamil-edit-tests` into `release/2026-12-31` | `TamilEditingTests` 12 of 12 pass on Linux (Swift 6.1.2) |
+
 ## Update — owner answers recorded (Kaviya, 2026-12-31)
 
 AI-CHAT-SAVE-001, SEARCH-ZW-001 and ALIGN-SYLLABLE-001 are ACCEPTED (see `project/DECISION_LOG.md`). New backlog item AI-HIST-1 (Karthik; Yazhini and Vignesh review, because it stores user text): local store for the saved AI chat in OS application storage (never in a workspace), a Clear AI History action, no secrets saved, size cap and file protection. Depends on AI-2 panel. TAMIL-FOLD-1 and TAMIL-EDIT-1 (Align Table) are unblocked.
