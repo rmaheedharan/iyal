@@ -7,6 +7,7 @@
 //   - Case is ignored unless `matchCase` is set. Accents are never ignored.
 //   - `wholeWord`: the characters just before and after the match must not be a letter, a mark (so a Tamil vowel sign belongs to its
 //     word), a number or `_`. So `cat` is not found inside `catalog` or `concat`, but is found in `a cat.` and `(cat)`.
+//   - A match never starts or ends inside one displayed character: searching `க` does not find the `க` of `கு` (consonant and vowel sign).
 //   - Matches do not overlap and are found left to right.
 //   - Ranges are UTF-16 offsets (the unit of the editor). `range` is in the original text; `resultRange` is where the replacement text
 //     sits in the new text, so a longer or shorter replacement keeps every later range right.
@@ -56,6 +57,10 @@ public enum FindReplacePlanner {
         while from < ns.length {
             let hit = ns.range(of: search, options: flags, range: NSRange(location: from, length: ns.length - from))
             if hit.location == NSNotFound { break }
+            if !isOnLetterBoundaries(ns, hit) {  // never start or end inside a letter (a Tamil consonant with its vowel sign, an emoji)
+                from = hit.location + 1
+                continue
+            }
             if options.wholeWord, !isWholeWord(ns, hit) {
                 from = hit.location + 1
                 continue
@@ -90,6 +95,15 @@ public enum FindReplacePlanner {
     }
 
     // MARK: helpers
+
+    /// True when the range neither starts nor ends in the middle of one displayed character (a base letter with its signs, a surrogate
+    /// pair, an emoji sequence). A match inside one would leave a stray sign behind after the replacement.
+    private static func isOnLetterBoundaries(_ ns: NSString, _ range: NSRange) -> Bool {
+        if range.location > 0, ns.rangeOfComposedCharacterSequence(at: range.location).location != range.location { return false }
+        let end = NSMaxRange(range)
+        if end < ns.length, ns.rangeOfComposedCharacterSequence(at: end).location != end { return false }
+        return true
+    }
 
     private static func isWordScalar(_ s: Unicode.Scalar) -> Bool {
         switch s.properties.generalCategory {

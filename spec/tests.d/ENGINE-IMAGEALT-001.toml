@@ -24,6 +24,7 @@ cases = [
   "ImageAltScannerTests.notImages()",
   "ImageAltScannerTests.suggestionsAreSafeInsideTheBrackets()",
   "ImageAltScannerTests.aFixedImageStillHasOneImage()",
+  "ImageAltScannerTests.aVeryLongLineIsLeftOutAndTheRestIsStillRead()",
 ]
 fixtures = []
 required = true

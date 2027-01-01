@@ -24,6 +24,8 @@ cases = [
   "FindReplacePlannerTests.noMatchLeavesTheTextSame()",
   "FindReplacePlannerTests.specialCharactersAreOrdinaryText()",
   "FindReplacePlannerTests.applyRefusesATextWhereTheMatchIsNoLongerThere()",
+  "FindReplacePlannerTests.aMatchInsideOneTamilLetterIsNotTaken()",
+  "FindReplacePlannerTests.aMatchThatEndsBeforeACombiningMarkOrInsideAnEmojiIsNotTaken()",
 ]
 fixtures = []
 required = true

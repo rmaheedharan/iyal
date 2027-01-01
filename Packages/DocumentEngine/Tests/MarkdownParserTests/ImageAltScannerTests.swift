@@ -99,4 +99,13 @@ import Testing
         #expect(fixed == "![a b c](a%5Db%0Ac.png)\n")
         #expect(ImageAltScanner.scan(fixed).isEmpty)
     }
+
+    @Test func aVeryLongLineIsLeftOutAndTheRestIsStillRead() {
+        let long = String(repeating: "![", count: 30_000)
+        let r = ImageAltScanner.scan("![](a.png)\n" + long + "\n![](b.png)\n")
+        #expect(r.map(\.url) == ["a.png", "b.png"])
+        let ok = String(repeating: "x", count: ImageAltScanner.maxLineLength - 12) + "![](c.png)"
+        #expect(ImageAltScanner.scan(ok).map(\.url) == ["c.png"])
+    }
 }
+
