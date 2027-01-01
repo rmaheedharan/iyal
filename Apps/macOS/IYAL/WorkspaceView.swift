@@ -305,6 +305,8 @@ struct WorkspaceView: View {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
                 ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",
                                        description: Text("IYAL can\u{2019}t show this kind of file yet."))
+            } else if let problem = model.openProblem {
+                OpenProblemView(problem: problem, model: model)  // M1-12f: UXC-SHELL-01-D07, D08
             } else if let missing = model.missingFolder {
                 MissingFolderView(model: model, missing: missing)  // UXC-SHELL-01-P17..P19
             } else {

@@ -3479,6 +3479,21 @@ expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
 
+# M1-12f (Aravind, UXC-SHELL-01 D07, D08): a file that cannot be opened is explained in the content area with the buttons that fit.
+[[test]]
+test_id = "APP-OPENPROBLEM-001"
+name = "OpenProblemTests.swift"
+path = "Apps/macOS/IYALTests/OpenProblemTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-002"]
+cases = ["OpenProblemTests.testEachErrorGetsItsReasonClass", "OpenProblemTests.testTheWordsNameTheReasonAndSayTheFileWasNotChangedWhereItMatters", "OpenProblemTests.testTheButtonsFitTheReason", "OpenProblemTests.testTheTitleIsTheFileName"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
 # M1-12a, M1-12c, M1-12e (Aravind, UXC-SHELL-01 P01, P10, P12, W03): the welcome state's words, the placeholder and the default window size.
 [[test]]
 test_id = "APP-SHELLTEXT-001"
