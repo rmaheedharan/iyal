@@ -340,6 +340,58 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Table Column Right, Delete Table Column and Sort Table by Column (TableEditor), as one typed change.
+    @discardableResult
+    func editTableColumn(_ command: TableColumnCommand) -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0 else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let caret = selectedRange().location
+        let edit: FormatEdit?
+        let name: String
+        switch command {
+        case .insert: edit = TableEditor.insertColumnEdit(in: ns, caret: caret); name = "Insert Table Column"
+        case .delete: edit = TableEditor.deleteColumnEdit(in: ns, caret: caret); name = "Delete Table Column"
+        case .sortAscending: edit = TableEditor.sortEdit(in: ns, caret: caret, descending: false); name = "Sort Table"
+        case .sortDescending: edit = TableEditor.sortEdit(in: ns, caret: caret, descending: true); name = "Sort Table"
+        }
+        guard let edit else { NSSound.beep(); return false }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(name)
+        return true
+    }
+
+    /// Edit > Hard Wrap Paragraphs / Join Paragraph Lines (ParagraphReflow), as one typed change.
+    @discardableResult
+    func reflowParagraphs(join: Bool) -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        guard let edit = join ? ParagraphReflow.joinEdit(in: ns, selection: selectedRange())
+                              : ParagraphReflow.wrapEdit(in: ns, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(join ? "Join Paragraph Lines" : "Hard Wrap Paragraphs")
+        return true
+    }
+
+    /// Format > Lists: Bulleted, Numbered, Task List and Renumber (ListConverter), as one typed change.
+    @discardableResult
+    func convertList(_ conversion: ListConversion) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = ListConverter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                            selection: selectedRange(), to: conversion) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(conversion.undoTitle)
+        return true
+    }
+
     /// Insert > Callout: a GitHub alert (`> [!NOTE]` and so on) around the selection (CalloutInserter), as one typed
     /// change.
     @discardableResult
@@ -451,6 +503,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Edit > Expand Selection / Shrink Selection (SelectionExpander): word, sentence, line, paragraph, section, document.
+    private var selectionExpander = SelectionExpander()
+
+    @discardableResult
+    func expandSelection(grow: Bool) -> Bool {
+        guard !hasMarkedText() else { return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let next = grow ? selectionExpander.expand(in: ns, current: selectedRange())
+                        : selectionExpander.shrink(in: ns, current: selectedRange())
+        guard let next else { NSSound.beep(); return false }
+        setSelectedRange(next)
+        scrollRangeToVisible(next)
+        return true
+    }
+
     /// Format > Promote / Demote Heading: moves the heading lines in the selection one level (HeadingShifter), as one
     /// typed change.
     @discardableResult
@@ -478,6 +545,89 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName("Convert Quotes")
+        return true
+    }
+
+    /// Format > Links: Inline Links to Reference Style, and back (LinkStyleConverter), as one typed change.
+    @discardableResult
+    func convertLinkStyle(toReference: Bool) -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        guard let edit = toReference ? LinkStyleConverter.toReferenceEdit(in: ns, selection: selectedRange())
+                                     : LinkStyleConverter.toInlineEdit(in: ns, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        let keep = selectedRange()
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(NSRange(location: min(keep.location, (string as NSString).length), length: 0))
+        undoManager?.setActionName(toReference ? "Links to Reference Style" : "Links to Inline Style")
+        return true
+    }
+
+    /// Edit > Copy Table as CSV / TSV (TableExporter): the table at the caret goes to the pasteboard as plain text. The document is not changed.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let text = TableExporter.export(in: textStorage?.mutableString ?? string as NSString,
+                                              caret: selectedRange().location, as: format) else {
+            NSSound.beep()
+            return false
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        return true
+    }
+
+    /// Edit > Tidy Document... (DocumentTidy): says how many clean-ups it would make and changes the text only when the user chooses
+    /// "Tidy". One typed change, so one undo. Never runs by itself.
+    @discardableResult
+    func tidyDocument() -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let alert = NSAlert()
+        guard let result = DocumentTidy.edit(in: ns) else {
+            if DocumentTidy.isTooLong(ns) {
+                alert.messageText = "The document is too long to tidy"
+                alert.informativeText = "Tidy Document works on files up to about 5 million characters."
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+                return false
+            }
+            alert.messageText = "Nothing to tidy"
+            alert.informativeText = "The document has no extra blank lines, tabs in lists or odd line breaks."
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+            return false
+        }
+        alert.messageText = result.tidy.changes == 1 ? "Tidy Document: 1 change" : "Tidy Document: \(result.tidy.changes) changes"
+        alert.informativeText = result.tidy.summary.joined(separator: "\n")
+        alert.addButton(withTitle: "Tidy")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        let keep = selectedRange()
+        insertText(result.edit.replacement, replacementRange: result.edit.range)
+        // The caret stays at the same place in the text: before the change it does not move, after it it moves by the length difference.
+        let edit = result.edit.range
+        let delta = result.edit.replacement.utf16.count - edit.length
+        var place = keep.location
+        if place >= NSMaxRange(edit) { place += delta } else if place > edit.location { place = edit.location + result.edit.replacement.utf16.count }
+        setSelectedRange(NSRange(location: max(0, min(place, (string as NSString).length)), length: 0))
+        undoManager?.setActionName("Tidy Document")
+        return true
+    }
+
+    /// Edit > Paste as Markdown (HTMLToMarkdown): the HTML on the pasteboard goes in as Markdown. The HTML is untrusted and is only read as text
+    /// (nothing is loaded or run). Without HTML, or when it is too long, the plain text is pasted. The normal paste is not changed.
+    @discardableResult
+    func pasteAsMarkdown() -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let board = NSPasteboard.general
+        var text: String?
+        if let html = board.string(forType: .html), let converted = HTMLToMarkdown.convert(html), !converted.isEmpty { text = converted }
+        if text == nil, let plain = board.string(forType: .string), !plain.isEmpty { text = plain }
+        guard let text else { NSSound.beep(); return false }
+        insertText(text, replacementRange: selectedRange())
+        undoManager?.setActionName("Paste as Markdown")
         return true
     }
 
