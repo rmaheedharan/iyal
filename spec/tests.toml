@@ -3480,6 +3480,41 @@ evidence = "xcresult"
 timeout_s = 1800
 
 [[test]]
+test_id = "ENGINE-AI-LOCALPATH-001"
+name = "LocalModelPathTests.swift"
+path = "Packages/DocumentEngine/Tests/AIPolicyTests/LocalModelPathTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-AI-004", "AC-AI-005", "AC-AI-011", "AC-SEC-004"]
+cases = [
+  "LocalModelPathTests.aLocalAnswerComesBackWhole()",
+  "LocalModelPathTests.aLoopbackAddressCountsAsLocalAndAnyOtherNameDoesNot()",
+  "LocalModelPathTests.aRemoteProviderIsRefusedBeforeItIsCalledWhateverTheSettings()",
+  "LocalModelPathTests.aLocalModelThatIsNotReadyStopsAndNothingGoesToARemoteProvider()",
+  "LocalModelPathTests.aFailingLocalModelEndsWithAnErrorAndNoPartOfTheAnswer()",
+  "LocalModelPathTests.anAnswerPastTheLimitIsRefusedWhole()",
+  "LocalModelPathTests.aStoppedRequestReturnsNothing()",
+  "LocalModelPathTests.aPromptThatIsTooBigIsRefusedBeforeTheModelIsCalled()",
+  "LocalModelPathTests.theOutputLimitCanOnlyGetSmaller()",
+  "LocalModelPathTests.aHugePieceIsRefusedBeforeItIsCopied()",
+  "LocalModelPathTests.aModelThatGoesQuietIsStoppedByTheIdleLimit()",
+  "LocalModelPathTests.aModelThatNeverEndsIsStoppedByTheTotalLimitEvenWhileItTalks()",
+  "LocalModelPathTests.everyErrorHasFixedWordsForThePerson()",
+  "LocalModelPathTests.aSlowFirstPieceGetsTheLongerFirstPieceLimit()",
+  "LocalModelPathTests.aFirstPieceThatNeverComesIsStoppedByTheFirstPieceLimit()",
+  "LocalModelPathTests.afterTheFirstPieceTheIdleLimitCountsAgain()",
+  "LocalModelPathTests.theDefaultsGiveTheFirstPieceMoreTimeThanTheOthers()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
 test_id = "APP-GITMARK-001"
 name = "GitMarkIndexTests.swift"
 path = "Apps/macOS/IYALTests/GitMarkIndexTests.swift"
@@ -3503,6 +3538,21 @@ kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-010", "AC-WORK-011"]
 cases = ["SidebarNavigationTests.testAncestorsOfANestedFileAreListedOutermostFirst", "SidebarNavigationTests.testAFileInTheRootHasNoAncestors", "SidebarNavigationTests.testTamilAndSpacedNamesStayWhole", "SidebarNavigationTests.testRevealOpensEveryFolderAboveAndKeepsTheOthersOpen", "SidebarNavigationTests.testRevealOfAPathThatNoLongerExistsChangesNothing", "SidebarNavigationTests.testRestoredKeepsOnlyFoldersThatStillExist", "SidebarNavigationTests.testTheLibraryRoundTripsAndKeepsSortedPaths", "SidebarNavigationTests.testAnEmptySetRemovesTheWorkspace", "SidebarNavigationTests.testDamagedDataGivesAnEmptyLibraryAndIsNotNewer", "SidebarNavigationTests.testANewerFileIsReportedAndNotUsed", "SidebarNavigationTests.testLimitsOnWorkspacesAndPaths"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+[[test]]
+test_id = "APP-A11YTEXT-001"
+name = "AccessibilityTextTests.swift"
+path = "Apps/macOS/IYALTests/AccessibilityTextTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-UX-001", "AC-UX-002"]
+cases = ["AccessibilityTextTests.testAPlainFileSaysItsNameAndKind", "AccessibilityTextTests.testAFolderSaysOpenOrClosed", "AccessibilityTextTests.testEveryGitMarkIsSpokenInWordsNotLetters", "AccessibilityTextTests.testAFolderWithChangesInsideSaysSo", "AccessibilityTextTests.testTheFixedOrderWithEveryState", "AccessibilityTextTests.testALongTamilNameIsKeptWhole", "AccessibilityTextTests.testNoStateGivesAnEmptyLabel", "AccessibilityTextTests.testTheFileFormatSpellsOutTheLineEnding"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3590,41 +3640,6 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-
-[[test]]
-test_id = "ENGINE-AI-LOCALPATH-001"
-name = "LocalModelPathTests.swift"
-path = "Packages/DocumentEngine/Tests/AIPolicyTests/LocalModelPathTests.swift"
-framework = "swift-testing"
-kind = "unit"
-environment = "linux-portable"
-covers = ["AC-AI-004", "AC-AI-005", "AC-AI-011", "AC-SEC-004"]
-cases = [
-  "LocalModelPathTests.aLocalAnswerComesBackWhole()",
-  "LocalModelPathTests.aLoopbackAddressCountsAsLocalAndAnyOtherNameDoesNot()",
-  "LocalModelPathTests.aRemoteProviderIsRefusedBeforeItIsCalledWhateverTheSettings()",
-  "LocalModelPathTests.aLocalModelThatIsNotReadyStopsAndNothingGoesToARemoteProvider()",
-  "LocalModelPathTests.aFailingLocalModelEndsWithAnErrorAndNoPartOfTheAnswer()",
-  "LocalModelPathTests.anAnswerPastTheLimitIsRefusedWhole()",
-  "LocalModelPathTests.aStoppedRequestReturnsNothing()",
-  "LocalModelPathTests.aPromptThatIsTooBigIsRefusedBeforeTheModelIsCalled()",
-  "LocalModelPathTests.theOutputLimitCanOnlyGetSmaller()",
-  "LocalModelPathTests.aHugePieceIsRefusedBeforeItIsCopied()",
-  "LocalModelPathTests.aModelThatGoesQuietIsStoppedByTheIdleLimit()",
-  "LocalModelPathTests.aModelThatNeverEndsIsStoppedByTheTotalLimitEvenWhileItTalks()",
-  "LocalModelPathTests.everyErrorHasFixedWordsForThePerson()",
-  "LocalModelPathTests.aSlowFirstPieceGetsTheLongerFirstPieceLimit()",
-  "LocalModelPathTests.aFirstPieceThatNeverComesIsStoppedByTheFirstPieceLimit()",
-  "LocalModelPathTests.afterTheFirstPieceTheIdleLimitCountsAgain()",
-  "LocalModelPathTests.theDefaultsGiveTheFirstPieceMoreTimeThanTheOthers()",
-]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 5
-evidence = "junit"
-timeout_s = 600
 
 [[test]]
 test_id = "ENGINE-LINECHANGEMAP-001"

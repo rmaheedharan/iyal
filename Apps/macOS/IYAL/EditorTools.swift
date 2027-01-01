@@ -427,7 +427,7 @@ struct EditorStatusBar: View {
                 Spacer()
                 if let format {
                     Text(format)
-                        .accessibilityLabel("File format: \(format)")
+                        .accessibilityLabel("File format: \(AccessibilityText.fileFormat(format))")
                 }
                 if let percent = tools.zoomPercentShown {
                     Text("\(percent)%")
