@@ -2286,23 +2286,6 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-# R6-04 Hard wrap and join paragraphs
-[[test]]
-test_id = "APP-REFLOW-001"
-name = "ParagraphReflowTests.swift"
-path = "Apps/macOS/IYALTests/ParagraphReflowTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-009"]
-cases = ["ParagraphReflowTests.testWrapsTheCaretsParagraphAtTheWidth", "ParagraphReflowTests.testJoinPutsTheLinesOnOneLine", "ParagraphReflowTests.testStructureIsLeftAlone", "ParagraphReflowTests.testAHardBreakKeepsTheParagraph", "ParagraphReflowTests.testSelectionOfSeveralParagraphsAndFrontMatter", "ParagraphReflowTests.testLongWordGetsItsOwnLineAndTamilIsNotCut", "ParagraphReflowTests.testCRLFAndNoFinalBreakAndAlreadyWrapped", "ParagraphReflowTests.testAWordThatLooksLikeStructureNeverStartsALine", "ParagraphReflowTests.testATableWithoutOuterPipesIsNotAParagraph", "ParagraphReflowTests.testACodeSpanIsOneWordAndKeepsItsBlanks", "ParagraphReflowTests.testLinesInsideAMathBlockAreNotReflowed"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-
-
 # FR-DOC-002 (Aravind): Insert > Callout (GitHub alerts); pure text edit.
 [[test]]
 test_id = "APP-CALLOUT-001"
@@ -3495,6 +3478,38 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
+# FR-WS-003 (Aravind): Move to Trash never pretends when the system does not say where the item went (SHIP-13-F4).
+[[test]]
+test_id = "APP-TRASH-FALLBACK-001"
+name = "TrashFallbackTests.swift"
+path = "Apps/macOS/IYALTests/TrashFallbackTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-007"]
+cases = ["TrashFallbackTests.testNoPlaceInTheTrashIsAnErrorNotTheOldPath", "TrashFallbackTests.testThePlaceTheSystemGivesIsReturned", "TrashFallbackTests.testASystemFailureStillMapsToCannotTrash"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+# R6-04 Hard wrap and join paragraphs
+[[test]]
+test_id = "APP-REFLOW-001"
+name = "ParagraphReflowTests.swift"
+path = "Apps/macOS/IYALTests/ParagraphReflowTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ParagraphReflowTests.testWrapsTheCaretsParagraphAtTheWidth", "ParagraphReflowTests.testJoinPutsTheLinesOnOneLine", "ParagraphReflowTests.testStructureIsLeftAlone", "ParagraphReflowTests.testAHardBreakKeepsTheParagraph", "ParagraphReflowTests.testSelectionOfSeveralParagraphsAndFrontMatter", "ParagraphReflowTests.testLongWordGetsItsOwnLineAndTamilIsNotCut", "ParagraphReflowTests.testCRLFAndNoFinalBreakAndAlreadyWrapped", "ParagraphReflowTests.testAWordThatLooksLikeStructureNeverStartsALine", "ParagraphReflowTests.testATableWithoutOuterPipesIsNotAParagraph", "ParagraphReflowTests.testACodeSpanIsOneWordAndKeepsItsBlanks", "ParagraphReflowTests.testLinesInsideAMathBlockAreNotReflowed"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 
 # R6-07 Table column insert, delete and sort
 [[test]]

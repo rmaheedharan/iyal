@@ -784,12 +784,16 @@ struct WorkspaceFileOperations {
     /// Test seam (UXC-FILEOPS-01-N02): runs just before each exclusive create, with the name about to be tried.
     /// A test makes that name here to act as another app that wins the race.
     var beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)?
+    /// Test seam (SHIP-13-F4): replaces the system call that moves an item to the Trash. Returns where the item went (nil: the system did not say).
+    var trashItem: ((_ item: URL) throws -> URL?)?
 
     /// The highest N tried for "Untitled N.md".
     static let maxUntitledNumber = 9_999
 
-    init(beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)? = nil) {
+    init(beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)? = nil,
+         trashItem: ((_ item: URL) throws -> URL?)? = nil) {
         self.beforeCreate = beforeCreate
+        self.trashItem = trashItem
     }
 
     /// UXC-FILEOPS-01-N05: whether New may be offered for `folder` (inside the workspace by SYMLINK-001, and writable).
