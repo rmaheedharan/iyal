@@ -218,6 +218,41 @@ final class EditorTextViewTests: XCTestCase {
         XCTAssertEqual(h.box.text, "one ")
     }
 
+    // TEMP-DIAG-MACRUNNER: removed before merge.
+    private func diagState(_ tag: String, _ tv: NSTextView, _ box: Box) {
+        let um = tv.undoManager
+        NSLog("DIAG %@ text=%@ box=%@ canUndo=%d canRedo=%d level=%d groupsByEvent=%d regEnabled=%d isUndoing=%d levelsOfUndo=%d sameAsWindow=%d keyWin=%d appActive=%d",
+              tag, tv.string, box.text, um?.canUndo == true ? 1 : 0, um?.canRedo == true ? 1 : 0, um?.groupingLevel ?? -1,
+              um?.groupsByEvent == true ? 1 : 0, um?.isUndoRegistrationEnabled == true ? 1 : 0, um?.isUndoing == true ? 1 : 0,
+              um?.levelsOfUndo ?? -1, um === tv.window?.undoManager ? 1 : 0, tv.window?.isKeyWindow == true ? 1 : 0, NSApp.isActive ? 1 : 0)
+    }
+
+    func testDIAGUndoVariants() async {
+        NSLog("DIAG os=%@ env=%@ onConsole=%@", ProcessInfo.processInfo.operatingSystemVersionString,
+              ProcessInfo.processInfo.environment.keys.filter { $0.contains("XPC") || $0.contains("SESSION") || $0.contains("TMP") }.sorted().joined(separator: ","),
+              String(describing: (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionOnConsoleKey"]))
+        for variant in ["A-immediate", "B-runloop", "C-endgroup", "D-sleep"] {
+            let h = await makeHarness(text: "base")
+            let tv = h.textView
+            tv.setSelectedRange(NSRange(location: 4, length: 0))
+            diagState(variant + " start", tv, h.box)
+            tv.insertText("abc", replacementRange: Self.noRange)
+            diagState(variant + " afterInsert", tv, h.box)
+            switch variant {
+            case "B-runloop": RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            case "C-endgroup": if let um = tv.undoManager, um.groupingLevel > 0 { um.endUndoGrouping() }
+            case "D-sleep": try? await Task.sleep(for: .milliseconds(300))
+            default: break
+            }
+            diagState(variant + " beforeUndo", tv, h.box)
+            tv.undoManager?.undo()
+            diagState(variant + " afterUndo", tv, h.box)
+            tv.undo(nil)
+            diagState(variant + " afterTvUndoSelector", tv, h.box)
+            tv.window?.close()
+        }
+    }
+
     // MARK: undo and redo (AC-DOC-005)
 
     func testUndoAndRedoRestoreTheExactText() async {
