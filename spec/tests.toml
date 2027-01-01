@@ -3434,6 +3434,36 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
+# R4-UI-3 (Aravind, FR-DOC-006): the Markdown text of a table of contents from the headings, with the preview's anchors.
+[[test]]
+test_id = "APP-TOCBUILDER-001"
+name = "TableOfContentsBuilderTests.swift"
+path = "Apps/macOS/IYALTests/TableOfContentsBuilderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-011"]
+cases = ["TableOfContentsBuilderTests.testTwoHeadingsWithTheSameTitleGetDifferentAnchors", "TableOfContentsBuilderTests.testLevelsTwoToFourAreListedAndDeeperOnesAreIndented", "TableOfContentsBuilderTests.testTheShallowestListedLevelIsTheTop", "TableOfContentsBuilderTests.testHeadingsInCodeFencesAndFrontMatterAreSkipped", "TableOfContentsBuilderTests.testNoHeadingsGiveAnEmptyResult", "TableOfContentsBuilderTests.testAnchorsCountEveryHeadingSoTheyMatchThePreview", "TableOfContentsBuilderTests.testTitlesArePlainTextAndBracketsCannotBreakTheLink", "TableOfContentsBuilderTests.testTamilTitlesKeepTheirLettersInTheAnchor", "TableOfContentsBuilderTests.testAHeadingWithoutAnyLetterIsListedWithoutALink", "TableOfContentsBuilderTests.testAGeneratedAnchorThatIsTakenIsNumberedOn"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+# R4-UI-4 (Aravind, FR-DOC-002): the HTML fragment for Copy as HTML; raw HTML and unsafe links are never passed on.
+[[test]]
+test_id = "APP-COPYHTML-001"
+name = "CopyAsHTMLTests.swift"
+path = "Apps/macOS/IYALTests/CopyAsHTMLTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["CopyAsHTMLTests.testBoldBecomesStrong", "CopyAsHTMLTests.testRawScriptIsEscapedAndNeverPassedOn", "CopyAsHTMLTests.testOnlySafeAddressesBecomeLinks", "CopyAsHTMLTests.testEmptyOrBlankSelectionGivesNothing", "CopyAsHTMLTests.testItIsAFragmentNotAPage", "CopyAsHTMLTests.testTamilTextIsKeptAsItIs", "CopyAsHTMLTests.testAVeryLongSelectionIsNotConverted"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
 [[test]]
 test_id = "ENGINE-WSINDEX-001"
 name = "WorkspaceIndexTests.swift"
@@ -3478,37 +3508,6 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
-
-# R4-UI-4 (Aravind, FR-DOC-002): the HTML fragment for Copy as HTML; raw HTML and unsafe links are never passed on.
-[[test]]
-test_id = "APP-COPYHTML-001"
-name = "CopyAsHTMLTests.swift"
-path = "Apps/macOS/IYALTests/CopyAsHTMLTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-009"]
-cases = ["CopyAsHTMLTests.testBoldBecomesStrong", "CopyAsHTMLTests.testRawScriptIsEscapedAndNeverPassedOn", "CopyAsHTMLTests.testOnlySafeAddressesBecomeLinks", "CopyAsHTMLTests.testEmptyOrBlankSelectionGivesNothing", "CopyAsHTMLTests.testItIsAFragmentNotAPage", "CopyAsHTMLTests.testTamilTextIsKeptAsItIs", "CopyAsHTMLTests.testAVeryLongSelectionIsNotConverted"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-# R4-UI-3 (Aravind, FR-DOC-006): the Markdown text of a table of contents from the headings, with the preview's anchors.
-[[test]]
-test_id = "APP-TOCBUILDER-001"
-name = "TableOfContentsBuilderTests.swift"
-path = "Apps/macOS/IYALTests/TableOfContentsBuilderTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-DOC-011"]
-cases = ["TableOfContentsBuilderTests.testTwoHeadingsWithTheSameTitleGetDifferentAnchors", "TableOfContentsBuilderTests.testLevelsTwoToFourAreListedAndDeeperOnesAreIndented", "TableOfContentsBuilderTests.testTheShallowestListedLevelIsTheTop", "TableOfContentsBuilderTests.testHeadingsInCodeFencesAndFrontMatterAreSkipped", "TableOfContentsBuilderTests.testNoHeadingsGiveAnEmptyResult", "TableOfContentsBuilderTests.testAnchorsCountEveryHeadingSoTheyMatchThePreview", "TableOfContentsBuilderTests.testTitlesArePlainTextAndBracketsCannotBreakTheLink", "TableOfContentsBuilderTests.testTamilTitlesKeepTheirLettersInTheAnchor", "TableOfContentsBuilderTests.testAHeadingWithoutAnyLetterIsListedWithoutALink", "TableOfContentsBuilderTests.testAGeneratedAnchorThatIsTakenIsNumberedOn"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
 
 # R5-03 (Aravind): Insert > Table of Contents at the caret.
 [[test]]

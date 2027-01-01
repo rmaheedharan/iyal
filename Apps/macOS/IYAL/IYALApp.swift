@@ -420,6 +420,9 @@ struct WorkspaceCommands: Commands {
             // R4-UI-4: the selected Markdown as an HTML fragment (raw HTML is escaped); the plain Markdown goes along as text.
             Button("Copy as HTML") { _ = editorTools?.copySelectionAsHTML() }
                 .disabled(model?.selectionIsMarkdown != true || editorTools?.hasEditor != true)
+            // R4-UI-3: a list of the headings with links, copied as Markdown text to paste where you want it. Reads only.
+            Button("Copy Table of Contents") { _ = editorTools?.copyTableOfContents() }
+                .disabled(model?.selectionIsMarkdown != true || editorTools?.hasEditor != true)
             Button("Linked From\u{2026}") { model?.linkedFromShown = true }
                 .keyboardShortcut("l", modifiers: [.command, .option])
                 .disabled(model?.selection == nil)
