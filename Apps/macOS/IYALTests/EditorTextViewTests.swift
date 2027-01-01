@@ -239,7 +239,7 @@ final class EditorTextViewTests: XCTestCase {
             tv.insertText("abc", replacementRange: Self.noRange)
             diagState(variant + " afterInsert", tv, h.box)
             switch variant {
-            case "B-runloop": RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            case "B-runloop": for _ in 0..<20 { await Task.yield() }
             case "C-endgroup": if let um = tv.undoManager, um.groupingLevel > 0 { um.endUndoGrouping() }
             case "D-sleep": try? await Task.sleep(for: .milliseconds(300))
             default: break
@@ -247,7 +247,7 @@ final class EditorTextViewTests: XCTestCase {
             diagState(variant + " beforeUndo", tv, h.box)
             tv.undoManager?.undo()
             diagState(variant + " afterUndo", tv, h.box)
-            tv.undo(nil)
+            _ = tv.tryToPerform(Selector(("undo:")), with: nil)
             diagState(variant + " afterTvUndoSelector", tv, h.box)
             tv.window?.close()
         }
