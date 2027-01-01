@@ -270,7 +270,8 @@ struct WorkspaceView: View {
         }
     }
 
-    var body: some View {
+    /// The window's split view with its first modifiers. The body is split in three parts so the compiler can type-check each.
+    private var splitView: some View {
         NavigationSplitView {
             SidebarView(model: model)
         } detail: {
@@ -356,6 +357,11 @@ struct WorkspaceView: View {
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
         .toolbar { ToolbarItem { AssistantToolbarButton(model: assistant).disabled(model.root == nil) } }  // AI-A03
         .modifier(MarkdownPreviewHost(model: model, tools: tools))  // PREVIEW-1
+    }
+
+    /// The sheets and toolbar items on top of the split view.
+    private var sheetedView: some View {
+        splitView
         .sheet(isPresented: $model.findInWorkspaceShown) {
             FindInWorkspaceView(model: model) { [outline] offset, afterLoad in
                 if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
@@ -374,6 +380,10 @@ struct WorkspaceView: View {
             }
         }
         .toolbar { ToolbarItem { CompatibilityButton(model: model) { [outline] in outline.reveal?($0) } } }  // FR-EXP-005
+    }
+
+    var body: some View {
+        sheetedView
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
         .frame(minWidth: 520, minHeight: 320)
