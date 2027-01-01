@@ -3420,66 +3420,6 @@ evidence = "xcresult"
 timeout_s = 1800
 
 [[test]]
-test_id = "APP-CHANGEGUTTER-001"
-name = "ChangeGutterTests.swift"
-path = "Apps/macOS/IYALTests/ChangeGutterTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-WORK-009"]
-cases = ["ChangeGutterTests.testAddedAndChangedRegionsCoverTheirLines", "ChangeGutterTests.testAdjacentRegionsOfOneKindJoinButDifferentKindsDoNot", "ChangeGutterTests.testRemovedLinesMakeASmallMarkAtTheTopOfTheNextLine", "ChangeGutterTests.testRemovedAtTheEndOfTheTextMarksTheBottomOfTheLastLine", "ChangeGutterTests.testBarsAreCutToTheVisibleBandAndOutsideRegionsAreDropped", "ChangeGutterTests.testRegionsPastTheEndAreCutAndEmptyTextHasNoBars", "ChangeGutterTests.testLinesThatAreNotLaidOutAreSkippedAndOrderDoesNotMatter", "ChangeGutterTests.testRegionsFarFromTheVisibleLinesAreNeverAskedFor", "ChangeGutterTests.testTheShowSettingDefaultsToOnAndFollowsTheStoredChoice"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-# GIT-GUTTER-1 (Karthik): the line change map against Git HEAD (read only) and how it moves while typing.
-[[test]]
-test_id = "ENGINE-LINECHANGEMAP-001"
-name = "LineChangeMapTests.swift"
-path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LineChangeMapTests.swift"
-framework = "swift-testing"
-kind = "unit"
-environment = "linux-portable"
-covers = ["AC-WORK-009"]
-cases = [
-  "LineChangeMapTests.changedAddedAndRemovedLines()",
-  "LineChangeMapTests.moreAddedThanRemovedGivesChangedThenAdded()",
-  "LineChangeMapTests.moreRemovedThanAddedLeavesAPlace()",
-  "LineChangeMapTests.removalsAtTheStartAndAtTheEnd()",
-  "LineChangeMapTests.aNewFileIsAllAdded()",
-  "LineChangeMapTests.binaryNoNewlineCRLFAndRenameNotes()",
-  "LineChangeMapTests.aCutDiffSaysSo()",
-  "LineChangeMapTests.linesInsertedAboveMoveTheMarksDown()",
-  "LineChangeMapTests.typingInAnUnmarkedLineMarksItChanged()",
-  "LineChangeMapTests.editingAnAddedLineKeepsItAdded()",
-  "LineChangeMapTests.removingAnAddedLineLeavesNothingAndRemovingAnOldLineLeavesAPlace()",
-  "LineChangeMapTests.aLineEditIsTheSmallestBlockOfLines()",
-  "LineChangeMapTests.aRealGitRepositoryAndTheMovedMapAgreeWithAFreshOne()",
-]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 10
-evidence = "junit"
-timeout_s = 600
-
-[[test]]
-test_id = "APP-CHANGEBARS-001"
-name = "ChangeBarsTests.swift"
-path = "Apps/macOS/IYALTests/ChangeBarsTests.swift"
-framework = "xctest"
-kind = "unit"
-environment = "macos-hosted"
-covers = ["AC-WORK-009"]
-cases = ["ChangeBarsTests.testRunsOfLinesWithTheSameMarkBecomeOneRegion", "ChangeBarsTests.testRemovedPlacesBecomeRemovedRegionsAtTheLineAfter", "ChangeBarsTests.testAnEmptyMapHasNoRegions", "ChangeBarsTests.testLineStartsCountUTF16UnitsAndEndAtNewlines", "ChangeBarsTests.testSwitchingFilesDropsTheOldMapAndDoesNotMoveItOntoTheNewText", "ChangeBarsTests.testTypingDoesNotCancelAPendingReadForTheSameFile"]
-fixtures = []
-required = true
-profiles = ["pr"]
-owner = "iniya"
-expected_runtime_s = 60
-[[test]]
 test_id = "APP-ZOOM-001"
 name = "EditorZoomTests.swift"
 path = "Apps/macOS/IYALTests/EditorZoomTests.swift"
@@ -3539,6 +3479,81 @@ expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
 
+# R3-UI-1 (Aravind): Go to Line takes 12, 12:5 and +3, keeps the caret inside the document and refuses 0 and words with a message.
+[[test]]
+test_id = "APP-GOTOLINE-001"
+name = "GoToLineTests.swift"
+path = "Apps/macOS/IYALTests/GoToLineTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["GoToLineTests.testALineNumberGoesToThatLine", "GoToLineTests.testALinePastTheEndGoesToTheLastLine", "GoToLineTests.testZeroAndWordsAreRefusedWithAMessage", "GoToLineTests.testAColumnIsKeptInsideTheLine", "GoToLineTests.testPlusAndMinusMoveFromTheCurrentLine", "GoToLineTests.testHugeNumbersNeverCrash", "GoToLineTests.testCRLFAndEmojiLinesWork", "GoToLineTests.testTamilColumnsCountWhatTheUserSees"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+[[test]]
+test_id = "APP-CHANGEGUTTER-001"
+name = "ChangeGutterTests.swift"
+path = "Apps/macOS/IYALTests/ChangeGutterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["ChangeGutterTests.testAddedAndChangedRegionsCoverTheirLines", "ChangeGutterTests.testAdjacentRegionsOfOneKindJoinButDifferentKindsDoNot", "ChangeGutterTests.testRemovedLinesMakeASmallMarkAtTheTopOfTheNextLine", "ChangeGutterTests.testRemovedAtTheEndOfTheTextMarksTheBottomOfTheLastLine", "ChangeGutterTests.testBarsAreCutToTheVisibleBandAndOutsideRegionsAreDropped", "ChangeGutterTests.testRegionsPastTheEndAreCutAndEmptyTextHasNoBars", "ChangeGutterTests.testLinesThatAreNotLaidOutAreSkippedAndOrderDoesNotMatter", "ChangeGutterTests.testRegionsFarFromTheVisibleLinesAreNeverAskedFor", "ChangeGutterTests.testTheShowSettingDefaultsToOnAndFollowsTheStoredChoice"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+# GIT-GUTTER-1 (Karthik): the line change map against Git HEAD (read only) and how it moves while typing.
+[[test]]
+test_id = "ENGINE-LINECHANGEMAP-001"
+name = "LineChangeMapTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/LineChangeMapTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-WORK-009"]
+cases = [
+  "LineChangeMapTests.changedAddedAndRemovedLines()",
+  "LineChangeMapTests.moreAddedThanRemovedGivesChangedThenAdded()",
+  "LineChangeMapTests.moreRemovedThanAddedLeavesAPlace()",
+  "LineChangeMapTests.removalsAtTheStartAndAtTheEnd()",
+  "LineChangeMapTests.aNewFileIsAllAdded()",
+  "LineChangeMapTests.binaryNoNewlineCRLFAndRenameNotes()",
+  "LineChangeMapTests.aCutDiffSaysSo()",
+  "LineChangeMapTests.linesInsertedAboveMoveTheMarksDown()",
+  "LineChangeMapTests.typingInAnUnmarkedLineMarksItChanged()",
+  "LineChangeMapTests.editingAnAddedLineKeepsItAdded()",
+  "LineChangeMapTests.removingAnAddedLineLeavesNothingAndRemovingAnOldLineLeavesAPlace()",
+  "LineChangeMapTests.aLineEditIsTheSmallestBlockOfLines()",
+  "LineChangeMapTests.aRealGitRepositoryAndTheMovedMapAgreeWithAFreshOne()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 10
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "APP-CHANGEBARS-001"
+name = "ChangeBarsTests.swift"
+path = "Apps/macOS/IYALTests/ChangeBarsTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-009"]
+cases = ["ChangeBarsTests.testRunsOfLinesWithTheSameMarkBecomeOneRegion", "ChangeBarsTests.testRemovedPlacesBecomeRemovedRegionsAtTheLineAfter", "ChangeBarsTests.testAnEmptyMapHasNoRegions", "ChangeBarsTests.testLineStartsCountUTF16UnitsAndEndAtNewlines", "ChangeBarsTests.testSwitchingFilesDropsTheOldMapAndDoesNotMoveItOntoTheNewText", "ChangeBarsTests.testTypingDoesNotCancelAPendingReadForTheSameFile"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
 [[test]]
 test_id = "ENGINE-AI-LOCALPATH-001"
 name = "LocalModelPathTests.swift"
