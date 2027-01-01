@@ -292,8 +292,9 @@ jobs:
         # CI-SELFHOSTED-002: on the owner's Mac (macOS 27) the UI tests cannot start: the Debug app is split into a
         # stub and IYAL.debug.dylib, and the hardened UI test runner refuses ad-hoc signed code ("different Team IDs").
         # Only on a self-hosted runner: (1) build the app as one executable (ENABLE_DEBUG_DYLIB=NO, as the Release
-        # build already is), (2) re-sign ONLY the UI test runner app in DerivedData with library validation off. The
-        # runner is test tooling in DerivedData, never shipped. The app keeps hardened runtime and its entitlements.
+        # build already is), (2) re-sign ONLY the UI test runner and the Debug test host app in DerivedData with library
+        # validation off (so the test bundles load). They stay ad-hoc, hardened and sandboxed with their own entitlements;
+        # they are never shipped (the shipped and test-build apps are separate Release builds).
         # GitHub-hosted runs use the unchanged single command. No secrets, no signing identity: still ad-hoc ("-").
         shell: bash
         env:
@@ -306,8 +307,10 @@ jobs:
           if [ "$RUNNER_ENV" = "self-hosted" ]; then
             echo "self-hosted: build-for-testing, re-sign UI test runner, test-without-building"
             xcodebuild build-for-testing "${COMMON[@]}" ENABLE_DEBUG_DYLIB=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
-            RUNNERS=("$RUNNER_TEMP"/DerivedData/Build/Products/Debug/*-Runner.app)
+            DEBUG_DIR="$RUNNER_TEMP/DerivedData/Build/Products/Debug"
+            RUNNERS=("$DEBUG_DIR"/*-Runner.app "$DEBUG_DIR/IYAL.app")
             [ -d "${RUNNERS[0]}" ] || { echo "::error::no UI test runner app found"; exit 1; }
+            [ -d "$DEBUG_DIR/IYAL.app" ] || { echo "::error::no Debug IYAL.app found"; exit 1; }
             for R in "${RUNNERS[@]}"; do
               ENT="$RUNNER_TEMP/runner-entitlements.plist"
               rm -f "$ENT"
@@ -318,7 +321,7 @@ jobs:
               /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" "$ENT" 2>/dev/null || \
                 /usr/libexec/PlistBuddy -c "Set :com.apple.security.cs.disable-library-validation true" "$ENT"
               codesign --force --sign - -o runtime --entitlements "$ENT" --timestamp=none "$R"
-              echo "re-signed test runner: $(basename "$R")"
+              echo "re-signed for tests: $(basename "$R")"
             done
             xcodebuild test-without-building "${COMMON[@]}" ENABLE_DEBUG_DYLIB=NO -resultBundlePath "$RESULT" 2>&1 | tee -a "$RUNNER_TEMP/xcodebuild.log"
           else
