@@ -1,6 +1,7 @@
 // covers: AC-DOC-006
 // Leftover temporary save folders are removed at launch (REL-1226-F1-F1, UXC-QUIT-01-D03). The choice is tested in
 // StaleStagingFoldersTests (Linux); this checks the real system folder.
+import MarkdownParser
 import XCTest
 @testable import IYAL
 
