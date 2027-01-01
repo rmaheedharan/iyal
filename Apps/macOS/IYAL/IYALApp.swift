@@ -468,6 +468,7 @@ struct IYALApp: App {
         WindowGroup("IYAL") {
             WorkspaceWindow(registry: delegate.registry)
         }
+        .defaultSize(width: ShellText.defaultWidth, height: ShellText.defaultHeight)  // UXC-SHELL-01-W03 (M1-12c)
         .commands {
             WorkspaceCommands()
             EditorCommands()

@@ -308,7 +308,24 @@ struct WorkspaceView: View {
             } else if let missing = model.missingFolder {
                 MissingFolderView(model: model, missing: missing)  // UXC-SHELL-01-P17..P19
             } else {
-                Text("Select a file").foregroundStyle(.secondary)
+                if model.root == nil {
+                    // UXC-SHELL-01-P01, P10, K20 (M1-12a): one default action, reachable by Return and by Cmd+O.
+                    ContentUnavailableView {
+                        Label(ShellText.welcomeTitle, systemImage: "text.book.closed")
+                    } description: {
+                        Text(ShellText.welcomeMessage)
+                    } actions: {
+                        Button(ShellText.openFolderTitle) { presentOpenFolderPanel(for: model) }
+                            .keyboardShortcut(.defaultAction)
+                            .accessibilityIdentifier("shell.openFolder")
+                    }
+                    .accessibilityIdentifier("shell.welcome")
+                } else {
+                    // UXC-SHELL-01-P12 (M1-12e).
+                    ContentUnavailableView(ShellText.noDocumentTitle, systemImage: "doc.text",
+                                           description: Text(ShellText.noDocumentMessage))
+                        .accessibilityIdentifier("shell.noDocument")
+                }
             }
             }
             if assistant.isShown && model.root != nil {  // AI-A06: not available without a workspace
