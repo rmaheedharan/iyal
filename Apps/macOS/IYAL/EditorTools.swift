@@ -60,11 +60,27 @@ final class EditorTools {
     func zoomOut() { setZoom(EditorZoom.zoomedOut(from: zoom)) }
     func zoomReset() { setZoom(EditorZoom.actualSize) }
 
+    /// Posted after the user changes the zoom in one window; the other windows follow (ZOOM-1 follow-up).
+    nonisolated static let zoomChangedNote = Notification.Name("IYAL.editorZoomChanged")
+
+    @ObservationIgnored private var zoomObserver: ZoomObserver?
+
     private func setZoom(_ value: Double) {
         guard let scroll = textView?.enclosingScrollView else { return }
         let z = EditorZoom.clamped(value)
         scroll.magnification = z
+        zoomChanged(to: z)
+    }
+
+    /// The user's own change (menu or pinch): keep it, show the percent, tell the other windows.
+    fileprivate func zoomChanged(to value: Double) {
+        let z = EditorZoom.clamped(value)
         EditorZoom.save(z)
+        showZoomPercent(z)
+        NotificationCenter.default.post(name: Self.zoomChangedNote, object: self)
+    }
+
+    private func showZoomPercent(_ z: Double) {
         zoomPercentShown = EditorZoom.percent(z)
         zoomHide?.cancel()
         zoomHide = Task { [weak self] in
@@ -73,10 +89,46 @@ final class EditorTools {
         }
     }
 
+    /// A pinch ended in this window.
+    fileprivate func pinchEnded(on scroll: NSScrollView) {
+        guard scroll === textView?.enclosingScrollView else { return }
+        zoomChanged(to: Double(scroll.magnification))
+    }
+
+    /// Another window changed the zoom: take the saved value.
+    fileprivate func followSavedZoom(from other: AnyObject?) {
+        guard other !== self, let scroll = textView?.enclosingScrollView else { return }
+        let z = EditorZoom.saved()
+        scroll.magnification = z
+        showZoomPercent(z)
+    }
+
+    /// Receives the pinch-end and zoom-changed notifications on the main thread (selector based, so no value crosses an actor line).
+    @MainActor
+    private final class ZoomObserver: NSObject {
+        weak var tools: EditorTools?
+        init(_ tools: EditorTools) {
+            self.tools = tools
+            super.init()
+            NotificationCenter.default.addObserver(self, selector: #selector(pinchEnded(_:)),
+                                                   name: NSScrollView.didEndLiveMagnifyNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(zoomChanged(_:)),
+                                                   name: EditorTools.zoomChangedNote, object: nil)
+        }
+
+        @objc func pinchEnded(_ note: Notification) {
+            guard let scroll = note.object as? NSScrollView else { return }
+            tools?.pinchEnded(on: scroll)
+        }
+
+        @objc func zoomChanged(_ note: Notification) { tools?.followSavedZoom(from: note.object as AnyObject?) }
+    }
+
     func attach(_ view: SourceTextView) {
         textView = view
         hasEditor = true
         if let scroll = view.enclosingScrollView { scroll.magnification = EditorZoom.saved() }
+        if zoomObserver == nil { zoomObserver = ZoomObserver(self) }
         refresh()
     }
 
