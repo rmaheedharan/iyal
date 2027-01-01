@@ -927,9 +927,10 @@ struct EditorTextView: NSViewRepresentable {
             let center = NotificationCenter.default
             for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
                 undoObservers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self, weak textView] note in
+                    let sender = (note.object as AnyObject?).map(ObjectIdentifier.init)
                     MainActor.assumeIsolated {
-                        guard let self, let textView, let manager = note.object as? UndoManager,
-                              manager === textView.undoManager else { return }
+                        guard let self, let textView, let sender, let manager = textView.undoManager,
+                              sender == ObjectIdentifier(manager) else { return }
                         self.syncFromView(textView)
                     }
                 })
