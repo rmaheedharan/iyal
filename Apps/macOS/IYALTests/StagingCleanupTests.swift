@@ -78,7 +78,18 @@ final class StagingCleanupTests: XCTestCase {
         try? fm.removeItem(at: probe)
         let old = try makeSibling("OLD-DIAG", age: 3600)
         let parent = old.deletingLastPathComponent()
-        let names = (try? fm.contentsOfDirectory(atPath: parent.path)) ?? []
+        var names: [String] = []
+        do { names = try fm.contentsOfDirectory(atPath: parent.path) } catch { NSLog("DIAG staging list error %@", "\(error)") }
+        var pinfo = stat()
+        _ = lstat(parent.path, &pinfo)
+        NSLog("DIAG staging parentMode=%o uid=%d me=%d exists=%d", pinfo.st_mode, pinfo.st_uid, getuid(), fm.fileExists(atPath: old.path) ? 1 : 0)
+        if let d = opendir(parent.path) {
+            var raw: [String] = []
+            while let e = readdir(d) { raw.append(withUnsafePointer(to: &e.pointee.d_name) { $0.withMemoryRebound(to: CChar.self, capacity: 256) { String(cString: $0) } }) }
+            closedir(d)
+            NSLog("DIAG staging readdir=%@", raw.joined(separator: ","))
+        } else { NSLog("DIAG staging opendir failed errno=%d", errno) }
+        NSLog("DIAG staging url=%@ path=%@ std=%@", old.absoluteString, old.path, old.standardizedFileURL.path)
         NSLog("DIAG staging parent=%@ count=%d names=%@", parent.path, names.count, names.prefix(12).joined(separator: ","))
         var info = stat()
         let rc = lstat(old.path, &info)

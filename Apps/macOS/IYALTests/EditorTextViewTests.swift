@@ -228,29 +228,25 @@ final class EditorTextViewTests: XCTestCase {
     }
 
     func testDIAGUndoVariants() async {
-        NSLog("DIAG os=%@ env=%@ onConsole=%@", ProcessInfo.processInfo.operatingSystemVersionString,
-              ProcessInfo.processInfo.environment.keys.filter { $0.contains("XPC") || $0.contains("SESSION") || $0.contains("TMP") }.sorted().joined(separator: ","),
-              String(describing: (CGSessionCopyCurrentDictionary() as? [String: Any])?["kCGSSessionOnConsoleKey"]))
-        for variant in ["A-immediate", "B-runloop", "C-endgroup", "D-sleep"] {
-            let h = await makeHarness(text: "base")
-            let tv = h.textView
-            tv.setSelectedRange(NSRange(location: 4, length: 0))
-            diagState(variant + " start", tv, h.box)
-            tv.insertText("abc", replacementRange: Self.noRange)
-            diagState(variant + " afterInsert", tv, h.box)
-            switch variant {
-            case "B-runloop": for _ in 0..<20 { await Task.yield() }
-            case "C-endgroup": if let um = tv.undoManager, um.groupingLevel > 0 { um.endUndoGrouping() }
-            case "D-sleep": try? await Task.sleep(for: .milliseconds(300))
-            default: break
-            }
-            diagState(variant + " beforeUndo", tv, h.box)
-            tv.undoManager?.undo()
-            diagState(variant + " afterUndo", tv, h.box)
-            _ = tv.tryToPerform(Selector(("undo:")), with: nil)
-            diagState(variant + " afterTvUndoSelector", tv, h.box)
-            tv.window?.close()
+        let h = await makeHarness(text: "base")
+        let tv = h.textView
+        var notes = 0
+        let token = NotificationCenter.default.addObserver(forName: NSText.didChangeNotification, object: tv, queue: nil) { _ in notes += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+        tv.setSelectedRange(NSRange(location: 4, length: 0))
+        tv.insertText("abc", replacementRange: Self.noRange)
+        NSLog("DIAG U1 afterInsert notes=%d box=%@", notes, h.box.text)
+        tv.undoManager?.undo()
+        NSLog("DIAG U2 afterUndo text=%@ box=%@ notes=%d", tv.string, h.box.text, notes)
+        for i in 1...10 {
+            try? await Task.sleep(for: .milliseconds(100))
+            NSLog("DIAG U3 wait%d text=%@ box=%@ notes=%d", i, tv.string, h.box.text, notes)
         }
+        tv.undoManager?.redo()
+        NSLog("DIAG U4 afterRedo text=%@ box=%@ notes=%d", tv.string, h.box.text, notes)
+        tv.undoManager?.undo()
+        tv.didChangeText()
+        NSLog("DIAG U5 afterUndo+didChangeText text=%@ box=%@ notes=%d", tv.string, h.box.text, notes)
     }
 
     // MARK: undo and redo (AC-DOC-005)
