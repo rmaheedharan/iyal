@@ -397,6 +397,16 @@ final class EditorTools {
         }
     }
 
+    /// The size in bytes of the selected text, nil when nothing is selected (the Assistant panel shows what it would send).
+    var selectionBytes: Int? {
+        _ = selectedCharacters  // read so a change of selection redraws the view that asks
+        guard let view = textView else { return nil }
+        let range = view.selectedRange()
+        guard range.length > 0, NSMaxRange(range) <= (view.string as NSString).length else { return nil }
+        return (view.string as NSString).substring(with: range).utf8.count
+    }
+
+
     /// The number of lines now in the editor (what Go to Line accepts at most).
     var lineCount: Int { DocumentStatistics.lineCount(textView?.string ?? "") }
 

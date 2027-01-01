@@ -238,6 +238,8 @@ struct WorkspaceView: View {
     @State private var outline = OutlineController()
     /// FR-DOC-002: Format menu, status bar and Go to Line act on the editor through this.
     @State private var tools = EditorTools()
+    /// AI-2: the Assistant panel of this window. A fake provider answers until the engine is linked (UXC-AI-01).
+    @State private var assistant = AssistantPanelModel(provider: FakeAssistantProvider())
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
     /// GIT-GUTTER-2: change bars beside the text.
     @State private var changeBars = ChangeBars()
@@ -257,10 +259,21 @@ struct WorkspaceView: View {
         changeBars.reload(path: path, root: model.root, tools: tools) { [model] in (model.text, !model.isEdited) }
     }
 
+    /// The size of what the Assistant would send for `scope`: nil when no Markdown file is open or nothing is selected.
+    private func assistantBytes(_ scope: AIContextScope) -> Int? {
+        guard model.selection != nil, model.selectionIsMarkdown else { return nil }
+        switch scope {
+        case .selection: return tools.selectionBytes
+        case .document: return model.text.utf8.count
+        case .block, .project: return nil
+        }
+    }
+
     var body: some View {
         NavigationSplitView {
             SidebarView(model: model)
         } detail: {
+            HStack(spacing: 0) {
             TerminalPanelContainer(panel: terminal) {
             if let file = model.selection, model.selectionIsMarkdown {
                 VStack(spacing: 0) {
@@ -296,7 +309,14 @@ struct WorkspaceView: View {
                 Text("Select a file").foregroundStyle(.secondary)
             }
             }
+            if assistant.isShown && model.root != nil {  // AI-A06: not available without a workspace
+                Divider()
+                AssistantPanelView(model: assistant, contextBytes: assistantBytes, hasSelection: tools.selectionBytes != nil)
+                    .frame(width: 320)
+            }
+            }
         }
+        .focusedSceneValue(\.assistantPanel, assistant)
         .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
         .sheet(item: Binding(get: { model.linkUpdateSheet },
                              set: { if $0 == nil { model.answerLinkUpdate(.cancel) } })) { state in
