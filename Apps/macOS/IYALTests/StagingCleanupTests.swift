@@ -1,7 +1,6 @@
 // covers: AC-DOC-006
 // Leftover temporary save folders are removed at launch (REL-1226-F1-F1, UXC-QUIT-01-D03). The choice is tested in
 // StaleStagingFoldersTests (Linux); this checks the real system folder.
-import MarkdownParser
 import XCTest
 @testable import IYAL
 
@@ -67,36 +66,5 @@ final class StagingCleanupTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)], ofItemAtPath: busy.path)
         StagingCleanup.sweep(copyRunning: { false })
         XCTAssertTrue(FileManager.default.fileExists(atPath: busy.path))
-    }
-
-    // TEMP-DIAG-MACRUNNER: removed before merge.
-    func testDIAGStaging() throws {
-        let fm = FileManager.default
-        let probe = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: URL(fileURLWithPath: NSTemporaryDirectory()), create: true)
-        NSLog("DIAG staging probe=%@ parentLast=%@ tmp=%@ prefix=%@", probe.path, probe.deletingLastPathComponent().lastPathComponent,
-              NSTemporaryDirectory(), String(describing: StaleStagingFolders.prefix(ofStagingName: probe.lastPathComponent)))
-        try? fm.removeItem(at: probe)
-        let old = try makeSibling("OLD-DIAG", age: 3600)
-        let parent = old.deletingLastPathComponent()
-        var names: [String] = []
-        do { names = try fm.contentsOfDirectory(atPath: parent.path) } catch { NSLog("DIAG staging list error %@", "\(error)") }
-        var pinfo = stat()
-        _ = lstat(parent.path, &pinfo)
-        NSLog("DIAG staging parentMode=%o uid=%d me=%d exists=%d", pinfo.st_mode, pinfo.st_uid, getuid(), fm.fileExists(atPath: old.path) ? 1 : 0)
-        let tmpList = (try? fm.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? ["<failed>"]
-        NSLog("DIAG staging sandboxID=%@ tmpList=%@ home=%@", ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] ?? "none", tmpList.prefix(10).joined(separator: ","), NSHomeDirectory())
-        NSLog("DIAG staging url=%@ path=%@ std=%@", old.absoluteString, old.path, old.standardizedFileURL.path)
-        NSLog("DIAG staging parent=%@ count=%d names=%@", parent.path, names.count, names.prefix(12).joined(separator: ","))
-        var info = stat()
-        let rc = lstat(old.path, &info)
-        NSLog("DIAG staging lstat rc=%d mtime=%ld now=%ld mode=%o", rc, info.st_mtimespec.tv_sec, Int(Date().timeIntervalSince1970), info.st_mode)
-        var cinfo = stat()
-        let rc2 = lstat(old.path + "/A.md", &cinfo)
-        NSLog("DIAG staging child rc=%d mtime=%ld", rc2, cinfo.st_mtimespec.tv_sec)
-        let removed = StagingCleanup.sweep(copyRunning: { false })
-        NSLog("DIAG staging removed=%@ oldExists=%d", removed.joined(separator: ","), fm.fileExists(atPath: old.path) ? 1 : 0)
-        if fm.fileExists(atPath: old.path) {
-            do { try fm.removeItem(at: old); NSLog("DIAG staging manual remove ok") } catch { NSLog("DIAG staging manual remove error %@", "\(error)") }
-        }
     }
 }
