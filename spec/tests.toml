@@ -3775,3 +3775,18 @@ required = true
 profiles = ["commit"]
 owner = "iniya"
 expected_runtime_s = 30
+
+[[test]]
+test_id = "APP-EXPORTIMG-001"
+name = "HTMLPictureEmbedderTests.swift"
+path = "Apps/macOS/IYALTests/HTMLPictureEmbedderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-003", "AC-DOC-004"]
+cases = ["HTMLPictureEmbedderTests.testAPngIsWrittenAsDataAndThePageRuleWidensOnlyForImages", "HTMLPictureEmbedderTests.testWithoutAnEmbedderOrWithoutPicturesThePageRuleIsUnchanged", "HTMLPictureEmbedderTests.testTheKindIsDecidedByTheBytesNotTheName", "HTMLPictureEmbedderTests.testRemoteDataAndFileSourcesAreNeverReadOrWritten", "HTMLPictureEmbedderTests.testSVGGoesThroughTheAllowListFirst", "HTMLPictureEmbedderTests.testAnSVGTheSanitizerRefusesStaysAsText", "HTMLPictureEmbedderTests.testOnePictureOverTheLimitStaysAsTextAndTheOthersAreKept", "HTMLPictureEmbedderTests.testTheTotalSizeAndTheCountAreLimited", "HTMLPictureEmbedderTests.testAMissingPictureStaysAsText", "HTMLPictureEmbedderTests.testAltAndTitleAreEscapedAndTamilIsKept", "HTMLPictureEmbedderTests.testPicturesInsideQuotesAndCalloutsAreEmbedded", "HTMLPictureEmbedderTests.testABigPageOfPicturesStaysInTheTimeBudget"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
