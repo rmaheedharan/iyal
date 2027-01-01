@@ -242,6 +242,25 @@ final class EditorTools {
         return textView.insertTableOfContents()
     }
 
+    /// Edit > Copy as HTML: the selected Markdown goes on the pasteboard as an HTML fragment, with the Markdown itself as plain text
+    /// (R4-UI-4). With nothing selected the whole file is copied. A text that cannot be converted (empty or over the size limit) copies nothing and the pasteboard is left as it was.
+    @discardableResult
+    func copySelectionAsHTML() -> Bool {
+        guard let textView else { return false }
+        let text = textView.string as NSString
+        // R5-05: with nothing selected the whole file is copied.
+        var range = textView.selectedRange()
+        if range.length == 0 { range = NSRange(location: 0, length: text.length) }
+        guard NSMaxRange(range) <= text.length else { return false }
+        let markdown = text.substring(with: range)
+        guard let html = CopyAsHTML.fragment(from: markdown) else { return false }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(html, forType: .html)
+        board.setString(markdown, forType: .string)
+        return true
+    }
+
     /// Puts today's date (or date and time) at the caret as plain text.
     @discardableResult
     func insertDate(style: DateInserter.Style) -> Bool {
