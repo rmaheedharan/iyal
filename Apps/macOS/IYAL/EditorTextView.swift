@@ -554,8 +554,6 @@ final class SourceTextView: NSTextView {
         let next = grow ? selectionExpander.expand(in: ns, current: selectedRange())
                         : selectionExpander.shrink(in: ns, current: selectedRange())
         guard let next else { NSSound.beep(); return false }
-    /// R5-07: View > Highlight Current Line (default on).
-    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
         setSelectedRange(next)
         scrollRangeToVisible(next)
         return true
@@ -637,7 +635,6 @@ final class SourceTextView: NSTextView {
                 return false
             }
             alert.messageText = "Nothing to tidy"
-        textView.highlightsCurrentLine = highlightLine
             alert.informativeText = "The document has no extra blank lines, tabs in lists or odd line breaks."
             alert.addButton(withTitle: "OK")
             alert.runModal()
@@ -758,6 +755,9 @@ struct EditorTextView: NSViewRepresentable {
     private var fontSize: CGFloat { CGFloat(EditorPreferences.clamp(savedFontSize.isFinite ? savedFontSize : EditorPreferences.defaultFontSize,
                                                                    to: EditorPreferences.fontSizeRange)) }
 
+    /// R5-07: View > Highlight Current Line (default on).
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -838,6 +838,7 @@ struct EditorTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        textView.highlightsCurrentLine = highlightLine
         Self.applyWrap(wrapLines, to: textView, in: scroll)
         if textView.font?.pointSize != fontSize {
             textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)

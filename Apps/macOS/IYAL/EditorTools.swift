@@ -406,7 +406,6 @@ final class EditorTools {
     func indent(outdent: Bool) -> Bool {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
-    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
         if textView.indentList(outdent: outdent) { return true }
         NSSound.beep()
         return false
@@ -415,7 +414,6 @@ final class EditorTools {
     /// Moves the caret to the next or previous heading. Returns false when there is none that way.
     @discardableResult
     func goToHeading(next: Bool) -> Bool {
-    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
         guard let textView,
               let offset = SmartTyping.heading(next: next, from: textView.selectedRange().location, in: textView.string) else {
             NSSound.beep()
@@ -591,8 +589,6 @@ struct GoToLineView: View {
     let tools: EditorTools
     @State private var entry = ""
     @State private var problem: String?
-            Button("Clear Formatting") { tools?.clearFormatting() }
-                .keyboardShortcut("\\", modifiers: [.control, .command]).disabled(!enabled)
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -635,6 +631,8 @@ struct EditorCommands: Commands {
     @FocusedValue(\.workspaceModel) private var model
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
     @AppStorage(ChangeGutter.showKey) private var showChangeBars = true
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
+    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
 
     private var enabled: Bool { tools?.hasEditor == true && model?.selectionIsMarkdown == true }
 
@@ -661,6 +659,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
                 .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Clear Formatting") { tools?.clearFormatting() }
+                .keyboardShortcut("\\", modifiers: [.control, .command]).disabled(!enabled)
             Button("Convert Quotes") { tools?.convertQuotes() }.disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
