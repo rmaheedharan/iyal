@@ -38,10 +38,19 @@ struct MarkdownPreviewHost: ViewModifier {
     let model: WorkspaceModel
     let tools: EditorTools
     @AppStorage("preview.shown") private var shown = false
+    /// R4-UI-5 (AC-UX-006): the width of the whole window (measured outside the inspector), so the preview can step aside when the editor would get under 520 pt.
+    @State private var windowWidth = 1180.0
+
+    /// What the user asked for, unless the window is too narrow for it. The saved choice is not changed, so the preview
+    /// comes back by itself when the window is wide enough again.
+    private var fits: Bool {
+        !WindowLayoutRules.layout(windowWidth: windowWidth, wants: .init(sidebar: true, preview: true, inspector: false))
+            .hiddenForRoom.contains(.preview)
+    }
 
     func body(content: Content) -> some View {
         content
-            .inspector(isPresented: $shown) {
+            .inspector(isPresented: Binding(get: { shown && fits }, set: { newValue in if fits || !newValue { shown = newValue } })) {
                 MarkdownPreviewPane(text: model.selectionIsMarkdown ? model.text : nil,
                                     documentURL: model.selection?.url,
                                     workspaceRoot: model.root,
@@ -49,10 +58,14 @@ struct MarkdownPreviewHost: ViewModifier {
                                     toggleTask: { [tools] index, text in tools.toggleTaskBox(index: index, expectedText: text) })
                     .inspectorColumnWidth(min: 280, ideal: 420, max: 900)
             }
+            // Measured after .inspector, so it is the whole window (sidebar, editor and preview): opening the preview cannot change it.
+            .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { windowWidth = $0 }
             .toolbar {
                 ToolbarItem {
                     Button { shown.toggle() } label: { Label("Preview", systemImage: "sidebar.right") }
-                        .help("Show or hide the formatted preview (\u{2325}\u{2318}P)")
+                        .help(fits || shown ? "Show or hide the formatted preview (\u{2325}\u{2318}P)"
+                                            : "The window is too narrow for the preview. Make it wider.")
+                        .disabled(!fits && !shown)
                         .keyboardShortcut("p", modifiers: [.command, .option])
                         .accessibilityIdentifier("preview.toggle")
                 }
