@@ -1585,6 +1585,8 @@ kind = "selftest"
 environment = "linux-portable"
 covers = ["ENG-BOOT-004", "ENG-BOOT-006"]
 cases = [
+  "TestRunsOnMacLint.test_mac_form_is_clean",
+  "TestRunsOnMacLint.test_other_forms_are_refused",
   "TestRunsOnChoiceLint.test_choice_between_hosted_labels_is_clean",
   "TestRunsOnChoiceLint.test_other_expressions_are_refused",
   "TestRunsOnChoiceLint.test_real_quality_workflow_passes_the_lint",
