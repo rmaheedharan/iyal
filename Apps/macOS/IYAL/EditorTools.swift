@@ -353,6 +353,14 @@ final class EditorTools {
         return textView.pasteAsMarkdown()
     }
 
+    /// Takes bold, italic, strikethrough and code marks and link addresses out of the selected lines.
+    @discardableResult
+    func clearFormatting() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.clearFormatting()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -582,6 +590,8 @@ struct GoToLineView: View {
     let tools: EditorTools
     @State private var entry = ""
     @State private var problem: String?
+            Button("Clear Formatting") { tools?.clearFormatting() }
+                .keyboardShortcut("\\", modifiers: [.control, .command]).disabled(!enabled)
     @FocusState private var focused: Bool
 
     var body: some View {
