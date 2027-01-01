@@ -12,7 +12,7 @@ extension WorkspaceModel {
     /// The default name of the Word file: the document name with `.docx`.
     var wordExportName: String {
         guard let url = selection?.url else { return "Document.docx" }
-        return url.deletingPathExtension().lastPathComponent + ".docx"
+        return ExportFileName.suggested(for: url.lastPathComponent, format: .docx)
     }
 
     func exportAsWordDocument() {
