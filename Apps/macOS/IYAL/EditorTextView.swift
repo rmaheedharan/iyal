@@ -106,6 +106,33 @@ final class SourceTextView: NSTextView {
     var onTextChangeChoice: (() -> Void)?
     var defaults: UserDefaults = .standard
 
+    // R5-07 (FR-DOC-002, AC-DOC-005): a soft band behind the line of the caret (View > Highlight Current Line, default on). It is drawn
+    // only, never part of the text, and only when nothing is selected. The colour follows the system accent and gets stronger when
+    // Increase Contrast is on. The setting is an app preference, never a file in the workspace.
+    static let highlightLineKey = "editor.highlightCurrentLine"
+    var highlightsCurrentLine = true { didSet { if highlightsCurrentLine != oldValue { needsDisplay = true } } }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard highlightsCurrentLine, selectedRange().length == 0, !hasMarkedText(), window != nil else { return }
+        let caret = NSRange(location: min(selectedRange().location, (string as NSString).length), length: 0)
+        let screen = firstRect(forCharacterRange: caret, actualRange: nil)
+        guard screen != .zero, let window else { return }
+        let inWindow = window.convertFromScreen(screen)
+        let local = convert(inWindow, from: nil)
+        guard local.height > 0, local.height < 2000 else { return }
+        let band = NSRect(x: 0, y: local.minY, width: bounds.width, height: local.height)
+        guard band.intersects(rect) else { return }
+        let strong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        NSColor.controlAccentColor.withAlphaComponent(strong ? 0.18 : 0.08).setFill()
+        band.fill()
+    }
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if highlightsCurrentLine { needsDisplay = true }
+    }
+
     private func toggle(_ kind: TextChangePreferences.Kind) {
         TextChangePreferences.set(kind, !TextChangePreferences.isOn(kind, in: defaults), in: defaults)
         onTextChangeChoice?()
@@ -527,6 +554,8 @@ final class SourceTextView: NSTextView {
         let next = grow ? selectionExpander.expand(in: ns, current: selectedRange())
                         : selectionExpander.shrink(in: ns, current: selectedRange())
         guard let next else { NSSound.beep(); return false }
+    /// R5-07: View > Highlight Current Line (default on).
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
         setSelectedRange(next)
         scrollRangeToVisible(next)
         return true
@@ -608,6 +637,7 @@ final class SourceTextView: NSTextView {
                 return false
             }
             alert.messageText = "Nothing to tidy"
+        textView.highlightsCurrentLine = highlightLine
             alert.informativeText = "The document has no extra blank lines, tabs in lists or odd line breaks."
             alert.addButton(withTitle: "OK")
             alert.runModal()

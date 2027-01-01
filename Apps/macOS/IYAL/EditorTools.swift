@@ -406,6 +406,7 @@ final class EditorTools {
     func indent(outdent: Bool) -> Bool {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
         if textView.indentList(outdent: outdent) { return true }
         NSSound.beep()
         return false
@@ -696,6 +697,8 @@ struct EditorCommands: Commands {
                 Button("Delete Line") { tools?.perform(.delete) }
                     .keyboardShortcut("k", modifiers: [.control, .shift]).disabled(!enabled)
             }
+            // R5-07: a soft band behind the caret line; an app setting, drawn only.
+            Toggle("Highlight Current Line", isOn: $highlightLine).disabled(!enabled)
             Divider()
             Button("Increase List Indent") { tools?.indent(outdent: false) }
                 .keyboardShortcut("]", modifiers: .command).disabled(!enabled)
