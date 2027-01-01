@@ -230,23 +230,24 @@ final class EditorTextViewTests: XCTestCase {
     func testDIAGUndoVariants() async {
         let h = await makeHarness(text: "base")
         let tv = h.textView
-        var notes = 0
-        let token = NotificationCenter.default.addObserver(forName: NSText.didChangeNotification, object: tv, queue: nil) { _ in notes += 1 }
+        final class Counter: @unchecked Sendable { var n = 0 }
+        let counter = Counter()
+        let token = NotificationCenter.default.addObserver(forName: NSText.didChangeNotification, object: tv, queue: nil) { _ in counter.n += 1 }
         defer { NotificationCenter.default.removeObserver(token) }
         tv.setSelectedRange(NSRange(location: 4, length: 0))
         tv.insertText("abc", replacementRange: Self.noRange)
-        NSLog("DIAG U1 afterInsert notes=%d box=%@", notes, h.box.text)
+        NSLog("DIAG U1 afterInsert notes=%d box=%@", counter.n, h.box.text)
         tv.undoManager?.undo()
-        NSLog("DIAG U2 afterUndo text=%@ box=%@ notes=%d", tv.string, h.box.text, notes)
+        NSLog("DIAG U2 afterUndo text=%@ box=%@ notes=%d", tv.string, h.box.text, counter.n)
         for i in 1...10 {
             try? await Task.sleep(for: .milliseconds(100))
-            NSLog("DIAG U3 wait%d text=%@ box=%@ notes=%d", i, tv.string, h.box.text, notes)
+            NSLog("DIAG U3 wait%d text=%@ box=%@ notes=%d", i, tv.string, h.box.text, counter.n)
         }
         tv.undoManager?.redo()
-        NSLog("DIAG U4 afterRedo text=%@ box=%@ notes=%d", tv.string, h.box.text, notes)
+        NSLog("DIAG U4 afterRedo text=%@ box=%@ notes=%d", tv.string, h.box.text, counter.n)
         tv.undoManager?.undo()
         tv.didChangeText()
-        NSLog("DIAG U5 afterUndo+didChangeText text=%@ box=%@ notes=%d", tv.string, h.box.text, notes)
+        NSLog("DIAG U5 afterUndo+didChangeText text=%@ box=%@ notes=%d", tv.string, h.box.text, counter.n)
     }
 
     // MARK: undo and redo (AC-DOC-005)
