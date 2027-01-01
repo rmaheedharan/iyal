@@ -834,3 +834,8 @@ Also ACCEPTED 2026-12-31: AI-ENGINE-001 (Apple on-device model first; AI-1b and 
 |---|---|---|---|---|---|
 | TAMIL-FOLD-1 | Search ignores the invisible joiners ZWJ/ZWNJ and treats the two spellings of a Tamil syllable as equal (owner answer to Q1). New `TextFold.swift` (`fold`, and `foldedWithMap` to map a hit back to the original text); `QuickOpenMatcher.fold` now calls it. FR-WS-007, FR-DOC-006, AC-IO-001, AC-WORK-017, AC-DOC-011 | Karthik; Vignesh | IN REVIEW | `m0/search-tamil-joiners` into `release/2026-12-31` | `TextFoldTests` 12 of 12 pass on Linux (Swift 6.1.2). Mac CI is the first compile of the app target |
 | TAMIL-FOLD-1-F1 | Call `TextFold.foldedWithMap` from `WorkspaceSearch.hits` (Find in Workspace) and the outline filter. Not done here: `WorkspaceSearch.swift` belongs to the UI thread (Aravind) | Aravind; Vignesh | READY | | Hit ranges map back with `originalRange(forFolded:)` |
+## TAMIL-EDIT-1 (2026-12-31)
+
+| ID | Item | Owner; reviewer | State | Branch | Evidence |
+|---|---|---|---|---|---|
+| TAMIL-EDIT-1 | Tamil editing tests: Align Table pads by characters on screen (owner answer Q2, grapheme clusters), list Return, indent, Toggle Comment round trip and Convert to Table keep Tamil text whole, 5,000-row table in budget. FR-DOC-001, FR-DOC-002, AC-DOC-003, AC-DOC-008, AC-DOC-009. The new tests found no bug: the existing code already counts characters, so no production code changed | Karthik; Vignesh | IN REVIEW | `m0/tamil-edit-tests` into `release/2026-12-31` | `TamilEditingTests` 12 of 12 pass on Linux (Swift 6.1.2) |
