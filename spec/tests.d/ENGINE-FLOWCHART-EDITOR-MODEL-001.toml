@@ -21,6 +21,9 @@ cases = [
   "FlowchartEditorModelTests.selectingSomethingThatIsNotThereClearsTheSelection()",
   "FlowchartEditorModelTests.aBlockThatIsNotAFlowchartCannotBeOpened()",
   "FlowchartEditorModelTests.tamilLabelsAreKept()",
+  "FlowchartEditorModelTests.labelsWithControlOrLineSeparatorCharactersAreRefusedForNodesAndEdges()",
+  "FlowchartEditorModelTests.theEditorRefusesTheSameCharactersWhenAddingNodesAndConnecting()",
+  "FlowchartEditorModelTests.tamilAndOrdinaryLabelsStillWork()",
 ]
 fixtures = []
 required = true

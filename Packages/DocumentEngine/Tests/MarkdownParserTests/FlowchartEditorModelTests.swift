@@ -140,4 +140,32 @@ import Testing
         #expect(e.doneText().contains("தொடக்கம்"))
         #expect(try editor(e.doneText()).model.nodes.first { $0.id == "A" }?.text == "தொடக்கம்")
     }
+
+    static let badLabels = ["a\u{2028}b", "a\u{2029}b", "a\u{85}b", "a\tb", "a\u{0B}b", "a\u{0C}b", "a\u{0}b", "a\nb", "a\rb", "a\u{7F}b"]
+
+    @Test func labelsWithControlOrLineSeparatorCharactersAreRefusedForNodesAndEdges() throws {
+        for bad in Self.badLabels {
+            var e = try editor()
+            e.select(.node("A"))
+            #expect(throws: FlowchartEditError.invalidText) { try e.setLabel(bad) }
+            e.select(.edge(0))
+            #expect(throws: FlowchartEditError.invalidText) { try e.setLabel(bad) }
+            #expect(e.doneText() == block)
+        }
+    }
+
+    @Test func theEditorRefusesTheSameCharactersWhenAddingNodesAndConnecting() throws {
+        for bad in Self.badLabels {
+            var m = try FlowchartParser.parse(block)
+            #expect(throws: FlowchartEditError.invalidText) { try FlowchartEditor.apply(.addNode(id: "Z", text: bad, shape: .rectangle), to: &m) }
+            #expect(throws: FlowchartEditError.invalidText) { try FlowchartEditor.apply(.connect(from: "A", to: "C", link: FlowLink(label: bad)), to: &m) }
+        }
+    }
+
+    @Test func tamilAndOrdinaryLabelsStillWork() throws {
+        var e = try editor()
+        e.select(.node("A"))
+        try e.setLabel("தமிழ் எழுத்து")
+        #expect(e.doneText().contains("தமிழ் எழுத்து"))
+    }
 }
