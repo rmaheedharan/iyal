@@ -927,6 +927,9 @@ struct EditorTextView: NSViewRepresentable {
             let center = NotificationCenter.default
             for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
                 undoObservers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self, weak textView] note in
+                    // Undo and redo run on the main thread, and the note is sent from there (no queue: the copy must be done
+                    // before `undo()` returns). Any other thread is ignored, so `assumeIsolated` can never trap.
+                    guard Thread.isMainThread else { return }
                     let sender = (note.object as AnyObject?).map(ObjectIdentifier.init)
                     MainActor.assumeIsolated {
                         guard let self, let textView, let sender, let manager = textView.undoManager,
