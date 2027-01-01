@@ -176,6 +176,34 @@ final class AssistantPanelModelTests: XCTestCase {
         XCTAssertFalse(model.isBusy)
     }
 
+    func testAPromptOverTheEngineLimitDisablesSendAndSaysSo() async {
+        let model = await ready(FakeAssistantProvider(result: .failure(AssistantFailure(kind: .didNotFit)), delay: .milliseconds(1)))
+        model.prompt = String(repeating: "a", count: AssistantText.maxPromptBytes)
+        XCTAssertTrue(model.canSend(contextBytes: 5))
+        XCTAssertNil(model.sendHint(contextBytes: 5))
+        model.prompt += "a"
+        XCTAssertFalse(model.canSend(contextBytes: 5))
+        XCTAssertEqual(model.sendHint(contextBytes: 5), "The prompt is too long (19.6 KB, limit 19.6 KB).")
+        model.send(contextBytes: 5)
+        XCTAssertFalse(model.isBusy)
+        // Tamil letters are 3 bytes each: the limit is in bytes, not characters.
+        model.prompt = String(repeating: "\u{0BA4}", count: AssistantText.maxPromptBytes / 3 + 1)
+        XCTAssertTrue(model.isPromptTooLong)
+    }
+
+    func testAReadOnlyFileDisablesSendAndSaysSo() async {
+        let model = await ready(FakeAssistantProvider(result: .failure(AssistantFailure(kind: .didNotFit)), delay: .milliseconds(1)))
+        model.prompt = "Fix typos"
+        XCTAssertTrue(model.canSend(contextBytes: 5))
+        model.documentIsReadOnly = true
+        XCTAssertFalse(model.canSend(contextBytes: 5))
+        XCTAssertEqual(model.sendHint(contextBytes: 5), "This file is read only.")
+        model.send(contextBytes: 5)
+        XCTAssertFalse(model.isBusy)
+        model.documentIsReadOnly = false
+        XCTAssertTrue(model.canSend(contextBytes: 5))
+    }
+
     func testElapsedTimeShowsAfterTenSecondsInStepsOfFive() {
         let start = Date(timeIntervalSince1970: 1000)
         func text(_ seconds: Double) -> String? { AssistantText.elapsed(since: start, now: start.addingTimeInterval(seconds)) }

@@ -120,6 +120,8 @@ enum AssistantText {
     static let placeholder = "Ask for a change to your text"
     /// The first release limit for what is sent (AI-P06). The engine's own limit replaces this when it is linked.
     static let maxContextBytes = 5 * 1024 * 1024
+    /// AI-E11: the longest prompt the engine takes (its own limit for the instruction).
+    static let maxPromptBytes = AIContextBuilder.maxInstructionBytes
 
     /// Bytes as the user reads them: exact below 1 KB, else KB or MB rounded UP to one decimal, so the user never sees less than is sent.
     static func size(bytes: Int) -> String {
@@ -166,6 +168,8 @@ final class AssistantPanelModel {
     private(set) var isBusy = false
     /// When the running request started (AI-B02).
     private(set) var busySince: Date?
+    /// The open file cannot be saved (read only), so a proposal could never be applied: Send is off (AI-S08). Set by the window.
+    var documentIsReadOnly = false
     /// The menu asked for a new conversation while changes wait: the view asks once (AI-R09).
     var askToDiscard = false
     /// The last prompt, kept so Try Again and Send Again can send it again (AI-E03, AI-B03).
@@ -223,17 +227,25 @@ final class AssistantPanelModel {
 
     /// Send is allowed (AI-P03, AI-P06, AI-P07). `bytes` is the size of what the chosen scope would send, nil when there is none.
     func canSend(contextBytes bytes: Int?) -> Bool {
-        guard case .ready = availability, !isBusy, Self.isAvailable(scope) else { return false }
+        guard case .ready = availability, !isBusy, Self.isAvailable(scope), !documentIsReadOnly else { return false }
         guard let bytes, bytes > 0, bytes <= AssistantText.maxContextBytes else { return false }
+        guard !isPromptTooLong else { return false }
         return !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    /// AI-E11: the text field holds more than the engine takes.
+    var isPromptTooLong: Bool { prompt.utf8.count > AssistantText.maxPromptBytes }
 
     /// The reason Send is off when the user can fix it (AI-P06, AI-S07).
     func sendHint(contextBytes bytes: Int?) -> String? {
         guard case .ready = availability else { return nil }
+        if documentIsReadOnly { return "This file is read only." }
         guard let bytes, bytes > 0 else { return scope == .selection ? "Nothing is selected." : "Open a file to ask for changes." }
         if bytes > AssistantText.maxContextBytes {
             return "This is too large to send (\(AssistantText.size(bytes: bytes)), limit \(AssistantText.size(bytes: AssistantText.maxContextBytes))). Choose Selection or Block."
+        }
+        if isPromptTooLong {
+            return "The prompt is too long (\(AssistantText.size(bytes: prompt.utf8.count)), limit \(AssistantText.size(bytes: AssistantText.maxPromptBytes)))."
         }
         return nil
     }
