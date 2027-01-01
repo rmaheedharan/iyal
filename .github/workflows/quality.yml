@@ -115,10 +115,32 @@ jobs:
     outputs:
       gate: ${{ steps.diff.outputs.gate }}
       docs_only: ${{ steps.diff.outputs.docs_only }}
+      mac_runner: ${{ steps.runner.outputs.mac_runner }}
     env:
       EVENT_NAME: ${{ github.event_name }}
       BASE_REF: ${{ github.base_ref }}
     steps:
+      # CI-SELFHOSTED-001: choose the runner of macos-build-and-test. The owner's own Mac is used only when ALL hold:
+      # repository variable IYAL_SELF_HOSTED_MAC is exactly 'true' (the owner's on/off switch, off when unset),
+      # the event is a pull request, and the PR branch is in THIS repository (never a fork). Anything else, or any
+      # error, gives the GitHub-hosted runner. Push runs on main and release branches always use the hosted runner.
+      - name: Choose the macOS runner
+        id: runner
+        shell: bash
+        env:
+          SWITCH: ${{ vars.IYAL_SELF_HOSTED_MAC }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$SWITCH" = "true" ] && [ -n "$HEAD_REPO" ] && [ "$HEAD_REPO" = "$THIS_REPO" ]; then
+            echo 'mac_runner=["self-hosted","macOS","ARM64","iyal-mac"]' >> "$GITHUB_OUTPUT"
+            echo "macOS runner: self-hosted iyal-mac"
+          else
+            echo 'mac_runner="macos-26"' >> "$GITHUB_OUTPUT"
+            echo "macOS runner: GitHub-hosted macos-26"
+          fi
+
       - name: Check out exact commit with full history
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -207,10 +229,13 @@ jobs:
     # then verifies the docs-only claim itself.
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
-    runs-on: macos-26
+    # CI-SELFHOSTED-001: job "changes" picks the owner's Mac or macos-26 (fails closed to macos-26 if it is empty).
+    runs-on: ${{ fromJSON(needs.changes.outputs.mac_runner || '"macos-26"') }}
     timeout-minutes: 45
     env:
       XCODE_APP: /Applications/Xcode_26.6.app
+      # No sudo: a self-hosted runner user has no admin rights. DEVELOPER_DIR selects Xcode for every step.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       PROJECT: Apps/macOS/IYAL.xcodeproj
       SCHEME: IYAL
     steps:
@@ -229,7 +254,6 @@ jobs:
         run: |
           set -euo pipefail
           test -d "$XCODE_APP" || { echo "::error::$XCODE_APP not present"; ls -d /Applications/Xcode*.app; exit 1; }
-          sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
           sw_vers
           uname -m
