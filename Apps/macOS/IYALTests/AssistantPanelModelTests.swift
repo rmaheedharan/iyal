@@ -210,4 +210,25 @@ final class AssistantPanelModelTests: XCTestCase {
         await model.waitUntilIdle()
         XCTAssertNil(model.busySince)
     }
+
+    func testThePanelWidthStaysBetweenTheMinimumAndHalfTheWindow() {
+        XCTAssertEqual(AssistantLayout.clamp(320, window: 1200), 320)
+        XCTAssertEqual(AssistantLayout.clamp(100, window: 1200), 260)
+        XCTAssertEqual(AssistantLayout.clamp(900, window: 1200), 600)
+        XCTAssertEqual(AssistantLayout.clamp(320, window: 400), 260, "a small window keeps the minimum")
+        XCTAssertEqual(AssistantLayout.clamp(.nan, window: 1200), 320)
+        XCTAssertEqual(AssistantLayout.clamp(.infinity, window: 1200), 320)
+    }
+
+    func testAHiddenPanelWithAWaitingAnswerShowsADotAndSaysSo() async {
+        let model = await ready(FakeAssistantProvider(delay: .milliseconds(1)))
+        XCTAssertFalse(model.showsToolbarDot)
+        model.prompt = "x"; model.send(contextBytes: 5); await model.waitUntilIdle()
+        XCTAssertFalse(model.isShown)
+        XCTAssertTrue(model.showsToolbarDot)
+        XCTAssertEqual(model.toolbarValue, "1 proposal waiting")
+        model.isShown = true
+        XCTAssertFalse(model.showsToolbarDot, "an open panel shows the card, not the dot")
+        XCTAssertEqual(model.toolbarValue, "")
+    }
 }

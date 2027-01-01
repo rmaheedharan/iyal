@@ -240,6 +240,7 @@ struct WorkspaceView: View {
     @State private var tools = EditorTools()
     /// AI-2: the Assistant panel of this window. A fake provider answers until the engine is linked (UXC-AI-01).
     @State private var assistant = AssistantPanelModel(provider: FakeAssistantProvider())
+    @SceneStorage("assistant.width") private var assistantWidth = AssistantLayout.defaultWidth  // per window, app-owned state (AI-L02)
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
     /// GIT-GUTTER-2: change bars beside the text.
     @State private var changeBars = ChangeBars()
@@ -273,6 +274,7 @@ struct WorkspaceView: View {
         NavigationSplitView {
             SidebarView(model: model)
         } detail: {
+            GeometryReader { proxy in
             HStack(spacing: 0) {
             TerminalPanelContainer(panel: terminal) {
             if let file = model.selection, model.selectionIsMarkdown {
@@ -310,9 +312,10 @@ struct WorkspaceView: View {
             }
             }
             if assistant.isShown && model.root != nil {  // AI-A06: not available without a workspace
-                Divider()
+                AssistantDivider(width: $assistantWidth, windowWidth: proxy.size.width)
                 AssistantPanelView(model: assistant, contextBytes: assistantBytes, hasSelection: tools.selectionBytes != nil)
-                    .frame(width: 320)
+                    .frame(width: AssistantLayout.clamp(assistantWidth, window: proxy.size.width))
+            }
             }
             }
         }
@@ -331,6 +334,7 @@ struct WorkspaceView: View {
         .sheet(isPresented: $tools.goToLineShown) { GoToLineView(tools: tools) }
         .focusedSceneValue(\.editorTools, tools)
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
+        .toolbar { ToolbarItem { AssistantToolbarButton(model: assistant).disabled(model.root == nil) } }  // AI-A03
         .modifier(MarkdownPreviewHost(model: model, tools: tools))  // PREVIEW-1
         .sheet(isPresented: $model.findInWorkspaceShown) {
             FindInWorkspaceView(model: model) { [outline] offset, afterLoad in

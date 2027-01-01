@@ -103,6 +103,18 @@ enum AssistantCard: Equatable, Sendable {
     }
 }
 
+/// AI-L02: 320 pt wide at first, at least 260 pt, at most half of the window. The width is kept per window in app-owned state.
+enum AssistantLayout {
+    static let defaultWidth = 320.0
+    static let minWidth = 260.0
+    static let step = 20.0
+
+    static func clamp(_ width: Double, window: Double) -> Double {
+        guard width.isFinite else { return defaultWidth }
+        return min(max(width, minWidth), max(minWidth, window / 2))
+    }
+}
+
 enum AssistantText {
     static let hint = "Ask for a change to your text. Nothing is sent until you press Send, and it goes only to the model on this Mac."
     static let placeholder = "Ask for a change to your text"
@@ -182,6 +194,10 @@ final class AssistantPanelModel {
     }
 
     var toggleTitle: String { isShown ? "Hide Assistant" : "Show Assistant" }
+
+    /// AI-A03: a hidden panel with an answer waiting shows a dot on its toolbar button, said in words for VoiceOver.
+    var toolbarValue: String { !isShown && hasWaitingProposal ? "1 proposal waiting" : "" }
+    var showsToolbarDot: Bool { !isShown && hasWaitingProposal }
 
     /// Scopes the first release can send (AI-P03): Block and Project are shown but off until they have their own size.
     static func isAvailable(_ scope: AIContextScope) -> Bool { scope == .selection || scope == .document }
