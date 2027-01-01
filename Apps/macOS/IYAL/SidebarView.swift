@@ -82,6 +82,17 @@ struct SidebarView: View {
                 guard let id = model.sidebarSelection else { return }
                 DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) }
             }
+            // SIDEBAR-NAV-1: View > Reveal Current Document in Sidebar scrolls the row into view once the folders are open.
+            .onReceive(NotificationCenter.default.publisher(for: .iyalRevealInSidebar, object: model)) { _ in
+                DispatchQueue.main.async {
+                    if let id = model.selection?.relativePath { proxy.scrollTo(id, anchor: .center) }
+                }
+            }
+            // SIDEBAR-NAV-1: the open folders come back with the listing, and are kept when they change.
+            .onChange(of: model.tree, initial: true) { old, new in
+                if (old.nodes.isEmpty || model.expandedFolders.isEmpty) && !new.nodes.isEmpty { model.restoreOpenFolders() }
+            }
+            .onChange(of: model.expandedFolders) { model.rememberOpenFolders() }
         }
     }
 

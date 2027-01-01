@@ -302,6 +302,9 @@ struct WorkspaceCommands: Commands {
             Picker("Sort By", selection: $sidebarSort) {
                 ForEach(SidebarSortKey.allCases, id: \.rawValue) { key in Text(key.title).tag(key.rawValue) }
             }
+            // SIDEBAR-NAV-1 (FR-WS-002): close every folder. Reveal in Sidebar (Shift+Cmd+J) is the R5-09 command further down.
+            Button("Collapse All Folders") { model?.collapseAllFolders() }
+                .disabled(model?.root == nil)
         }
         CommandGroup(replacing: .newItem) {
             // UXC-FILEOPS-01-M01 (SHIP-11): Cmd+N is New Markdown File, in the selected row's folder (T01).
