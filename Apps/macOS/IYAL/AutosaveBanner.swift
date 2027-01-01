@@ -18,7 +18,7 @@ struct AutosaveBanner: View {
             switch problem {
             case .failed: Button("Try Again") { model.tryAutosaveAgain() }
             case .refused: Button("Close") { model.requestCloseDocument() }
-            case .readOnly, .unsaveableText: EmptyView()
+            case .readOnly, .unsaveableText, .savingSlow: EmptyView()
             }
         }
         .padding(.horizontal, 12)

@@ -771,7 +771,7 @@ Merged into the release branch today: PR 183 (GIT-F2, REL-1226-F4b, F4c), PR 188
 
 | ID | What | Owner | Status | Notes |
 |---|---|---|---|---|
-| AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Owner question Q-keep (keep the conversation after close; recommended no). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
+| AI-0 | `ux/contracts/UXC-AI-01-ASSISTANT-PANEL.md`: right-side Assistant panel, scope picker, "On this Mac · local model" label, what is sent, review sheet (apply, select some, reject, one undo step), error and busy states, keyboard, accessibility, Tamil. Terminal stays separate | Nila; one reviewer | IN REVIEW (docs only) | Unblocks AI-2 (Aravind-ui). Q-keep answered 2026-12-31: SAVE on this Mac (AI-CHAT-SAVE-001; contract AI-P09, AI-P11). Technical gap for Karthik: engine has no plain text answer type yet (Q-engine) |
 
 ## Update — Backlog refill, round six (Kaviya, 2026-12-31)
 
@@ -830,3 +830,8 @@ Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six
 |---|---|---|---|---|---|
 | TAMIL-FOLD-1 | Search ignores the invisible joiners ZWJ/ZWNJ and treats the two spellings of a Tamil syllable as equal (owner answer to Q1). New `TextFold.swift` (`fold`, and `foldedWithMap` to map a hit back to the original text); `QuickOpenMatcher.fold` now calls it. FR-WS-007, FR-DOC-006, AC-IO-001, AC-WORK-017, AC-DOC-011 | Karthik; Vignesh | IN REVIEW | `m0/search-tamil-joiners` into `release/2026-12-31` | `TextFoldTests` 12 of 12 pass on Linux (Swift 6.1.2). Mac CI is the first compile of the app target |
 | TAMIL-FOLD-1-F1 | Call `TextFold.foldedWithMap` from `WorkspaceSearch.hits` (Find in Workspace) and the outline filter. Not done here: `WorkspaceSearch.swift` belongs to the UI thread (Aravind) | Aravind; Vignesh | READY | | Hit ranges map back with `originalRange(forFolded:)` |
+
+## Update — owner answers recorded (Kaviya, 2026-12-31)
+
+AI-CHAT-SAVE-001, SEARCH-ZW-001 and ALIGN-SYLLABLE-001 are ACCEPTED (see `project/DECISION_LOG.md`). New backlog item AI-HIST-1 (Karthik; Yazhini and Vignesh review, because it stores user text): local store for the saved AI chat in OS application storage (never in a workspace), a Clear AI History action, no secrets saved, size cap and file protection. Depends on AI-2 panel. TAMIL-FOLD-1 and TAMIL-EDIT-1 (Align Table) are unblocked.
+Also ACCEPTED 2026-12-31: AI-ENGINE-001 (Apple on-device model first; AI-1b and AI-2 unblocked), EXPORT-IMG-001 (EXPORT-2 READY, Yazhini reviews), GIT-NOHISTORY-001 (no Git history items), NEXT-SVG-001 (SVG-0 contract is first in the backlog).

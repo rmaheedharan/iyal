@@ -54,7 +54,7 @@ If the visual thread has spare time: PREVIEW-8-F1 (cache the colours of code blo
 |---|---|---|---|
 | AI-0 | `UXC-AI-01`: assistant panel (scope picker, provider and local/remote label, answer view) and the change review sheet (accept, reject, accept some, undo) from UX-09 and UX-10 | FR-AI-001..006, AC-AI-003, 006..010 | Unblocks AI-2 (panel, Aravind-ui) after AI-1 |
 | TERM-2 | `UXC-TERM-02`: terminal profiles (pick a profile, confirm a command, Open in new window). `TerminalProfile` (engine) is done; the contract says "later" | FR-TERM-008, AC-TERM-007, 008, 009, 018 | Unblocks TERM-PROFILE-1 (Karthik with Aravind-ui) |
-| SVG-0 | `UXC-SVG-01`: basic SVG editing (select, move, resize, text, shapes) and how the source stays intact | FR-DIAG-006, AC-SVG-003, 004 | Only after Q4 below |
+| SVG-0 | `UXC-SVG-01`: basic SVG editing (select, move, resize, text, shapes) and how the source stays intact | FR-DIAG-006, AC-SVG-003, 004 | **FIRST in the backlog** (Q4 answered: NEXT-SVG-001) |
 
 ## 3. Order of work
 
@@ -65,7 +65,7 @@ Other READY follow-ups that fit as fillers for Karthik: GIT-1-F1 to F3, MMD-F1, 
 
 | Q | Question | Recommended | Needed before |
 |---|---|---|---|
-| Q1 | Which local engine does the first AI release talk to: Apple's on-device model, or a local program on this Mac such as Ollama or LM Studio (loopback address)? | Apple's on-device model first: no extra program and no new package; needs a Mac check, so Linux tests use the fake provider | AI-1b (the real adapter) and AI-2 |
-| Q2 | HTML export (FR-EXP-003) today shows pictures as their alt text. Allow local pictures to be written into the HTML file (as data, size limit, SVG after the allow-list)? This loosens the page security rule that only inline style is allowed | Yes, with a size limit; Yazhini reviews | EXPORT-2 (not planned until answered) |
-| Q3 | GIT-READONLY-001 says status and diff only. Is a read-only **history of the open file** (last 50 commits, no write) also allowed? | No, keep to status and diff | nothing planned |
-| Q4 | Next big diagram work after the flowchart editor: basic SVG editing (FR-DIAG-006, P1, M4) or a second Mermaid diagram type (FR-DIAG-004, deferred to M3 by an earlier decision)? | SVG editing (contract SVG-0 first) | SVG-0 start |
+| Q1 | Which local engine does the first AI release talk to: Apple's on-device model, or a local program on this Mac such as Ollama or LM Studio (loopback address)? | Apple's on-device model first: no extra program and no new package; needs a Mac check, so Linux tests use the fake provider. **ANSWERED: Apple's on-device model (AI-ENGINE-001, 2026-12-31)** | AI-1b (the real adapter) and AI-2 |
+| Q2 | HTML export (FR-EXP-003) today shows pictures as their alt text. Allow local pictures to be written into the HTML file (as data, size limit, SVG after the allow-list)? This loosens the page security rule that only inline style is allowed | Yes, with a size limit; Yazhini reviews. **ANSWERED yes, with a size limit (EXPORT-IMG-001, 2026-12-31): EXPORT-2 is now READY** | EXPORT-2 |
+| Q3 | GIT-READONLY-001 says status and diff only. Is a read-only **history of the open file** (last 50 commits, no write) also allowed? | No, keep to status and diff. **ANSWERED no (GIT-NOHISTORY-001, 2026-12-31): no history items in the backlog** | nothing planned |
+| Q4 | Next big diagram work after the flowchart editor: basic SVG editing (FR-DIAG-006, P1, M4) or a second Mermaid diagram type (FR-DIAG-004, deferred to M3 by an earlier decision)? | SVG editing (contract SVG-0 first). **ANSWERED SVG editing (NEXT-SVG-001, 2026-12-31): SVG-0 is now FIRST in the backlog** | SVG-0 start |

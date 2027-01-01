@@ -172,4 +172,17 @@ final class GitDiffTests: XCTestCase {
         let outside = try makeDir()
         XCTAssertNil(GitDiff.lineChanges(ofPath: "a.md", in: outside), "not a repository")
     }
+
+    // GIT-1-F4: a staged file edited again, in a repository without a commit, shows the working text.
+    func testAStagedFileEditedAgainInARepositoryWithoutACommitShowsTheNewText() throws {
+        let d = try makeDir()
+        try git(d, "init", "-q")
+        try write(d, "a.md", "one\n")
+        try git(d, "add", "a.md")
+        try write(d, "a.md", "one\ntwo\n")
+        guard case .ok(let diff) = GitDiff.diff(of: GitChange(path: "a.md", originalPath: nil, index: .added, workingTree: .modified, group: .changed), in: d) else {
+            return XCTFail("not ok")
+        }
+        XCTAssertEqual(diff.lines.filter { $0.kind == .added }.map(\.text), ["one", "two"])
+    }
 }

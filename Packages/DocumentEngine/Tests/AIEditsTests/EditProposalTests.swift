@@ -162,9 +162,9 @@ import MarkdownParser
     @Test func aHostileDocumentAndFindTextStayFast() {
         let hay = String(repeating: "a", count: 4_000_000) + "b"
         let find = String(repeating: "a", count: 15_000) + "c"
-        let start = Date()
+        let start = threadCPUTime()
         #expect(refusal(output(change("replace", find, "x")), document: hay) == .notFound(change: 0))
-        #expect(Date().timeIntervalSince(start) < 5)
+        #expect(threadCPUTime() - start < .seconds(5))
     }
 
     /// The editor's locality check counts a block that the change touches at its edge as changed. So a text put right
@@ -209,11 +209,11 @@ import MarkdownParser
     }
 
     @Test func aJSONNestedTooDeepIsRefusedBeforeItIsRead() {
-        let start = Date()
+        let start = threadCPUTime()
         #expect(refusal(Array(repeating: 0x5B, count: 1_000_000)) == .tooDeep)
         #expect(refusal(Array("{\"summary\":\"x\",\"changes\":[[[[[[[[[[1]]]]]]]]]]}".utf8)) == .tooDeep)
         #expect(refusal(Array("{\"summary\":\"[[[[[[[[[[[[\",\"changes\":[]}".utf8)) == .noChanges, "brackets in a string do not count")
-        #expect(Date().timeIntervalSince(start) < 2)
+        #expect(threadCPUTime() - start < .seconds(2))
         // closing brackets first cannot hide the depth that follows
         #expect(refusal(Array(("]]]]]]]]]]" + String(repeating: "[", count: 20)).utf8)) == .tooDeep)
     }
@@ -221,9 +221,9 @@ import MarkdownParser
     @Test func manyChangesInABigDocumentAreRefusedBeforeAnySearch() {
         let big = String(repeating: "word ", count: 1_000_000)   // 5 MB
         let many = (0..<14).map { _ in change("delete", "nothing") }.joined(separator: ",")
-        let start = Date()
+        let start = threadCPUTime()
         #expect(refusal(output(many), document: big) == .tooMuchWork)
-        #expect(Date().timeIntervalSince(start) < 2)
+        #expect(threadCPUTime() - start < .seconds(2))
     }
 
     @Test func anEmptyNewTextIsRefusedUseDeleteInstead() {
@@ -257,4 +257,12 @@ import MarkdownParser
         try p.applyAll(to: &e)
         #expect(String(decoding: e.bytes, as: UTF8.self) == "# தலைப்பு\n\nஇது மாற்றம் 😀.\n")
     }
+}
+
+/// Time that the calling thread spent working. It does not grow when other tests share a loaded runner, and a real
+/// slowdown of the code still shows.
+private func threadCPUTime() -> Duration {
+    var t = timespec()
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)
+    return .seconds(Int64(t.tv_sec)) + .nanoseconds(Int64(t.tv_nsec))
 }

@@ -46,3 +46,56 @@ enum MarkdownBlocks {
         return 0
     }
 }
+
+extension MarkdownBlocks {
+    /// The lines of a text; `\n`, `\r\n` and a lone `\r` each end a line. A text that ends with a line break has no extra empty line.
+    static func lines(of text: String) -> [String] {
+        var out: [String] = []
+        var current = String.UnicodeScalarView()
+        var previousWasCR = false
+        for scalar in text.unicodeScalars {
+            if scalar == "\n" {
+                if !previousWasCR { out.append(String(current)); current = .init() }
+                previousWasCR = false
+            } else if scalar == "\r" {
+                out.append(String(current)); current = .init()
+                previousWasCR = true
+            } else {
+                current.append(scalar)
+                previousWasCR = false
+            }
+        }
+        if !current.isEmpty || !out.isEmpty && !text.hasSuffix("\n") && !text.hasSuffix("\r") { out.append(String(current)) }
+        return out
+    }
+
+    /// The line with every inline code span (backticks included) replaced by spaces of the same scalar count, so nothing in code is read.
+    static func maskCodeSpans(_ line: String) -> String {
+        let scalars = Array(line.unicodeScalars)
+        var out = String.UnicodeScalarView()
+        var i = 0
+        while i < scalars.count {
+            guard scalars[i] == "`" else { out.append(scalars[i]); i += 1; continue }
+            var n = 0
+            while i + n < scalars.count, scalars[i + n] == "`" { n += 1 }
+            var k = i + n
+            var close: Int?
+            while k < scalars.count {
+                if scalars[k] == "`" {
+                    var m = 0
+                    while k + m < scalars.count, scalars[k + m] == "`" { m += 1 }
+                    if m == n { close = k; break }
+                    k += m
+                } else { k += 1 }
+            }
+            if let close {
+                for _ in i..<(close + n) { out.append(" ") }
+                i = close + n
+            } else {
+                for _ in 0..<n { out.append("`") }
+                i += n
+            }
+        }
+        return String(out)
+    }
+}

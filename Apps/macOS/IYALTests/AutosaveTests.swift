@@ -103,11 +103,15 @@ final class AutosaveTests: XCTestCase {
 
     private func check(_ model: WorkspaceModel) async {
         model.checkOpenDocument()
-        while let task = model.diskCheckTask {
-            await task.value
-            if model.diskCheckTask == task { break }
+        // A late folder event can start another disk check, and its recheck cancels the one we wait on (a cancelled task
+        // ends without acting). So wait until both tasks are the same ones before and after waiting.
+        while true {
+            let disk = model.diskCheckTask
+            let recheck = model.autosaveCheckTask
+            await disk?.value
+            await recheck?.value
+            if model.diskCheckTask == disk, model.autosaveCheckTask == recheck { break }
         }
-        await model.autosaveCheckTask?.value
     }
 
     private func modified(_ f: Fixture) throws -> Date? {

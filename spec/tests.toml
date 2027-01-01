@@ -2286,16 +2286,16 @@ profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
 
-# R6-03 (Aravind): Format > Convert Quotes, only on request.
+# R6-04 Hard wrap and join paragraphs
 [[test]]
-test_id = "APP-QUOTES-001"
-name = "QuoteConverterTests.swift"
-path = "Apps/macOS/IYALTests/QuoteConverterTests.swift"
+test_id = "APP-REFLOW-001"
+name = "ParagraphReflowTests.swift"
+path = "Apps/macOS/IYALTests/ParagraphReflowTests.swift"
 framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-DOC-009"]
-cases = ["QuoteConverterTests.testDoubleQuotesBecomeCurlyInPairs", "QuoteConverterTests.testApostropheAndSingleQuotes", "QuoteConverterTests.testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay", "QuoteConverterTests.testCodeSpansLinksAddressesAndTagsStay", "QuoteConverterTests.testEscapedQuotesStay", "QuoteConverterTests.testFencedCodeAndFrontMatterAreLeftAlone", "QuoteConverterTests.testOnlySelectedLinesChangeAndTamilStaysWhole", "QuoteConverterTests.testNothingToConvertGivesNoEdit"]
+cases = ["ParagraphReflowTests.testWrapsTheCaretsParagraphAtTheWidth", "ParagraphReflowTests.testJoinPutsTheLinesOnOneLine", "ParagraphReflowTests.testStructureIsLeftAlone", "ParagraphReflowTests.testAHardBreakKeepsTheParagraph", "ParagraphReflowTests.testSelectionOfSeveralParagraphsAndFrontMatter", "ParagraphReflowTests.testLongWordGetsItsOwnLineAndTamilIsNotCut", "ParagraphReflowTests.testCRLFAndNoFinalBreakAndAlreadyWrapped", "ParagraphReflowTests.testAWordThatLooksLikeStructureNeverStartsALine", "ParagraphReflowTests.testATableWithoutOuterPipesIsNotAParagraph", "ParagraphReflowTests.testACodeSpanIsOneWordAndKeepsItsBlanks", "ParagraphReflowTests.testLinesInsideAMathBlockAreNotReflowed"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3184,7 +3184,7 @@ framework = "xctest"
 kind = "unit"
 environment = "macos-hosted"
 covers = ["AC-WORK-009"]
-cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile", "GitDiffTests.testTheLineChangeMapOfAChangedAndOfAnUnchangedFile"]
+cases = ["GitDiffTests.testAChangedFileShowsAddedAndRemovedLines", "GitDiffTests.testAWorkspaceBelowTheTopShowsItsFileByRelativePath", "GitDiffTests.testARenameIsPairedAndAFileNamedLikeAPatternIsTakenLiterally", "GitDiffTests.testAnUntrackedFileIsShownAsAddedLinesAndALinkOrBinaryOrEmptyFileIsNot", "GitDiffTests.testABigNewFileIsCut", "GitDiffTests.testAConflictIsSaidNotShown", "GitDiffTests.testAFolderWithoutARepositoryIsSaid", "GitDiffTests.testARepositorySettingCannotRunAProgramWhileReadingTheDiff", "GitDiffTests.testReadingTheDiffWritesNothingInGit", "GitDiffTests.testARepositoryWithoutACommitShowsTheStagedFile", "GitDiffTests.testAStagedFileEditedAgainInARepositoryWithoutACommitShowsTheNewText", "GitDiffTests.testTheLineChangeMapOfAChangedAndOfAnUnchangedFile"]
 fixtures = []
 required = true
 profiles = ["pr"]
@@ -3435,6 +3435,7 @@ owner = "iniya"
 expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
+
 [[test]]
 test_id = "APP-ZOOM-001"
 name = "EditorZoomTests.swift"
@@ -3495,6 +3496,57 @@ expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
 
+# R6-07 Table column insert, delete and sort
+[[test]]
+test_id = "APP-TABLEEDIT-001"
+name = "TableEditorTests.swift"
+path = "Apps/macOS/IYALTests/TableEditorTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["TableEditorTests.testSortAscendingByTheCaretsColumnUsingNumbers", "TableEditorTests.testSortDescendingAndTextColumnAndStable", "TableEditorTests.testSortDoesNothingWhenAlreadySortedOrNoBodyRows", "TableEditorTests.testInsertColumnRightOfTheCaretsColumn", "TableEditorTests.testDeleteColumnAndLastColumnStays", "TableEditorTests.testNotATableCodeAndLastLineWithoutBreak", "TableEditorTests.testEscapedPipesAndCodeSpansStayInOneCell", "TableEditorTests.testCRLFLineEndingsAreKept", "TableEditorTests.testOnlyDecimalNumbersSortAsNumbers"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R6-06 Expand/Shrink Selection
+[[test]]
+test_id = "APP-SELEXPAND-001"
+name = "SelectionExpanderTests.swift"
+path = "Apps/macOS/IYALTests/SelectionExpanderTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["SelectionExpanderTests.testTheSelectionGrowsStepByStepToTheWholeText", "SelectionExpanderTests.testASectionStopsBeforeTheNextHeadingOfTheSameOrAHigherLevel", "SelectionExpanderTests.testATamilWordWithCombiningSignsIsSelectedWhole", "SelectionExpanderTests.testShrinkGoesBackTheSameStepsAndStopsAtTheFirstRange", "SelectionExpanderTests.testMovingTheSelectionStartsTheHistoryAgain", "SelectionExpanderTests.testNothingBiggerThanTheWholeTextAndBadRanges", "SelectionExpanderTests.testACaretInABlankLineGrowsToTheSectionAndEmojiStayWhole", "SelectionExpanderTests.testShrinkChecksTheSavedRangeAgainstTheCurrentText", "SelectionExpanderTests.testTamilSentencesAndFencedCodeLines"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R6-03 (Aravind): Format > Convert Quotes, only on request.
+[[test]]
+test_id = "APP-QUOTES-001"
+name = "QuoteConverterTests.swift"
+path = "Apps/macOS/IYALTests/QuoteConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["QuoteConverterTests.testDoubleQuotesBecomeCurlyInPairs", "QuoteConverterTests.testApostropheAndSingleQuotes", "QuoteConverterTests.testDoubleHyphenBecomesAnEnDashButRulesAndTablesStay", "QuoteConverterTests.testCodeSpansLinksAddressesAndTagsStay", "QuoteConverterTests.testEscapedQuotesStay", "QuoteConverterTests.testFencedCodeAndFrontMatterAreLeftAlone", "QuoteConverterTests.testOnlySelectedLinesChangeAndTamilStaysWhole", "QuoteConverterTests.testNothingToConvertGivesNoEdit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
 [[test]]
 test_id = "ENGINE-AI-LOCALPATH-001"
 name = "LocalModelPathTests.swift"
@@ -3512,6 +3564,15 @@ cases = [
   "LocalModelPathTests.anAnswerPastTheLimitIsRefusedWhole()",
   "LocalModelPathTests.aStoppedRequestReturnsNothing()",
   "LocalModelPathTests.aPromptThatIsTooBigIsRefusedBeforeTheModelIsCalled()",
+  "LocalModelPathTests.theOutputLimitCanOnlyGetSmaller()",
+  "LocalModelPathTests.aHugePieceIsRefusedBeforeItIsCopied()",
+  "LocalModelPathTests.aModelThatGoesQuietIsStoppedByTheIdleLimit()",
+  "LocalModelPathTests.aModelThatNeverEndsIsStoppedByTheTotalLimitEvenWhileItTalks()",
+  "LocalModelPathTests.everyErrorHasFixedWordsForThePerson()",
+  "LocalModelPathTests.aSlowFirstPieceGetsTheLongerFirstPieceLimit()",
+  "LocalModelPathTests.aFirstPieceThatNeverComesIsStoppedByTheFirstPieceLimit()",
+  "LocalModelPathTests.afterTheFirstPieceTheIdleLimitCountsAgain()",
+  "LocalModelPathTests.theDefaultsGiveTheFirstPieceMoreTimeThanTheOthers()",
 ]
 fixtures = []
 required = true
@@ -3551,6 +3612,74 @@ owner = "iniya"
 expected_runtime_s = 10
 evidence = "junit"
 timeout_s = 600
+
+# R7-06 Paste rich text as Markdown (untrusted HTML)
+[[test]]
+test_id = "APP-HTML2MD-001"
+name = "HTMLToMarkdownTests.swift"
+path = "Apps/macOS/IYALTests/HTMLToMarkdownTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["HTMLToMarkdownTests.testHeadingsParagraphsAndInlineMarks", "HTMLToMarkdownTests.testScriptAndStyleAreDroppedWithTheirContent", "HTMLToMarkdownTests.testLinksKeepOnlySafeAddresses", "HTMLToMarkdownTests.testImagesKeepOnlySafeSources", "HTMLToMarkdownTests.testListsNestedTwoLevelsAndNumbers", "HTMLToMarkdownTests.testCodeBlocksQuotesRulesAndTables", "HTMLToMarkdownTests.testTextCannotBecomeMarkdownStructure", "HTMLToMarkdownTests.testBrokenInputDoesNotHangOrCrashAndTamilSurvives", "HTMLToMarkdownTests.testDeepNestingAndManyNodesAreBounded", "HTMLToMarkdownTests.testAddressesWriteAmpersandsAndBackslashesSafely", "HTMLToMarkdownTests.testEntityLikeTextStaysAsTheLettersTyped", "HTMLToMarkdownTests.testAVoidDropTagKeepsTheRestOfThePaste", "HTMLToMarkdownTests.testBigTablesAndBigOutputFallBackToPlainText"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R7-04 Tidy Document (preview first)
+[[test]]
+test_id = "APP-TIDY-001"
+name = "DocumentTidyTests.swift"
+path = "Apps/macOS/IYALTests/DocumentTidyTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["DocumentTidyTests.testACleanFileHasZeroChanges", "DocumentTidyTests.testBlankRunsOfThreeOrMoreBecomeOne", "DocumentTidyTests.testTabsInFrontOfListItemsBecomeSpaces", "DocumentTidyTests.testFencesFrontMatterIndentedCodeAndRawHTMLAreNotTouched", "DocumentTidyTests.testLoneCRBecomesTheBreakTheFileUsesAndCRCRFilesStay", "DocumentTidyTests.testFinalBreakIsNeverAddedOrRemovedAndCRLFSurvivesBlankRuns", "DocumentTidyTests.testEditCoversTheChangesAndTamilSurvives", "DocumentTidyTests.testATabAfterSpacesMovesToTheNextTabStopAndKeepsNesting", "DocumentTidyTests.testItemLikeLinesInIndentedCodeKeepTheirTabs", "DocumentTidyTests.testTooLongTextIsNotTidiedAndIsReportedAsTooLong"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R7-03 Copy table as CSV or TSV
+[[test]]
+test_id = "APP-TABLEEXPORT-001"
+name = "TableExporterTests.swift"
+path = "Apps/macOS/IYALTests/TableExporterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004", "AC-DOC-009"]
+cases = ["TableExporterTests.testCsvQuotesCommasAndQuotesAndSkipsTheDelimiterRow", "TableExporterTests.testTsvUsesTabsAndFlattensCells", "TableExporterTests.testShortRowsArePaddedAndAnyRowOfTheTableWorks", "TableExporterTests.testNotATableAndCodeGiveNothing"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R7-02 Link style converter
+[[test]]
+test_id = "APP-LINKSTYLE-001"
+name = "LinkStyleConverterTests.swift"
+path = "Apps/macOS/IYALTests/LinkStyleConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-004"]
+cases = ["LinkStyleConverterTests.testInlineBecomesReferenceWithDefinitionsAtTheEnd", "LinkStyleConverterTests.testTheSameAddressSharesOneNumberAndNumbersContinue", "LinkStyleConverterTests.testImagesCodeFencesAndEscapesStay", "LinkStyleConverterTests.testSelectionOnlyChangesItsLines", "LinkStyleConverterTests.testReferenceBecomesInlineWithTitleAndDropsUnusedDefinitions", "LinkStyleConverterTests.testDefinitionStaysWhenAnotherLineStillUsesIt", "LinkStyleConverterTests.testCRLFAndTamilAndRoundTrip", "LinkStyleConverterTests.testAShortcutReferenceKeepsItsDefinition", "LinkStyleConverterTests.testAnAddressWithBlanksIsWrittenInAngleBrackets", "LinkStyleConverterTests.testNewNumbersNeverClashWithDefinitionsWithOtherTitleStyles"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
 
 [[test]]
 test_id = "APP-TEXTFOLD-001"
@@ -3594,3 +3723,70 @@ owner = "iniya"
 expected_runtime_s = 2
 evidence = "junit"
 timeout_s = 120
+# R7-05 Reading time and counts
+[[test]]
+test_id = "APP-READTIME-001"
+name = "ReadingTimeTests.swift"
+path = "Apps/macOS/IYALTests/ReadingTimeTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ReadingTimeTests.testNoWordsGivesLessThanOneMinute", "ReadingTimeTests.testTwentyWordsIsOneMinuteAndTimeRoundsUp", "ReadingTimeTests.testFrontMatterAndFencesAreNotProse", "ReadingTimeTests.testSentencesParagraphsAndNumbers", "ReadingTimeTests.testTamilWordsAndCharacters"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+# R7-01 Convert list type and renumber
+[[test]]
+test_id = "APP-LISTCONV-001"
+name = "ListConverterTests.swift"
+path = "Apps/macOS/IYALTests/ListConverterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009"]
+cases = ["ListConverterTests.testBulletsToNumbersKeepsTheTextAndCountsFromOne", "ListConverterTests.testNestedItemsMoveWithTheirParentAndRestartAtOne", "ListConverterTests.testNumbersToBulletsAndTasks", "ListConverterTests.testRenumberFixesTheNumbersAndKeepsStartAndDelimiter", "ListConverterTests.testNotAListFencesAndPlainLines", "ListConverterTests.testIndentedTextUnderAnItemMovesAndQuotesAndCRLFStay", "ListConverterTests.testOnlyTheSelectedLinesChangeAndTamilAndEmptyItems", "ListConverterTests.testCaretOnAParentMovesItsChildrenAndFencedBlocks", "ListConverterTests.testAFencedBlockInsideTheSelectionMovesWithItsItem", "ListConverterTests.testTheTailStopsAtTheNextSiblingAndAtPlainText"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
+
+
+[[test]]
+test_id = "GATE-SHORTCUTS-001"
+name = "test_shortcut_audit.py"
+path = "Tests/Gate/test_shortcut_audit.py"
+framework = "python"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-UX-001"]
+cases = [
+  "TestAudit.test_a_duplicate_is_refused",
+  "TestAudit.test_a_shortcut_in_a_form_the_audit_cannot_read_is_reported",
+  "TestAudit.test_clean_source_has_no_problem",
+  "TestAudit.test_modifier_order_does_not_hide_a_duplicate",
+  "TestAudit.test_system_keys_are_refused",
+  "TestLoops.test_a_loop_gives_one_shortcut_per_number",
+  "TestLoops.test_a_loop_number_clashes_with_a_plain_shortcut",
+  "TestLoops.test_a_loop_without_a_readable_range_is_reported",
+  "TestLoops.test_subfolders_are_scanned",
+  "TestParsing.test_default_modifier_is_command",
+  "TestParsing.test_letters_are_compared_in_lower_case",
+  "TestParsing.test_modifier_lists_and_single_modifiers",
+  "TestParsing.test_sheet_buttons_are_not_menu_shortcuts",
+  "TestRealMenus.test_app_source_has_no_clash_and_no_system_key",
+  "TestScopes.test_a_scope_does_not_allow_a_system_key",
+  "TestScopes.test_the_same_key_in_two_named_scopes_is_allowed",
+  "TestScopes.test_the_same_scope_twice_or_a_missing_scope_is_still_a_clash",
+  "TestScopes.test_the_scope_is_read_from_the_comment_after_the_call",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 30

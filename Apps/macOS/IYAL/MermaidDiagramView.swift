@@ -172,9 +172,11 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
                 try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
                 once.finish(nil)
             }
-            Task { @MainActor in
+            // The web view is held weakly: a drawing that never answers must not keep a dropped view alive.
+            Task { @MainActor [weak web] in
                 let result: MermaidOutcome
                 do {
+                    guard let web else { once.finish(.failed("The drawing area was closed.")); return }
                     let value = try await web.callAsyncJavaScript(
                         "return await window.iyalRender(source, dark);",
                         arguments: ["source": source, "dark": dark], in: nil, contentWorld: .defaultClient)
@@ -200,6 +202,8 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
             let message = ((value as? [String: Any])?["message"] as? String) ?? "No picture was made."
             return .failed(message)
         }
+        // A picture that is too big for the memory is not shown either (it would be made again on every look).
+        guard svg.utf16.count <= MermaidPictureCache.maxSvgLength else { return .failed("This diagram\u{2019}s picture is too big to show.") }
         return .drawn(MermaidPicture(svg: svg, width: fit.width, height: fit.height))
     }
 
@@ -221,7 +225,8 @@ final class MermaidRenderer: NSObject, WKNavigationDelegate {
         if web == nil {
             let configuration = MermaidLock.configuration(
                 scripts: [MermaidSandbox.networkGuardScript, MermaidLibrary.script ?? "", MermaidSandbox.bootstrapScript])
-            let view = WKWebView(frame: .zero, configuration: configuration)
+            // A real size, not zero: a view with no size measures every picture as empty. It is never on screen.
+            let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 1200, height: 800), configuration: configuration)
             view.navigationDelegate = self
             web = view
             MermaidLock.load(MermaidSandbox.page, into: view) { [weak self] in
