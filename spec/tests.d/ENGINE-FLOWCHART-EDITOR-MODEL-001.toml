@@ -1,0 +1,34 @@
+[[test]]
+test_id = "ENGINE-FLOWCHART-EDITOR-MODEL-001"
+name = "FlowchartEditorModelTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FlowchartEditorModelTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DIAG-001", "AC-DIAG-002", "AC-DIAG-006", "AC-DIAG-007"]
+cases = [
+  "FlowchartEditorModelTests.doneWithoutChangesGivesTheExactOriginal()",
+  "FlowchartEditorModelTests.addNodeIsOneStepAndUndoPutsTheTextBack()",
+  "FlowchartEditorModelTests.addConnectedNodeAddsOneStepWithAnArrow()",
+  "FlowchartEditorModelTests.idsAreNeverReused()",
+  "FlowchartEditorModelTests.unknownLinesSurviveAnEditRoundTrip()",
+  "FlowchartEditorModelTests.renameShapeAndDirectionEachAreOneStep()",
+  "FlowchartEditorModelTests.aBadNameIsRefusedAndNothingChanges()",
+  "FlowchartEditorModelTests.connectSelectsTheNewEdgeAndALabelCanBeSetAndRemoved()",
+  "FlowchartEditorModelTests.selfLoopsAndSecondEdgesAreAllowed()",
+  "FlowchartEditorModelTests.deleteTakesTheNodeAndItsEdgesAndUndoRestores()",
+  "FlowchartEditorModelTests.aNewEditClearsRedo()",
+  "FlowchartEditorModelTests.selectingSomethingThatIsNotThereClearsTheSelection()",
+  "FlowchartEditorModelTests.aBlockThatIsNotAFlowchartCannotBeOpened()",
+  "FlowchartEditorModelTests.tamilLabelsAreKept()",
+  "FlowchartEditorModelTests.labelsWithControlOrLineSeparatorCharactersAreRefusedForNodesAndEdges()",
+  "FlowchartEditorModelTests.theEditorRefusesTheSameCharactersWhenAddingNodesAndConnecting()",
+  "FlowchartEditorModelTests.tamilAndOrdinaryLabelsStillWork()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "junit"
+timeout_s = 900

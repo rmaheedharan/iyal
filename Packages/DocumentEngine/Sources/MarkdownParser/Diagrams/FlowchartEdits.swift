@@ -61,7 +61,14 @@ public enum FlowchartEditor {
 
     static func validText(_ t: String?) -> Bool {
         guard let t else { return true }
-        return t.count <= maxTextCharacters && !t.unicodeScalars.contains { $0 == "\n" || $0 == "\r" || $0 == "\0" }
+        // No control character (this includes tab, NUL, vertical tab, form feed and U+0085) and no line or paragraph separator
+        // (U+2028, U+2029): a reader could take any of them as a line break and turn one statement into two.
+        return t.count <= maxTextCharacters && !t.unicodeScalars.contains {
+            switch $0.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator: return true
+            default: return false
+            }
+        }
     }
 
     @discardableResult
