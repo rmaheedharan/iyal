@@ -117,6 +117,13 @@ enum AssistantText {
         return String(format: "%.1f %@", tenths, units.1)
     }
 
+    /// AI-B02: nothing for the first 10 seconds, then the elapsed time in steps of 5 seconds ("10 s", "15 s"), so a screen reader is not flooded.
+    static func elapsed(since start: Date, now: Date) -> String? {
+        let seconds = Int(now.timeIntervalSince(start))
+        guard seconds >= 10 else { return nil }
+        return "\(seconds / 5 * 5) s"
+    }
+
     static func scopeWords(_ scope: AIContextScope) -> String {
         switch scope {
         case .selection: return "the selection"
@@ -145,6 +152,12 @@ final class AssistantPanelModel {
     private(set) var card: AssistantCard = .none
     private(set) var availability: AssistantAvailability = .unknown
     private(set) var isBusy = false
+    /// When the running request started (AI-B02).
+    private(set) var busySince: Date?
+    /// The menu asked for a new conversation while changes wait: the view asks once (AI-R09).
+    var askToDiscard = false
+    /// The last prompt, kept so Try Again and Send Again can send it again (AI-E03, AI-B03).
+    private(set) var lastPrompt: String?
     /// What a screen reader should say once (AI-X03); the view posts it and clears it.
     var announcement: String?
 
@@ -172,6 +185,20 @@ final class AssistantPanelModel {
 
     /// Scopes the first release can send (AI-P03): Block and Project are shown but off until they have their own size.
     static func isAvailable(_ scope: AIContextScope) -> Bool { scope == .selection || scope == .document }
+
+    /// Try Again (AI-E03, AI-E05..E07) and Send Again (AI-B03): after a stop or a failure of the request, never for "no model".
+    var canRetry: Bool {
+        guard lastPrompt != nil, !isBusy else { return false }
+        switch card {
+        case .stopped, .failed: return true
+        default: return false
+        }
+    }
+
+    /// AI-A05: New Conversation from the menu. Asks first when changes are waiting.
+    func requestNewConversation() {
+        if hasWaitingProposal { askToDiscard = true } else { newConversation() }
+    }
 
     var hasWaitingProposal: Bool {
         if case .proposal = card { return true }
@@ -207,10 +234,23 @@ final class AssistantPanelModel {
     func send(contextBytes bytes: Int?) {
         guard canSend(contextBytes: bytes), let bytes else { return }
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        append(.you, text)
         prompt = ""
+        start(text, contextBytes: bytes)
+    }
+
+    /// Sends the last prompt again, without typing it (AI-E03, AI-B03). The same rules as `send` apply.
+    func retry(contextBytes bytes: Int?) {
+        guard canRetry, let text = lastPrompt, let bytes, bytes > 0, bytes <= AssistantText.maxContextBytes,
+              case .ready = availability, AssistantPanelModel.isAvailable(scope) else { return }
+        start(text, contextBytes: bytes)
+    }
+
+    private func start(_ text: String, contextBytes bytes: Int) {
+        lastPrompt = text
+        append(.you, text)
         card = .none
         isBusy = true
+        busySince = Date()
         announcement = "Assistant is working"
         requestID += 1
         let mine = requestID
@@ -239,6 +279,7 @@ final class AssistantPanelModel {
         task?.cancel()
         task = nil
         isBusy = false
+        busySince = nil
         card = .stopped
         announcement = "Stopped. Nothing was changed."
     }
@@ -256,9 +297,11 @@ final class AssistantPanelModel {
         task?.cancel()
         task = nil
         isBusy = false
+        busySince = nil
         messages = []
         card = .none
         prompt = ""
+        lastPrompt = nil
     }
 
     /// For tests and for closing a window: waits until the running request has ended.
@@ -266,6 +309,7 @@ final class AssistantPanelModel {
 
     private func finish(_ outcome: Result<AssistantAnswer, AssistantFailure>) {
         isBusy = false
+        busySince = nil
         task = nil
         switch outcome {
         case .success(.changes(let summary, let count)):

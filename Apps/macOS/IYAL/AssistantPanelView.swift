@@ -7,15 +7,22 @@ extension FocusedValues {
     @Entry var assistantPanel: AssistantPanelModel?
 }
 
-/// View > Show Assistant / Hide Assistant (AI-A01). Opt+Cmd+A is a proposal and must be checked on a Mac.
+/// The AI menu (UXC-AI-01 AI-A05): it exists because the panel ships. Show/Hide, New Conversation, Stop. Review Changes comes with the review
+/// sheet. Opt+Cmd+A, Opt+Cmd+N are proposals and must be checked on a Mac. Cmd+. is only in the menu, so it works wherever the focus is.
 struct AssistantCommands: Commands {
     @FocusedValue(\.assistantPanel) private var panel
 
     var body: some Commands {
-        CommandGroup(after: .sidebar) {
+        CommandMenu("AI") {
             Button(panel?.toggleTitle ?? "Show Assistant") { panel?.isShown.toggle() }
                 .keyboardShortcut("a", modifiers: [.command, .option])
                 .disabled(panel == nil)
+            Button("New Conversation") { panel?.requestNewConversation() }
+                .keyboardShortcut("n", modifiers: [.command, .option])
+                .disabled(panel?.isShown != true)
+            Button("Stop") { panel?.stop() }
+                .keyboardShortcut(".", modifiers: .command)
+                .disabled(panel?.isBusy != true)
         }
     }
 }
@@ -26,7 +33,6 @@ struct AssistantPanelView: View {
     let contextBytes: (AIContextScope) -> Int?
     /// Whether the editor has a selection now (the default scope follows it when the panel opens).
     let hasSelection: Bool
-    @State private var confirmNew = false
     @FocusState private var promptFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -54,7 +60,7 @@ struct AssistantPanelView: View {
         .onChange(of: model.announcement) { _, text in
             if let text { postAnnouncement(text); model.announcement = nil }
         }
-        .confirmationDialog("Discard the waiting changes?", isPresented: $confirmNew, titleVisibility: .visible) {
+        .confirmationDialog("Discard the waiting changes?", isPresented: $model.askToDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { model.newConversation() }
             Button("Cancel", role: .cancel) {}.keyboardShortcut(.defaultAction)
         }
@@ -65,9 +71,7 @@ struct AssistantPanelView: View {
             HStack {
                 Text("Assistant").font(.headline)
                 Spacer()
-                Button("New Conversation") {
-                    if model.hasWaitingProposal { confirmNew = true } else { model.newConversation() }
-                }
+                Button("New Conversation") { model.requestNewConversation() }
                 .buttonStyle(.link).font(.caption)
                 .accessibilityIdentifier("ai.new")
             }
@@ -128,6 +132,12 @@ struct AssistantPanelView: View {
         HStack(spacing: 6) {
             if reduceMotion { Text("Working\u{2026}") } else { ProgressView().controlSize(.small) }
             Text("Asking the model on this Mac\u{2026}")
+            if let start = model.busySince {
+                // AI-B02: nothing for 10 seconds, then the time in steps of 5 seconds.
+                TimelineView(.periodic(from: start, by: 5)) { context in
+                    if let text = AssistantText.elapsed(since: start, now: context.date) { Text(text).foregroundStyle(.secondary) }
+                }
+            }
         }
         .font(.callout)
         .accessibilityIdentifier("ai.busy")
@@ -145,6 +155,10 @@ struct AssistantPanelView: View {
                 Button("Reject") { model.reject() }.accessibilityIdentifier("ai.proposal.reject")
             case .unavailable:
                 Button("Check Again") { Task { await model.checkAvailability() } }.accessibilityIdentifier("ai.error.retry")
+            case .stopped, .failed:
+                Button(model.card == .stopped ? "Send Again" : "Try Again") { model.retry(contextBytes: bytes) }
+                    .disabled(!model.canRetry)
+                    .accessibilityIdentifier("ai.error.retry")
             default:
                 EmptyView()
             }
@@ -172,8 +186,7 @@ struct AssistantPanelView: View {
             HStack {
                 Spacer()
                 if model.isBusy {
-                    Button("Stop") { model.stop() }
-                        .keyboardShortcut(".", modifiers: .command)
+                    Button("Stop") { model.stop() }  // Cmd+. is on the AI menu item
                         .accessibilityLabel("Stop request")
                         .accessibilityIdentifier("ai.stop")
                 } else {
