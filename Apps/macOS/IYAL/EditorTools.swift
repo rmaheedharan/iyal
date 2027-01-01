@@ -27,6 +27,8 @@ final class EditorTools {
     /// Words in the selection, when something is selected.
     private(set) var selectedWords: Int?
     private(set) var selectedCharacters: Int?
+    private(set) var reading: ReadingTime?
+    private(set) var selectedReading: ReadingTime?
 
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -72,6 +74,7 @@ final class EditorTools {
         statistics = nil
         selectedWords = nil
         selectedCharacters = nil
+        selectedReading = nil
         line = 1
         column = 1
     }
@@ -131,6 +134,14 @@ final class EditorTools {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.insertTableRow()
+    }
+
+    /// Adds, deletes or sorts the table column at the caret.
+    @discardableResult
+    func editTableColumn(_ command: TableColumnCommand) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.editTableColumn(command)
     }
 
     /// Deletes the table row at the caret (not the header or delimiter row).
@@ -205,12 +216,67 @@ final class EditorTools {
         return textView.convertQuotes()
     }
 
+    /// Changes the links in the selection (or the whole document) between inline and reference style.
+    @discardableResult
+    func convertLinkStyle(toReference: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertLinkStyle(toReference: toReference)
+    }
+
+    /// Copies the table at the caret as CSV or TSV.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let textView else { return false }
+        return textView.copyTable(as: format)
+    }
+
+    /// Counts the clean-ups of Tidy Document and asks before it changes anything.
+    @discardableResult
+    func tidyDocument() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.tidyDocument()
+    }
+
+    /// Pastes the HTML on the pasteboard as Markdown (or the plain text when there is no HTML).
+    @discardableResult
+    func pasteAsMarkdown() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.pasteAsMarkdown()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
         guard let textView else { return false }
         textView.window?.makeFirstResponder(textView)
         return textView.shiftHeadings(promote: promote)
+    }
+
+    /// Breaks the plain paragraphs in the selection (or at the caret) at 80 columns, or joins their lines.
+    @discardableResult
+    func reflowParagraphs(join: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.reflowParagraphs(join: join)
+    }
+
+    /// Turns the list items in the selection into bullets, numbers or tasks, or fixes their numbers.
+    @discardableResult
+    func convertList(_ conversion: ListConversion) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.convertList(conversion)
+    }
+
+    /// Grows the selection one step (word, sentence, line, paragraph, section, document), or takes one step back.
+    @discardableResult
+    func expandSelection(grow: Bool) -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.expandSelection(grow: grow)
     }
 
     /// Wraps the selected lines in HTML comments, or takes the comment marks away.
@@ -279,6 +345,8 @@ final class EditorTools {
             self.statistics = result.statistics
             self.selectedWords = result.selectedWords
             self.selectedCharacters = result.selectedCharacters
+            self.reading = result.reading
+            self.selectedReading = result.selectedReading
         }
     }
 
@@ -288,6 +356,9 @@ final class EditorTools {
         var statistics: DocumentStatistics?
         var selectedWords: Int?
         var selectedCharacters: Int?
+        /// R7-05: reading time of the document, and of the selection when there is one (shown as a tooltip on the counts).
+        var reading: ReadingTime?
+        var selectedReading: ReadingTime?
     }
 
     /// Selections longer than this are not counted word by word.
@@ -300,16 +371,29 @@ final class EditorTools {
         result.line = place.line
         result.column = place.column
         result.statistics = DocumentStatistics.count(text)
+        result.reading = ReadingTime.measure(text)
         if selection.length > 0, selection.length <= maxSelectionUnits,
            selection.location + selection.length <= ns.length {
             let selected = ns.substring(with: selection)
             result.selectedWords = DocumentStatistics.wordCount(selected)
             result.selectedCharacters = selected.count
+            result.selectedReading = ReadingTime.measure(selected)
         }
         return result
     }
 
     var positionText: String { "Line \(line), Column \(column)" }
+
+    /// The tooltip of the counts: reading time, sentences and paragraphs of the prose (front matter and fenced code left out).
+    var readingHelp: String {
+        func describe(_ r: ReadingTime) -> String {
+            "\(r.summary). \(r.sentences.formatted()) sentences, \(r.paragraphs.formatted()) paragraphs."
+        }
+        var parts: [String] = []
+        if let selectedReading { parts.append("Selection: " + describe(selectedReading)) }
+        if let reading { parts.append((selectedReading == nil ? "" : "Document: ") + describe(reading)) }
+        return parts.joined(separator: "\n")
+    }
 
     var countsText: String {
         guard let statistics else { return "" }
@@ -350,6 +434,7 @@ struct EditorStatusBar: View {
                         .accessibilityLabel("Zoom \(percent) percent")
                 }
                 Text(tools.countsText)
+                    .help(tools.readingHelp)
                     .accessibilityLabel(tools.countsText)
             }
             .font(.caption)
@@ -430,6 +515,12 @@ struct EditorCommands: Commands {
             Button("Heading 2") { tools?.apply(.heading(2)) }.keyboardShortcut("2", modifiers: [.command, .option]).disabled(!enabled)
             Button("Heading 3") { tools?.apply(.heading(3)) }.keyboardShortcut("3", modifiers: [.command, .option]).disabled(!enabled)
             Button("Body Text") { tools?.apply(.bodyText) }.keyboardShortcut("0", modifiers: [.command, .option]).disabled(!enabled)
+            Menu("Lists") {
+                Button("Bulleted List") { tools?.convertList(.bullets) }.disabled(!enabled)
+                Button("Numbered List") { tools?.convertList(.numbers) }.disabled(!enabled)
+                Button("Task List") { tools?.convertList(.tasks) }.disabled(!enabled)
+                Button("Renumber List") { tools?.convertList(.renumber) }.disabled(!enabled)
+            }
             Button("Promote Heading") { tools?.shiftHeadings(promote: true) }
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
@@ -449,6 +540,12 @@ struct EditorCommands: Commands {
             }
             Menu("Lines") {
                 Button("Move Line Up") { tools?.perform(.moveUp) }
+            Button("Paste as Markdown") { tools?.pasteAsMarkdown() }.disabled(!enabled)
+            Button("Tidy Document\u{2026}") { tools?.tidyDocument() }.disabled(!enabled)
+            Button("Copy Table as CSV") { tools?.copyTable(as: .csv) }.disabled(!enabled)
+            Button("Copy Table as TSV") { tools?.copyTable(as: .tsv) }.disabled(!enabled)
+            Button("Inline Links to Reference Style") { tools?.convertLinkStyle(toReference: true) }.disabled(!enabled)
+            Button("Reference Links to Inline Style") { tools?.convertLinkStyle(toReference: false) }.disabled(!enabled)
                     .keyboardShortcut(.upArrow, modifiers: [.control, .command]).disabled(!enabled)
                 Button("Move Line Down") { tools?.perform(.moveDown) }
                     .keyboardShortcut(.downArrow, modifiers: [.control, .command]).disabled(!enabled)
@@ -479,6 +576,10 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.return, modifiers: [.option, .command]).disabled(!enabled)
             Button("Delete Table Row") { tools?.deleteTableRow() }
                 .keyboardShortcut(.delete, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Table Column Right") { tools?.editTableColumn(.insert) }.disabled(!enabled)
+            Button("Delete Table Column") { tools?.editTableColumn(.delete) }.disabled(!enabled)
+            Button("Sort Table by Column, A to Z") { tools?.editTableColumn(.sortAscending) }.disabled(!enabled)
+            Button("Sort Table by Column, Z to A") { tools?.editTableColumn(.sortDescending) }.disabled(!enabled)
             Button("Align Table") { tools?.alignTable() }
                 .keyboardShortcut("a", modifiers: [.control, .option, .command]).disabled(!enabled)
             Button("Horizontal Rule") { tools?.insert(.rule) }.disabled(!enabled)
@@ -498,8 +599,14 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.downArrow, modifiers: [.option, .command]).disabled(!enabled)
             Button("Previous Heading") { tools?.goToHeading(next: false) }
                 .keyboardShortcut(.upArrow, modifiers: [.option, .command]).disabled(!enabled)
+            Button("Hard Wrap Paragraphs") { tools?.reflowParagraphs(join: false) }.disabled(!enabled)
+            Button("Join Paragraph Lines") { tools?.reflowParagraphs(join: true) }.disabled(!enabled)
             Button("Toggle Comment") { tools?.toggleComment() }
                 .keyboardShortcut("/", modifiers: .command).disabled(!enabled)
+            Button("Expand Selection") { tools?.expandSelection(grow: true) }
+                .keyboardShortcut(.upArrow, modifiers: [.control, .option]).disabled(!enabled)
+            Button("Shrink Selection") { tools?.expandSelection(grow: false) }
+                .keyboardShortcut(.downArrow, modifiers: [.control, .option]).disabled(!enabled)
             Button("Go to Line\u{2026}") { tools?.goToLineShown = true }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(!enabled)

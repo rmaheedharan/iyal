@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		A00000000000000000000801 /* TerminalEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000803 /* TerminalEngine */; };
 		A00000000000000000000805 /* MarkdownParser in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000807 /* MarkdownParser */; };
+		A00000000000000000000809 /* AIPolicy in Frameworks */ = {isa = PBXBuildFile; productRef = A0000000000000000000080A /* AIPolicy */; };
+		A0000000000000000000080B /* AIEdits in Frameworks */ = {isa = PBXBuildFile; productRef = A0000000000000000000080C /* AIEdits */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +63,8 @@
 			files = (
 				A00000000000000000000801 /* TerminalEngine in Frameworks */,
 				A00000000000000000000805 /* MarkdownParser in Frameworks */,
+				A00000000000000000000809 /* AIPolicy in Frameworks */,
+				A0000000000000000000080B /* AIEdits in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,6 +129,8 @@
 			packageProductDependencies = (
 				A00000000000000000000803 /* TerminalEngine */,
 				A00000000000000000000807 /* MarkdownParser */,
+				A0000000000000000000080A /* AIPolicy */,
+				A0000000000000000000080C /* AIEdits */,
 			);
 			productName = IYAL;
 			productReference = A00000000000000000000201 /* IYAL.app */;
@@ -461,6 +467,14 @@
 		A00000000000000000000807 /* MarkdownParser */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MarkdownParser;
+		};
+		A0000000000000000000080A /* AIPolicy */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AIPolicy;
+		};
+		A0000000000000000000080C /* AIEdits */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AIEdits;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

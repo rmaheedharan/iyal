@@ -284,6 +284,7 @@ extension WorkspaceModel {
             expandedFolders.insert(path)
             path = (path as NSString).deletingLastPathComponent
         }
+        showAllRowsForNaming()  // a filter must not hide the row that is being named
         sidebarSelection = id
         naming = NewFileNaming(id: id, url: url, kind: .newFolder)
         nameDraft = url.lastPathComponent
