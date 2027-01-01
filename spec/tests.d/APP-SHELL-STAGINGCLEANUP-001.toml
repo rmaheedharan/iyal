@@ -1,0 +1,16 @@
+[[test]]
+test_id = "APP-SHELL-STAGINGCLEANUP-001"
+name = "StagingCleanupTests.swift"
+path = "Apps/macOS/IYALTests/StagingCleanupTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-006"]
+cases = ["StagingCleanupTests.testAnOldLeftoverIsRemovedAndANewOneAndOtherFoldersStay", "StagingCleanupTests.testALinkWithTheSamePrefixIsNotFollowedOrRemovedAsAFolder", "StagingCleanupTests.testNothingIsSweptWhileAnotherCopyRuns", "StagingCleanupTests.testAFolderWhoseFileWasWrittenJustNowIsKeptEvenIfTheFolderItselfIsOld"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 300

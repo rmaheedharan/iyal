@@ -1,0 +1,22 @@
+[[test]]
+test_id = "ENGINE-STALESTAGING-001"
+name = "StaleStagingFoldersTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/StaleStagingFoldersTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-006"]
+cases = [
+  "StaleStagingFoldersTests.onlyOldFoldersWithTheAppsPrefixAreChosen()",
+  "StaleStagingFoldersTests.aRecentFolderIsLeftAloneSoAnotherRunningCopyKeepsItsSave()",
+  "StaleStagingFoldersTests.linksFilesAndOddNamesAreNeverChosen()",
+  "StaleStagingFoldersTests.anEmptyPrefixChoosesNothing()",
+  "StaleStagingFoldersTests.thePrefixIsEverythingUpToTheLastUnderscore()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 2
+evidence = "junit"
+timeout_s = 120

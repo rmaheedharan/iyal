@@ -116,17 +116,21 @@ enum AutosaveProblem: Equatable, Sendable {
     case unsaveableText(reason: String)
     /// B05: the write failed. The only one that is tried again on a timer.
     case failed(reason: String)
+    /// UXC-QUIT-01 D02: the user cancelled a quit while a save hung. Autosave goes on by its normal rules.
+    case savingSlow(text: String)
 
     /// G3: autosave waits for the user or for a change on disk, not for a timer.
     var stopsAutosave: Bool {
-        if case .failed = self { return false }
-        return true
+        switch self {
+        case .failed, .savingSlow: return false
+        default: return true
+        }
     }
 
     /// Two failures with different reasons are the same kind: VoiceOver hears about it once.
     func isSameKind(as other: AutosaveProblem?) -> Bool {
         switch (self, other) {
-        case (.readOnly, .readOnly?), (.refused, .refused?), (.unsaveableText, .unsaveableText?), (.failed, .failed?):
+        case (.readOnly, .readOnly?), (.refused, .refused?), (.unsaveableText, .unsaveableText?), (.failed, .failed?), (.savingSlow, .savingSlow?):
             return true
         default:
             return false
@@ -138,6 +142,7 @@ enum AutosaveProblem: Equatable, Sendable {
         switch self {
         case .readOnly: return "The file is read-only. The file on disk was not changed."
         case .refused(let reason): return reason
+        case .savingSlow(let text): return text
         case .unsaveableText(let reason), .failed(let reason):
             return "The document \u{201C}\(name)\u{201D} could not be saved. Your changes are still in the window. \(reason)"
         }

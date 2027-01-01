@@ -76,3 +76,24 @@ extension SidebarSortAppTests {
         XCTAssertFalse(tree.datesDiffer(from: tree))
     }
 }
+
+extension SidebarSortAppTests {
+    /// Switching to Date Modified takes the dates again: the tree held old dates while another sort was in use.
+    @MainActor
+    func testSwitchingToDateModifiedListsTheFolderAgainWithNewDates() async throws {
+        let (dir, _) = try makeTree()
+        let model = WorkspaceModel()
+        model.open(folder: dir)
+        await model.loadTask?.value
+        let file = dir.appendingPathComponent("a.md")
+        let before = model.tree
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 9_999_999)], ofItemAtPath: file.path)
+        model.sidebarSortChanged(to: .name)  // other sorts change nothing
+        await model.loadTask?.value
+        XCTAssertFalse(model.tree.datesDiffer(from: before))
+        model.sidebarSortChanged(to: .dateModified)
+        await model.loadTask?.value
+        XCTAssertTrue(model.tree.datesDiffer(from: before))
+    }
+}
+

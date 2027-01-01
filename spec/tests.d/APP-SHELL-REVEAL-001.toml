@@ -1,0 +1,17 @@
+# R5-09 Reveal in Sidebar (FR-WS-002).
+[[test]]
+test_id = "APP-SHELL-REVEAL-001"
+name = "RevealInSidebarTests.swift"
+path = "Apps/macOS/IYALTests/RevealInSidebarTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-008"]
+cases = ["RevealInSidebarTests.testFoldersAboveTheOpenFileOpenAndItsRowIsSelected", "RevealInSidebarTests.testAFileAtTheTopOpensNoFolder", "RevealInSidebarTests.testOtherOpenFoldersStayOpenAndNothingIsWritten", "RevealInSidebarTests.testWithoutAnOpenFileNothingHappens"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 30
+evidence = "xcresult"
+timeout_s = 1800

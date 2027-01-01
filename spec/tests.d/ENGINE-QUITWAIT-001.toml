@@ -1,0 +1,31 @@
+[[test]]
+test_id = "ENGINE-QUITWAIT-001"
+name = "QuitWaitTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/QuitWaitTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-006", "AC-DOC-010"]
+cases = [
+  "QuitWaitTests.noAlertWhenTheSavesEndInTime()",
+  "QuitWaitTests.theFirstAlertShowsAfterTheFirstWaitWithTwoButtons()",
+  "QuitWaitTests.aNetworkVolumeWaitsLongerBeforeTheFirstAlert()",
+  "QuitWaitTests.theSecondAlertChangesInPlaceAndIsAnnouncedOnce()",
+  "QuitWaitTests.quitAnywayAndSaveACopyAreOnlyInTheSecondAlert()",
+  "QuitWaitTests.keepWaitingStartsAnotherWaitAndTheAlertComesBack()",
+  "QuitWaitTests.cancelQuitSaysWhatIsStillTrying()",
+  "QuitWaitTests.everySaveEndingWhileTheAlertShowsQuitsAtOnce()",
+  "QuitWaitTests.manyDocumentsShowAListOfFiveAndTheRest()",
+  "QuitWaitTests.differentVolumesNameTheVolumeOfEachFile()",
+  "QuitWaitTests.copiesShortenTheListAndMakeQuittingSafe()",
+  "QuitWaitTests.oneCopyOfOneDocumentUsesTheContractWords()",
+  "QuitWaitTests.twoDocumentsWithTheSameNameAreTwoDocuments()",
+  "QuitWaitTests.theAnnouncementAloneDoesNotChangeTheAlert()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 600

@@ -1,0 +1,28 @@
+# R7-11 Folder as one document, the plan (pure, read only).
+[[test]]
+test_id = "ENGINE-FOLDERJOIN-001"
+name = "FolderJoinTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/FolderJoinTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-IO-004"]
+cases = [
+  "FolderJoinTests.orderIsNaturalSoTwoComesBeforeTen()",
+  "FolderJoinTests.aFileWithItsOwnFirstHeadingKeepsIt()",
+  "FolderJoinTests.nonMarkdownAndHiddenFilesAreSkipped()",
+  "FolderJoinTests.anEmptyFolderGivesAnEmptyResult()",
+  "FolderJoinTests.frontMatterIsLeftOut()",
+  "FolderJoinTests.anEmptyFileStillGetsAHeading()",
+  "FolderJoinTests.foldersStayTogetherInNameOrder()",
+  "FolderJoinTests.linksAreNotRewritten()",
+  "FolderJoinTests.aHashWithoutASpaceIsNotAHeading()",
+  "FolderJoinTests.crlfAndTamilNames()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120
