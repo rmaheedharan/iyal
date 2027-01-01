@@ -3494,6 +3494,22 @@ required = true
 profiles = ["pr"]
 owner = "iniya"
 expected_runtime_s = 60
+
+# R5-03 (Aravind): Insert > Table of Contents at the caret.
+[[test]]
+test_id = "APP-TOCINSERT-001"
+name = "TableOfContentsInserterTests.swift"
+path = "Apps/macOS/IYALTests/TableOfContentsInserterTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-DOC-009", "AC-DOC-011"]
+cases = ["TableOfContentsInserterTests.testTheListIsTypedAtTheCaretOnItsOwnLines", "TableOfContentsInserterTests.testAMidLineCaretStartsANewLine", "TableOfContentsInserterTests.testASelectionIsReplacedAndTheCaretEndsAfterTheList", "TableOfContentsInserterTests.testNoHeadingsGivesNoEdit", "TableOfContentsInserterTests.testCodeHeadingsAreSkippedAndRepeatsAreNumbered", "TableOfContentsInserterTests.testAtTheTopOfAFileTheListGoesAfterTheFrontMatter", "TableOfContentsInserterTests.testALineRightAfterTheCaretIsSeparatedByABlankLine", "TableOfContentsInserterTests.testTamilHeadingStaysWhole", "TableOfContentsInserterTests.testABadSelectionGivesNoEdit"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
 # R4-UI-2 (Aravind, FR-EXP-003, FR-EXP-004): the file name suggested for PDF, HTML and DOCX export.
 [[test]]
 test_id = "APP-EXPORTNAME-001"
