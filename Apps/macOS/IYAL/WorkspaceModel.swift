@@ -223,6 +223,10 @@ final class WorkspaceModel {
     private(set) var watcher: WorkspaceWatcher?
     /// Number of listings published after a change on disk; tests read it.
     private(set) var liveRefreshCount = 0
+    /// Git marks for the sidebar (GITMARK-1): read only, empty outside a Git folder.
+    private(set) var gitMarks = GitMarkIndex.empty
+    @ObservationIgnored
+    private var gitMarkTask: Task<Void, Never>?
     /// The folder to add to Open Recent once its first listing succeeds (SHIP-07 follow-up: a folder that
     /// cannot be listed is not remembered).
     @ObservationIgnored
@@ -481,6 +485,7 @@ final class WorkspaceModel {
         if clearing {
             isLoading = true
             tree = WorkspaceTree(nodes: [], rootUnreadable: false)
+            gitMarks = .empty
         }
         loadTask = Task { [weak self] in
             let listed = await Task.detached(priority: .userInitiated) {
@@ -503,6 +508,30 @@ final class WorkspaceModel {
             self.isLoading = false
             self.updateNewFileAvailability()
             self.rememberAfterListing(folder, listed)
+            self.refreshGitMarks(folder, generation: generation)
+        }
+    }
+
+    /// One queue of its own for the Git marks. `GitStatus.status` blocks while its git programs run (up to three per call),
+    /// and a blocked thread of the shared task pool can starve other work (the watcher, saves, tests) on a busy computer.
+    private static let gitMarkQueue = DispatchQueue(label: "iyal.gitmarks", qos: .utility)
+
+    private static func gitStatus(of folder: URL) async -> GitStatusOutcome {
+        await withCheckedContinuation { continuation in
+            gitMarkQueue.async { continuation.resume(returning: GitStatus.status(of: folder)) }
+        }
+    }
+
+    /// GITMARK-1: reads `git status` off the main actor after a listing; a newer listing drops an older answer.
+    /// A folder that is not a repository, or no git program, simply means no marks.
+    private func refreshGitMarks(_ folder: URL, generation: Int) {
+        gitMarkTask?.cancel()
+        gitMarkTask = Task { [weak self] in
+            let outcome = await Self.gitStatus(of: folder)
+            guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
+            var index = GitMarkIndex.empty
+            if case .ok(_, let changes, _) = outcome { index = GitMarkIndex(changes: changes) }
+            if index != self.gitMarks { self.gitMarks = index }
         }
     }
 

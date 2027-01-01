@@ -248,11 +248,28 @@ struct SidebarRow: View {
                 .help(node.relativePath)
                 .accessibilityLabel("\(node.name), can\u{2019}t be read")
         case .folder:
-            Label(node.name, systemImage: "folder")
-                .help(node.relativePath)
+            HStack(spacing: 4) {
+                Label(node.name, systemImage: "folder")
+                Spacer(minLength: 0)
+                if model?.gitMarks.folderHasChanges(node.relativePath) == true {
+                    Circle().fill(.secondary).frame(width: 6, height: 6)
+                        .accessibilityLabel("Has Git changes")
+                }
+            }
+            .help(node.relativePath)
         case .file:
-            Label(node.name, systemImage: Self.symbol(for: node))
-                .help(node.relativePath)
+            HStack(spacing: 4) {
+                Label(node.name, systemImage: Self.symbol(for: node))
+                Spacer(minLength: 0)
+                if let mark = model?.gitMarks.mark(forFile: node.relativePath) {
+                    Text(String(mark.rawValue))
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .help(mark.help)
+                        .accessibilityLabel(mark.help)
+                }
+            }
+            .help(node.relativePath)
         }
     }
 
