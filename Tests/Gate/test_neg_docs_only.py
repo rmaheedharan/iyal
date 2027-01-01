@@ -28,6 +28,23 @@ def lint_runs_on(value):
     return [c for c, _, _ in static_checks.workflow_lint(GATE_ROOT, read=lambda _p: wf.encode(), paths=["w.yml"])
             if c == "S-WF-011"]
 
+MAC = "${{ fromJSON(needs.changes.outputs.mac_runner || '\"macos-26\"') }}"
+
+
+class TestRunsOnMacLint(unittest.TestCase):
+    """CI-SELFHOSTED-001: one runs-on form may come from a shell step; its fallback must be a hosted label."""
+
+    def test_mac_form_is_clean(self):
+        self.assertEqual(lint_runs_on(MAC), [])
+
+    def test_other_forms_are_refused(self):
+        for v in (MAC.replace("macos-26", "self-hosted"), MAC.replace("macos-26", "iyal-mac"),
+                  MAC.replace("mac_runner", "other"), MAC.replace("needs.changes", "needs.build"),
+                  MAC.replace(" || ", " && "), MAC.replace("mac_runner ||", "mac_runner || 'self-hosted' ||"),
+                  "${{ fromJSON(github.event.pull_request.title) }}", "${{ vars.RUNNER }}"):
+            with self.subTest(value=v):
+                self.assertEqual(lint_runs_on(v), ["S-WF-011"])
+
 
 class TestRunsOnChoiceLint(unittest.TestCase):
     """S-WF-011 accepts exactly one runs-on expression form, and only with two GitHub-hosted labels."""
