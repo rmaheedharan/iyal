@@ -406,6 +406,7 @@ final class EditorTools {
     /// Moves the caret to the next or previous heading. Returns false when there is none that way.
     @discardableResult
     func goToHeading(next: Bool) -> Bool {
+    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
         guard let textView,
               let offset = SmartTyping.heading(next: next, from: textView.selectedRange().location, in: textView.string) else {
             NSSound.beep()
@@ -743,6 +744,10 @@ struct EditorCommands: Commands {
                 showStatusBar.toggle()
                 tools?.refresh()
             }
+            // R5-02 (FR-DOC-002, AC-DOC-005): the same app setting as Settings > Wrap long lines; the file is not touched.
+            // No shortcut: Opt+Cmd+W is the system's Close All (Vignesh, PR 262).
+            Toggle("Wrap Lines", isOn: $wrapLines)
+                .disabled(!enabled)
             Divider()
             // ZOOM-1: the editor text only; the choice is an app preference.
             Button("Zoom In") { tools?.zoomIn() }.keyboardShortcut("=", modifiers: .command).disabled(!enabled)
