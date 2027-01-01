@@ -493,9 +493,17 @@ struct SidebarContextMenu: View {
         case .revealInFinder:
             if let node { NSWorkspace.shared.activateFileViewerSelecting([node.url]) }
         case .copyPath:
-            if let node { SidebarMenuItem.copy(node.url.path) }
+            if let node { SidebarMenuItem.copy(FilePathText.absolutePath(of: node.url)) }
         case .copyRelativePath:
-            if let node { SidebarMenuItem.copy(node.relativePath) }
+            // R3-UI-3: the path is built from the workspace folder; if that cannot be done (a link that leads outside, or the
+            // folder is not known), the row's own relative path is copied, as before. It never holds the home folder.
+            if let node {
+                if let root = model.root, let text = FilePathText.relativePath(of: node.url, in: root) {
+                    SidebarMenuItem.copy(text)
+                } else {
+                    SidebarMenuItem.copy(node.relativePath)
+                }
+            }
         case .revealWorkspaceInFinder:
             if let root = model.root { NSWorkspace.shared.activateFileViewerSelecting([root]) }
         }

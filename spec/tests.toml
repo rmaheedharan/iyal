@@ -3479,6 +3479,21 @@ expected_runtime_s = 20
 evidence = "xcresult"
 timeout_s = 1800
 
+# R3-UI-3 (Aravind, UXC-SHELL-01-S23, FR-WS-002): the text of Copy Path and Copy Relative Path; never the home folder in the relative form.
+[[test]]
+test_id = "APP-FILEPATHTEXT-001"
+name = "FilePathTextTests.swift"
+path = "Apps/macOS/IYALTests/FilePathTextTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-WORK-002"]
+cases = ["FilePathTextTests.testTheRelativePathUsesSlashesAndHasNoLeadingSlash", "FilePathTextTests.testTheRelativePathNeverHoldsTheHomeFolder", "FilePathTextTests.testSpacesTamilAndEmojiNamesStayWhole", "FilePathTextTests.testAFileOutsideTheWorkspaceIsRefused", "FilePathTextTests.testDotPartsAreSettledBeforeComparing", "FilePathTextTests.testTheSystemPrivatePrefixAndSpellingsOfTamilMatch", "FilePathTextTests.testTheFullPathIsTheSystemPath"]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 60
 # R3-UI-1 (Aravind): Go to Line takes 12, 12:5 and +3, keeps the caret inside the document and refuses 0 and words with a message.
 [[test]]
 test_id = "APP-GOTOLINE-001"
