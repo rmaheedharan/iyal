@@ -83,6 +83,8 @@ final class StagingCleanupTests: XCTestCase {
         var pinfo = stat()
         _ = lstat(parent.path, &pinfo)
         NSLog("DIAG staging parentMode=%o uid=%d me=%d exists=%d", pinfo.st_mode, pinfo.st_uid, getuid(), fm.fileExists(atPath: old.path) ? 1 : 0)
+        let tmpList = (try? fm.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? ["<failed>"]
+        NSLog("DIAG staging sandboxID=%@ tmpList=%@ home=%@", ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] ?? "none", tmpList.prefix(10).joined(separator: ","), NSHomeDirectory())
         NSLog("DIAG staging url=%@ path=%@ std=%@", old.absoluteString, old.path, old.standardizedFileURL.path)
         NSLog("DIAG staging parent=%@ count=%d names=%@", parent.path, names.count, names.prefix(12).joined(separator: ","))
         var info = stat()

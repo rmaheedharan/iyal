@@ -747,6 +747,7 @@ struct EditorTextView: NSViewRepresentable {
                                      scrollY: Double(scroll.contentView.bounds.origin.y))
         }
         context.coordinator.observeTextKitSwitch(of: textView)
+        context.coordinator.observeUndoAndRedo(of: textView)
         tools?.attach(textView)
 
         let scroll = NSScrollView()
@@ -766,6 +767,7 @@ struct EditorTextView: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        coordinator.stopObservingUndoAndRedo()
         if let view = scroll.documentView as? SourceTextView { coordinator.parent.tools?.detach(view) }
     }
 
@@ -912,6 +914,31 @@ struct EditorTextView: NSViewRepresentable {
             ) { [weak self] _ in
                 MainActor.assumeIsolated { self?.textKit1SwitchSeen = true }
             }
+        }
+
+        private var undoObservers: [NSObjectProtocol] = []
+
+        /// macOS 27 does not post the "text did change" notification (so `textDidChange` is never called) when undo or redo
+        /// changes the text, so the model kept the text from before the undo and autosave would have written the wrong
+        /// text (found on the Mac runner, CI-SELFHOSTED-003). The undo manager posts its own "did undo/redo" note after the
+        /// change; the copy to the model is then done from there. `syncFromView` does nothing if the text is already
+        /// copied, so on a system that posts both, the second call is a no-op.
+        func observeUndoAndRedo(of textView: NSTextView) {
+            let center = NotificationCenter.default
+            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                undoObservers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self, weak textView] note in
+                    MainActor.assumeIsolated {
+                        guard let self, let textView, let manager = note.object as? UndoManager,
+                              manager === textView.undoManager else { return }
+                        self.syncFromView(textView)
+                    }
+                })
+            }
+        }
+
+        func stopObservingUndoAndRedo() {
+            for token in undoObservers { NotificationCenter.default.removeObserver(token) }
+            undoObservers.removeAll()
         }
 
         /// Puts text that came from the model into the view: a new document or a reload. It starts a fresh undo

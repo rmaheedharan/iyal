@@ -218,38 +218,6 @@ final class EditorTextViewTests: XCTestCase {
         XCTAssertEqual(h.box.text, "one ")
     }
 
-    // TEMP-DIAG-MACRUNNER: removed before merge.
-    private func diagState(_ tag: String, _ tv: NSTextView, _ box: Box) {
-        let um = tv.undoManager
-        NSLog("DIAG %@ text=%@ box=%@ canUndo=%d canRedo=%d level=%d groupsByEvent=%d regEnabled=%d isUndoing=%d levelsOfUndo=%d sameAsWindow=%d keyWin=%d appActive=%d",
-              tag, tv.string, box.text, um?.canUndo == true ? 1 : 0, um?.canRedo == true ? 1 : 0, um?.groupingLevel ?? -1,
-              um?.groupsByEvent == true ? 1 : 0, um?.isUndoRegistrationEnabled == true ? 1 : 0, um?.isUndoing == true ? 1 : 0,
-              um?.levelsOfUndo ?? -1, um === tv.window?.undoManager ? 1 : 0, tv.window?.isKeyWindow == true ? 1 : 0, NSApp.isActive ? 1 : 0)
-    }
-
-    func testDIAGUndoVariants() async {
-        let h = await makeHarness(text: "base")
-        let tv = h.textView
-        final class Counter: @unchecked Sendable { var n = 0 }
-        let counter = Counter()
-        let token = NotificationCenter.default.addObserver(forName: NSText.didChangeNotification, object: tv, queue: nil) { _ in counter.n += 1 }
-        defer { NotificationCenter.default.removeObserver(token) }
-        tv.setSelectedRange(NSRange(location: 4, length: 0))
-        tv.insertText("abc", replacementRange: Self.noRange)
-        NSLog("DIAG U1 afterInsert notes=%d box=%@", counter.n, h.box.text)
-        tv.undoManager?.undo()
-        NSLog("DIAG U2 afterUndo text=%@ box=%@ notes=%d", tv.string, h.box.text, counter.n)
-        for i in 1...10 {
-            try? await Task.sleep(for: .milliseconds(100))
-            NSLog("DIAG U3 wait%d text=%@ box=%@ notes=%d", i, tv.string, h.box.text, counter.n)
-        }
-        tv.undoManager?.redo()
-        NSLog("DIAG U4 afterRedo text=%@ box=%@ notes=%d", tv.string, h.box.text, counter.n)
-        tv.undoManager?.undo()
-        tv.didChangeText()
-        NSLog("DIAG U5 afterUndo+didChangeText text=%@ box=%@ notes=%d", tv.string, h.box.text, counter.n)
-    }
-
     // MARK: undo and redo (AC-DOC-005)
 
     func testUndoAndRedoRestoreTheExactText() async {
