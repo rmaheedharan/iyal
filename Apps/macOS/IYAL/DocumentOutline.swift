@@ -171,4 +171,28 @@ enum DocumentOutline {
 final class OutlineController {
     /// Moves the caret to the UTF-16 offset, scrolls it into view and gives the editor the keyboard focus.
     var reveal: (@MainActor (Int) -> Void)?
+
+    /// A caret place that waits for the editor to load the text of a file that was just opened (FINDWS-F4).
+    private var pending: Int?
+    private var pendingGeneration = 0
+
+    /// Moves the caret to `offset` as soon as the editor has loaded the new text (`textLoaded`). When no load comes (a file
+    /// with the same text as the one shown), it moves after `fallback`, so the request is never lost or kept for a later file.
+    func revealWhenLoaded(_ offset: Int, fallback: Duration = .milliseconds(500)) {
+        pending = offset
+        pendingGeneration += 1
+        let generation = pendingGeneration
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: fallback)
+            guard let self, self.pending != nil, self.pendingGeneration == generation else { return }
+            self.textLoaded()
+        }
+    }
+
+    /// The editor has put a new text into its view: a waiting request is carried out now.
+    func textLoaded() {
+        guard let offset = pending else { return }
+        pending = nil
+        reveal?(offset)
+    }
 }

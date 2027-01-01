@@ -206,6 +206,30 @@ enum WindowTabs {
         return true
     }
 
+    /// The tab windows of the key window's group, in the order of the tab bar (just the key window when it has no tabs).
+    private static func tabWindows() -> [NSWindow] {
+        guard let key = NSApp.keyWindow else { return [] }
+        return key.tabGroup?.windows ?? [key]
+    }
+
+    /// T04: whether there is a tab with this number (1 is the first) in the key window's group.
+    static func hasTab(number n: Int) -> Bool { n >= 1 && n <= tabWindows().count }
+
+    /// T04: Cmd+1 to Cmd+8. Nothing when there is no such tab.
+    static func selectTab(number n: Int) {
+        let windows = tabWindows()
+        guard n >= 1, n <= windows.count, n <= 8 else { return }
+        windows[n - 1].tabGroup?.selectedWindow = windows[n - 1]
+        windows[n - 1].makeKeyAndOrderFront(nil)
+    }
+
+    /// T04: Cmd+9, the last tab.
+    static func selectLastTab() {
+        guard let last = tabWindows().last else { return }
+        last.tabGroup?.selectedWindow = last
+        last.makeKeyAndOrderFront(nil)
+    }
+
     /// The app is quitting for sure: windows that close from now on do not change the saved tabs.
     static func quitApproved() { terminating = true }
 

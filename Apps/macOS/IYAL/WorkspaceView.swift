@@ -269,6 +269,7 @@ struct WorkspaceView: View {
                                    registerCommit: { [model] in model.commitPendingEdit = $0 },
                                    registerComposing: { [model] in model.isComposing = $0 },
                                    registerReveal: { [outline] in outline.reveal = $0 },
+                                   onLoaded: { [outline] in outline.textLoaded() },
                                    registerPlace: { [model] in model.readViewPlace = $0 },
                                    takePlace: { [model] in model.takeViewPlace() },
                                    tools: tools)
@@ -303,15 +304,21 @@ struct WorkspaceView: View {
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
         .modifier(MarkdownPreviewHost(model: model, tools: tools))  // PREVIEW-1
         .sheet(isPresented: $model.findInWorkspaceShown) {
-            FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }
+            FindInWorkspaceView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .sheet(isPresented: $model.checkLinksShown) {
-            CheckLinksView(model: model) { [outline] in outline.reveal?($0) }
+            CheckLinksView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .sheet(isPresented: $model.gitChangesShown) { GitChangesView(model: model) }
         .sheet(isPresented: $model.insertLinkShown) { InsertLinkView(model: model, tools: tools) }
         .sheet(isPresented: $model.linkedFromShown) {
-            LinkedFromView(model: model) { [outline] in outline.reveal?($0) }
+            LinkedFromView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .toolbar { ToolbarItem { CompatibilityButton(model: model) { [outline] in outline.reveal?($0) } } }  // FR-EXP-005
         .navigationTitle(model.windowTitle)
