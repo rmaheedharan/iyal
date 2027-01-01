@@ -108,7 +108,14 @@ struct QuickOpenView: View {
     }
 
     /// The rows in the order they show: files, then missing pins.
-    private func rowIDs() -> [URL] { matches.map(\.file.id) + missing.map { Self.missingID($0) } }
+    private func rowIDs() -> [URL] {
+        QuickOpenMatcher.rows(matches: matches, missing: missing).map { row in
+            switch row {
+            case .file(let file): file.id
+            case .missingPin(let path): Self.missingID(path)
+            }
+        }
+    }
 
     private func move(_ step: Int) {
         let list = rowIDs()
