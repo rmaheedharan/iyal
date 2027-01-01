@@ -27,12 +27,15 @@ struct GitMarkIndex: Equatable, Sendable {
 
     private var marks: [String: Mark] = [:]
     private var foldersWithChanges: Set<String> = []
+    /// On a case-sensitive disk two names that differ only by letter case are two files (and keep their own marks).
+    private let caseSensitive: Bool
 
     static let empty = GitMarkIndex(changes: [])
 
-    init(changes: [GitChange]) {
+    init(changes: [GitChange], caseSensitive: Bool = false) {
+        self.caseSensitive = caseSensitive
         for change in changes.prefix(Self.maxEntries) {
-            let path = Self.key(change.path)
+            let path = key(change.path)
             guard !path.isEmpty else { continue }
             let mark = Self.mark(of: change)
             // Two entries for one path (an index change and a working-tree change) show the stronger mark.
@@ -47,10 +50,10 @@ struct GitMarkIndex: Equatable, Sendable {
     var isEmpty: Bool { marks.isEmpty }
 
     /// The mark of a file, or nil when it has none.
-    func mark(forFile relativePath: String) -> Mark? { marks[Self.key(relativePath)] }
+    func mark(forFile relativePath: String) -> Mark? { marks[key(relativePath)] }
 
     /// True when a file inside the folder (at any depth) has a change.
-    func folderHasChanges(_ relativePath: String) -> Bool { foldersWithChanges.contains(Self.key(relativePath)) }
+    func folderHasChanges(_ relativePath: String) -> Bool { foldersWithChanges.contains(key(relativePath)) }
 
     // MARK: private
 
@@ -80,10 +83,11 @@ struct GitMarkIndex: Equatable, Sendable {
         }
     }
 
-    private static func key(_ path: String) -> String {
+    private func key(_ path: String) -> String {
         var p = path
         while p.hasSuffix("/") { p.removeLast() }
-        return p.precomposedStringWithCanonicalMapping.lowercased()
+        let canonical = p.precomposedStringWithCanonicalMapping
+        return caseSensitive ? canonical : canonical.lowercased()
     }
 
     private static func parent(of key: String) -> String? {

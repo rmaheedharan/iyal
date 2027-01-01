@@ -82,4 +82,20 @@ final class GitMarkIndexTests: XCTestCase {
         XCTAssertEqual(GitMarkIndex.Mark.untracked.help, "New, not yet in Git")
         XCTAssertEqual(GitMarkIndex.Mark.modified.rawValue, "M")
     }
+
+    // Vignesh (PR 204): on a case-sensitive disk, two files that differ only by letter case keep their own marks.
+    func testOnACaseSensitiveDiskNamesThatDifferByCaseAreDifferentFiles() {
+        let index = GitMarkIndex(changes: [change("Readme.md", .none, .modified)], caseSensitive: true)
+        XCTAssertEqual(index.mark(forFile: "Readme.md"), .modified)
+        XCTAssertNil(index.mark(forFile: "readme.md"))
+        let folders = GitMarkIndex(changes: [change("Notes/a.md", .none, .modified)], caseSensitive: true)
+        XCTAssertTrue(folders.folderHasChanges("Notes"))
+        XCTAssertFalse(folders.folderHasChanges("notes"))
+    }
+
+    func testTamilNamesStillMatchInEitherSpellingOnACaseSensitiveDisk() {
+        let index = GitMarkIndex(changes: [change("\u{0B95}\u{0BCA}.md", .none, .modified)], caseSensitive: true)
+        XCTAssertEqual(index.mark(forFile: "\u{0B95}\u{0BC6}\u{0BBE}.md"), .modified)
+    }
 }
+
