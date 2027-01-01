@@ -239,6 +239,9 @@ struct WorkspaceView: View {
     /// FR-DOC-002: Format menu, status bar and Go to Line act on the editor through this.
     @State private var tools = EditorTools()
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
+    /// GIT-GUTTER-2: change bars beside the text.
+    @State private var changeBars = ChangeBars()
+    @AppStorage(ChangeGutter.showKey) private var showChangeBars = true
 
     init(model: WorkspaceModel, registry: WindowRegistry, terminal: TerminalPanelModel = TerminalPanelModel()) {
         self.model = model
@@ -246,6 +249,12 @@ struct WorkspaceView: View {
         let coordinator = WindowCoordinator(model: model, registry: registry)
         coordinator.terminal = terminal
         _coordinator = State(initialValue: coordinator)
+    }
+
+    /// GIT-GUTTER-2: reads the change map of the open Markdown file (nothing for other files or outside a folder).
+    private func reloadChangeBars() {
+        let path = model.selectionIsMarkdown ? model.selection?.relativePath : nil
+        changeBars.reload(path: path, root: model.root, tools: tools) { [model] in (model.text, !model.isEdited) }
     }
 
     var body: some View {
@@ -334,6 +343,10 @@ struct WorkspaceView: View {
         .onChange(of: model.selection) { _, file in  // QOPEN-2: every opened document counts as recent
             if let file, let root = model.root { RecentFilesStore.shared?.noteOpened(file.relativePath, in: root) }
         }
+        .onChange(of: model.selection?.relativePath, initial: true) { _, _ in reloadChangeBars() }
+        .onChange(of: model.liveRefreshCount) { _, _ in reloadChangeBars() }
+        .onChange(of: showChangeBars) { _, _ in reloadChangeBars() }
+        .onChange(of: model.text) { _, text in changeBars.textChanged(to: text, tools: tools) }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
         }

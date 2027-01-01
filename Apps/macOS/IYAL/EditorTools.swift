@@ -17,6 +17,20 @@ final class EditorTools {
     @ObservationIgnored private(set) weak var textView: SourceTextView?
     /// True while an editor is attached (a Markdown file is open).
     private(set) var hasEditor = false
+
+    /// GIT-GUTTER-2: gives the ruler beside the text what to draw; the ruler is made on first use and hidden when empty.
+    func showChangeBars(regions: [ChangeGutter.Region], lineStarts: [Int]) {
+        guard let scroll = textView?.enclosingScrollView else { return }
+        if let ruler = scroll.verticalRulerView as? ChangeBarRuler {
+            ruler.show(regions: regions, lineStarts: lineStarts)
+        } else if !regions.isEmpty {
+            let ruler = ChangeBarRuler(scrollView: scroll)
+            scroll.verticalRulerView = ruler
+            scroll.hasVerticalRuler = true
+            ruler.show(regions: regions, lineStarts: lineStarts)
+        }
+        scroll.rulersVisible = !regions.isEmpty && ChangeGutter.isShown()
+    }
     /// Go to Line sheet.
     var goToLineShown = false
 
@@ -499,6 +513,7 @@ struct EditorCommands: Commands {
     @FocusedValue(\.editorTools) private var tools
     @FocusedValue(\.workspaceModel) private var model
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
+    @AppStorage(ChangeGutter.showKey) private var showChangeBars = true
 
     private var enabled: Bool { tools?.hasEditor == true && model?.selectionIsMarkdown == true }
 
@@ -593,6 +608,8 @@ struct EditorCommands: Commands {
                     Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
                 }
             }
+            Button(showChangeBars ? "Hide Change Bars" : "Show Change Bars") { showChangeBars.toggle() }
+                .disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {
             Button("Next Heading") { tools?.goToHeading(next: true) }
