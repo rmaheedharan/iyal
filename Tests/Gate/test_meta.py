@@ -32,7 +32,7 @@ class TestCataloguedCasesAreComplete(unittest.TestCase):
         sys.path.insert(0, str(REPO / "tooling" / "spec"))
         import catalog
         entries = [t for t in catalog.load_catalog(REPO).tests if t["path"].startswith("Tests/Gate/")]
-        self.assertEqual(len(entries), 27)  # +1: GATE-TESTSD-001 (spec/tests.d); +1: GATE-SHORTCUTS-001 (MENU-AUDIT-1)
+        self.assertEqual(len(entries), 34)  # +1: GATE-TESTSD-001 (spec/tests.d); +1: GATE-SHORTCUTS-001 (MENU-AUDIT-1); +7: split parts of the three slow suites (GATE-SPLIT-001)
         for t in entries:
             with self.subTest(test=t["test_id"]):
                 self.assertEqual(sorted(t.get("cases", [])), discovered_cases(Path(t["path"]).stem))
