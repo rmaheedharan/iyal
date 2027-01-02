@@ -834,3 +834,14 @@ Start first: R7-13, R7-07, R7-01. Then R7-14, R7-06, R7-09, R7-10. The round six
 
 AI-CHAT-SAVE-001, SEARCH-ZW-001 and ALIGN-SYLLABLE-001 are ACCEPTED (see `project/DECISION_LOG.md`). New backlog item AI-HIST-1 (Karthik; Yazhini and Vignesh review, because it stores user text): local store for the saved AI chat in OS application storage (never in a workspace), a Clear AI History action, no secrets saved, size cap and file protection. Depends on AI-2 panel. TAMIL-FOLD-1 and TAMIL-EDIT-1 (Align Table) are unblocked.
 Also ACCEPTED 2026-12-31: AI-ENGINE-001 (Apple on-device model first; AI-1b and AI-2 unblocked), EXPORT-IMG-001 (EXPORT-2 READY, Yazhini reviews), GIT-NOHISTORY-001 (no Git history items), NEXT-SVG-001 (SVG-0 contract is first in the backlog).
+## TAMIL-FOLD-1 (2026-12-31)
+
+| ID | Item | Owner; reviewer | State | Branch | Evidence |
+|---|---|---|---|---|---|
+| TAMIL-FOLD-1 | Search ignores the invisible joiners ZWJ/ZWNJ and treats the two spellings of a Tamil syllable as equal (owner answer to Q1). New `TextFold.swift` (`fold`, and `foldedWithMap` to map a hit back to the original text); `QuickOpenMatcher.fold` now calls it. FR-WS-007, FR-DOC-006, AC-IO-001, AC-WORK-017, AC-DOC-011 | Karthik; Vignesh | IN REVIEW | `m0/search-tamil-joiners` into `release/2026-12-31` | `TextFoldTests` 12 of 12 pass on Linux (Swift 6.1.2). Mac CI is the first compile of the app target |
+| TAMIL-FOLD-1-F1 | Find in Workspace uses `TextFold` (one-time edit of `WorkspaceSearch.swift` approved by Arul); hits map back to the original text. The outline filter is still open (OUTLINE-F2 owner) | Karthik; Vignesh | IN REVIEW | `m0/search-tamil-fold-f1` stacked on `m0/search-tamil-joiners` | `WorkspaceSearchFoldTests` 9 of 9 pass on Linux |
+## TAMIL-EDIT-1 (2026-12-31)
+
+| ID | Item | Owner; reviewer | State | Branch | Evidence |
+|---|---|---|---|---|---|
+| TAMIL-EDIT-1 | Tamil editing tests: Align Table pads by characters on screen (owner answer Q2, grapheme clusters), list Return, indent, Toggle Comment round trip and Convert to Table keep Tamil text whole, 5,000-row table in budget. FR-DOC-001, FR-DOC-002, AC-DOC-003, AC-DOC-008, AC-DOC-009. The new tests found no bug: the existing code already counts characters, so no production code changed | Karthik; Vignesh | IN REVIEW | `m0/tamil-edit-tests` into `release/2026-12-31` | `TamilEditingTests` 12 of 12 pass on Linux (Swift 6.1.2) |

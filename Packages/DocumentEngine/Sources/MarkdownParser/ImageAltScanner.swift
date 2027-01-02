@@ -8,6 +8,7 @@
 //   - Not inside front matter, fenced code, indented code or an inline code span; `\![](x)` (an escaped mark) is not an image.
 //   - The suggestion comes from the last part of the address: no folders, no query or `#`, no extension, `%20` decoded, `-` and `_`
 //     become spaces, blanks are squeezed. `images/My_Photo-1.png` gives `My Photo 1`. An address that gives nothing gives `image`.
+//   - A line longer than `maxLineLength` is not read (no image in it is listed), so a hostile line cannot make the scan slow.
 //   - Positions are UTF-16 offsets in the whole text (the unit of the editor); lines start at 1.
 
 import Foundation
@@ -23,6 +24,9 @@ public enum ImageAltScanner {
         /// Replacing this range (the empty or blank alt, inside the brackets) with `suggestedAlt` fixes the image.
         public let altRange: NSRange
     }
+
+    /// Lines longer than this (UTF-16 units) are not read.
+    public static let maxLineLength = 20_000
 
     public static func scan(_ text: String) -> [Finding] {
         let units = Array(text.utf16)
@@ -101,6 +105,8 @@ public enum ImageAltScanner {
     // MARK: one line
 
     private static func images(in line: [UInt16], base: Int, lineNumber: Int) -> [Finding] {
+        // A line this long is not prose (minified data, pasted blobs). Reading it could take quadratic time, so it is left out.
+        guard line.count <= maxLineLength else { return [] }
         var found: [Finding] = []
         var i = 0
         while i < line.count {

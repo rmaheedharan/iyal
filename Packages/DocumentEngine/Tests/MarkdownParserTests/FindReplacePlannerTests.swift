@@ -109,4 +109,18 @@ import Testing
         #expect(plan(text, "a*b").count == 1)
         #expect(FindReplacePlanner.apply(plan(text, "(x)", "$1"), to: text) == "a.b a*b $1")
     }
+
+    @Test func aMatchInsideOneTamilLetterIsNotTaken() {
+        let text = "கு க கூ"  // கு = க + vowel sign
+        let p = plan(text, "க", "X")
+        #expect(p.count == 1)
+        #expect(FindReplacePlanner.apply(p, to: text) == "கு X கூ")
+    }
+
+    @Test func aMatchThatEndsBeforeACombiningMarkOrInsideAnEmojiIsNotTaken() {
+        #expect(plan("e\u{301}", "e", "X").count == 0)
+        #expect(plan("a\u{1F468}\u{200D}\u{1F469}b", "\u{1F468}", "X").count == 0)
+        #expect(plan("a\u{1F468}\u{200D}\u{1F469}b", "a", "X").count == 1)
+    }
 }
+

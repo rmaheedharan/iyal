@@ -475,9 +475,15 @@ final class WorkspaceModel {
     /// R5-12 follow-up: the sidebar was switched to Date Modified. While it was sorted another way, a changed date was not a redraw, so the
     /// dates held by the tree may be old; list again and take the new dates.
     func sidebarSortChanged(to key: SidebarSortKey) {
+        // A later listing (for example one the file watcher starts) replaces an earlier one, so the wish for dates
+        // is kept here and every listing honours it, not only the one started by this call.
+        datesWanted = key == .dateModified
         guard key == .dateModified else { return }
         list(clearing: false, includeDates: true)
     }
+
+    /// True after the sidebar sort was switched to Date Modified in this window (see `sidebarSortChanged`).
+    private var datesWanted = false
 
     /// R5-11 follow-up: a row that is about to be named (new file, new folder) must be seen, so a filter that would hide it is cleared.
     func showAllRowsForNaming() {
@@ -508,7 +514,7 @@ final class WorkspaceModel {
             }
             // Same rows: no redraw (a Git command touching only .git, a save of the open file).
             // R5-12: dates matter only while the sidebar is sorted by date; otherwise a save of the open file is no redraw.
-            let byDate = includeDates || SidebarSortKey(stored: UserDefaults.standard.string(forKey: SidebarSortKey.storageKey)) == .dateModified
+            let byDate = includeDates || self.datesWanted || SidebarSortKey(stored: UserDefaults.standard.string(forKey: SidebarSortKey.storageKey)) == .dateModified
             if listed != self.tree || (byDate && listed.datesDiffer(from: self.tree)) { self.tree = listed }
             if !clearing { self.liveRefreshCount += 1 }
             self.isLoading = false

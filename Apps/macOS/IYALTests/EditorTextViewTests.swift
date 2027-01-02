@@ -220,6 +220,31 @@ final class EditorTextViewTests: XCTestCase {
 
     // MARK: undo and redo (AC-DOC-005)
 
+    /// CI-SELFHOSTED-003: macOS 27 sends no "text did change" note after undo. The editor must copy the text to the model
+    /// from the undo manager's own note. Here the text changes without `didChangeText` (as macOS 27 does for undo), so this
+    /// holds on every macOS version.
+    func testTheUndoNoteCopiesTheTextEvenWithoutATextChangedNote() async {
+        let h = await makeHarness(text: "base")
+        let tv = h.textView
+        tv.setSelectedRange(NSRange(location: 4, length: 0))
+        tv.insertText("abc", replacementRange: Self.noRange)
+        XCTAssertEqual(h.box.text, "baseabc")
+        tv.textStorage?.replaceCharacters(in: NSRange(location: 4, length: 3), with: "")   // no didChangeText
+        XCTAssertEqual(tv.string, "base")
+        XCTAssertEqual(h.box.text, "baseabc", "nothing told the model yet")
+        NotificationCenter.default.post(name: .NSUndoManagerDidUndoChange, object: tv.undoManager)
+        XCTAssertEqual(h.box.text, "base")
+        tv.insertText("xyz", replacementRange: Self.noRange)
+        XCTAssertEqual(h.box.text, "basexyz")
+        tv.textStorage?.replaceCharacters(in: NSRange(location: 4, length: 3), with: "")
+        NotificationCenter.default.post(name: .NSUndoManagerDidRedoChange, object: tv.undoManager)
+        XCTAssertEqual(h.box.text, "base", "the redo note copies the text too")
+        // A note from another undo manager is ignored.
+        tv.textStorage?.replaceCharacters(in: NSRange(location: 4, length: 0), with: "q")
+        NotificationCenter.default.post(name: .NSUndoManagerDidUndoChange, object: UndoManager())
+        XCTAssertEqual(h.box.text, "base")
+    }
+
     func testUndoAndRedoRestoreTheExactText() async {
         let h = await makeHarness(text: "base")
         let tv = h.textView
