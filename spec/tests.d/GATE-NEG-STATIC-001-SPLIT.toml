@@ -1,0 +1,131 @@
+# Split parts of Tests/Gate/test_neg_static.py (GATE-SPLIT-001). Same tests, moved by class.
+
+[[test]]
+test_id = "GATE-NEG-STATIC-001-P2"
+name = "test_neg_static_b.py"
+path = "Tests/Gate/test_neg_static_b.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007", "ENG-BOOT-008"]
+cases = [
+  "TestExportIgnoreCannotHideFiles.test_control_valid_python_marked_export_ignore_is_fine",
+  "TestExportIgnoreCannotHideFiles.test_staged_secret_marked_export_ignore_still_blocks",
+  "TestExportIgnoreCannotHideFiles.test_staged_syntax_error_marked_export_ignore_still_blocks",
+  "TestReleaseWriteException.test_allowed_shapes_of_the_write_job",
+  "TestReleaseWriteException.test_every_other_write_shape_is_still_S_WF_008",
+  "TestReleaseWriteException.test_release_job_write_is_allowed_by_the_full_gate",
+  "TestReleaseWriteException.test_repository_release_workflow_has_no_findings",
+  "TestReleaseWriteException.test_second_write_job_is_reported_once",
+  "TestShallowClone.test_full_clone_history_scan_works",
+  "TestShallowClone.test_shallow_clone_history_scan_fails_closed_with_16",
+  "TestShallowClone.test_shallow_clone_pr_and_push_also_fail_with_16",
+  "TestWorkflowFlowStyleAndAnchors.test_a_control_block_step_with_env_is_clean",
+  "TestWorkflowFlowStyleAndAnchors.test_a_flow_mapping_step_with_expression_in_run",
+  "TestWorkflowFlowStyleAndAnchors.test_b_anchor_alias_into_run",
+  "TestWorkflowFlowStyleAndAnchors.test_b_control_plain_env_without_alias_is_clean",
+  "TestWorkflowFlowStyleAndAnchors.test_c_control_block_job_on_hosted_runner_is_clean",
+  "TestWorkflowFlowStyleAndAnchors.test_c_flow_style_job_with_self_hosted_runner",
+  "TestWorkflowFlowStyleAndAnchors.test_d_control_pinned_docker_action_with_plain_args_is_clean",
+  "TestWorkflowFlowStyleAndAnchors.test_d_pinned_docker_action_args_with_expression_is_S_WF_010",
+  "TestWorkflowLocalActionPlacement.test_dotdot_escape_from_actions_dir_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_local_action_in_repo_root_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_local_action_inside_actions_dir_has_no_S_WF_016",
+  "TestWorkflowLocalActionPlacement.test_local_action_inside_actions_dir_with_event_inputs_has_no_S_WF_016",
+  "TestWorkflowLocalActionPlacement.test_local_action_outside_actions_dir_with_block_style_inputs_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_local_action_outside_actions_dir_with_event_inputs_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_other_reusable_workflow_spellings_are_blocked",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_in_subfolder_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_outside_workflows_dir_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_a_non_workflow_extension_in_the_workflows_dir_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_a_ref_suffix_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_absolute_path_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_with_dotdot_is_flagged",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_yaml_directly_in_workflows_dir_is_allowed",
+  "TestWorkflowLocalActionPlacement.test_reusable_workflow_yml_directly_in_workflows_dir_is_allowed",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-STATIC-001-P3"
+name = "test_neg_static_c.py"
+path = "Tests/Gate/test_neg_static_c.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007", "ENG-BOOT-008"]
+cases = [
+  "TestBuildOutputs.test_S_OUT_001_clean_repo_allowed",
+  "TestBuildOutputs.test_S_OUT_001_gate_run_itself_creates_no_build_output",
+  "TestBuildOutputs.test_S_OUT_001_tracked_build_outputs_block",
+  "TestRedactionAtCut.test_no_token_fragment_survives_the_cut",
+  "TestSecretsGluedToWordCharacters.test_clean_control_text_is_not_a_secret",
+  "TestSecretsGluedToWordCharacters.test_each_glued_form_is_found_in_static",
+  "TestSecretsGluedToWordCharacters.test_each_glued_form_is_found_when_staged",
+  "TestSecretsGluedToWordCharacters.test_glued_form_in_history_is_found",
+  "TestSecretsGluedToWordCharacters.test_glued_tokens_in_a_failure_message_are_redacted",
+  "TestSecretsGluedToWordCharacters.test_glued_tokens_in_a_repr_with_escaped_newlines_are_redacted",
+  "TestWorkflowRules.test_baseline_workflow_has_no_workflow_findings",
+  "TestWorkflowRules.test_commit_mode_ignores_bad_unstaged_workflow",
+  "TestWorkflowRules.test_commit_mode_lints_staged_workflow_not_working_copy",
+  "TestWorkflowRules.test_each_bad_workflow_is_flagged_and_good_variant_is_not",
+  "TestWorkflowRules.test_workflow_with_tamil_file_name_is_linted",
+  "TestWorkflowXcodebuildSkipFlags.test_flag_inside_a_block_scalar_run_step_is_flagged",
+  "TestWorkflowXcodebuildSkipFlags.test_flag_only_in_a_comment_line_is_clean",
+  "TestWorkflowXcodebuildSkipFlags.test_skip_macro_validation_in_a_run_step_is_flagged",
+  "TestWorkflowXcodebuildSkipFlags.test_skip_package_plugin_validation_in_a_run_step_is_flagged",
+  "TestWorkflowXcodebuildSkipFlags.test_xcodebuild_without_the_flags_is_clean",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-STATIC-001-P4"
+name = "test_neg_static_d.py"
+path = "Tests/Gate/test_neg_static_d.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007", "ENG-BOOT-008"]
+cases = [
+  "TestHook.test_S_HOOK_001_hook_installed_is_allowed",
+  "TestHook.test_S_HOOK_001_hook_missing_blocks_commit_mode",
+  "TestHook.test_S_HOOK_001_not_required_in_static_mode",
+  "TestHook.test_S_HOOK_001_wrong_hooks_path_blocks",
+  "TestNestedToken.test_bare_flag_is_not_a_token",
+  "TestNestedToken.test_no_token_runs_the_selftest",
+  "TestNestedToken.test_token_file_readable_by_others_is_rejected",
+  "TestNestedToken.test_token_is_ignored_on_github_actions",
+  "TestNestedToken.test_valid_token_waives_selftest_never_pass",
+  "TestNestedToken.test_wrong_token_value_is_rejected",
+  "TestSEC001Content.test_clean_repo_static_allows",
+  "TestSEC001Content.test_secret_in_tracked_file_blocks_static",
+  "TestSEC001Content.test_staged_secret_blocks_commit_mode",
+  "TestSEC001Content.test_tamil_named_file_clean_is_allowed",
+  "TestSEC001Content.test_tamil_named_file_with_secret_is_found_with_real_path",
+  "TestSEC001Content.test_tamil_named_staged_file_with_secret_blocks_commit",
+  "TestSEC001Content.test_unstaged_secret_is_not_in_commit_scope",
+  "TestSEC004Size.test_file_over_2mb_is_a_failure_not_a_skip",
+  "TestSEC004Size.test_file_under_limit_is_scanned_and_allowed",
+  "TestSEC004Size.test_staged_file_over_2mb_blocks_commit",
+  "TestWorkflowUnreadable.test_dangling_symlink_workflow_is_S_WF_000",
+  "TestWorkflowUnreadable.test_readable_workflow_has_no_S_WF_000",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600

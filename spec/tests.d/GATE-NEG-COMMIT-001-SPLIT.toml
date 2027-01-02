@@ -1,0 +1,41 @@
+# Split parts of Tests/Gate/test_neg_commit.py (GATE-SPLIT-001). Same tests, moved by class.
+
+[[test]]
+test_id = "GATE-NEG-COMMIT-001-P2"
+name = "test_neg_commit_b.py"
+path = "Tests/Gate/test_neg_commit_b.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-006", "ENG-BOOT-007"]
+cases = [
+  "TestCasesRequired.test_class_qualified_case_matches",
+  "TestCasesRequired.test_gate_selftest_entry_without_cases_is_V_TST_009",
+  "TestCasesRequired.test_python_entry_with_cases_passes",
+  "TestCasesRequired.test_python_entry_without_cases_is_V_TST_009",
+  "TestCasesRequired.test_test_a_is_not_satisfied_by_test_ab",
+  "TestCasesRequired.test_test_a_is_satisfied_by_test_a",
+  "TestG5SelftestInCommitAndPr.test_commit_blocks_when_selftest_fails",
+  "TestG5SelftestInCommitAndPr.test_commit_runs_selftest_and_passes",
+  "TestG5SelftestInCommitAndPr.test_pr_blocks_when_selftest_fails",
+  "TestG5SelftestInCommitAndPr.test_pr_runs_selftest",
+  "TestG7Deferred.test_commit_mode_locally_allows_local_deferred",
+  "TestG7Deferred.test_commit_mode_on_github_actions_blocks_deferred",
+  "TestG7Deferred.test_nothing_deferred_means_complete_true",
+  "TestG7Deferred.test_pr_mode_with_deferred_is_V_GATE_008_exit_16",
+  "TestG7Deferred.test_static_mode_locally_is_incomplete_not_complete",
+  "TestNestedTokenReachOnlySelftests.test_gate_selftest_entry_gets_the_nested_token",
+  "TestNestedTokenReachOnlySelftests.test_plain_python_test_gets_no_gate_or_git_variables",
+  "TestParallelPythonFiles.test_failure_blocks_and_results_keep_catalogue_order",
+  "TestParallelPythonFiles.test_invalid_jobs_value_is_ignored",
+  "TestParallelPythonFiles.test_one_worker_gives_the_same_verdict",
+  "TestParallelPythonFiles.test_timeout_still_applies_per_file",
+  "TestParallelPythonFiles.test_two_files_run_at_the_same_time",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 60
+evidence = "junit"
+timeout_s = 600

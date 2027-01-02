@@ -1,0 +1,119 @@
+# Split parts of Tests/Gate/test_neg_xcode_inputs.py (GATE-SPLIT-001). Same tests, moved by class.
+
+[[test]]
+test_id = "GATE-NEG-XCODE-003-P2"
+name = "test_neg_xcode_inputs_b.py"
+path = "Tests/Gate/test_neg_xcode_inputs_b.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestProjectParser.test_comment_opener_inside_a_quoted_value_is_data",
+  "TestProjectParser.test_comment_opener_inside_an_unquoted_value_is_refused",
+  "TestProjectParser.test_duplicate_key_after_decoding_is_refused",
+  "TestProjectParser.test_duplicate_key_in_one_dictionary_is_refused",
+  "TestProjectParser.test_duplicate_top_level_key_after_decoding_is_refused",
+  "TestProjectParser.test_escapes_xcode_does_not_write_are_refused",
+  "TestProjectParser.test_escapes_xcode_writes_still_parse",
+  "TestProjectParser.test_four_digit_unicode_escape_in_a_key_is_decoded",
+  "TestProjectParser.test_four_digit_unicode_escape_in_a_value_still_parses",
+  "TestProjectParser.test_quoted_name_with_a_plus_is_accepted",
+  "TestProjectParser.test_short_unicode_escape_in_a_key_is_refused",
+  "TestProjectParser.test_short_unicode_escape_in_a_value_is_refused",
+  "TestProjectParser.test_unquoted_character_outside_the_accepted_set_is_refused",
+  "TestSigningAndEntitlementSettings.test_app_sandbox_setting_NO_is_raised_and_YES_is_clean",
+  "TestSigningAndEntitlementSettings.test_changed_settings_of_one_configuration_and_code_are_one_finding_with_one_hash",
+  "TestSigningAndEntitlementSettings.test_entitlement_exception_setting_NO_is_clean",
+  "TestSigningAndEntitlementSettings.test_entitlement_exception_setting_YES_is_raised_on_every_run",
+  "TestSigningAndEntitlementSettings.test_entitlement_producing_settings_new_are_S_XC_004",
+  "TestSigningAndEntitlementSettings.test_entitlements_file_name_must_end_in_dot_entitlements",
+  "TestSigningAndEntitlementSettings.test_entitlements_file_name_problem_cannot_be_approved",
+  "TestSigningAndEntitlementSettings.test_moving_the_entitlements_file_setting_between_configurations_is_a_change",
+  "TestSigningAndEntitlementSettings.test_ordinary_compiler_flags_are_clean",
+  "TestSigningAndEntitlementSettings.test_other_code_sign_flags_changed_value_needs_a_new_approval",
+  "TestSigningAndEntitlementSettings.test_other_code_sign_flags_new_is_a_change_finding_that_can_be_approved_once",
+  "TestSigningAndEntitlementSettings.test_other_code_sign_flags_removed_is_a_change",
+  "TestSigningAndEntitlementSettings.test_removing_the_entitlements_file_setting_is_a_change",
+  "TestSigningAndEntitlementSettings.test_settings_that_change_which_tool_runs_are_S_XC_001",
+  "TestSigningAndEntitlementSettings.test_signing_identity_and_style_new_or_changed",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-003-P3"
+name = "test_neg_xcode_inputs_c.py"
+path = "Tests/Gate/test_neg_xcode_inputs_c.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestBuildTimeObjectChanges.test_build_rule_with_a_script_is_new_build_time_code",
+  "TestBuildTimeObjectChanges.test_changing_only_a_script_flag_or_shell_is_a_change",
+  "TestBuildTimeObjectChanges.test_copy_of_an_existing_script_under_a_new_id_is_new",
+  "TestBuildTimeObjectChanges.test_legacy_target_is_new_build_time_code",
+  "TestBuildTimeObjectChanges.test_same_script_owned_by_a_second_target_is_a_change",
+  "TestBuildTimeObjectChanges.test_script_that_reads_its_input_files_is_changed_when_the_input_list_changes",
+  "TestFileNamesAndSubmodules.test_project_file_with_the_wrong_case_is_refused_and_still_scanned",
+  "TestFileNamesAndSubmodules.test_submodule_is_refused_in_commit_mode",
+  "TestFileNamesAndSubmodules.test_submodule_is_refused_in_pr_and_push_modes",
+  "TestFileNamesAndSubmodules.test_two_paths_that_differ_only_by_case_are_refused",
+  "TestFileNamesAndSubmodules.test_xcode_files_are_found_whatever_their_case",
+  "TestUnresolvableBase.test_pr_and_push_with_an_unknown_base_and_a_project_never_pass",
+  "TestXcconfigFiles.test_base_configuration_reference_new_or_changed_is_a_change",
+  "TestXcconfigFiles.test_include_of_a_sibling_file_is_clean",
+  "TestXcconfigFiles.test_includes_that_leave_the_repository_or_use_variables_are_refused",
+  "TestXcconfigFiles.test_watched_settings_in_an_xcconfig_are_raised_without_any_project_change",
+  "TestXcconfigFiles.test_xcconfig_approval_stays_valid_on_the_next_commit",
+  "TestXcconfigFiles.test_xcconfig_name_is_matched_whatever_the_case",
+  "TestXcconfigFiles.test_xcconfig_with_ordinary_settings_and_comments_is_clean",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "junit"
+timeout_s = 600
+
+[[test]]
+test_id = "GATE-NEG-XCODE-003-P4"
+name = "test_neg_xcode_inputs_d.py"
+path = "Tests/Gate/test_neg_xcode_inputs_d.py"
+framework = "gate-selftest"
+kind = "selftest"
+environment = "linux-portable"
+covers = ["ENG-BOOT-004", "ENG-BOOT-007"]
+cases = [
+  "TestEntitlementFiles.test_ambiguous_or_unreadable_entitlement_files_are_refused",
+  "TestEntitlementFiles.test_binary_plist_entitlements_file_is_refused",
+  "TestEntitlementFiles.test_entity_declaration_is_refused",
+  "TestEntitlementFiles.test_more_weakening_entitlements_are_raised",
+  "TestEntitlementFiles.test_removing_the_sandbox_entitlement_is_a_change",
+  "TestEntitlementFiles.test_sandbox_entitlement_absent_before_and_after_is_clean",
+  "TestEntitlementFiles.test_sandbox_entitlement_false_is_raised",
+  "TestEntitlementFiles.test_utf16_entitlement_file_is_refused",
+  "TestEntitlementFiles.test_weakening_entitlement_set_to_false_is_clean",
+  "TestPackagesAndTestPlans.test_lock_file_and_test_plan_new_or_changed_are_S_XC_001",
+  "TestPackagesAndTestPlans.test_package_references_new_are_S_XC_001_and_quiet_when_unchanged",
+  "TestSchemeXml.test_dyld_variable_and_path_runnable_are_raised_and_an_ordinary_variable_is_clean",
+  "TestSchemeXml.test_plain_doctype_still_parses",
+  "TestSchemeXml.test_same_action_in_the_same_place_is_clean",
+  "TestSchemeXml.test_same_action_moved_to_another_phase_is_a_change",
+  "TestSchemeXml.test_scheme_with_a_default_namespace_is_still_scanned",
+  "TestSchemeXml.test_unreadable_scheme_encodings_and_entities_are_refused",
+]
+fixtures = []
+required = true
+profiles = ["commit"]
+owner = "iniya"
+expected_runtime_s = 120
+evidence = "junit"
+timeout_s = 600
