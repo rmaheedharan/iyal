@@ -17,6 +17,20 @@ final class EditorTools {
     @ObservationIgnored private(set) weak var textView: SourceTextView?
     /// True while an editor is attached (a Markdown file is open).
     private(set) var hasEditor = false
+
+    /// GIT-GUTTER-2: gives the ruler beside the text what to draw; the ruler is made on first use and hidden when empty.
+    func showChangeBars(regions: [ChangeGutter.Region], lineStarts: [Int]) {
+        guard let scroll = textView?.enclosingScrollView else { return }
+        if let ruler = scroll.verticalRulerView as? ChangeBarRuler {
+            ruler.show(regions: regions, lineStarts: lineStarts)
+        } else if !regions.isEmpty {
+            let ruler = ChangeBarRuler(scrollView: scroll)
+            scroll.verticalRulerView = ruler
+            scroll.hasVerticalRuler = true
+            ruler.show(regions: regions, lineStarts: lineStarts)
+        }
+        scroll.rulersVisible = !regions.isEmpty && ChangeGutter.isShown()
+    }
     /// Go to Line sheet.
     var goToLineShown = false
 
@@ -46,11 +60,27 @@ final class EditorTools {
     func zoomOut() { setZoom(EditorZoom.zoomedOut(from: zoom)) }
     func zoomReset() { setZoom(EditorZoom.actualSize) }
 
+    /// Posted after the user changes the zoom in one window; the other windows follow (ZOOM-1 follow-up).
+    nonisolated static let zoomChangedNote = Notification.Name("IYAL.editorZoomChanged")
+
+    @ObservationIgnored private var zoomObserver: ZoomObserver?
+
     private func setZoom(_ value: Double) {
         guard let scroll = textView?.enclosingScrollView else { return }
         let z = EditorZoom.clamped(value)
         scroll.magnification = z
+        zoomChanged(to: z)
+    }
+
+    /// The user's own change (menu or pinch): keep it, show the percent, tell the other windows.
+    fileprivate func zoomChanged(to value: Double) {
+        let z = EditorZoom.clamped(value)
         EditorZoom.save(z)
+        showZoomPercent(z)
+        NotificationCenter.default.post(name: Self.zoomChangedNote, object: self)
+    }
+
+    private func showZoomPercent(_ z: Double) {
         zoomPercentShown = EditorZoom.percent(z)
         zoomHide?.cancel()
         zoomHide = Task { [weak self] in
@@ -59,10 +89,46 @@ final class EditorTools {
         }
     }
 
+    /// A pinch ended in this window.
+    fileprivate func pinchEnded(on scroll: NSScrollView) {
+        guard scroll === textView?.enclosingScrollView else { return }
+        zoomChanged(to: Double(scroll.magnification))
+    }
+
+    /// Another window changed the zoom: take the saved value.
+    fileprivate func followSavedZoom(from other: AnyObject?) {
+        guard other !== self, let scroll = textView?.enclosingScrollView else { return }
+        let z = EditorZoom.saved()
+        scroll.magnification = z
+        showZoomPercent(z)
+    }
+
+    /// Receives the pinch-end and zoom-changed notifications on the main thread (selector based, so no value crosses an actor line).
+    @MainActor
+    private final class ZoomObserver: NSObject {
+        weak var tools: EditorTools?
+        init(_ tools: EditorTools) {
+            self.tools = tools
+            super.init()
+            NotificationCenter.default.addObserver(self, selector: #selector(pinchEnded(_:)),
+                                                   name: NSScrollView.didEndLiveMagnifyNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(zoomChanged(_:)),
+                                                   name: EditorTools.zoomChangedNote, object: nil)
+        }
+
+        @objc func pinchEnded(_ note: Notification) {
+            guard let scroll = note.object as? NSScrollView else { return }
+            tools?.pinchEnded(on: scroll)
+        }
+
+        @objc func zoomChanged(_ note: Notification) { tools?.followSavedZoom(from: note.object as AnyObject?) }
+    }
+
     func attach(_ view: SourceTextView) {
         textView = view
         hasEditor = true
         if let scroll = view.enclosingScrollView { scroll.magnification = EditorZoom.saved() }
+        if zoomObserver == nil { zoomObserver = ZoomObserver(self) }
         refresh()
     }
 
@@ -168,6 +234,46 @@ final class EditorTools {
         return textView.transformSelection(transform)
     }
 
+    /// Puts a list of links to the headings at the caret (one undo step). Beeps when there are no headings of level 2 to 4.
+    @discardableResult
+    func insertTableOfContents() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.insertTableOfContents()
+    }
+
+    /// Edit > Copy Table of Contents: a Markdown list of the headings (levels 2 to 4) with links, as plain text on the pasteboard (R4-UI-3).
+    /// The document is not changed. No headings in range copies nothing.
+    @discardableResult
+    func copyTableOfContents() -> Bool {
+        guard let textView else { return false }
+        let toc = TableOfContentsBuilder.build(from: textView.string)
+        guard !toc.isEmpty else { return false }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(toc, forType: .string)
+        return true
+    }
+
+    /// Edit > Copy as HTML: the selected Markdown goes on the pasteboard as an HTML fragment, with the Markdown itself as plain text
+    /// (R4-UI-4). With nothing selected the whole file is copied. A text that cannot be converted (empty or over the size limit) copies nothing and the pasteboard is left as it was.
+    @discardableResult
+    func copySelectionAsHTML() -> Bool {
+        guard let textView else { return false }
+        let text = textView.string as NSString
+        // R5-05: with nothing selected the whole file is copied.
+        var range = textView.selectedRange()
+        if range.length == 0 { range = NSRange(location: 0, length: text.length) }
+        guard NSMaxRange(range) <= text.length else { return false }
+        let markdown = text.substring(with: range)
+        guard let html = CopyAsHTML.fragment(from: markdown) else { return false }
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(html, forType: .html)
+        board.setString(markdown, forType: .string)
+        return true
+    }
+
     /// Puts today's date (or date and time) at the caret as plain text.
     @discardableResult
     func insertDate(style: DateInserter.Style) -> Bool {
@@ -247,6 +353,14 @@ final class EditorTools {
         return textView.pasteAsMarkdown()
     }
 
+    /// Takes bold, italic, strikethrough and code marks and link addresses out of the selected lines.
+    @discardableResult
+    func clearFormatting() -> Bool {
+        guard let textView else { return false }
+        textView.window?.makeFirstResponder(textView)
+        return textView.clearFormatting()
+    }
+
     /// Moves the heading lines in the selection one level up (`promote`) or down.
     @discardableResult
     func shiftHeadings(promote: Bool) -> Bool {
@@ -318,6 +432,28 @@ final class EditorTools {
         textView.moveCaret(to: offset)
         return true
     }
+
+    /// Go to Line with what the user typed (R3-UI-1): moves the caret and returns nil, or returns the message to show.
+    func goTo(entry: String) -> String? {
+        guard let textView else { return GoToLine.hint }
+        switch GoToLine.resolve(entry, in: textView.string as NSString, currentLine: max(line, 1)) {
+        case .caret(let range):
+            textView.moveCaret(to: range.location)
+            return nil
+        case .refused(let message):
+            return message
+        }
+    }
+
+    /// The size in bytes of the selected text, nil when nothing is selected (the Assistant panel shows what it would send).
+    var selectionBytes: Int? {
+        _ = selectedCharacters  // read so a change of selection redraws the view that asks
+        guard let view = textView else { return nil }
+        let range = view.selectedRange()
+        guard range.length > 0, NSMaxRange(range) <= (view.string as NSString).length else { return nil }
+        return (view.string as NSString).substring(with: range).utf8.count
+    }
+
 
     /// The number of lines now in the editor (what Go to Line accepts at most).
     var lineCount: Int { DocumentStatistics.lineCount(textView?.string ?? "") }
@@ -427,7 +563,7 @@ struct EditorStatusBar: View {
                 Spacer()
                 if let format {
                     Text(format)
-                        .accessibilityLabel("File format: \(format)")
+                        .accessibilityLabel("File format: \(AccessibilityText.fileFormat(format))")
                 }
                 if let percent = tools.zoomPercentShown {
                     Text("\(percent)%")
@@ -458,7 +594,7 @@ struct GoToLineView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Go to Line").font(.headline)
-            TextField("Line or line:column", text: $entry)
+            TextField("Line, line:column or +3", text: $entry)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit(go)
@@ -481,15 +617,10 @@ struct GoToLineView: View {
     }
 
     private func go() {
-        switch LineLocator.parse(entry) {
-        case nil:
-            problem = "Type a line number, for example 12 or 12:5."
-        case let place?:
-            if tools.goTo(line: place.line, column: place.column) {
-                tools.goToLineShown = false
-            } else {
-                problem = "There is no line \(place.line). The last line is \(tools.lineCount.formatted())."
-            }
+        if let message = tools.goTo(entry: entry) {
+            problem = message
+        } else {
+            tools.goToLineShown = false
         }
     }
 }
@@ -499,6 +630,9 @@ struct EditorCommands: Commands {
     @FocusedValue(\.editorTools) private var tools
     @FocusedValue(\.workspaceModel) private var model
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
+    @AppStorage(ChangeGutter.showKey) private var showChangeBars = true
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
+    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
 
     private var enabled: Bool { tools?.hasEditor == true && model?.selectionIsMarkdown == true }
 
@@ -525,6 +659,8 @@ struct EditorCommands: Commands {
                 .keyboardShortcut(.leftArrow, modifiers: [.control, .command]).disabled(!enabled)
             Button("Demote Heading") { tools?.shiftHeadings(promote: false) }
                 .keyboardShortcut(.rightArrow, modifiers: [.control, .command]).disabled(!enabled)
+            Button("Clear Formatting") { tools?.clearFormatting() }
+                .keyboardShortcut("\\", modifiers: [.control, .command]).disabled(!enabled)
             Button("Convert Quotes") { tools?.convertQuotes() }.disabled(!enabled)
             Divider()
             Button("Bulleted List") { tools?.apply(.bulletList) }.disabled(!enabled)
@@ -561,6 +697,8 @@ struct EditorCommands: Commands {
                 Button("Delete Line") { tools?.perform(.delete) }
                     .keyboardShortcut("k", modifiers: [.control, .shift]).disabled(!enabled)
             }
+            // R5-07: a soft band behind the caret line; an app setting, drawn only.
+            Toggle("Highlight Current Line", isOn: $highlightLine).disabled(!enabled)
             Divider()
             Button("Increase List Indent") { tools?.indent(outdent: false) }
                 .keyboardShortcut("]", modifiers: .command).disabled(!enabled)
@@ -586,6 +724,7 @@ struct EditorCommands: Commands {
             Button("Footnote") { tools?.insertFootnote() }.disabled(!enabled)
             Button("Collapsible Section") { tools?.insertDetails() }.disabled(!enabled)
             Button("Math Block") { tools?.insertMathBlock() }.disabled(!enabled)
+            Button("Table of Contents") { tools?.insertTableOfContents() }.disabled(!enabled)
             Button("Date") { tools?.insertDate(style: .date) }.disabled(!enabled)
             Button("Date and Time") { tools?.insertDate(style: .dateTime) }.disabled(!enabled)
             Menu("Callout") {
@@ -593,6 +732,8 @@ struct EditorCommands: Commands {
                     Button(kind.capitalized) { tools?.insertCallout(kind: kind) }.disabled(!enabled)
                 }
             }
+            Button(showChangeBars ? "Hide Change Bars" : "Show Change Bars") { showChangeBars.toggle() }
+                .disabled(!enabled)
         }
         CommandGroup(after: .textEditing) {
             Button("Next Heading") { tools?.goToHeading(next: true) }
@@ -616,6 +757,10 @@ struct EditorCommands: Commands {
                 showStatusBar.toggle()
                 tools?.refresh()
             }
+            // R5-02 (FR-DOC-002, AC-DOC-005): the same app setting as Settings > Wrap long lines; the file is not touched.
+            // No shortcut: Opt+Cmd+W is the system's Close All (Vignesh, PR 262).
+            Toggle("Wrap Lines", isOn: $wrapLines)
+                .disabled(!enabled)
             Divider()
             // ZOOM-1: the editor text only; the choice is an app preference.
             Button("Zoom In") { tools?.zoomIn() }.keyboardShortcut("=", modifiers: .command).disabled(!enabled)

@@ -140,6 +140,8 @@ final class WorkspaceModel {
     /// The window text just before a reload from disk, for Edit > Undo Reload from Disk (P-1 restore command).
     private(set) var textBeforeReload: String?
     var errorMessage: String?
+    /// M1-12f (D07, D08): the file that could not be opened, explained in the content area. nil when none.
+    private(set) var openProblem: OpenProblem?
     /// Title of the error alert; nil uses the app name.
     var errorTitle: String?
     /// The losing action waiting for an answer on the unsaved-changes sheet. Only one at a time (UXC-EDIT-01-S06).
@@ -223,6 +225,14 @@ final class WorkspaceModel {
     private(set) var watcher: WorkspaceWatcher?
     /// Number of listings published after a change on disk; tests read it.
     private(set) var liveRefreshCount = 0
+    /// Git marks for the sidebar (GITMARK-1): read only, empty outside a Git folder.
+    private(set) var gitMarks = GitMarkIndex.empty
+    @ObservationIgnored
+    private var gitMarkTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var gitRunGate = GitRunGate()
+    @ObservationIgnored
+    private var gitMarkFolder: URL?
     /// The folder to add to Open Recent once its first listing succeeds (SHIP-07 follow-up: a folder that
     /// cannot be listed is not remembered).
     @ObservationIgnored
@@ -487,6 +497,7 @@ final class WorkspaceModel {
         if clearing {
             isLoading = true
             tree = WorkspaceTree(nodes: [], rootUnreadable: false)
+            gitMarks = .empty
         }
         loadTask = Task { [weak self] in
             let listed = await Task.detached(priority: .userInitiated) {
@@ -509,6 +520,45 @@ final class WorkspaceModel {
             self.isLoading = false
             self.updateNewFileAvailability()
             self.rememberAfterListing(folder, listed)
+            self.refreshGitMarks(folder, generation: generation)
+        }
+    }
+
+    /// One queue of its own for the Git marks. `GitStatus.status` blocks while its git programs run (up to three per call),
+    /// and a blocked thread of the shared task pool can starve other work (the watcher, saves, tests) on a busy computer.
+    private static let gitMarkQueue = DispatchQueue(label: "iyal.gitmarks", qos: .utility)
+
+    /// Reads the Git status and whether the volume is case sensitive, on the Git marks queue.
+    private static func gitStatus(of folder: URL) async -> (GitStatusOutcome, Bool) {
+        await withCheckedContinuation { continuation in
+            gitMarkQueue.async {
+                let caseSensitive = (try? folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?.volumeSupportsCaseSensitiveNames ?? false
+                continuation.resume(returning: (GitStatus.status(of: folder), caseSensitive))
+            }
+        }
+    }
+
+    /// GITMARK-1: reads `git status` off the main actor after a listing. Only one read runs at a time (a read that
+    /// has started cannot be stopped); a request that comes meanwhile runs once when it ends. An answer for an older
+    /// listing or another folder is dropped. A folder that is not a repository, or no git program, means no marks.
+    private func refreshGitMarks(_ folder: URL, generation: Int) {
+        gitMarkFolder = folder
+        guard gitRunGate.request() else { return }
+        runGitMarks()
+    }
+
+    private func runGitMarks() {
+        guard let folder = gitMarkFolder else { _ = gitRunGate.finished(); return }
+        let generation = loadGeneration
+        gitMarkTask = Task { [weak self] in
+            let read = await Self.gitStatus(of: folder)
+            guard let self else { return }
+            if generation == self.loadGeneration, folder == self.root {
+                var index = GitMarkIndex.empty
+                if case .ok(_, let changes, _) = read.0 { index = GitMarkIndex(changes: changes, caseSensitive: read.1) }
+                if index != self.gitMarks { self.gitMarks = index }
+            }
+            if self.gitRunGate.finished() { self.runGitMarks() }
         }
     }
 
@@ -562,6 +612,7 @@ final class WorkspaceModel {
             if let file { ask(.selectFile(file)) }
             return
         }
+        openProblem = nil
         guard let file else { selection = nil; load(""); return }
         guard WorkspaceFiles.markdownExtensions.contains(file.url.pathExtension.lowercased()) else {
             // Shown normally, opens to a placeholder (UXC-SHELL-01-S06); never read or written.
@@ -580,9 +631,26 @@ final class WorkspaceModel {
             load(opened.text, model: opened.model)
             warnIfHardLinked(file)
         } catch {
-            errorTitle = nil
-            errorMessage = "Could not open \(file.relativePath): \(error.localizedDescription)"
+            // M1-12f: no modal alert. The content area says why, with the buttons that fit. Nothing is selected, so nothing can be
+            // edited or saved; the row stays marked in the sidebar.
+            selection = nil
+            sidebarSelection = file.relativePath
+            load("")
+            openProblem = OpenProblem(path: file.relativePath, kind: OpenProblem.kind(for: error))
+            announcement = Announcement(id: (announcement?.id ?? 0) + 1,
+                                        text: "Could not open \(file.url.lastPathComponent). \(openProblem?.message ?? "")")
+            lastOpenFailure = file
         }
+    }
+
+    /// The file of the last failed open, for Try Again.
+    @ObservationIgnored private var lastOpenFailure: WorkspaceFile?
+
+    /// Try Again (D08): reads the file once more. A file that is still unreadable shows the explanation again.
+    func retryOpen() {
+        guard let file = lastOpenFailure else { return }
+        openProblem = nil
+        select(file)
     }
 
     /// Set by the editor: commits an input method's marked text into `text` (Tamil syllable still being composed).

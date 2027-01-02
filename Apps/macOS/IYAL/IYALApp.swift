@@ -302,6 +302,9 @@ struct WorkspaceCommands: Commands {
             Picker("Sort By", selection: $sidebarSort) {
                 ForEach(SidebarSortKey.allCases, id: \.rawValue) { key in Text(key.title).tag(key.rawValue) }
             }
+            // SIDEBAR-NAV-1 (FR-WS-002): close every folder. Reveal in Sidebar (Shift+Cmd+J) is the R5-09 command further down.
+            Button("Collapse All Folders") { model?.collapseAllFolders() }
+                .disabled(model?.root == nil)
         }
         CommandGroup(replacing: .newItem) {
             // UXC-FILEOPS-01-M01 (SHIP-11): Cmd+N is New Markdown File, in the selected row's folder (T01).
@@ -335,9 +338,16 @@ struct WorkspaceCommands: Commands {
                 .keyboardShortcut("o", modifiers: .command)
                 .disabled(model == nil)
             OpenRecentMenu(model: model)
-            Button("Open in New Tab") { model?.openSelectionInNewTab() }  // UXC-TABS-01-T02
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(!(model?.canOpenInNewTab ?? false))
+            // UXC-TABS-01-T02. Cmd+Return belongs to Send in the Assistant prompt (UXC-AI-01 AI-P02), so the menu item takes the
+            // key only while the sidebar has focus; elsewhere the item stays, without a key.
+            if sidebarFocused == true {
+                Button("Open in New Tab") { model?.openSelectionInNewTab() }
+                    .keyboardShortcut(.return, modifiers: .command)  // shortcut-scope: sidebar
+                    .disabled(!(model?.canOpenInNewTab ?? false))
+            } else {
+                Button("Open in New Tab") { model?.openSelectionInNewTab() }
+                    .disabled(!(model?.canOpenInNewTab ?? false))
+            }
             // R5-11: moves the cursor to the filter at the top of the sidebar.
             Button("Filter Sidebar") { model?.sidebarFilterFocusRequest += 1 }
                 .keyboardShortcut("f", modifiers: [.command, .option])
@@ -364,6 +374,17 @@ struct WorkspaceCommands: Commands {
             Button("Check Links\u{2026}") { model?.checkLinksShown = true }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .disabled(model?.root == nil || model?.files.isEmpty != false)
+        }
+        // UXC-TABS-01-T04: Cmd+1 to Cmd+8 select that tab, Cmd+9 the last one (the system keys stay as they are).
+        CommandGroup(after: .windowArrangement) {
+            ForEach(1...8, id: \.self) { n in
+                Button("Select Tab \(n)") { WindowTabs.selectTab(number: n) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command)
+                    .disabled(!WindowTabs.hasTab(number: n))
+            }
+            Button("Select Last Tab") { WindowTabs.selectLastTab() }
+                .keyboardShortcut("9", modifiers: .command)
+                .disabled(!WindowTabs.hasTab(number: 1))
         }
         CommandGroup(replacing: .saveItem) {
             // UXC-EDIT-01-E04: enabled only when the document is edited.
@@ -395,6 +416,12 @@ struct WorkspaceCommands: Commands {
             // NEXT-06 (FR-DOC-007, AC-DOC-004): copies chosen files into the assets folder (never overwriting) and types their Markdown.
             Button("Insert Image or File\u{2026}") { if let editorTools { model?.insertAssets(using: editorTools) } }
                 .keyboardShortcut("i", modifiers: [.command, .option, .shift])
+                .disabled(model?.selectionIsMarkdown != true || editorTools?.hasEditor != true)
+            // R4-UI-4: the selected Markdown as an HTML fragment (raw HTML is escaped); the plain Markdown goes along as text.
+            Button("Copy as HTML") { _ = editorTools?.copySelectionAsHTML() }
+                .disabled(model?.selectionIsMarkdown != true || editorTools?.hasEditor != true)
+            // R4-UI-3: a list of the headings with links, copied as Markdown text to paste where you want it. Reads only.
+            Button("Copy Table of Contents") { _ = editorTools?.copyTableOfContents() }
                 .disabled(model?.selectionIsMarkdown != true || editorTools?.hasEditor != true)
             Button("Linked From\u{2026}") { model?.linkedFromShown = true }
                 .keyboardShortcut("l", modifiers: [.command, .option])
@@ -447,10 +474,12 @@ struct IYALApp: App {
         WindowGroup("IYAL") {
             WorkspaceWindow(registry: delegate.registry)
         }
+        .defaultSize(width: ShellText.defaultWidth, height: ShellText.defaultHeight)  // UXC-SHELL-01-W03 (M1-12c)
         .commands {
             WorkspaceCommands()
             EditorCommands()
             TerminalCommands()
+            AssistantCommands()
         }
         // UXC-AUTOSAVE-01-O01: IYAL > Settings (Cmd+,).
         Settings { AutosaveSettingsView(settings: .shared) }

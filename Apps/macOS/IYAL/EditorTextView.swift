@@ -106,6 +106,33 @@ final class SourceTextView: NSTextView {
     var onTextChangeChoice: (() -> Void)?
     var defaults: UserDefaults = .standard
 
+    // R5-07 (FR-DOC-002, AC-DOC-005): a soft band behind the line of the caret (View > Highlight Current Line, default on). It is drawn
+    // only, never part of the text, and only when nothing is selected. The colour follows the system accent and gets stronger when
+    // Increase Contrast is on. The setting is an app preference, never a file in the workspace.
+    static let highlightLineKey = "editor.highlightCurrentLine"
+    var highlightsCurrentLine = true { didSet { if highlightsCurrentLine != oldValue { needsDisplay = true } } }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard highlightsCurrentLine, selectedRange().length == 0, !hasMarkedText(), window != nil else { return }
+        let caret = NSRange(location: min(selectedRange().location, (string as NSString).length), length: 0)
+        let screen = firstRect(forCharacterRange: caret, actualRange: nil)
+        guard screen != .zero, let window else { return }
+        let inWindow = window.convertFromScreen(screen)
+        let local = convert(inWindow, from: nil)
+        guard local.height > 0, local.height < 2000 else { return }
+        let band = NSRect(x: 0, y: local.minY, width: bounds.width, height: local.height)
+        guard band.intersects(rect) else { return }
+        let strong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        NSColor.controlAccentColor.withAlphaComponent(strong ? 0.18 : 0.08).setFill()
+        band.fill()
+    }
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if highlightsCurrentLine { needsDisplay = true }
+    }
+
     private func toggle(_ kind: TextChangePreferences.Kind) {
         TextChangePreferences.set(kind, !TextChangePreferences.isOn(kind, in: defaults), in: defaults)
         onTextChangeChoice?()
@@ -440,6 +467,20 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Table of Contents: a list of links to the headings (levels 2 to 4) at the caret (TableOfContentsInserter), as one typed change.
+    @discardableResult
+    func insertTableOfContents() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TableOfContentsInserter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Table of Contents")
+        return true
+    }
+
     /// Insert > Math Block: the selected lines between two `$$` lines, or the marks taken away again (MathBlockInserter),
     /// as one typed change.
     @discardableResult
@@ -631,6 +672,20 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Format > Clear Formatting: takes the inline marks out of the selected lines (FormatClearer), as one typed change.
+    @discardableResult
+    func clearFormatting() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = FormatClearer.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Clear Formatting")
+        return true
+    }
+
     /// Edit > Toggle Comment: wraps the selected lines in HTML comments or takes the marks away (CommentToggler), as
     /// one typed change.
     @discardableResult
@@ -685,12 +740,23 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// Called after the view has taken a new text from the model (a file opened or reloaded), so a waiting caret move can run.
+    var onLoaded: (@MainActor () -> Void)?
     /// DOC-STATE-1: gives the model a way to read the caret and scroll place.
     var registerPlace: (@escaping @MainActor () -> DocumentViewState?) -> Void = { _ in }
     /// DOC-STATE-1: the place to show now, if the model has one (asked once; nil afterwards).
     var takePlace: @MainActor () -> DocumentViewState? = { nil }
     /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
     var tools: EditorTools?
+    /// R4-UI-1: the font size from Settings (a bad saved value gives the default). Read here so a change redraws the editor.
+    @AppStorage(EditorPreferences.fontSizeKey) private var savedFontSize = EditorPreferences.defaultFontSize
+    /// R4-UI-1: wrap long lines (default on). Off shows a horizontal scroll bar instead.
+    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
+    private var fontSize: CGFloat { CGFloat(EditorPreferences.clamp(savedFontSize.isFinite ? savedFontSize : EditorPreferences.defaultFontSize,
+                                                                   to: EditorPreferences.fontSizeRange)) }
+
+    /// R5-07: View > Highlight Current Line (default on).
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -704,7 +770,7 @@ struct EditorTextView: NSViewRepresentable {
         textView.isSelectable = true
         textView.usesFindBar = true
         textView.usesFontPanel = false
-        textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         textView.textColor = .textColor
         textView.drawsBackground = true
         textView.backgroundColor = .textBackgroundColor
@@ -774,8 +840,26 @@ struct EditorTextView: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        textView.highlightsCurrentLine = highlightLine
+        Self.applyWrap(wrapLines, to: textView, in: scroll)
+        if textView.font?.pointSize != fontSize {
+            textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        }
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
         if let place = takePlace() { Self.show(place, in: textView, of: scroll) }
+    }
+
+    /// R4-UI-1: wrapping on follows the view width; off lets lines run on and shows the horizontal scroll bar. Changes no text.
+    static func applyWrap(_ wrap: Bool, to textView: NSTextView, in scroll: NSScrollView) {
+        guard let container = textView.textContainer, container.widthTracksTextView != wrap else { return }
+        scroll.hasHorizontalScroller = !wrap
+        textView.isHorizontallyResizable = !wrap
+        textView.autoresizingMask = wrap ? [.width] : []
+        container.widthTracksTextView = wrap
+        container.containerSize = NSSize(width: wrap ? max(scroll.contentSize.width, 1) : CGFloat.greatestFiniteMagnitude,
+                                         height: CGFloat.greatestFiniteMagnitude)
+        if wrap { textView.setFrameSize(NSSize(width: scroll.contentSize.width, height: textView.frame.height)) }
+        textView.needsLayout = true
     }
 
     /// DOC-STATE-1: puts the caret and the scroll place back (the place is only a hint: both are clamped).
@@ -982,6 +1066,7 @@ struct EditorTextView: NSViewRepresentable {
             lastSyncedText = text
             parent.structure.textChanged(text)
             parent.tools?.refresh()
+            parent.onLoaded?()
         }
 
         /// The edit hook. Marked text (an input method's provisional text, for example while a Tamil syllable is

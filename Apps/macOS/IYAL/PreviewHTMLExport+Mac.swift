@@ -8,7 +8,7 @@ extension WorkspaceModel {
         guard selectionIsMarkdown, let file = selection else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.html]
-        panel.nameFieldStringValue = file.url.deletingPathExtension().lastPathComponent + ".html"
+        panel.nameFieldStringValue = ExportFileName.suggested(for: file.url.lastPathComponent, format: .html)
         panel.canCreateDirectories = true
         panel.message = "Export \u{201C}\(file.url.lastPathComponent)\u{201D} as an HTML page"
         guard panel.runModal() == .OK, let destination = panel.url else { return }
