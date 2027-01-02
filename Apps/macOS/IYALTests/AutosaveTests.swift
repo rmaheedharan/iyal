@@ -127,6 +127,7 @@ final class AutosaveTests: XCTestCase {
             func release() { lock.lock(); open = true; lock.unlock() }
             var isOpen: Bool { lock.lock(); defer { lock.unlock() }; return open }
             func nextCall() -> Int { lock.lock(); defer { lock.unlock() }; calls += 1; return calls }
+            var hasBeenCalled: Bool { lock.lock(); defer { lock.unlock() }; return calls > 0 }
         }
         let f = try await makeFixture()
         let gate = Gate()
@@ -143,6 +144,18 @@ final class AutosaveTests: XCTestCase {
         f.model.autosaveProblem = .failed(reason: "test")
         f.model.recheckAutosaveProblem()
         let first = try XCTUnwrap(f.model.autosaveCheckTask)
+        // Let the first look reach the disk check before the second one starts. Otherwise the two tasks can swap places,
+        // the second one becomes "call 1" and waits on the gate forever, and the whole test run hangs.
+        var waitedMilliseconds = 0
+        while !gate.hasBeenCalled && waitedMilliseconds < 5_000 {
+            try await Task.sleep(nanoseconds: 1_000_000)
+            waitedMilliseconds += 1
+        }
+        guard gate.hasBeenCalled else {
+            gate.release()
+            XCTFail("the first look never reached the disk check")
+            return
+        }
         f.model.recheckAutosaveProblem()
         XCTAssertTrue(first.isCancelled)
         let second = try XCTUnwrap(f.model.autosaveCheckTask)
