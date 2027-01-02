@@ -21,6 +21,10 @@ struct WorkspaceFile: Hashable, Sendable, Identifiable {
 }
 
 /// One row of the sidebar tree (UXC-SHELL-01 section 5). Read-only snapshot; never written back to disk.
+extension WorkspaceNode {
+    fileprivate var flattenedDates: [Date?] { [modified] + (children ?? []).flatMap { $0.flattenedDates } }
+}
+
 struct WorkspaceNode: Hashable, Sendable, Identifiable {
     enum Kind: Hashable, Sendable {
         case folder
@@ -39,6 +43,25 @@ struct WorkspaceNode: Hashable, Sendable, Identifiable {
     var isUnreadable = false
     /// Folders: children (possibly empty). Files: nil, so the outline shows no disclosure triangle.
     var children: [WorkspaceNode]?
+    /// The modified date, for Sort By > Date Modified (R5-12). Never written anywhere.
+    var modified: Date?
+
+    /// Two rows are the same row when everything but the modified date is the same: a save of the open file changes only
+    /// the date, and that must not redraw the sidebar (UXC-SHELL-01-S24). The model compares dates itself when the
+    /// sidebar is sorted by date (`WorkspaceTree.datesDiffer`).
+    static func == (a: WorkspaceNode, b: WorkspaceNode) -> Bool {
+        a.kind == b.kind && a.name == b.name && a.relativePath == b.relativePath && a.url == b.url
+            && a.isUnreadable == b.isUnreadable && a.children == b.children
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(kind)
+        hasher.combine(name)
+        hasher.combine(relativePath)
+        hasher.combine(url)
+        hasher.combine(isUnreadable)
+        hasher.combine(children)
+    }
 
     var id: String { kind == .accessNeeded ? relativePath + "/\u{0}access-needed" : relativePath }
     var isMarkdown: Bool { kind == .file && WorkspaceFiles.markdownExtensions.contains(url.pathExtension.lowercased()) }
@@ -48,6 +71,12 @@ struct WorkspaceNode: Hashable, Sendable, Identifiable {
 /// Result of listing a workspace root.
 struct WorkspaceTree: Sendable, Equatable {
     var nodes: [WorkspaceNode]
+
+    /// Whether any row's modified date differs from `other`'s. `==` ignores dates (see `WorkspaceNode.==`).
+    func datesDiffer(from other: WorkspaceTree) -> Bool {
+        let mine = nodes.flatMap { $0.flattenedDates }, theirs = other.nodes.flatMap { $0.flattenedDates }
+        return mine != theirs
+    }
     /// The root itself could not be listed (UXC-SHELL-01-P15).
     var rootUnreadable: Bool
 
@@ -90,7 +119,7 @@ enum WorkspaceFiles {
         }
     }
 
-    private static let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
+    private static let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]
 
     private static func children(of dir: URL, relative: String) throws -> [WorkspaceNode] {
         let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys, options: [])
@@ -103,7 +132,8 @@ enum WorkspaceFiles {
             let values = try? url.resourceValues(forKeys: Set(keys))
             let isLink = values?.isSymbolicLink == true
             if values?.isDirectory == true && !isLink {
-                var node = WorkspaceNode(kind: .folder, name: name, relativePath: rel, url: url, children: [])
+                var node = WorkspaceNode(kind: .folder, name: name, relativePath: rel, url: url, children: [],
+                                         modified: values?.contentModificationDate)
                 do {
                     node.children = try children(of: url, relative: rel)
                 } catch {
@@ -112,7 +142,8 @@ enum WorkspaceFiles {
                 }
                 folders.append(node)
             } else {
-                files.append(WorkspaceNode(kind: .file, name: name, relativePath: rel, url: url))
+                files.append(WorkspaceNode(kind: .file, name: name, relativePath: rel, url: url,
+                                           modified: values?.contentModificationDate))
             }
         }
         let order: (WorkspaceNode, WorkspaceNode) -> Bool = {
@@ -753,12 +784,16 @@ struct WorkspaceFileOperations {
     /// Test seam (UXC-FILEOPS-01-N02): runs just before each exclusive create, with the name about to be tried.
     /// A test makes that name here to act as another app that wins the race.
     var beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)?
+    /// Test seam (SHIP-13-F4): replaces the system call that moves an item to the Trash. Returns where the item went (nil: the system did not say).
+    var trashItem: ((_ item: URL) throws -> URL?)?
 
     /// The highest N tried for "Untitled N.md".
     static let maxUntitledNumber = 9_999
 
-    init(beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)? = nil) {
+    init(beforeCreate: ((_ folder: URL, _ name: String) throws -> Void)? = nil,
+         trashItem: ((_ item: URL) throws -> URL?)? = nil) {
         self.beforeCreate = beforeCreate
+        self.trashItem = trashItem
     }
 
     /// UXC-FILEOPS-01-N05: whether New may be offered for `folder` (inside the workspace by SYMLINK-001, and writable).

@@ -68,7 +68,7 @@ extension WorkspaceModel {
     /// The default name of the PDF: the document name with `.pdf`.
     var pdfExportName: String {
         guard let url = selection?.url else { return "Document.pdf" }
-        return url.deletingPathExtension().lastPathComponent + ".pdf"
+        return ExportFileName.suggested(for: url.lastPathComponent, format: .pdf)
     }
 
     /// File > Export as PDF... Asks where to save, then writes the PDF there. Nothing else is written.

@@ -71,7 +71,12 @@ enum WindowTabs {
     }
 
     /// A window closed: its tab leaves the list (unless the whole app is quitting).
-    static func tabsChanged(afterClosing model: WorkspaceModel) { saveTabs(model) }
+    /// When it was the last tab and the app is not quitting, the list is cleared: the user closed everything on purpose,
+    /// so nothing comes back at the next start (UXC-TABS-01-R01 restores the tabs that were open).
+    static func tabsChanged(afterClosing model: WorkspaceModel) {
+        guard !restoring, !terminating, let root = model.root, restoreEnded.contains(identifier(for: root)) else { return }
+        if snapshot(of: root) == nil { OpenTabsStore.shared?.save(nil, for: root) } else { saveTabs(model) }
+    }
 
     /// The tabs of `root` now: files in the order of the tab bar, and the selected one. nil when no window shows a file.
     static func snapshot(of root: URL) -> OpenTabsRecord? {
@@ -199,6 +204,30 @@ enum WindowTabs {
         other.tabGroup?.selectedWindow = other
         other.makeKeyAndOrderFront(nil)
         return true
+    }
+
+    /// The tab windows of the key window's group, in the order of the tab bar (just the key window when it has no tabs).
+    private static func tabWindows() -> [NSWindow] {
+        guard let key = NSApp.keyWindow else { return [] }
+        return key.tabGroup?.windows ?? [key]
+    }
+
+    /// T04: whether there is a tab with this number (1 is the first) in the key window's group.
+    static func hasTab(number n: Int) -> Bool { n >= 1 && n <= tabWindows().count }
+
+    /// T04: Cmd+1 to Cmd+8. Nothing when there is no such tab.
+    static func selectTab(number n: Int) {
+        let windows = tabWindows()
+        guard n >= 1, n <= windows.count, n <= 8 else { return }
+        windows[n - 1].tabGroup?.selectedWindow = windows[n - 1]
+        windows[n - 1].makeKeyAndOrderFront(nil)
+    }
+
+    /// T04: Cmd+9, the last tab.
+    static func selectLastTab() {
+        guard let last = tabWindows().last else { return }
+        last.tabGroup?.selectedWindow = last
+        last.makeKeyAndOrderFront(nil)
     }
 
     /// The app is quitting for sure: windows that close from now on do not change the saved tabs.

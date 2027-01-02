@@ -39,7 +39,8 @@
 - AI-P06. **Size limits:** if the chosen scope is larger than the engine allows, Send is disabled and the hint says: "This is too large to send (5.6 MB, limit 5 MB). Choose Selection or Block." The limit and size come from the engine, not from this note.
 - AI-P07. **One request at a time** per window. While busy, the prompt field stays editable but Send is disabled (see 6).
 - AI-P08. **Conversation area** (`ai.conversation`): the user's prompts and the assistant's replies in order, in the normal document look (system font, 13 pt, follows Make Text Bigger/Smaller when the panel has focus), selectable and copyable. The text is **plain text**. It is never rendered as Markdown, never shows remote images, and links in it are not clickable (model output is untrusted, AC-AI-013). Control and invisible characters are removed before showing (`DisplayText.safe`).
-- AI-P09. **New Conversation** clears the area, any waiting proposal (after the confirm in 4.9 if one is waiting) and the stored turns. The conversation is **kept in memory only**, per window. It is not saved to disk and is gone when the window closes or the app quits (Q-keep).
+- AI-P09. **New Conversation** clears the area, any waiting proposal (after the confirm in 4.9 if one is waiting) and the stored turns. The conversation is **saved on this Mac** (AI-CHAT-SAVE-001, Q-keep answered): in OS application storage, never inside a workspace or repository, so it comes back when the window is opened again. New Conversation also deletes the saved turns. See AI-P11.
+- AI-P11. **Saved history: privacy rules** (AI-CHAT-SAVE-001). (a) A **Clear AI History** control (in the panel menu and in settings) deletes every saved conversation after one confirm; it is reachable by keyboard and VoiceOver. (b) No secret is saved: no API key, token or credential; the stored turns hold only the user's prompts and the assistant's plain-text replies, with the scope label. (c) Stored in OS application storage only, never in the workspace; no app file and no `.gitignore` rule appears in the user's folder. (d) Nothing leaves the Mac because of saving; the file is local. (e) The panel shows a short line that history is kept on this Mac. Storage format, location, size cap and file protection are for Karthik and Yazhini to propose; no code here.
 - AI-P10. The panel is **not** the terminal (AC-TERM-017). Different name, icon, field, transcript and look. Terminal text is never read as context. The assistant never runs a command. The terminal contract rules TERM-AI01..04 stand.
 
 ## 4. Answer, proposal and review
@@ -91,7 +92,7 @@ Every failure leaves the document unchanged and says so in the same message. The
 - AI-B03. **Stop** (button, **Cmd+.**) ends the request. The answer, even a partial one, is **thrown away** (engine: a stopped request returns no part of the answer). The row says "Stopped. Nothing was changed." The user's prompt stays in the conversation and can be sent again with "Send Again".
 - AI-B04. No automatic timeout in this release. The user decides with Stop. (If Karthik adds a limit, it ends as E03.)
 - AI-B05. **Partial text is not shown while streaming.** The answer arrives as one card when it is complete and valid (it is a set of typed edits; half of one is not meaningful and could mislead). Reduce Motion: the progress indicator is not animated, it shows "Working..." as text.
-- AI-B06. **Closing the window or quitting during a request:** the request is stopped (no question), nothing is changed. If a proposal is only waiting, no question either: it is lost with the window, as the conversation is memory only (AI-P09).
+- AI-B06. **Closing the window or quitting during a request:** the request is stopped (no question), nothing is changed. If a proposal is only waiting, no question either: the proposal is lost with the window (only prompts and replies are saved, AI-P09, AI-P11).
 - AI-B07. **Editing while busy** is allowed; the answer then arrives out of date (AI-R08).
 
 ## 7. Keyboard (all of it works without a mouse)
@@ -147,7 +148,7 @@ No Ctrl+letter shortcut is used (UXC-SHELL-01-M00). Menu items exist for every a
 
 ## 11. Questions for the owner
 
-- **Q-keep (privacy default, needs the owner).** Keep the conversation after the window closes? **(A, recommended)** No: memory only, gone when the window closes (this note). **(B)** Save it in app-owned storage (never in the workspace) so it can be reopened. B stores the user's text on disk outside the document, so it is a privacy default.
+- **Q-keep (answered, owner, 2026-12-31):** save on this Mac, in app-owned storage (AI-CHAT-SAVE-001). Privacy rules in AI-P11.
 - **Q-engine (technical, for Karthik and Arul, not the owner).** The engine in PR 203 only returns edit proposals, and `EditProposal.parse` refuses an answer with no changes (`noChanges`). So a plain **question with a text answer** (UX-09 "Ask a question about selected content") is not possible yet. This contract covers **edit requests** only. If the owner wants questions in the first release, AI-2 needs a second answer type, a read-only text answer shown as plain text (AI-P08), with the same scope and context line. Kaviya to decide if it needs a task.
 - **Proposed shortcuts** (Opt+Cmd+A, Cmd+Opt+N, F6 order) are P and need a conflict check on a Mac (OI-4 of UXC-SHELL-01).
 

@@ -25,7 +25,8 @@ import SwiftUI
 struct FindInWorkspaceView: View {
     @Bindable var model: WorkspaceModel
     /// Moves the editor's caret to a UTF-16 offset of the open document.
-    let reveal: (Int) -> Void
+    /// `afterLoad`: the file was not the open one, so the editor first loads its text, then the caret moves (FINDWS-F4).
+    let reveal: (_ offset: Int, _ afterLoad: Bool) -> Void
     @State private var query = ""
     @State private var outcome = SearchOutcome()
     @State private var searching = false
@@ -162,12 +163,11 @@ struct FindInWorkspaceView: View {
     private func open(_ hit: SearchHit?) {
         guard let hit else { return }
         model.findInWorkspaceShown = false
+        let wasOpen = model.selection == hit.file
         model.select(hit.file)
-        // The editor takes the new text on the next pass; if the file did not open (a question was asked), stay put.
+        // If the file did not open (a question was asked), stay put. A newly opened file: the caret moves when the editor
+        // has loaded its text, not after a guessed delay (FINDWS-F4).
         guard model.selection == hit.file else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
-            if model.selection == hit.file { reveal(hit.location) }
-        }
+        reveal(hit.location, !wasOpen)
     }
 }

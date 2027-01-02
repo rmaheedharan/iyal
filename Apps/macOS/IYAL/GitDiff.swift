@@ -40,15 +40,24 @@ enum GitDiff {
         case .ready(let p):
             // The path is literal text, never a pattern. A rename names both sides, so git can pair them.
             // A repository without a commit has no HEAD: the staged state is compared with nothing instead (GIT-1-F2).
-            var hasHead = true
+            // The empty tree is compared with the working files, so a staged file that was edited again shows both (GIT-1-F4).
+            var base = "HEAD"
             if case .failure(let f) = GitStatus.run(p.exe, p.base + ["rev-parse", "--verify", "--quiet", "HEAD"], extraEnvironment: p.environment,
                                                     timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
-                if f.exitCode == 1 { hasHead = false } else { return .failed(f.message) }
+                guard f.exitCode == 1 else { return .failed(f.message) }
+                switch GitStatus.run(p.exe, p.base + ["hash-object", "-t", "tree", "/dev/null"], extraEnvironment: p.environment,
+                                     timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
+                case .failure(let e): return .failed(e.message)
+                case .success(let data):
+                    let id = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !id.isEmpty, id.allSatisfy({ $0.isHexDigit }) else { return .failed("git could not be used.") }
+                    base = id
+                }
             }
             var paths = [change.path]
             if let old = change.originalPath { paths.append(old) }
             let args = ["--literal-pathspecs"] + p.base + ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--unified=3", "-M",
-                                                          "--ignore-submodules=all"] + (hasHead ? ["HEAD"] : ["--cached"]) + ["--"] + paths
+                                                          "--ignore-submodules=all", base, "--"] + paths
             switch GitStatus.run(p.exe, args, extraEnvironment: p.environment, timeLimit: max(0.5, deadline.timeIntervalSinceNow)) {
             case .failure(let f): return .failed(f.message)
             case .success(let data):
@@ -91,5 +100,18 @@ enum GitDiff {
         if !endsWithNewline && !cut { text.append(contentsOf: Array("\\ No newline at end of file\n".utf8)) }
         let parsed = UnifiedDiff.parse(text)
         return .ok(cut ? UnifiedDiff(lines: parsed.lines, isBinary: false, truncated: true) : parsed)
+    }
+}
+
+extension GitDiff {
+    /// GIT-GUTTER-1: which lines of one file changed against HEAD, as a map for the editor's side bar. Read only (the same
+    /// `git diff` as the Changes list). Nil when there is nothing to mark: the folder is not a repository, git is missing,
+    /// the file is unchanged, binary, or a conflict. Blocking: call it off the main actor.
+    static func lineChanges(ofPath path: String, untracked: Bool = false, in folder: URL, git: URL? = nil,
+                            home: String = NSHomeDirectory()) -> LineChangeMap? {
+        let change = GitChange(path: path, originalPath: nil, index: .none, workingTree: .modified, group: untracked ? .untracked : .changed)
+        guard case .ok(let diff) = diff(of: change, in: folder, git: git, home: home) else { return nil }
+        let map = LineChangeMap.make(from: diff)
+        return map.isEmpty && !map.truncated ? nil : map
     }
 }

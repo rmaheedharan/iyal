@@ -343,6 +343,10 @@ HOSTED_RUNNER_RE = re.compile(r"^(?:ubuntu|macos|windows)-[A-Za-z0-9._-]+$")
 # exactly `${{ needs.<job>.outputs.<name> == '<word>' && '<label>' || '<label>' }}`; both labels must be hosted.
 RUNS_ON_CHOICE_RE = re.compile(r"^\$\{\{ needs\.[A-Za-z0-9_-]+\.outputs\.[A-Za-z0-9_-]+ == '[A-Za-z0-9_.-]+' "
                                r"&& '([A-Za-z0-9._-]+)' \|\| '([A-Za-z0-9._-]+)' \}\}$")
+# S-WF-011 (CI-SELFHOSTED-001): the one allowed expression whose value is chosen by a shell step in job "changes",
+# exactly `${{ fromJSON(needs.changes.outputs.mac_runner || '"<hosted label>"') }}`. The fallback must be hosted.
+# That step gives the owner's self-hosted Mac only for same-repository pull requests with the owner's switch on.
+RUNS_ON_MAC_RE = re.compile(r"^\$\{\{ fromJSON\(needs\.changes\.outputs\.mac_runner \|\| '\"([A-Za-z0-9._-]+)\"'\) \}\}$")
 # S-WF-010: the only ${{ }} contexts allowed inside run: / script:
 SAFE_CONTEXTS = frozenset({
     "github.sha", "github.run_id", "github.run_number", "github.run_attempt", "github.workspace",
@@ -684,8 +688,11 @@ def workflow_lint(repo: Path, read=None, paths=None) -> list[tuple[str, str, str
                 bad_why = None
                 inline = _strip_comment(inline)
                 choice = RUNS_ON_CHOICE_RE.match(inline.strip()) if inline else None
+                mac = RUNS_ON_MAC_RE.match(inline.strip()) if inline else None
                 if choice:
                     labels += [choice.group(1), choice.group(2)]  # each still checked as a hosted label below
+                elif mac:
+                    labels.append(mac.group(1))  # the fallback label must be hosted
                 elif inline:
                     labels += _scalars(inline)
                 for lno, txt in block:

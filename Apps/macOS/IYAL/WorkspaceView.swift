@@ -238,7 +238,13 @@ struct WorkspaceView: View {
     @State private var outline = OutlineController()
     /// FR-DOC-002: Format menu, status bar and Go to Line act on the editor through this.
     @State private var tools = EditorTools()
+    /// AI-2: the Assistant panel of this window. A fake provider answers until the engine is linked (UXC-AI-01).
+    @State private var assistant = AssistantPanelModel(provider: FakeAssistantProvider())
+    @SceneStorage("assistant.width") private var assistantWidth = AssistantLayout.defaultWidth  // per window, app-owned state (AI-L02)
     @AppStorage(EditorTools.statusBarKey) private var showStatusBar = true
+    /// GIT-GUTTER-2: change bars beside the text.
+    @State private var changeBars = ChangeBars()
+    @AppStorage(ChangeGutter.showKey) private var showChangeBars = true
 
     init(model: WorkspaceModel, registry: WindowRegistry, terminal: TerminalPanelModel = TerminalPanelModel()) {
         self.model = model
@@ -248,10 +254,29 @@ struct WorkspaceView: View {
         _coordinator = State(initialValue: coordinator)
     }
 
-    var body: some View {
+    /// GIT-GUTTER-2: reads the change map of the open Markdown file (nothing for other files or outside a folder).
+    private func reloadChangeBars() {
+        let path = model.selectionIsMarkdown ? model.selection?.relativePath : nil
+        changeBars.reload(path: path, root: model.root, tools: tools) { [model] in (model.text, !model.isEdited) }
+    }
+
+    /// The size of what the Assistant would send for `scope`: nil when no Markdown file is open or nothing is selected.
+    private func assistantBytes(_ scope: AIContextScope) -> Int? {
+        guard model.selection != nil, model.selectionIsMarkdown else { return nil }
+        switch scope {
+        case .selection: return tools.selectionBytes
+        case .document: return model.text.utf8.count
+        case .block, .project: return nil
+        }
+    }
+
+    /// The window's split view with its first modifiers. The body is split in three parts so the compiler can type-check each.
+    private var splitView: some View {
         NavigationSplitView {
             SidebarView(model: model)
         } detail: {
+            GeometryReader { proxy in
+            HStack(spacing: 0) {
             TerminalPanelContainer(panel: terminal) {
             if let file = model.selection, model.selectionIsMarkdown {
                 VStack(spacing: 0) {
@@ -269,22 +294,53 @@ struct WorkspaceView: View {
                                    registerCommit: { [model] in model.commitPendingEdit = $0 },
                                    registerComposing: { [model] in model.isComposing = $0 },
                                    registerReveal: { [outline] in outline.reveal = $0 },
+                                   onLoaded: { [outline] in outline.textLoaded() },
                                    registerPlace: { [model] in model.readViewPlace = $0 },
                                    takePlace: { [model] in model.takeViewPlace() },
                                    tools: tools)
                     if showStatusBar { EditorStatusBar(tools: tools, format: model.fileFormat) }
                 }
+            } else if let file = model.selection, SvgFileLoader.isSvg(file.url) {
+                SvgFileView(url: file.url, root: model.root)  // R5-17: a picked .svg is shown from its safe copy
             } else if let file = model.selection {
                 // UXC-SHELL-01-S06: other file types are listed and select to a placeholder.
                 ContentUnavailableView(file.url.lastPathComponent, systemImage: "doc",
                                        description: Text("IYAL can\u{2019}t show this kind of file yet."))
+            } else if let problem = model.openProblem {
+                OpenProblemView(problem: problem, model: model)  // M1-12f: UXC-SHELL-01-D07, D08
             } else if let missing = model.missingFolder {
                 MissingFolderView(model: model, missing: missing)  // UXC-SHELL-01-P17..P19
             } else {
-                Text("Select a file").foregroundStyle(.secondary)
+                if model.root == nil {
+                    // UXC-SHELL-01-P01, P10, K20 (M1-12a): one default action, reachable by Return and by Cmd+O.
+                    ContentUnavailableView {
+                        Label(ShellText.welcomeTitle, systemImage: "text.book.closed")
+                    } description: {
+                        Text(ShellText.welcomeMessage)
+                    } actions: {
+                        Button(ShellText.openFolderTitle) { presentOpenFolderPanel(for: model) }
+                            .keyboardShortcut(.defaultAction)
+                            .accessibilityIdentifier("shell.openFolder")
+                    }
+                    .accessibilityIdentifier("shell.welcome")
+                } else {
+                    // UXC-SHELL-01-P12 (M1-12e).
+                    ContentUnavailableView(ShellText.noDocumentTitle, systemImage: "doc.text",
+                                           description: Text(ShellText.noDocumentMessage))
+                        .accessibilityIdentifier("shell.noDocument")
+                }
+            }
+            }
+            if assistant.isShown && model.root != nil {  // AI-A06: not available without a workspace
+                AssistantDivider(width: $assistantWidth, windowWidth: proxy.size.width)
+                AssistantPanelView(model: assistant, contextBytes: assistantBytes, hasSelection: tools.selectionBytes != nil)
+                    .frame(width: AssistantLayout.clamp(assistantWidth, window: proxy.size.width))
+            }
             }
             }
         }
+        .focusedSceneValue(\.assistantPanel, assistant)
+        .onChange(of: model.visibleAutosaveProblem == .readOnly, initial: true) { _, readOnly in assistant.documentIsReadOnly = readOnly }  // AI-S08
         .sheet(isPresented: $model.quickOpenShown) { QuickOpenView(model: model) }
         .sheet(item: Binding(get: { model.linkUpdateSheet },
                              set: { if $0 == nil { model.answerLinkUpdate(.cancel) } })) { state in
@@ -299,19 +355,35 @@ struct WorkspaceView: View {
         .sheet(isPresented: $tools.goToLineShown) { GoToLineView(tools: tools) }
         .focusedSceneValue(\.editorTools, tools)
         .toolbar { ToolbarItem { OutlineButton(model: model, controller: outline) } }
+        .toolbar { ToolbarItem { AssistantToolbarButton(model: assistant).disabled(model.root == nil) } }  // AI-A03
         .modifier(MarkdownPreviewHost(model: model, tools: tools))  // PREVIEW-1
+    }
+
+    /// The sheets and toolbar items on top of the split view.
+    private var sheetedView: some View {
+        splitView
         .sheet(isPresented: $model.findInWorkspaceShown) {
-            FindInWorkspaceView(model: model) { [outline] in outline.reveal?($0) }
+            FindInWorkspaceView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .sheet(isPresented: $model.checkLinksShown) {
-            CheckLinksView(model: model) { [outline] in outline.reveal?($0) }
+            CheckLinksView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .sheet(isPresented: $model.gitChangesShown) { GitChangesView(model: model) }
         .sheet(isPresented: $model.insertLinkShown) { InsertLinkView(model: model, tools: tools) }
         .sheet(isPresented: $model.linkedFromShown) {
-            LinkedFromView(model: model) { [outline] in outline.reveal?($0) }
+            LinkedFromView(model: model) { [outline] offset, afterLoad in
+                if afterLoad { outline.revealWhenLoaded(offset) } else { outline.reveal?(offset) }
+            }
         }
         .toolbar { ToolbarItem { CompatibilityButton(model: model) { [outline] in outline.reveal?($0) } } }  // FR-EXP-005
+    }
+
+    var body: some View {
+        sheetedView
         .navigationTitle(model.windowTitle)
         .navigationSubtitle(model.statusNotice ?? "")  // UXC-SHELL-01-X01: "Updated from disk" for 5 s
         .frame(minWidth: 520, minHeight: 320)
@@ -325,6 +397,10 @@ struct WorkspaceView: View {
         .onChange(of: model.selection) { _, file in  // QOPEN-2: every opened document counts as recent
             if let file, let root = model.root { RecentFilesStore.shared?.noteOpened(file.relativePath, in: root) }
         }
+        .onChange(of: model.selection?.relativePath, initial: true) { _, _ in reloadChangeBars() }
+        .onChange(of: model.liveRefreshCount) { _, _ in reloadChangeBars() }
+        .onChange(of: showChangeBars) { _, _ in reloadChangeBars() }
+        .onChange(of: model.text) { _, text in changeBars.textChanged(to: text, tools: tools) }
         .onChange(of: model.pendingAction) { _, action in
             if action != nil { coordinator.presentSheetIfNeeded() }
         }

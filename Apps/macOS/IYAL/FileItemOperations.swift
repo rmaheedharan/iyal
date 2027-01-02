@@ -166,11 +166,16 @@ extension WorkspaceFileOperations {
         // The path of the folder that was checked, not the caller's path: a folder swapped for a link after the check
         // cannot send another item to the Trash (SHIP-12-F9, Yazhini).
         let checked = OpenWorkspaceFolder.path(of: parent.fd).map { URL(fileURLWithPath: $0).appendingPathComponent(name) } ?? item
+        let result: URL?
         do {
-            var result: NSURL?
-            try FileManager.default.trashItem(at: checked, resultingItemURL: &result)
+            if let trashItem {
+                result = try trashItem(checked)
+            } else {
+                var system: NSURL?
+                try FileManager.default.trashItem(at: checked, resultingItemURL: &system)
+                result = system as URL?
+            }
             parent.flush()
-            return (result as URL?) ?? item
         } catch let error as NSError {
             switch error.code {
             case NSFileNoSuchFileError, NSFileReadNoSuchFileError:
@@ -182,6 +187,12 @@ extension WorkspaceFileOperations {
                     item: name, reason: error.localizedFailureReason ?? error.localizedDescription)
             }
         }
+        // Without the place in the Trash, Undo could not put the item back: say so, never pretend (SHIP-13-F4).
+        guard let result else {
+            throw FileOperationError.cannotTrash(
+                item: name, reason: "The item is in the Trash, but macOS did not say where, so Undo cannot put it back.")
+        }
+        return result
     }
 
     /// D06: puts an item from the Trash back at `original` (undo of Move to Trash, and of a new item). It never

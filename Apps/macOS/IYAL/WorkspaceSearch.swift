@@ -121,16 +121,32 @@ enum WorkspaceSearch {
         let ns = text as NSString
         var compare: NSString.CompareOptions = [.diacriticInsensitive]
         if !options.matchCase { compare.insert(.caseInsensitive) }
+        // TAMIL-FOLD-1: when the text or the query has a Tamil letter or an invisible joiner, both are folded first (the
+        // joiners ZWJ/ZWNJ count as nothing, two spellings of a syllable are equal). Each hit is mapped back to the
+        // original text, so the line, the location and the snippet are those of the text as typed.
+        var folded: TextFold.Folded?
+        var haystack = ns
+        var needle = needle
+        if TextFold.needsCareful(needle) || TextFold.needsCareful(text) {
+            let f = TextFold.foldedWithMap(text, keepCase: options.matchCase)
+            folded = f
+            haystack = f.text as NSString
+            needle = TextFold.fold(needle, keepCase: options.matchCase)
+            compare = []
+        }
         var hits: [SearchHit] = []
         var from = 0
         var line = 1
         var lineStart = 0   // UTF-16 offset where `line` begins
         var scanned = 0     // line breaks are counted up to here
-        while from < ns.length {
-            let r = ns.range(of: needle, options: compare, range: NSRange(location: from, length: ns.length - from))
-            if r.location == NSNotFound || r.length == 0 { break }
+        var lastEnd = 0     // end of the last hit in the original text
+        while from < haystack.length {
+            let found = haystack.range(of: needle, options: compare, range: NSRange(location: from, length: haystack.length - from))
+            if found.location == NSNotFound || found.length == 0 { break }
+            let r = folded?.originalRange(forFolded: found) ?? found
+            if r.location < lastEnd { from = found.location + 1; continue }   // two folded matches inside one original character
             if options.wholeWord, !isWholeWord(ns, r) {
-                from = r.location + 1   // look again just after the start: a whole word may overlap this one
+                from = found.location + 1   // look again just after the start: a whole word may overlap this one
                 continue
             }
             if hits.count >= limit { return (hits, true) }
@@ -150,7 +166,8 @@ enum WorkspaceSearch {
             while lineEnd < ns.length, ns.character(at: lineEnd) != 10, ns.character(at: lineEnd) != 13 { lineEnd += 1 }
             let (snippet, match) = snippet(ns, lineStart: lineStart, lineEnd: lineEnd, match: r)
             hits.append(SearchHit(file: file, line: line, location: r.location, snippet: snippet, snippetMatch: match))
-            from = r.location + r.length
+            lastEnd = r.location + r.length
+            from = found.location + found.length
         }
         return (hits, false)
     }

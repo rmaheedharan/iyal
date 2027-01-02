@@ -103,11 +103,15 @@ final class AutosaveTests: XCTestCase {
 
     private func check(_ model: WorkspaceModel) async {
         model.checkOpenDocument()
-        while let task = model.diskCheckTask {
-            await task.value
-            if model.diskCheckTask == task { break }
+        // A late folder event can start another disk check, and its recheck cancels the one we wait on (a cancelled task
+        // ends without acting). So wait until both tasks are the same ones before and after waiting.
+        while true {
+            let disk = model.diskCheckTask
+            let recheck = model.autosaveCheckTask
+            await disk?.value
+            await recheck?.value
+            if model.diskCheckTask == disk, model.autosaveCheckTask == recheck { break }
         }
-        await model.autosaveCheckTask?.value
     }
 
     private func modified(_ f: Fixture) throws -> Date? {
@@ -123,6 +127,7 @@ final class AutosaveTests: XCTestCase {
             func release() { lock.lock(); open = true; lock.unlock() }
             var isOpen: Bool { lock.lock(); defer { lock.unlock() }; return open }
             func nextCall() -> Int { lock.lock(); defer { lock.unlock() }; calls += 1; return calls }
+            var hasBeenCalled: Bool { lock.lock(); defer { lock.unlock() }; return calls > 0 }
         }
         let f = try await makeFixture()
         let gate = Gate()
@@ -139,6 +144,18 @@ final class AutosaveTests: XCTestCase {
         f.model.autosaveProblem = .failed(reason: "test")
         f.model.recheckAutosaveProblem()
         let first = try XCTUnwrap(f.model.autosaveCheckTask)
+        // Let the first look reach the disk check before the second one starts. Otherwise the two tasks can swap places,
+        // the second one becomes "call 1" and waits on the gate forever, and the whole test run hangs.
+        var waitedMilliseconds = 0
+        while !gate.hasBeenCalled && waitedMilliseconds < 5_000 {
+            try await Task.sleep(nanoseconds: 1_000_000)
+            waitedMilliseconds += 1
+        }
+        guard gate.hasBeenCalled else {
+            gate.release()
+            XCTFail("the first look never reached the disk check")
+            return
+        }
         f.model.recheckAutosaveProblem()
         XCTAssertTrue(first.isCancelled)
         let second = try XCTUnwrap(f.model.autosaveCheckTask)

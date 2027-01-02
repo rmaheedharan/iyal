@@ -8,10 +8,20 @@
 // New Markdown file (SHIP-11 part b): UXC-FILEOPS-01 M01 (context menus), T02 (folders open by the model), section 4
 // steps 3 to 6 (inline name field), N03, N04, NR01..NR07, A01, A04, A07. FR-WS-003, AC-WORK-007.
 import AppKit
+import MarkdownParser
 import SwiftUI
 
 struct SidebarView: View {
     @Bindable var model: WorkspaceModel
+    /// R5-12: View > Sort By. An app setting, kept in the app's own preferences, never in the folder.
+    @AppStorage(SidebarSortKey.storageKey) private var sortSetting = SidebarSortKey.default.rawValue
+    /// R5-11: the filter field at the top. Cmd+Opt+F focuses it; Escape clears it.
+    @FocusState private var filterFocused: Bool
+
+    /// The rows to show: sorted (R5-12), then reduced to the matches while a filter is typed (R5-11).
+    private var shownNodes: [WorkspaceNode] {
+        model.tree.nodes.sortedForSidebar(SidebarSortKey(stored: sortSetting)).filtered(by: model.sidebarFilter)
+    }
 
     var body: some View {
         // Redraw when a file pick is held or cancelled, so the edited file stays selected (UXC-EDIT-01-L01).
@@ -20,7 +30,7 @@ struct SidebarView: View {
             List(selection: Binding(get: { model.sidebarSelection }, set: { model.selectRow($0) })) {
                 if let root = model.root, !model.isLoading, !model.tree.rootUnreadable, !model.tree.nodes.isEmpty {
                     Section {
-                        SidebarRows(nodes: model.tree.nodes, model: model)
+                        SidebarRows(nodes: shownNodes, model: model, openAll: model.isFilteringSidebar)
                     } header: {
                         Text(root.lastPathComponent)
                     } footer: {
@@ -59,11 +69,30 @@ struct SidebarView: View {
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 400)
             .overlay { emptyState }
+            .safeAreaInset(edge: .top, spacing: 0) { filterField }
+            .onChange(of: model.sidebarFilterFocusRequest) { filterFocused = true }
+            .onChange(of: sortSetting) { _, stored in model.sidebarSortChanged(to: SidebarSortKey(stored: stored)) }
             .onChange(of: model.naming) { _, naming in
                 // UXC-FILEOPS-01-T02: the new row scrolls into view.
                 if let naming { proxy.scrollTo(naming.id) }
             }
             .onChange(of: model.documentFocusRequest) { focusDocumentText() }
+            .onChange(of: model.revealRequest) {
+                // R5-09: the folders above the file are open now; scroll after they have been drawn.
+                guard let id = model.sidebarSelection else { return }
+                DispatchQueue.main.async { proxy.scrollTo(id, anchor: .center) }
+            }
+            // SIDEBAR-NAV-1: View > Reveal Current Document in Sidebar scrolls the row into view once the folders are open.
+            .onReceive(NotificationCenter.default.publisher(for: .iyalRevealInSidebar, object: model)) { _ in
+                DispatchQueue.main.async {
+                    if let id = model.selection?.relativePath { proxy.scrollTo(id, anchor: .center) }
+                }
+            }
+            // SIDEBAR-NAV-1: the open folders come back with the listing, and are kept when they change.
+            .onChange(of: model.tree, initial: true) { old, new in
+                if (old.nodes.isEmpty || model.expandedFolders.isEmpty) && !new.nodes.isEmpty { model.restoreOpenFolders() }
+            }
+            .onChange(of: model.expandedFolders) { model.rememberOpenFolders() }
         }
     }
 
@@ -109,10 +138,38 @@ struct SidebarView: View {
                     .keyboardShortcut(.defaultAction)
                 Button("Open Privacy Settings") { openPrivacySettings() }
             }
+        } else if model.isFilteringSidebar, shownNodes.isEmpty {
+            ContentUnavailableView.search(text: model.sidebarFilter)  // R5-11: no match
         } else if model.tree.nodes.isEmpty {
             // UXC-SHELL-01-P13.
             ContentUnavailableView("No Files", systemImage: "folder",
                                    description: Text("This folder is empty."))
+        }
+    }
+
+    /// R5-11: no change to the folder; only the rows on screen. Folders that hold a match stay open while it is typed.
+    @ViewBuilder
+    private var filterField: some View {
+        if model.root != nil, !model.tree.rootUnreadable, !model.tree.nodes.isEmpty {
+            HStack(spacing: 4) {
+                Image(systemName: "line.3.horizontal.decrease").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Filter", text: $model.sidebarFilter)
+                    .textFieldStyle(.plain)
+                    .focused($filterFocused)
+                    .accessibilityLabel("Filter files by name")
+                    .onKeyPress(.escape) {
+                        guard !model.sidebarFilter.isEmpty else { return .ignored }
+                        model.sidebarFilter = ""
+                        return .handled
+                    }
+                if model.isFilteringSidebar {
+                    Button { model.sidebarFilter = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear filter")
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
         }
     }
 
@@ -151,12 +208,14 @@ func presentMovePanel(for model: WorkspaceModel, row id: String?) {
 struct SidebarRows: View {
     let nodes: [WorkspaceNode]
     let model: WorkspaceModel
+    /// R5-11: while a filter is typed, every folder that is shown is open (it holds a match).
+    var openAll = false
 
     var body: some View {
         ForEach(nodes) { node in
             if let children = node.children {
                 DisclosureGroup(isExpanded: Binding(
-                    get: { model.expandedFolders.contains(node.id) },
+                    get: { openAll || model.expandedFolders.contains(node.id) },
                     set: { open in
                         if open {
                             _ = model.expandedFolders.insert(node.id)
@@ -164,7 +223,7 @@ struct SidebarRows: View {
                             _ = model.expandedFolders.remove(node.id)
                         }
                     })) {
-                    SidebarRows(nodes: children, model: model)
+                    SidebarRows(nodes: children, model: model, openAll: openAll)
                 } label: {
                     SidebarRow(node: node, model: model).tag(node.id)
                 }
@@ -198,13 +257,45 @@ struct SidebarRow: View {
         case .folder where node.isUnreadable:
             Label(node.name, systemImage: "exclamationmark.triangle")
                 .help(node.relativePath)
-                .accessibilityLabel("\(node.name), can\u{2019}t be read")
+                .accessibilityLabel(AccessibilityText.sidebarRow(name: node.name, kind: .folder, isOpen: model?.expandedFolders.contains(node.id) == true,
+                                                                 isUnreadable: true))
         case .folder:
-            Label(node.name, systemImage: "folder")
-                .help(node.relativePath)
+            HStack(spacing: 4) {
+                Label(node.name, systemImage: "folder")
+                Spacer(minLength: 0)
+                if model?.gitMarks.folderHasChanges(node.relativePath) == true {
+                    Circle().fill(.secondary).frame(width: 6, height: 6)
+                }
+            }
+            .help(node.relativePath)
+            // A11Y-1: one label in full words; the dot is never the only signal. The plain name stays the identifier and the row stays a
+            // static text, so the UI tests (which look the row up by its name) and other tools can still find it.
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier(node.name)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(AccessibilityText.sidebarRow(
+                name: node.name, kind: .folder, isOpen: model?.expandedFolders.contains(node.id) == true,
+                folderHasChanges: model?.gitMarks.folderHasChanges(node.relativePath) == true))
         case .file:
-            Label(node.name, systemImage: Self.symbol(for: node))
-                .help(node.relativePath)
+            HStack(spacing: 4) {
+                Label(node.name, systemImage: Self.symbol(for: node))
+                Spacer(minLength: 0)
+                if let mark = model?.gitMarks.mark(forFile: node.relativePath) {
+                    Text(String(mark.rawValue))
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .help(mark.help)
+                }
+            }
+            .help(node.relativePath)
+            // A11Y-1: name, kind, what the Git mark means, and unsaved changes, in full words. The plain name stays the identifier and the row
+            // stays a static text, so the UI tests (which look the row up by its name) and other tools can still find it.
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier(node.name)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(AccessibilityText.sidebarRow(
+                name: node.name, kind: .file, mark: model?.gitMarks.mark(forFile: node.relativePath),
+                isEdited: model?.isEdited == true && model?.selection?.relativePath == node.relativePath))
         }
     }
 
@@ -402,9 +493,17 @@ struct SidebarContextMenu: View {
         case .revealInFinder:
             if let node { NSWorkspace.shared.activateFileViewerSelecting([node.url]) }
         case .copyPath:
-            if let node { SidebarMenuItem.copy(node.url.path) }
+            if let node { SidebarMenuItem.copy(FilePathText.absolutePath(of: node.url)) }
         case .copyRelativePath:
-            if let node { SidebarMenuItem.copy(node.relativePath) }
+            // R3-UI-3: the path is built from the workspace folder; if that cannot be done (a link that leads outside, or the
+            // folder is not known), the row's own relative path is copied, as before. It never holds the home folder.
+            if let node {
+                if let root = model.root, let text = FilePathText.relativePath(of: node.url, in: root) {
+                    SidebarMenuItem.copy(text)
+                } else {
+                    SidebarMenuItem.copy(node.relativePath)
+                }
+            }
         case .revealWorkspaceInFinder:
             if let root = model.root { NSWorkspace.shared.activateFileViewerSelecting([root]) }
         }

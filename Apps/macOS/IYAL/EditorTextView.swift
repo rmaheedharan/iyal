@@ -106,6 +106,33 @@ final class SourceTextView: NSTextView {
     var onTextChangeChoice: (() -> Void)?
     var defaults: UserDefaults = .standard
 
+    // R5-07 (FR-DOC-002, AC-DOC-005): a soft band behind the line of the caret (View > Highlight Current Line, default on). It is drawn
+    // only, never part of the text, and only when nothing is selected. The colour follows the system accent and gets stronger when
+    // Increase Contrast is on. The setting is an app preference, never a file in the workspace.
+    static let highlightLineKey = "editor.highlightCurrentLine"
+    var highlightsCurrentLine = true { didSet { if highlightsCurrentLine != oldValue { needsDisplay = true } } }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard highlightsCurrentLine, selectedRange().length == 0, !hasMarkedText(), window != nil else { return }
+        let caret = NSRange(location: min(selectedRange().location, (string as NSString).length), length: 0)
+        let screen = firstRect(forCharacterRange: caret, actualRange: nil)
+        guard screen != .zero, let window else { return }
+        let inWindow = window.convertFromScreen(screen)
+        let local = convert(inWindow, from: nil)
+        guard local.height > 0, local.height < 2000 else { return }
+        let band = NSRect(x: 0, y: local.minY, width: bounds.width, height: local.height)
+        guard band.intersects(rect) else { return }
+        let strong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        NSColor.controlAccentColor.withAlphaComponent(strong ? 0.18 : 0.08).setFill()
+        band.fill()
+    }
+
+    override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        if highlightsCurrentLine { needsDisplay = true }
+    }
+
     private func toggle(_ kind: TextChangePreferences.Kind) {
         TextChangePreferences.set(kind, !TextChangePreferences.isOn(kind, in: defaults), in: defaults)
         onTextChangeChoice?()
@@ -340,6 +367,58 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Insert > Table Column Right, Delete Table Column and Sort Table by Column (TableEditor), as one typed change.
+    @discardableResult
+    func editTableColumn(_ command: TableColumnCommand) -> Bool {
+        guard isEditable, !hasMarkedText(), selectedRange().length == 0 else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let caret = selectedRange().location
+        let edit: FormatEdit?
+        let name: String
+        switch command {
+        case .insert: edit = TableEditor.insertColumnEdit(in: ns, caret: caret); name = "Insert Table Column"
+        case .delete: edit = TableEditor.deleteColumnEdit(in: ns, caret: caret); name = "Delete Table Column"
+        case .sortAscending: edit = TableEditor.sortEdit(in: ns, caret: caret, descending: false); name = "Sort Table"
+        case .sortDescending: edit = TableEditor.sortEdit(in: ns, caret: caret, descending: true); name = "Sort Table"
+        }
+        guard let edit else { NSSound.beep(); return false }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(name)
+        return true
+    }
+
+    /// Edit > Hard Wrap Paragraphs / Join Paragraph Lines (ParagraphReflow), as one typed change.
+    @discardableResult
+    func reflowParagraphs(join: Bool) -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        guard let edit = join ? ParagraphReflow.joinEdit(in: ns, selection: selectedRange())
+                              : ParagraphReflow.wrapEdit(in: ns, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(join ? "Join Paragraph Lines" : "Hard Wrap Paragraphs")
+        return true
+    }
+
+    /// Format > Lists: Bulleted, Numbered, Task List and Renumber (ListConverter), as one typed change.
+    @discardableResult
+    func convertList(_ conversion: ListConversion) -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = ListConverter.edit(in: textStorage?.mutableString ?? string as NSString,
+                                            selection: selectedRange(), to: conversion) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName(conversion.undoTitle)
+        return true
+    }
+
     /// Insert > Callout: a GitHub alert (`> [!NOTE]` and so on) around the selection (CalloutInserter), as one typed
     /// change.
     @discardableResult
@@ -385,6 +464,20 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName("Insert Date")
+        return true
+    }
+
+    /// Insert > Table of Contents: a list of links to the headings (levels 2 to 4) at the caret (TableOfContentsInserter), as one typed change.
+    @discardableResult
+    func insertTableOfContents() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = TableOfContentsInserter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Insert Table of Contents")
         return true
     }
 
@@ -451,6 +544,21 @@ final class SourceTextView: NSTextView {
         return true
     }
 
+    /// Edit > Expand Selection / Shrink Selection (SelectionExpander): word, sentence, line, paragraph, section, document.
+    private var selectionExpander = SelectionExpander()
+
+    @discardableResult
+    func expandSelection(grow: Bool) -> Bool {
+        guard !hasMarkedText() else { return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let next = grow ? selectionExpander.expand(in: ns, current: selectedRange())
+                        : selectionExpander.shrink(in: ns, current: selectedRange())
+        guard let next else { NSSound.beep(); return false }
+        setSelectedRange(next)
+        scrollRangeToVisible(next)
+        return true
+    }
+
     /// Format > Promote / Demote Heading: moves the heading lines in the selection one level (HeadingShifter), as one
     /// typed change.
     @discardableResult
@@ -464,6 +572,117 @@ final class SourceTextView: NSTextView {
         insertText(edit.replacement, replacementRange: edit.range)
         setSelectedRange(edit.selection)
         undoManager?.setActionName(promote ? "Promote Heading" : "Demote Heading")
+        return true
+    }
+
+    /// Format > Convert Quotes: straight quotes to curly ones and -- to an en dash on the selected lines (QuoteConverter), as one typed change.
+    @discardableResult
+    func convertQuotes() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = QuoteConverter.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Convert Quotes")
+        return true
+    }
+
+    /// Format > Links: Inline Links to Reference Style, and back (LinkStyleConverter), as one typed change.
+    @discardableResult
+    func convertLinkStyle(toReference: Bool) -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        guard let edit = toReference ? LinkStyleConverter.toReferenceEdit(in: ns, selection: selectedRange())
+                                     : LinkStyleConverter.toInlineEdit(in: ns, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        let keep = selectedRange()
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(NSRange(location: min(keep.location, (string as NSString).length), length: 0))
+        undoManager?.setActionName(toReference ? "Links to Reference Style" : "Links to Inline Style")
+        return true
+    }
+
+    /// Edit > Copy Table as CSV / TSV (TableExporter): the table at the caret goes to the pasteboard as plain text. The document is not changed.
+    @discardableResult
+    func copyTable(as format: TableExportFormat) -> Bool {
+        guard let text = TableExporter.export(in: textStorage?.mutableString ?? string as NSString,
+                                              caret: selectedRange().location, as: format) else {
+            NSSound.beep()
+            return false
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        return true
+    }
+
+    /// Edit > Tidy Document... (DocumentTidy): says how many clean-ups it would make and changes the text only when the user chooses
+    /// "Tidy". One typed change, so one undo. Never runs by itself.
+    @discardableResult
+    func tidyDocument() -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let ns = textStorage?.mutableString ?? string as NSString
+        let alert = NSAlert()
+        guard let result = DocumentTidy.edit(in: ns) else {
+            if DocumentTidy.isTooLong(ns) {
+                alert.messageText = "The document is too long to tidy"
+                alert.informativeText = "Tidy Document works on files up to about 5 million characters."
+                alert.addButton(withTitle: "OK")
+                alert.runModal()
+                return false
+            }
+            alert.messageText = "Nothing to tidy"
+            alert.informativeText = "The document has no extra blank lines, tabs in lists or odd line breaks."
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+            return false
+        }
+        alert.messageText = result.tidy.changes == 1 ? "Tidy Document: 1 change" : "Tidy Document: \(result.tidy.changes) changes"
+        alert.informativeText = result.tidy.summary.joined(separator: "\n")
+        alert.addButton(withTitle: "Tidy")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        let keep = selectedRange()
+        insertText(result.edit.replacement, replacementRange: result.edit.range)
+        // The caret stays at the same place in the text: before the change it does not move, after it it moves by the length difference.
+        let edit = result.edit.range
+        let delta = result.edit.replacement.utf16.count - edit.length
+        var place = keep.location
+        if place >= NSMaxRange(edit) { place += delta } else if place > edit.location { place = edit.location + result.edit.replacement.utf16.count }
+        setSelectedRange(NSRange(location: max(0, min(place, (string as NSString).length)), length: 0))
+        undoManager?.setActionName("Tidy Document")
+        return true
+    }
+
+    /// Edit > Paste as Markdown (HTMLToMarkdown): the HTML on the pasteboard goes in as Markdown. The HTML is untrusted and is only read as text
+    /// (nothing is loaded or run). Without HTML, or when it is too long, the plain text is pasted. The normal paste is not changed.
+    @discardableResult
+    func pasteAsMarkdown() -> Bool {
+        guard isEditable, !hasMarkedText() else { NSSound.beep(); return false }
+        let board = NSPasteboard.general
+        var text: String?
+        if let html = board.string(forType: .html), let converted = HTMLToMarkdown.convert(html), !converted.isEmpty { text = converted }
+        if text == nil, let plain = board.string(forType: .string), !plain.isEmpty { text = plain }
+        guard let text else { NSSound.beep(); return false }
+        insertText(text, replacementRange: selectedRange())
+        undoManager?.setActionName("Paste as Markdown")
+        return true
+    }
+
+    /// Format > Clear Formatting: takes the inline marks out of the selected lines (FormatClearer), as one typed change.
+    @discardableResult
+    func clearFormatting() -> Bool {
+        guard isEditable, !hasMarkedText(),
+              let edit = FormatClearer.edit(in: textStorage?.mutableString ?? string as NSString, selection: selectedRange()) else {
+            NSSound.beep()
+            return false
+        }
+        insertText(edit.replacement, replacementRange: edit.range)
+        setSelectedRange(edit.selection)
+        undoManager?.setActionName("Clear Formatting")
         return true
     }
 
@@ -521,12 +740,23 @@ struct EditorTextView: NSViewRepresentable {
     var registerComposing: (@escaping @MainActor () -> Bool) -> Void = { _ in }
     /// Gives the outline a way to move the caret to an offset (FR-DOC-006). It selects nothing and changes no text.
     var registerReveal: (@escaping @MainActor (Int) -> Void) -> Void = { _ in }
+    /// Called after the view has taken a new text from the model (a file opened or reloaded), so a waiting caret move can run.
+    var onLoaded: (@MainActor () -> Void)?
     /// DOC-STATE-1: gives the model a way to read the caret and scroll place.
     var registerPlace: (@escaping @MainActor () -> DocumentViewState?) -> Void = { _ in }
     /// DOC-STATE-1: the place to show now, if the model has one (asked once; nil afterwards).
     var takePlace: @MainActor () -> DocumentViewState? = { nil }
     /// The window's writing tools (Format menu, status bar, Go to Line). The editor attaches its text view to them.
     var tools: EditorTools?
+    /// R4-UI-1: the font size from Settings (a bad saved value gives the default). Read here so a change redraws the editor.
+    @AppStorage(EditorPreferences.fontSizeKey) private var savedFontSize = EditorPreferences.defaultFontSize
+    /// R4-UI-1: wrap long lines (default on). Off shows a horizontal scroll bar instead.
+    @AppStorage(EditorPreferences.wrapKey) private var wrapLines = EditorPreferences.defaultWrap
+    private var fontSize: CGFloat { CGFloat(EditorPreferences.clamp(savedFontSize.isFinite ? savedFontSize : EditorPreferences.defaultFontSize,
+                                                                   to: EditorPreferences.fontSizeRange)) }
+
+    /// R5-07: View > Highlight Current Line (default on).
+    @AppStorage(SourceTextView.highlightLineKey) private var highlightLine = true
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -540,7 +770,7 @@ struct EditorTextView: NSViewRepresentable {
         textView.isSelectable = true
         textView.usesFindBar = true
         textView.usesFontPanel = false
-        textView.font = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         textView.textColor = .textColor
         textView.drawsBackground = true
         textView.backgroundColor = .textBackgroundColor
@@ -583,6 +813,7 @@ struct EditorTextView: NSViewRepresentable {
                                      scrollY: Double(scroll.contentView.bounds.origin.y))
         }
         context.coordinator.observeTextKitSwitch(of: textView)
+        context.coordinator.observeUndoAndRedo(of: textView)
         tools?.attach(textView)
 
         let scroll = NSScrollView()
@@ -602,14 +833,33 @@ struct EditorTextView: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        coordinator.stopObservingUndoAndRedo()
         if let view = scroll.documentView as? SourceTextView { coordinator.parent.tools?.detach(view) }
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.parent = self
         guard let textView = context.coordinator.textView else { return }
+        textView.highlightsCurrentLine = highlightLine
+        Self.applyWrap(wrapLines, to: textView, in: scroll)
+        if textView.font?.pointSize != fontSize {
+            textView.font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        }
         if text != context.coordinator.lastSyncedText { context.coordinator.load(text, into: textView) }
         if let place = takePlace() { Self.show(place, in: textView, of: scroll) }
+    }
+
+    /// R4-UI-1: wrapping on follows the view width; off lets lines run on and shows the horizontal scroll bar. Changes no text.
+    static func applyWrap(_ wrap: Bool, to textView: NSTextView, in scroll: NSScrollView) {
+        guard let container = textView.textContainer, container.widthTracksTextView != wrap else { return }
+        scroll.hasHorizontalScroller = !wrap
+        textView.isHorizontallyResizable = !wrap
+        textView.autoresizingMask = wrap ? [.width] : []
+        container.widthTracksTextView = wrap
+        container.containerSize = NSSize(width: wrap ? max(scroll.contentSize.width, 1) : CGFloat.greatestFiniteMagnitude,
+                                         height: CGFloat.greatestFiniteMagnitude)
+        if wrap { textView.setFrameSize(NSSize(width: scroll.contentSize.width, height: textView.frame.height)) }
+        textView.needsLayout = true
     }
 
     /// DOC-STATE-1: puts the caret and the scroll place back (the place is only a hint: both are clamped).
@@ -750,6 +1000,35 @@ struct EditorTextView: NSViewRepresentable {
             }
         }
 
+        private var undoObservers: [NSObjectProtocol] = []
+
+        /// macOS 27 does not post the "text did change" notification (so `textDidChange` is never called) when undo or redo
+        /// changes the text, so the model kept the text from before the undo and autosave would have written the wrong
+        /// text (found on the Mac runner, CI-SELFHOSTED-003). The undo manager posts its own "did undo/redo" note after the
+        /// change; the copy to the model is then done from there. `syncFromView` does nothing if the text is already
+        /// copied, so on a system that posts both, the second call is a no-op.
+        func observeUndoAndRedo(of textView: NSTextView) {
+            let center = NotificationCenter.default
+            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+                undoObservers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self, weak textView] note in
+                    // Undo and redo run on the main thread, and the note is sent from there (no queue: the copy must be done
+                    // before `undo()` returns). Any other thread is ignored, so `assumeIsolated` can never trap.
+                    guard Thread.isMainThread else { return }
+                    let sender = (note.object as AnyObject?).map(ObjectIdentifier.init)
+                    MainActor.assumeIsolated {
+                        guard let self, let textView, let sender, let manager = textView.undoManager,
+                              sender == ObjectIdentifier(manager) else { return }
+                        self.syncFromView(textView)
+                    }
+                })
+            }
+        }
+
+        func stopObservingUndoAndRedo() {
+            for token in undoObservers { NotificationCenter.default.removeObserver(token) }
+            undoObservers.removeAll()
+        }
+
         /// Puts text that came from the model into the view: a new document or a reload. It starts a fresh undo
         /// history (a reload is a barrier, as in the engine) and keeps the caret near where it was.
         func load(_ text: String, into textView: SourceTextView) {
@@ -763,17 +1042,31 @@ struct EditorTextView: NSViewRepresentable {
                 }
             }
             let caret = textView.selectedRange()
+            // L15: remember where the user was reading; keep it when the text above that place did not change.
+            let scrollView = textView.enclosingScrollView
+            let oldOrigin = scrollView?.contentView.bounds.origin
+            let oldText = textView.string
+            let topOffset = scrollView.map {
+                textView.characterIndexForInsertion(at: NSPoint(x: 0, y: $0.contentView.bounds.minY))
+            } ?? 0
             textView.string = text
             lastStyled = nil
             textView.lineBreak = LineBreakStyle.detect(in: text)
             let length = (text as NSString).length
             let location = min(caret.location, length)
             textView.setSelectedRange(NSRange(location: location, length: min(caret.length, length - location)))
+            if let scrollView, let oldOrigin, ReloadPosition.keepsScroll(old: oldText, new: text, topOffset: topOffset) {
+                textView.layoutSubtreeIfNeeded()
+                let maxY = max(0, textView.frame.height - scrollView.contentView.bounds.height)
+                scrollView.contentView.scroll(to: NSPoint(x: oldOrigin.x, y: min(oldOrigin.y, maxY)))
+                scrollView.reflectScrolledClipView(scrollView.contentView)
+            }
             textView.undoManager?.removeAllActions()
             refreshTextChangePolicy(of: textView)
             lastSyncedText = text
             parent.structure.textChanged(text)
             parent.tools?.refresh()
+            parent.onLoaded?()
         }
 
         /// The edit hook. Marked text (an input method's provisional text, for example while a Tamil syllable is

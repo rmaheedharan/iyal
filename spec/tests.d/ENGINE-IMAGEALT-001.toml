@@ -1,0 +1,35 @@
+# R6-08 Images with no alt text (pure, read only).
+[[test]]
+test_id = "ENGINE-IMAGEALT-001"
+name = "ImageAltScannerTests.swift"
+path = "Packages/DocumentEngine/Tests/MarkdownParserTests/ImageAltScannerTests.swift"
+framework = "swift-testing"
+kind = "unit"
+environment = "linux-portable"
+covers = ["AC-DOC-004"]
+cases = [
+  "ImageAltScannerTests.twoEmptyAltsAreListedWithTheirLines()",
+  "ImageAltScannerTests.anImageWithAltAndTitleIsNotListed()",
+  "ImageAltScannerTests.anImageInAFenceIsIgnored()",
+  "ImageAltScannerTests.frontMatterCodeSpansAndIndentedCodeAreIgnored()",
+  "ImageAltScannerTests.anEscapedMarkIsNotAnImage()",
+  "ImageAltScannerTests.aNestedImageInAListIsListed()",
+  "ImageAltScannerTests.linkedImagesAndSeveralPerLineAreFound()",
+  "ImageAltScannerTests.angleBracketAddressesWithSpacesWork()",
+  "ImageAltScannerTests.referenceImagesWithoutAltAreListed()",
+  "ImageAltScannerTests.suggestionsComeFromTheFileName()",
+  "ImageAltScannerTests.applyingTheFixesPutsTheAltInAndKeepsEverythingElse()",
+  "ImageAltScannerTests.rangesAreUtf16AfterEmojiAndTamil()",
+  "ImageAltScannerTests.crlfAndEmpty()",
+  "ImageAltScannerTests.notImages()",
+  "ImageAltScannerTests.suggestionsAreSafeInsideTheBrackets()",
+  "ImageAltScannerTests.aFixedImageStillHasOneImage()",
+  "ImageAltScannerTests.aVeryLongLineIsLeftOutAndTheRestIsStillRead()",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "junit"
+timeout_s = 120

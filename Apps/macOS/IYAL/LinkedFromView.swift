@@ -6,7 +6,8 @@ import SwiftUI
 struct LinkedFromView: View {
     @Bindable var model: WorkspaceModel
     /// Moves the editor's caret to a UTF-16 offset of the open document.
-    let reveal: (Int) -> Void
+    /// `afterLoad`: the file was not the open one, so the editor first loads its text, then the caret moves.
+    let reveal: (_ offset: Int, _ afterLoad: Bool) -> Void
     @State private var outcome: BacklinkOutcome?
     @State private var chosen: Backlink.ID?
     @State private var runTask: Task<BacklinkOutcome, Never>?
@@ -68,11 +69,9 @@ struct LinkedFromView: View {
     private func open(_ link: Backlink?) {
         guard let link, let file = model.files.first(where: { $0.relativePath == link.document }) else { return }
         model.linkedFromShown = false
+        let wasOpen = model.selection == file
         model.select(file)
         guard model.selection == file else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(100))
-            if model.selection == file { reveal(WorkspaceLinkCheck.offset(ofLine: link.line, in: model.text)) }
-        }
+        reveal(WorkspaceLinkCheck.offset(ofLine: link.line, in: model.text), !wasOpen)
     }
 }

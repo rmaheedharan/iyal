@@ -1,0 +1,27 @@
+[[test]]
+test_id = "APP-SVGINVENTORY-001"
+name = "SVG element inventory: editable and kept (R3-VIS-5)"
+path = "Apps/macOS/IYALTests/SvgInventoryTests.swift"
+framework = "xctest"
+kind = "unit"
+environment = "macos-hosted"
+covers = ["AC-SVG-004"]
+cases = [
+  "SvgInventoryTests.testTheKnownShapesAreEditableAndTheRestAreKept",
+  "SvgInventoryTests.testNamespacedAndUnknownElementsAreKept",
+  "SvgInventoryTests.testCountsAreStableAndSorted",
+  "SvgInventoryTests.testCommentsCDATAProcessingAndClosingTagsAreNotElements",
+  "SvgInventoryTests.testAGreaterThanSignInAQuotedValueDoesNotEndTheTag",
+  "SvgInventoryTests.testScriptAndStyleTextIsNotMarkup",
+  "SvgInventoryTests.testBrokenTextNeverCrashes",
+  "SvgInventoryTests.testTheInputIsNeverChangedAndTamilTextIsFine",
+  "SvgInventoryTests.testAHugeListStopsAtTheLimit",
+  "SvgInventoryTests.testAHugeCommentIsSkippedQuickly",
+]
+fixtures = []
+required = true
+profiles = ["pr"]
+owner = "iniya"
+expected_runtime_s = 5
+evidence = "xcresult"
+timeout_s = 1800
